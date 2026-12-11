@@ -2,3 +2,6 @@ Tessera is derived from MapleTechLabs/hazel packages/ui at
 f56d135d040647e9b75419062cb0e76eb013d89c. Copyright 2026 David Granzin.
 See LICENSE for the original terms. The hz wire format, identifiers and CSS hooks
 are retained for compatibility with the deployed renderers.
+
+The optional web/tabler module includes Tabler Icons, distributed under the MIT license.
+The full notice is exported as tablerLicense in that module.

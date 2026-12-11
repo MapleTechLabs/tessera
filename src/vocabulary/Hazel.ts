@@ -419,9 +419,14 @@ export type HazelTags<Msg> = { readonly [K in PublicKey]: TagBuilder<Msg, K> } &
 	readonly el: never
 }
 
-export interface Elements extends View.Elements {
-	readonly Tags: HazelTags<this["Msg"]>
+/** The builders a component may use. A host accepts any subset of its renderers. */
+export interface Requires<K extends PublicKey> extends View.Elements {
+	readonly "~tessera/keys": K
 	readonly Host: Host
+}
+
+export interface Elements extends Requires<PublicKey> {
+	readonly Tags: HazelTags<this["Msg"]>
 }
 
 /** `h` for reusable `hazel` view functions. */
@@ -450,9 +455,8 @@ export const vocabulary: View.Vocabulary<Elements> = {
 export const component: Component.Define<Elements> = Component.withElements(vocabulary)
 
 /** A product can expose just the builders its host supports. Internal slots remain host-owned. */
-export interface Subset<K extends PublicKey> extends View.Elements {
+export interface Subset<K extends PublicKey> extends Requires<K> {
 	readonly Tags: Pick<HazelTags<this["Msg"]>, K | "el">
-	readonly Host: Host
 }
 
 export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Define<Subset<K>> =>

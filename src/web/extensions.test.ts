@@ -1,0 +1,96 @@
+// @vitest-environment happy-dom
+import { Renderer, UiSchema } from "@effect/ui"
+import { Effect, Schema } from "effect"
+import { expect, it } from "vitest"
+import { UI } from "../index.ts"
+import { primitives } from "./defaults.ts"
+import { registerWebExtension } from "./extensions.ts"
+import { makeWebHost } from "./host.ts"
+import { makeRegistry } from "./primitives.ts"
+
+const first = UI.extension({ name: "First", props: Schema.Struct({ count: Schema.Int }), platforms: ["web"] })
+const second = UI.extension({
+	name: "Second",
+	props: Schema.Struct({ city: Schema.String }),
+	platforms: ["web"],
+})
+const other = UI.extension({ name: "Native", props: Schema.Struct({}), platforms: ["ios"] })
+const Message = UiSchema.TaggedEnum({ Next: {} })
+const Swap = UI.component({
+	name: "Swap",
+	props: Schema.Struct({}),
+	model: Schema.Struct({ step: Schema.Int }),
+	message: Message,
+}).make({
+	init: () => ({ step: 0 }),
+	update: { Next: ($) => $.evolve({ step: (n) => n + 1 }) },
+	view: (h, { step }) => {
+		if (step < 2) return h.extension(first, { count: step })
+		if (step === 2) return h.extension(second, { city: "Rome" })
+		return h.extension(other, {}).fallback(h.text.children("Unavailable"))
+	},
+})
+
+it("updates the same extension, replaces a different one and restores the fallback in place", async () => {
+	const log: string[] = []
+	registerWebExtension(first, (el, { count }) => {
+		el.append("Count")
+		log.push("first " + count)
+		return {
+			update: ({ count }) => log.push("update " + count),
+			dispose: () => log.push("dispose first"),
+		}
+	})
+	registerWebExtension(second, (el, { city }) => {
+		el.append(city)
+		log.push("second " + city)
+		return { dispose: () => log.push("dispose second") }
+	})
+	const root = document.createElement("main")
+	const host = makeWebHost(makeRegistry(primitives))
+	await Effect.gen(function* () {
+		const app = yield* Renderer.mount(Swap, {}, root)
+		const settle = Effect.sleep("30 millis")
+		yield* settle
+		const outer = root.firstElementChild
+		const surface = root.querySelector<HTMLElement>("[data-hz-part=surface]")
+		expect(surface?.textContent).toBe("Count")
+		app.send(Message.Next())
+		yield* settle
+		app.send(Message.Next())
+		yield* settle
+		expect(root.firstElementChild).toBe(outer)
+		expect(surface?.textContent).toBe("Rome")
+		app.send(Message.Next())
+		yield* settle
+		expect(surface?.hidden).toBe(true)
+		expect(surface?.childNodes.length).toBe(0)
+		expect(outer?.hasAttribute("data-drawn")).toBe(false)
+		const fallback = root.querySelector<HTMLElement>("[data-hz-part=content]")
+		expect(fallback?.hidden).toBe(false)
+		expect(fallback?.textContent).toBe("Unavailable")
+	}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+	expect(log).toEqual(["first 0", "update 1", "dispose first", "second Rome", "dispose second"])
+})
+
+it("replaces equal props under a new name and cancels draws when released", async () => {
+	const log: string[] = []
+	const registry = makeRegistry(primitives)
+	const node = registry.create(document, "hz:ext")!
+	for (const name of ["Alpha", "Beta"]) {
+		const definition = UI.extension({ name, props: Schema.Struct({}), platforms: ["web"] })
+		registerWebExtension(definition, () => {
+			log.push(name)
+			return { dispose: () => log.push("dispose " + name) }
+		})
+	}
+	node.set("args", {})
+	node.set("ext", "Alpha")
+	await Promise.resolve()
+	node.set("ext", "Beta")
+	await Promise.resolve()
+	node.set("ext", "Alpha")
+	registry.release(node.outer)
+	await Promise.resolve()
+	expect(log).toEqual(["Alpha", "dispose Alpha", "Beta", "dispose Beta"])
+})

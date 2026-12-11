@@ -7,7 +7,7 @@ Build typed Effect UI screens with semantic controls and layout, a DOM renderer,
 Use Bun with a GitHub commit pin. The package ships TypeScript sources. Provide your app's own Effect 4 and `@effect/ui` (tested with the Effect-TS/ui build `9a74c82`). The UI peer is optional for build scripts that only generate themes.
 
 ```sh
-bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#v0.1.0'
+bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#v0.2.0'
 ```
 
 ## Compose a screen
@@ -37,7 +37,18 @@ const Counter = UI.subset(["stack", "text", "button"])({
 const app = withWebHost(Renderer.mount(Counter, {}, document.body))
 ```
 
-Launch the returned Layer for the life of the screen. Use `UI.component` for the full vocabulary when your host implements it. The default web host includes the shared renderers. Product views such as the chat composer need app renderers. Register your own trusted glyphs with `registerIcons` from `/web/icons` before mounting.
+Launch the returned Layer for the life of the screen. Use `UI.component` for the full vocabulary when your host implements it. The default web host includes the shared renderers. Product views such as the chat composer need app renderers. Before mounting, register your own trusted glyphs with `registerIcons` from `/web/icons`, or use the supplied Tabler set.
+
+```ts
+import { registerIcons } from "@mapletechlabs/tessera/web/icons"
+import { tablerIcons } from "@mapletechlabs/tessera/web/tabler"
+
+registerIcons(tablerIcons)
+```
+
+Include the exported `tablerLicense` in your app’s notices if you bundle those icons. Only the selected SVGs ship with the module. Run `bun run icons` to regenerate the set after changing icon names.
+
+When defining a host mount function, use `UI.Requires<SupportedKeys>` as the vocabulary accepted by `Component.Members`. A component defined with `UI.subset(["button"])` can then run in any host that supports buttons. A component defined with `UI.component` declares the full vocabulary, even if its current view only uses one builder.
 
 ## Build a host
 

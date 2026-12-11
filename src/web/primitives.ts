@@ -1,7 +1,6 @@
 /** Each web host supplies its renderers explicitly. No bundler glob or process-wide registration. */
 import { keyOf, notOnWeb, type TagKey } from "../vocabulary/spec.ts"
 import type { Primitive, WebPrimitive } from "./primitives/define.ts"
-import { dispose } from "./extensions.ts"
 
 export type { Events, Primitive } from "./primitives/define.ts"
 
@@ -58,11 +57,6 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 			if (primitive === undefined) continue
 			live.delete(element)
 			primitive.dispose?.()
-		}
-		const all = node.matches("[data-hz=ext]") ? [node] : []
-		for (const ext of [...all, ...node.querySelectorAll("[data-hz=ext]")]) {
-			const surface = ext.querySelector(":scope > [data-hz-part=surface]")
-			if (surface !== null) dispose(surface)
 		}
 	}
 

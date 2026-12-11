@@ -21,7 +21,10 @@ export type WebExtension<D extends Hazel.AnyExtension> = (
 ) => WebExtensionInstance<Hazel.PropsOf<D>> | void
 
 const registry = new Map<string, WebExtension<any>>()
-const live = new WeakMap<Element, { readonly json: string; readonly instance: WebExtensionInstance<any> }>()
+const live = new WeakMap<
+	Element,
+	{ readonly name: string; readonly json: string; readonly instance: WebExtensionInstance<any> }
+>()
 
 export const registerWebExtension = <D extends Hazel.AnyExtension>(definition: D, draw: WebExtension<D>) => {
 	registry.set(definition.name, draw)
@@ -38,22 +41,28 @@ export const mountExtension = (
 	props: Plain,
 	send: (event: string, payload: Plain) => boolean,
 ): boolean => {
+	const current = live.get(surface)
+	const json = JSON.stringify(props ?? null)
+	if (current?.name === name) {
+		if (current.json === json) return true
+		if (current.instance.update) {
+			current.instance.update(props)
+			live.set(surface, { ...current, json })
+			return true
+		}
+	}
+	// A different extension or a draw-only implementation needs a fresh surface.
+	dispose(surface)
 	const draw = registry.get(name)
 	if (draw === undefined) return false
-	const json = JSON.stringify(props ?? null)
-	const current = live.get(surface)
-	if (current !== undefined) {
-		if (current.json !== json) {
-			current.instance.update?.(props)
-			live.set(surface, { json, instance: current.instance })
-		}
-		return true
-	}
-	live.set(surface, { json, instance: draw(surface, props, send as never) ?? {} })
+	live.set(surface, { name, json, instance: draw(surface, props, send as never) ?? {} })
 	return true
 }
 
 export const dispose = (surface: Element) => {
-	live.get(surface)?.instance.dispose?.()
+	const current = live.get(surface)
+	if (!current) return
 	live.delete(surface)
+	current.instance.dispose?.()
+	surface.replaceChildren()
 }

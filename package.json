@@ -1,6 +1,6 @@
 {
 	"name": "@mapletechlabs/tessera",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"license": "FSL-1.1-ALv2",
 	"repository": "github:MapleTechLabs/tessera",
@@ -20,12 +20,14 @@
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
+		"icons": "bun scripts/icons.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
-		"check": "bun run typecheck && bun run test"
+		"check": "bun run icons --check && bun run typecheck && bun run test"
 	},
 	"devDependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+		"@tabler/icons": "3.57.0",
 		"@types/node": "24.19.2",
 		"effect": "4.2.0",
 		"happy-dom": "^20.0.0",
