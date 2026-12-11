@@ -1,0 +1,45 @@
+{
+	"name": "@mapletechlabs/tessera",
+	"version": "0.1.0",
+	"private": true,
+	"license": "FSL-1.1-ALv2",
+	"repository": "github:MapleTechLabs/tessera",
+	"files": [
+		"src",
+		"scripts/css.ts",
+		"scripts/swift.ts",
+		"LICENSE",
+		"NOTICE",
+		"README.md"
+	],
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./css": "./scripts/css.ts",
+		"./swift": "./scripts/swift.ts",
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit",
+		"check": "bun run typecheck && bun run test"
+	},
+	"devDependencies": {
+		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+		"@types/node": "24.19.2",
+		"effect": "4.2.0",
+		"happy-dom": "^20.0.0",
+		"typescript": "7.0.2",
+		"vite": "^8.0.0",
+		"vitest": "5.1.1"
+	},
+	"peerDependencies": {
+		"@effect/ui": "*",
+		"effect": "^4.1.6"
+	},
+	"peerDependenciesMeta": {
+		"@effect/ui": {
+			"optional": true
+		}
+	}
+}

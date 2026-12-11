@@ -1,0 +1,59 @@
+// @vitest-environment happy-dom
+import { Renderer, UiSchema } from "@effect/ui"
+import { Effect, Schema } from "effect"
+import { describe, expect, it } from "vitest"
+import { UI } from "../index.ts"
+import { primitives } from "./defaults.ts"
+import { makeWebHost } from "./host.ts"
+import { makeRegistry } from "./primitives.ts"
+import { primitive as text } from "./primitives/content/text.ts"
+import { primitive as button } from "./primitives/controls/button.ts"
+import { primitive as stack } from "./primitives/layout/stack.ts"
+
+const Message = UiSchema.TaggedEnum({ Add: {} })
+const Counter = UI.subset(["stack", "text", "button"])({
+	name: "Counter",
+	props: Schema.Struct({}),
+	model: Schema.Struct({ count: Schema.Int }),
+	message: Message,
+}).make({
+	init: () => ({ count: 0 }),
+	update: { Add: ($) => $.evolve({ count: (count) => count + 1 }) },
+	view: (h, model) =>
+		h.stack.density("compact").children(
+			h.text.role("display").numeric().children(String(model.count)),
+			h.button.label("Add").on("press", () => Message.Add()),
+		),
+})
+
+describe("web renderers", () => {
+	it("keeps product registrations separate and rejects duplicates", () => {
+		const full = makeRegistry(primitives)
+		const minimal = makeRegistry([text])
+		expect(full.isImplemented("button")).toBe(true)
+		expect(minimal.isImplemented("button")).toBe(false)
+		expect(() => minimal.create(document, "hz:button")).toThrow()
+		expect(() => makeRegistry([text, text])).toThrow(/two web renderers/)
+		expect(minimal.create(document, "div")).toBeUndefined()
+		const node = minimal.create(document, "hz:text")!.outer
+		expect(full.primitiveOf(node)).toBeUndefined()
+		expect(minimal.primitiveOf(node)).toBeDefined()
+		minimal.release(node)
+		expect(minimal.primitiveOf(node)).toBeUndefined()
+	})
+	it("mounts a subset, dispatches a semantic press and updates the DOM", async () => {
+		const root = document.createElement("main")
+		document.body.append(root)
+		const host = makeWebHost(makeRegistry([stack, text, button]))
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Counter, {}, root)
+			yield* Effect.sleep("30 millis")
+			const label = root.querySelector("[data-hz=text]")
+			expect(label?.textContent).toBe("0")
+			root.querySelector("button")?.click()
+			yield* Effect.sleep("30 millis")
+			expect(label?.textContent).toBe("1")
+		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		root.remove()
+	})
+})
