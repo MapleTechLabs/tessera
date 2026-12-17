@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 import { type MenuListPart, menuListParts, menuListStyles } from "./menu.ts"
 
-/** `hz:contextMenu`: its region lays out as its children would; the panel is the menu's (`menu.ts`). */
+/** `ts:contextMenu`: its region lays out as its children would; the panel is the menu's (`menu.ts`). */
 export const contextMenu = defineRecipe<{}, never, MenuListPart | "content">({
 	primitive: "contextMenu",
 	parts: { ...menuListParts, content: "part" },

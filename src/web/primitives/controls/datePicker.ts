@@ -1,5 +1,5 @@
 /**
- * `hz:datePicker` on the web: today's DatePicker and TimeField (`ui/date-picker.ts`,
+ * `ts:datePicker` on the web: today's DatePicker and TimeField (`ui/date-picker.ts`,
  * `date-field.ts`). A group of contenteditable spinbutton segments, a clear button, and a calendar
  * trigger opening a non-modal popover with the month grid (not for `time`). The renderer owns the
  * editing state; a complete value, or an emptied field, raises `change {value}`.
@@ -22,94 +22,94 @@ const calendarIcon = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBo
 // Renderer-owned CSS (`rendererFeatures`): focus rings and the field's focus halo, per-segment and
 // per-day states the recipe cannot address (focus, selected, today's dot), the panel's width bounds, icon
 // fills, the month and year selects' chevrons, touch hit areas and the visually hidden text. Tokens only.
-const pickers = `[data-hz=datePicker] > [data-hz-part=panel] > [data-hz-part=calendar] > [data-hz-part=header] > [data-hz-part=pickers]`
+const pickers = `[data-ts=datePicker] > [data-ts-part=panel] > [data-ts-part=calendar] > [data-ts-part=header] > [data-ts-part=pickers]`
 /** A 44px hit area around a small target's centre, for touch (the schema's 44pt targets). */
 const hitArea = `content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);`
 const css = `
-[data-hz=datePicker] [data-hz-visually-hidden] {
+[data-ts=datePicker] [data-ts-visually-hidden] {
 	position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
 	overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-[data-hz=datePicker] :is([data-hz-part=clearIcon], [data-hz-part=triggerIcon], [data-hz-part=previousIcon],
-	[data-hz-part=nextIcon]) > svg { display: block; width: 100%; height: 100%; }
-[data-hz=datePicker] > [data-hz-part=field] { cursor: text; }
-[data-hz=datePicker] > [data-hz-part=field]:has([data-hz-part=segments]:focus-within) {
-	border-color: var(--hz-color-focus-ring);
-	box-shadow: 0 0 0 3px var(--hz-color-focus-halo);
+[data-ts=datePicker] :is([data-ts-part=clearIcon], [data-ts-part=triggerIcon], [data-ts-part=previousIcon],
+	[data-ts-part=nextIcon]) > svg { display: block; width: 100%; height: 100%; }
+[data-ts=datePicker] > [data-ts-part=field] { cursor: text; }
+[data-ts=datePicker] > [data-ts-part=field]:has([data-ts-part=segments]:focus-within) {
+	border-color: var(--ts-color-focus-ring);
+	box-shadow: 0 0 0 3px var(--ts-color-focus-halo);
 }
-[data-hz=datePicker][data-open] > [data-hz-part=field] { box-shadow: 0 0 0 3px var(--hz-color-focus-halo); }
-[data-hz=datePicker][data-invalid] > [data-hz-part=field]:has([data-hz-part=segments]:focus-within) {
-	border-color: var(--hz-color-invalid-border);
-	box-shadow: 0 0 0 3px var(--hz-color-invalid-halo);
+[data-ts=datePicker][data-open] > [data-ts-part=field] { box-shadow: 0 0 0 3px var(--ts-color-focus-halo); }
+[data-ts=datePicker][data-invalid] > [data-ts-part=field]:has([data-ts-part=segments]:focus-within) {
+	border-color: var(--ts-color-invalid-border);
+	box-shadow: 0 0 0 3px var(--ts-color-invalid-halo);
 }
-[data-hz=datePicker] [data-hz-part=segment] { caret-color: transparent; outline: none; }
-[data-hz=datePicker] [data-hz-part=segment][data-placeholder]:not(:focus) { color: var(--hz-color-muted-fg); }
-[data-hz=datePicker] [data-hz-part=segment]:focus {
-	background: var(--hz-color-primary-subtle);
-	color: var(--hz-color-primary-subtle-fg);
+[data-ts=datePicker] [data-ts-part=segment] { caret-color: transparent; outline: none; }
+[data-ts=datePicker] [data-ts-part=segment][data-placeholder]:not(:focus) { color: var(--ts-color-muted-fg); }
+[data-ts=datePicker] [data-ts-part=segment]:focus {
+	background: var(--ts-color-primary-subtle);
+	color: var(--ts-color-primary-subtle-fg);
 }
-[data-hz=datePicker][data-invalid] [data-hz-part=segment]:focus {
-	background: var(--hz-color-danger-subtle);
-	color: var(--hz-color-danger-subtle-fg);
+[data-ts=datePicker][data-invalid] [data-ts-part=segment]:focus {
+	background: var(--ts-color-danger-subtle);
+	color: var(--ts-color-danger-subtle-fg);
 }
-[data-hz=datePicker] :is([data-hz-part=clear], [data-hz-part=trigger], [data-hz-part=day]) { cursor: default; outline: none; }
+[data-ts=datePicker] :is([data-ts-part=clear], [data-ts-part=trigger], [data-ts-part=day]) { cursor: default; outline: none; }
 @media (hover: hover) {
-	[data-hz=datePicker]:not([data-disabled]) :is([data-hz-part=clear], [data-hz-part=trigger]):hover { color: var(--hz-color-fg); }
-	[data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next]):not(:disabled):hover { background: var(--hz-color-secondary); }
-	[data-hz=datePicker] [data-hz-part=day]:not([data-disabled]):not([data-selected]):hover { background: var(--hz-color-wash-strong); }
-	[data-hz=datePicker] [data-hz-part=day][data-selected]:hover { background: var(--hz-color-primary-hover); }
+	[data-ts=datePicker]:not([data-disabled]) :is([data-ts-part=clear], [data-ts-part=trigger]):hover { color: var(--ts-color-fg); }
+	[data-ts=datePicker] :is([data-ts-part=previous], [data-ts-part=next]):not(:disabled):hover { background: var(--ts-color-secondary); }
+	[data-ts=datePicker] [data-ts-part=day]:not([data-disabled]):not([data-selected]):hover { background: var(--ts-color-wash-strong); }
+	[data-ts=datePicker] [data-ts-part=day][data-selected]:hover { background: var(--ts-color-primary-hover); }
 }
-[data-hz=datePicker][data-open] > [data-hz-part=field] > [data-hz-part=trigger],
-[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger]):focus-visible {
-	color: var(--hz-color-fg);
+[data-ts=datePicker][data-open] > [data-ts-part=field] > [data-ts-part=trigger],
+[data-ts=datePicker] > [data-ts-part=field] > :is([data-ts-part=clear], [data-ts-part=trigger]):focus-visible {
+	color: var(--ts-color-fg);
 }
 /* Inside the field's edge, so the ring is not cut by it. */
-[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger]):focus-visible {
-	outline: 2px solid var(--hz-color-ring); outline-offset: -2px; border-radius: var(--hz-radius-md);
+[data-ts=datePicker] > [data-ts-part=field] > :is([data-ts-part=clear], [data-ts-part=trigger]):focus-visible {
+	outline: 2px solid var(--ts-color-ring); outline-offset: -2px; border-radius: var(--ts-radius-md);
 }
-[data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next], [data-hz-part=month], [data-hz-part=year]):focus-visible {
-	outline: 2px solid var(--hz-color-ring);
+[data-ts=datePicker] :is([data-ts-part=previous], [data-ts-part=next], [data-ts-part=month], [data-ts-part=year]):focus-visible {
+	outline: 2px solid var(--ts-color-ring);
 	outline-offset: 2px;
 }
-[data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next]):disabled { opacity: 0.5; }
-[data-hz=datePicker] [data-hz-part=day] { position: relative; color: var(--hz-color-fg); }
+[data-ts=datePicker] :is([data-ts-part=previous], [data-ts-part=next]):disabled { opacity: 0.5; }
+[data-ts=datePicker] [data-ts-part=day] { position: relative; color: var(--ts-color-fg); }
 /* Off the day's edge, so the ring shows around a selected day's \`primary\` fill; over its neighbours. */
-[data-hz=datePicker] [data-hz-part=day]:focus-visible {
-	outline: 2px solid var(--hz-color-ring); outline-offset: 2px; z-index: 1;
+[data-ts=datePicker] [data-ts-part=day]:focus-visible {
+	outline: 2px solid var(--ts-color-ring); outline-offset: 2px; z-index: 1;
 }
-[data-hz=datePicker] [data-hz-part=day][data-disabled] { color: var(--hz-color-muted-fg); }
-[data-hz=datePicker] [data-hz-part=day][data-selected] { background: var(--hz-color-primary); color: var(--hz-color-primary-fg); }
-[data-hz=datePicker] [data-hz-part=day][data-today]::after {
-	content: ""; position: absolute; left: 50%; bottom: var(--hz-space-1); translate: -50% 0;
-	width: 3px; height: 3px; border-radius: var(--hz-radius-full); background: var(--hz-color-primary); pointer-events: none;
+[data-ts=datePicker] [data-ts-part=day][data-disabled] { color: var(--ts-color-muted-fg); }
+[data-ts=datePicker] [data-ts-part=day][data-selected] { background: var(--ts-color-primary); color: var(--ts-color-primary-fg); }
+[data-ts=datePicker] [data-ts-part=day][data-today]::after {
+	content: ""; position: absolute; left: 50%; bottom: var(--ts-space-1); translate: -50% 0;
+	width: 3px; height: 3px; border-radius: var(--ts-radius-full); background: var(--ts-color-primary); pointer-events: none;
 }
-[data-hz=datePicker] [data-hz-part=day][data-today]:is([data-selected], :focus-visible)::after { background: var(--hz-color-primary-fg); }
+[data-ts=datePicker] [data-ts-part=day][data-today]:is([data-selected], :focus-visible)::after { background: var(--ts-color-primary-fg); }
 /* The month and year selects have no native arrow (\`appearance: none\`): a chevron sits over each
    one's end, in room the select leaves for it. It takes no room in the row and no presses. */
-${pickers} { --hz-picker-end: calc(var(--hz-space-3_5) - 1px); }
-${pickers} > select[data-hz-part] { padding-inline-end: calc(var(--hz-picker-end) + var(--hz-space-3_5) + var(--hz-space-1)); }
+${pickers} { --ts-picker-end: calc(var(--ts-space-3_5) - 1px); }
+${pickers} > select[data-ts-part] { padding-inline-end: calc(var(--ts-picker-end) + var(--ts-space-3_5) + var(--ts-space-1)); }
 /* Its start margin pulls it back over the select (the row's gap, its own width, the select's end
-   padding, which is \`--hz-picker-end\`); its end margin gives that padding back to the row. */
-${pickers} > [data-hz-chevron] {
-	flex-shrink: 0; width: var(--hz-space-3_5); height: var(--hz-space-3_5); color: var(--hz-color-muted-fg); pointer-events: none;
-	margin-inline: calc((var(--hz-space-1_5) + var(--hz-space-3_5) + var(--hz-picker-end)) * -1) var(--hz-picker-end);
+   padding, which is \`--ts-picker-end\`); its end margin gives that padding back to the row. */
+${pickers} > [data-ts-chevron] {
+	flex-shrink: 0; width: var(--ts-space-3_5); height: var(--ts-space-3_5); color: var(--ts-color-muted-fg); pointer-events: none;
+	margin-inline: calc((var(--ts-space-1_5) + var(--ts-space-3_5) + var(--ts-picker-end)) * -1) var(--ts-picker-end);
 }
 @media (width >= 48rem) {
-	[data-hz=datePicker] > [data-hz-part=panel][data-open] { min-width: 16.5rem; max-width: 18rem; }
-	${pickers} { --hz-picker-end: var(--hz-space-2_5); }
+	[data-ts=datePicker] > [data-ts-part=panel][data-open] { min-width: 16.5rem; max-width: 18rem; }
+	${pickers} { --ts-picker-end: var(--ts-space-2_5); }
 }
 /* Touch: the field's buttons take presses in a 44px area that sits under the field's own content
    (\`z-index: -1\` in the isolated field), so the segments keep theirs; the calendar's page buttons
    take one around their centre. */
 @media (pointer: coarse) {
-	[data-hz=datePicker] > [data-hz-part=field] { isolation: isolate; }
-	[data-hz=datePicker] :is([data-hz-part=clear], [data-hz-part=trigger], [data-hz-part=previous], [data-hz-part=next]) { position: relative; }
-	[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger])::after { ${hitArea} z-index: -1; }
-	[data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next])::after { ${hitArea} }
+	[data-ts=datePicker] > [data-ts-part=field] { isolation: isolate; }
+	[data-ts=datePicker] :is([data-ts-part=clear], [data-ts-part=trigger], [data-ts-part=previous], [data-ts-part=next]) { position: relative; }
+	[data-ts=datePicker] > [data-ts-part=field] > :is([data-ts-part=clear], [data-ts-part=trigger])::after { ${hitArea} z-index: -1; }
+	[data-ts=datePicker] :is([data-ts-part=previous], [data-ts-part=next])::after { ${hitArea} }
 }
 /* A regular field is 36px tall: the area keeps to it. */
 @media (pointer: coarse) and (width >= 48rem) {
-	[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger])::after { height: max(100%, var(--hz-space-9)); }
+	[data-ts=datePicker] > [data-ts-part=field] > :is([data-ts-part=clear], [data-ts-part=trigger])::after { height: max(100%, var(--ts-space-9)); }
 }
 `
 
@@ -119,7 +119,7 @@ const ensureStyles = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzRenderer = "datePicker"
+	style.dataset.tsRenderer = "datePicker"
 	style.textContent = css
 	document.head.append(style)
 }
@@ -175,10 +175,10 @@ export const primitive = definePrimitive("datePicker", ({ document, tag, outer }
 	selected.id = uniqueId("selected")
 	selected.hidden = true
 	const live = part(document, "span", "live")
-	live.dataset.hzVisuallyHidden = ""
+	live.dataset.tsVisuallyHidden = ""
 	live.setAttribute("aria-live", "assertive")
 	const status = part(document, "span", "status")
-	status.dataset.hzVisuallyHidden = ""
+	status.dataset.tsVisuallyHidden = ""
 	status.setAttribute("aria-live", "polite")
 	const panel = makePopoverPanel(part(document, "div", "panel"))
 	panel.setAttribute("role", "dialog")
@@ -235,7 +235,7 @@ export const primitive = definePrimitive("datePicker", ({ document, tag, outer }
 			return span
 		})
 		const first = editable()[0]
-		if (first !== undefined) first.dataset.hzFocus = ""
+		if (first !== undefined) first.dataset.tsFocus = ""
 		segmentsNode.replaceChildren(...spans)
 		trigger.hidden = granularity === "time"
 		option(node, "granularity", granularity)
@@ -331,7 +331,7 @@ export const primitive = definePrimitive("datePicker", ({ document, tag, outer }
 	}
 
 	segmentsNode.addEventListener("keydown", (event) => {
-		const span = (event.target as Element | null)?.closest<HTMLElement>("[data-hz-part=segment]")
+		const span = (event.target as Element | null)?.closest<HTMLElement>("[data-ts-part=segment]")
 		if (span === null || span === undefined || disabled) return
 		if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
 		if (!Segments.isSegmentKey(event.key)) return
@@ -341,7 +341,7 @@ export const primitive = definePrimitive("datePicker", ({ document, tag, outer }
 	// Soft keyboards send no usable keydown: their text arrives here, and never edits the span itself.
 	segmentsNode.addEventListener("beforeinput", (event) => {
 		event.preventDefault()
-		const span = (event.target as Element | null)?.closest<HTMLElement>("[data-hz-part=segment]")
+		const span = (event.target as Element | null)?.closest<HTMLElement>("[data-ts-part=segment]")
 		if (span === null || span === undefined || disabled) return
 		if (event.inputType.startsWith("delete")) onKey(span, "Backspace")
 		else for (const character of event.data ?? "") onKey(span, character)

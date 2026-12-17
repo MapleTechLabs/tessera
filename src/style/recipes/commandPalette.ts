@@ -22,7 +22,7 @@ type Part =
 	| "content"
 
 /**
- * `hz:commandPalette` (today's `ui/command-menu-view.ts`, `command-menu.styles.ts`): a modal card with
+ * `ts:commandPalette` (today's `ui/command-menu-view.ts`, `command-menu.styles.ts`): a modal card with
  * the query field over grouped results, or a form page's header and body. Placement, the highlight
  * and the wide-screen key hints are the renderer's.
  */

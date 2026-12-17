@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 import type { ScrollAxis, StackInset } from "../schema.ts"
 
-/** `hz:scroll`: fills what its container gives it and scrolls along `axis` (`recipe-overflow`); `inset` as a stack's. */
+/** `ts:scroll`: fills what its container gives it and scrolls along `axis` (`recipe-overflow`); `inset` as a stack's. */
 export const scroll = defineRecipe<{ readonly axis: ScrollAxis; readonly inset: StackInset }, never, never>({
 	primitive: "scroll",
 	parts: {},

@@ -24,8 +24,8 @@ export const REGULAR_MEDIA = "(width >= 48rem)"
 
 const safe = (name: string) => name.replaceAll(".", "_")
 export const colorVar = (name: string) =>
-	name.startsWith("palette.") ? `var(--hz-palette-${safe(name.slice(8))})` : `var(--hz-color-${safe(name)})`
-const spaceVar = (step: string) => `var(--hz-space-${safe(step)})`
+	name.startsWith("palette.") ? `var(--ts-palette-${safe(name.slice(8))})` : `var(--ts-color-${safe(name)})`
+const spaceVar = (step: string) => `var(--ts-space-${safe(step)})`
 
 export const colorCss = (expr: ColorExpr): string => {
 	if ("literal" in expr) return expr.literal
@@ -49,43 +49,43 @@ const tokenBlock = (tokens: Tokens): string => {
 	const light: string[] = []
 	const dark: string[] = []
 	for (const [name, value] of Object.entries(tokens.palette))
-		light.push(`--hz-palette-${safe(name)}: ${paletteValue(tokens, name, value)};`)
+		light.push(`--ts-palette-${safe(name)}: ${paletteValue(tokens, name, value)};`)
 	for (const [name, value] of Object.entries(tokens.color)) {
-		light.push(`--hz-color-${safe(name)}: ${colorCss(value.light)};`)
+		light.push(`--ts-color-${safe(name)}: ${colorCss(value.light)};`)
 		if (!sameExpr(value.light, value.dark))
-			dark.push(`--hz-color-${safe(name)}: ${colorCss(value.dark)};`)
+			dark.push(`--ts-color-${safe(name)}: ${colorCss(value.dark)};`)
 	}
-	light.push(`--hz-font-sans: ${tokens.font.sans};`, `--hz-font-mono: ${tokens.font.mono};`)
-	light.push(`--hz-font-sans-features: ${tokens.font.sansFeatures};`)
+	light.push(`--ts-font-sans: ${tokens.font.sans};`, `--ts-font-mono: ${tokens.font.mono};`)
+	light.push(`--ts-font-sans-features: ${tokens.font.sansFeatures};`)
 	light.push(
-		`--hz-weight-regular: ${tokens.font.weight.regular};`,
-		`--hz-weight-strong: ${tokens.font.weight.strong};`,
-		`--hz-weight-semibold: ${tokens.font.weight.semibold};`,
-		`--hz-weight-bold: ${tokens.font.weight.bold};`,
+		`--ts-weight-regular: ${tokens.font.weight.regular};`,
+		`--ts-weight-strong: ${tokens.font.weight.strong};`,
+		`--ts-weight-semibold: ${tokens.font.weight.semibold};`,
+		`--ts-weight-bold: ${tokens.font.weight.bold};`,
 	)
 	const regular: string[] = []
 	for (const [role, metrics] of Object.entries(tokens.text)) {
 		light.push(
-			`--hz-text-${role}-size: ${metrics.compact.size}px;`,
-			`--hz-text-${role}-leading: ${metrics.compact.lineHeight}px;`,
+			`--ts-text-${role}-size: ${metrics.compact.size}px;`,
+			`--ts-text-${role}-leading: ${metrics.compact.lineHeight}px;`,
 		)
 		regular.push(
-			`--hz-text-${role}-size: ${metrics.regular.size}px;`,
-			`--hz-text-${role}-leading: ${metrics.regular.lineHeight}px;`,
+			`--ts-text-${role}-size: ${metrics.regular.size}px;`,
+			`--ts-text-${role}-leading: ${metrics.regular.lineHeight}px;`,
 		)
 		if (trackedRoles(tokens).has(role)) {
-			light.push(`--hz-text-${role}-tracking: ${metrics.compact.tracking ?? 0}px;`)
-			regular.push(`--hz-text-${role}-tracking: ${metrics.regular.tracking ?? 0}px;`)
+			light.push(`--ts-text-${role}-tracking: ${metrics.compact.tracking ?? 0}px;`)
+			regular.push(`--ts-text-${role}-tracking: ${metrics.regular.tracking ?? 0}px;`)
 		}
 	}
-	for (const [step, px] of Object.entries(tokens.space)) light.push(`--hz-space-${safe(step)}: ${px}px;`)
-	for (const [name, px] of Object.entries(tokens.radius)) light.push(`--hz-radius-${name}: ${px}px;`)
-	for (const [name, ms] of Object.entries(tokens.duration)) light.push(`--hz-duration-${name}: ${ms}ms;`)
+	for (const [step, px] of Object.entries(tokens.space)) light.push(`--ts-space-${safe(step)}: ${px}px;`)
+	for (const [name, px] of Object.entries(tokens.radius)) light.push(`--ts-radius-${name}: ${px}px;`)
+	for (const [name, ms] of Object.entries(tokens.duration)) light.push(`--ts-duration-${name}: ${ms}ms;`)
 	for (const [name, curve] of Object.entries(tokens.easing))
-		light.push(`--hz-ease-${name}: cubic-bezier(${curve.join(", ")});`)
+		light.push(`--ts-ease-${name}: cubic-bezier(${curve.join(", ")});`)
 	for (const [name, shadow] of Object.entries(tokens.shadow)) {
-		light.push(`--hz-shadow-${name}: ${shadow.light};`)
-		dark.push(`--hz-shadow-${name}: ${shadow.dark};`)
+		light.push(`--ts-shadow-${name}: ${shadow.light};`)
+		dark.push(`--ts-shadow-${name}: ${shadow.dark};`)
 	}
 	const block = (selector: string, lines: ReadonlyArray<string>, indent = "") =>
 		`${indent}${selector} {\n${lines.map((line) => `${indent}\t${line}`).join("\n")}\n${indent}}`
@@ -94,7 +94,7 @@ const tokenBlock = (tokens: Tokens): string => {
 		block(".dark", dark),
 		`@media ${REGULAR_MEDIA} {\n${block(":root", regular, "\t")}\n}`,
 		// Every primitive's own element and parts start from nothing, as Tailwind's preflight would.
-		block(":where([data-hz], [data-hz-part], [data-hz-slot])", [
+		block(":where([data-ts], [data-ts-part], [data-ts-slot])", [
 			"box-sizing: border-box;",
 			"margin: 0;",
 			"padding: 0;",
@@ -108,16 +108,16 @@ const tokenBlock = (tokens: Tokens): string => {
 			"appearance: none;",
 		]),
 		// `hidden` wins over a recipe's `display`: hosts hide parts with it (a badge at 0, a fallback).
-		block(":where([data-hz], [data-hz-part], [data-hz-slot])[hidden]", ["display: none !important;"]),
-		block(":where([data-hz]:not([data-hz] *))", [
-			"font-family: var(--hz-font-sans);",
-			"font-feature-settings: var(--hz-font-sans-features);",
+		block(":where([data-ts], [data-ts-part], [data-ts-slot])[hidden]", ["display: none !important;"]),
+		block(":where([data-ts]:not([data-ts] *))", [
+			"font-family: var(--ts-font-sans);",
+			"font-feature-settings: var(--ts-font-sans-features);",
 			"font-variation-settings: normal;",
 			"-webkit-font-smoothing: antialiased;",
 			"-moz-osx-font-smoothing: grayscale;",
 			"text-rendering: optimizeLegibility;",
 		]),
-		block(':where([data-hz="icon"], [data-hz="icon"] > svg)', [
+		block(':where([data-ts="icon"], [data-ts="icon"] > svg)', [
 			"display: block;",
 			"width: 100%;",
 			"height: 100%;",
@@ -163,10 +163,10 @@ const declarations = (d: Declarations, tracked: ReadonlySet<string>): ReadonlyAr
 	} else if (d.borderStyle !== undefined) add("border-style", d.borderStyle)
 	if (d.borderColor !== undefined)
 		add("border-color", d.borderColor === "transparent" ? "transparent" : colorVar(d.borderColor))
-	if (d.radius !== undefined) add("border-radius", `var(--hz-radius-${d.radius})`)
+	if (d.radius !== undefined) add("border-radius", `var(--ts-radius-${d.radius})`)
 	if (d.radiusTop !== undefined) {
-		add("border-top-left-radius", `var(--hz-radius-${d.radiusTop})`)
-		add("border-top-right-radius", `var(--hz-radius-${d.radiusTop})`)
+		add("border-top-left-radius", `var(--ts-radius-${d.radiusTop})`)
+		add("border-top-right-radius", `var(--ts-radius-${d.radiusTop})`)
 	}
 	if (d.ring !== undefined) add("box-shadow", `inset 0 0 0 1px ${colorVar(d.ring)}`)
 	if (d.divider !== undefined) add("border-bottom", `1px solid ${colorVar(d.divider)}`)
@@ -187,22 +187,22 @@ const declarations = (d: Declarations, tracked: ReadonlySet<string>): ReadonlyAr
 		add("height", spaceVar(d.size))
 	}
 	if (d.text !== undefined) {
-		add("font-size", `var(--hz-text-${d.text}-size)`)
-		add("line-height", `var(--hz-text-${d.text}-leading)`)
-		if (tracked.has(d.text)) add("letter-spacing", `var(--hz-text-${d.text}-tracking)`)
+		add("font-size", `var(--ts-text-${d.text}-size)`)
+		add("line-height", `var(--ts-text-${d.text}-leading)`)
+		if (tracked.has(d.text)) add("letter-spacing", `var(--ts-text-${d.text}-tracking)`)
 		if (d.text === MONO_ROLE) {
-			add("font-family", "var(--hz-font-mono)")
+			add("font-family", "var(--ts-font-mono)")
 			add("font-feature-settings", '"zero"')
 		}
 	}
 	if (d.leading !== undefined) add("line-height", spaceVar(d.leading))
 	if (d.tracking === "wider") add("letter-spacing", "0.05em")
 	if (d.strong !== undefined)
-		add("font-weight", d.strong ? "var(--hz-weight-strong)" : "var(--hz-weight-regular)")
-	if (d.weight !== undefined) add("font-weight", `var(--hz-weight-${d.weight})`)
+		add("font-weight", d.strong ? "var(--ts-weight-strong)" : "var(--ts-weight-regular)")
+	if (d.weight !== undefined) add("font-weight", `var(--ts-weight-${d.weight})`)
 	if (d.uppercase) add("text-transform", "uppercase")
 	if (d.mono) {
-		add("font-family", "var(--hz-font-mono)")
+		add("font-family", "var(--ts-font-mono)")
 		add("font-feature-settings", '"zero"')
 	}
 	if (d.textAlign !== undefined) add("text-align", d.textAlign)
@@ -220,7 +220,7 @@ const declarations = (d: Declarations, tracked: ReadonlySet<string>): ReadonlyAr
 	if (d.stroke) add("-webkit-text-stroke", "0.011em currentColor")
 	if (d.numeric !== undefined) add("font-variant-numeric", d.numeric ? "tabular-nums" : "normal")
 	if (d.opacity !== undefined) add("opacity", String(d.opacity))
-	if (d.shadow !== undefined) add("box-shadow", `var(--hz-shadow-${d.shadow})`)
+	if (d.shadow !== undefined) add("box-shadow", `var(--ts-shadow-${d.shadow})`)
 	if (d.truncate) {
 		add("min-width", "0")
 		add("overflow", "hidden")
@@ -232,8 +232,8 @@ const declarations = (d: Declarations, tracked: ReadonlySet<string>): ReadonlyAr
 	if (d.shrink !== undefined) add("flex-shrink", d.shrink ? "1" : "0")
 	if (d.transition !== undefined) {
 		add("transition-property", "color, background-color, border-color, box-shadow, opacity")
-		add("transition-duration", `var(--hz-duration-${d.transition})`)
-		add("transition-timing-function", `var(--hz-ease-${d.transitionEase ?? "out"})`)
+		add("transition-duration", `var(--ts-duration-${d.transition})`)
+		add("transition-timing-function", `var(--ts-ease-${d.transitionEase ?? "out"})`)
 	}
 	return out
 }
@@ -274,26 +274,26 @@ const optionSelector = (recipe: Recipe, option: string, value: string) => {
 	return isDefault ? `:is([${attribute}="${value}"], :not([${attribute}]))` : `[${attribute}="${value}"]`
 }
 
-/** A part's path from the root: ` > [data-hz-part="control"] > [data-hz-part="title"]`. */
+/** A part's path from the root: ` > [data-ts-part="control"] > [data-ts-part="title"]`. */
 const partPath = (recipe: Recipe, part: string, seen: ReadonlySet<string> = new Set()): string => {
 	const spec = recipe.parts[part]
 	if (spec === undefined) throw new Error(`${recipe.primitive} has no part ${part}`)
 	if (seen.has(part)) throw new Error(`${recipe.primitive}'s part ${part} is inside itself`)
 	const kind = typeof spec === "string" ? spec : spec.kind
 	const self =
-		kind === "children" ? "[data-hz]" : `[${kind === "slot" ? "data-hz-slot" : "data-hz-part"}="${part}"]`
+		kind === "children" ? "[data-ts]" : `[${kind === "slot" ? "data-ts-slot" : "data-ts-part"}="${part}"]`
 	const parent = typeof spec === "string" ? "" : partPath(recipe, spec.in, new Set([...seen, part]))
 	return `${parent} > ${self}`
 }
 
-/** A part's own selector (`[data-hz-part="count"]`), for a motion that plays on it. */
+/** A part's own selector (`[data-ts-part="count"]`), for a motion that plays on it. */
 const partSelector = (recipe: Recipe, part: string) => {
 	const spec = recipe.parts[part]
 	if (spec === undefined) throw new Error(`${recipe.primitive} has no part ${part}`)
 	const kind = typeof spec === "string" ? spec : spec.kind
 	return kind === "children"
-		? "[data-hz]"
-		: `[${kind === "slot" ? "data-hz-slot" : "data-hz-part"}="${part}"]`
+		? "[data-ts]"
+		: `[${kind === "slot" ? "data-ts-slot" : "data-ts-part"}="${part}"]`
 }
 
 interface Rule {
@@ -402,7 +402,7 @@ const layerRules = (
 }
 
 export const recipeRules = (recipe: Recipe, tracked: ReadonlySet<string>): ReadonlyArray<Rule> => {
-	const root = `[data-hz="${recipe.primitive}"]`
+	const root = `[data-ts="${recipe.primitive}"]`
 	const asLayer = (layer: Layer<string, never>) => layer
 	const states = (recipe.states ?? {}) as Record<string, Layer<string, never> | undefined>
 	const ordered = [
@@ -482,10 +482,10 @@ const restCss = (frames: ReadonlyArray<Keyframe>, pose: Pose): string => {
 }
 
 const keyframesCss = (name: string, frames: ReadonlyArray<Keyframe>) =>
-	`@keyframes hz-${name} {\n${frames
+	`@keyframes ts-${name} {\n${frames
 		.map(
 			(frame) =>
-				`\t${Math.round(frame.at * 1000) / 10}% { ${restCss(frames, frame.pose)}${frame.easing === undefined ? "" : ` animation-timing-function: var(--hz-ease-${frame.easing});`} }`,
+				`\t${Math.round(frame.at * 1000) / 10}% { ${restCss(frames, frame.pose)}${frame.easing === undefined ? "" : ` animation-timing-function: var(--ts-ease-${frame.easing});`} }`,
 		)
 		.join("\n")}\n}`
 
@@ -506,10 +506,10 @@ export const motionAnimation = (tokens: Tokens, name: string): string => {
 		if (value !== undefined && !(value in table))
 			throw new Error(`Motion ${name}: unknown ${kind} ${value}`)
 	return [
-		`hz-${motion.keyframes}`,
-		`var(--hz-duration-${motion.duration})`,
-		`var(--hz-ease-${motion.easing})`,
-		motion.delay === undefined ? "0s" : `var(--hz-duration-${motion.delay})`,
+		`ts-${motion.keyframes}`,
+		`var(--ts-duration-${motion.duration})`,
+		`var(--ts-ease-${motion.easing})`,
+		motion.delay === undefined ? "0s" : `var(--ts-duration-${motion.delay})`,
 		motion.repeat === "forever" ? "infinite" : "1",
 		motion.repeat === "forever" ? "none" : "both",
 	].join(" ")
@@ -517,12 +517,15 @@ export const motionAnimation = (tokens: Tokens, name: string): string => {
 
 /** Where a motion plays: the element a renderer marks with `data-motion~=<trigger>`. */
 const motionRules = (tokens: Tokens, recipe: Recipe): ReadonlyArray<Rule> => {
-	const root = `[data-hz="${recipe.primitive}"]`
 	const entries = Object.entries(recipe.motion ?? {}) as ReadonlyArray<
 		[MotionTrigger, ReadonlyArray<MotionUse<string, TokenNames>> | undefined]
 	>
 	return entries.flatMap(([trigger, uses]) =>
 		(uses ?? []).flatMap((use) => {
+			// The option values it needs, which also make it outrank the same trigger's plain use.
+			const root = `[data-ts="${recipe.primitive}"]${Object.entries(use.when ?? {})
+				.map(([name, value]) => optionSelector(recipe, name, value))
+				.join("")}`
 			// A descendant, not the part's full path: the renderer marks the one element that moves.
 			const target = `${use.part === undefined ? root : `${root} ${partSelector(recipe, use.part)}`}[data-motion~="${trigger}"]${use.backdrop ? "::backdrop" : ""}`
 			const rule = (media: ReadonlyArray<string>, name: string): Rule => ({
@@ -558,7 +561,7 @@ const motionRules = (tokens: Tokens, recipe: Recipe): ReadonlyArray<Rule> => {
 const reducedMotionCss = (tokens: Tokens) => {
 	if (tokens.reducedMotion !== "instant") throw new Error(`Unknown reducedMotion ${tokens.reducedMotion}`)
 	return `@media (prefers-reduced-motion: reduce) {
-	[data-hz], [data-hz] *, [data-hz] *::before, [data-hz] *::after, [data-hz] *::backdrop {
+	[data-ts], [data-ts] *, [data-ts] *::before, [data-ts] *::after, [data-ts] *::backdrop {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;

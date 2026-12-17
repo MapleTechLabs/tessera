@@ -1,4 +1,4 @@
-// `hz:section`: a titled group of rows with one header action. Collapsible, its title is a disclosure;
+// `ts:section`: a titled group of rows with one header action. Collapsible, its title is a disclosure;
 // reorderable, its rows drag (`move`).
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
@@ -6,69 +6,69 @@ import { attachReorder, reorderCss } from "../list/reorder.ts"
 import { ensureSheet, fire, hitArea, rowsOf, textOf } from "../list/runtime.ts"
 
 const css = `
-[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"] {
-	display: inline-flex; align-items: center; gap: var(--hz-space-1); cursor: default;
-	border-radius: var(--hz-radius-md); color: inherit;
+[data-ts="section"] > [data-ts-part="title"] > [data-ts-part="disclosure"] {
+	display: inline-flex; align-items: center; gap: var(--ts-space-1); cursor: default;
+	border-radius: var(--ts-radius-md); color: inherit;
 }
 /* Today's collapsible header (sectionGroupHeader): the chevron leads, pl-2.5, muted text-xs/5. */
-[data-hz="section"][data-collapsible] > [data-hz-part="title"] {
-	padding-inline: var(--hz-space-2_5) 0; margin-bottom: 0; line-height: var(--hz-space-5);
-	color: var(--hz-color-muted-fg);
+[data-ts="section"][data-collapsible] > [data-ts-part="title"] {
+	padding-inline: var(--ts-space-2_5) 0; margin-bottom: 0; line-height: var(--ts-space-5);
+	color: var(--ts-color-muted-fg);
 }
-[data-hz="section"][data-collapsible] > [data-hz-part="title"] [data-hz-part="chevron"] { color: currentColor; }
+[data-ts="section"][data-collapsible] > [data-ts-part="title"] [data-ts-part="chevron"] { color: currentColor; }
 /* Its "+" is today's round sq-xs button (sectionPlusButton): 28px with a 12px icon at regular widths. */
-[data-hz="section"][data-collapsible] > [data-hz-part="content"] > [data-hz="action"] {
-	border-radius: var(--hz-radius-full); color: var(--hz-color-muted-fg);
+[data-ts="section"][data-collapsible] > [data-ts-part="content"] > [data-ts="action"] {
+	border-radius: var(--ts-radius-full); color: var(--ts-color-muted-fg);
 }
-[data-hz="section"] [data-hz-part="chevron"] > svg { display: block; width: 100%; height: 100%; }
+[data-ts="section"] [data-ts-part="chevron"] > svg { display: block; width: 100%; height: 100%; }
 @media (width >= 48rem) {
-	[data-hz="section"][data-collapsible] > [data-hz-part="content"] > [data-hz="action"] {
-		width: var(--hz-space-7); height: var(--hz-space-7);
+	[data-ts="section"][data-collapsible] > [data-ts-part="content"] > [data-ts="action"] {
+		width: var(--ts-space-7); height: var(--ts-space-7);
 	}
-	[data-hz="section"][data-collapsible] > [data-hz-part="content"] > [data-hz="action"] > [data-hz="icon"] {
-		width: var(--hz-space-3); height: var(--hz-space-3);
+	[data-ts="section"][data-collapsible] > [data-ts-part="content"] > [data-ts="action"] > [data-ts="icon"] {
+		width: var(--ts-space-3); height: var(--ts-space-3);
 	}
 }
-[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:active { color: var(--hz-color-fg); }
+[data-ts="section"] > [data-ts-part="title"] > [data-ts-part="disclosure"]:active { color: var(--ts-color-fg); }
 @media (hover: hover) {
-	[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:hover { color: var(--hz-color-fg); }
+	[data-ts="section"] > [data-ts-part="title"] > [data-ts-part="disclosure"]:hover { color: var(--ts-color-fg); }
 }
-${hitArea('[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]')}
+${hitArea('[data-ts="section"] > [data-ts-part="title"] > [data-ts-part="disclosure"]')}
 /* Its nested rows keep their touch targets under each other (\`hitArea\` \`behind\`, \`structure/item.ts\`). */
-@media (pointer: coarse) { [data-hz="section"] { isolation: isolate; } }
+@media (pointer: coarse) { [data-ts="section"] { isolation: isolate; } }
 /* A header action is taller than the label: without the label's own margin under it, the two share
    the line's centre (the line stays the action's height, so the rows do not move). */
-[data-hz="section"]:is(:not([data-style]), [data-style="sidebar"]):has(> [data-hz-part="content"] > [data-hz="action"]) > [data-hz-part="title"] {
+[data-ts="section"]:is(:not([data-style]), [data-style="sidebar"]):has(> [data-ts-part="content"] > [data-ts="action"]) > [data-ts-part="title"] {
 	margin-bottom: 0;
 }
-[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:focus-visible {
-	outline: 2px solid var(--hz-color-ring); outline-offset: 1px;
+[data-ts="section"] > [data-ts-part="title"] > [data-ts-part="disclosure"]:focus-visible {
+	outline: 2px solid var(--ts-color-ring); outline-offset: 1px;
 }
-[data-hz="section"] [data-hz-part="chevron"] {
-	display: block; width: var(--hz-space-3); height: var(--hz-space-3);
-	transition: transform var(--hz-duration-fast) var(--hz-ease-out);
+[data-ts="section"] [data-ts-part="chevron"] {
+	display: block; width: var(--ts-space-3); height: var(--ts-space-3);
+	transition: transform var(--ts-duration-fast) var(--ts-ease-out);
 }
-[data-hz="section"][data-collapsed] [data-hz-part="chevron"] { transform: rotate(-90deg); }
-[data-hz="section"][data-collapsed] > [data-hz-part="content"] > :not([data-hz="action"]) { display: none; }
-@media (prefers-reduced-motion: reduce) { [data-hz="section"] [data-hz-part="chevron"] { transition: none; } }
+[data-ts="section"][data-collapsed] [data-ts-part="chevron"] { transform: rotate(-90deg); }
+[data-ts="section"][data-collapsed] > [data-ts-part="content"] > :not([data-ts="action"]) { display: none; }
+@media (prefers-reduced-motion: reduce) { [data-ts="section"] [data-ts-part="chevron"] { transition: none; } }
 /* A \`tree\` section keeps today's empty rows grid under its header: 2px more when it has no rows. */
-[data-hz="section"][data-style="tree"]:not(:has(> [data-hz-part="content"] > :not([data-hz="action"]))) {
-	padding-bottom: calc(var(--hz-space-4) + var(--hz-space-0_5));
+[data-ts="section"][data-style="tree"]:not(:has(> [data-ts-part="content"] > :not([data-ts="action"]))) {
+	padding-bottom: calc(var(--ts-space-4) + var(--ts-space-0_5));
 }
 /* \`list\` and \`sticky\` (\`section-style\`): each child takes a line; a list's rows bleed past its inset. */
 /* An eyebrow opens a group (\`p4-sidebar-eyebrow\`): groups follow each other with no stack gap. */
-[data-hz="section"][data-style="eyebrow"]:not(:first-child) { margin-top: calc(var(--hz-space-0_5) * -1); }
-[data-hz="section"]:is([data-style="list"], [data-style="sticky"]) > [data-hz-part="content"] > * { flex: 1 1 100%; }
-[data-hz="section"][data-style="list"] > [data-hz-part="content"] > [data-hz="item"] {
-	width: calc(100% + 2 * var(--hz-space-4)); margin-inline: calc(var(--hz-space-4) * -1);
-	flex-basis: calc(100% + 2 * var(--hz-space-4));
+[data-ts="section"][data-style="eyebrow"]:not(:first-child) { margin-top: calc(var(--ts-space-0_5) * -1); }
+[data-ts="section"]:is([data-style="list"], [data-style="sticky"]) > [data-ts-part="content"] > * { flex: 1 1 100%; }
+[data-ts="section"][data-style="list"] > [data-ts-part="content"] > [data-ts="item"] {
+	width: calc(100% + 2 * var(--ts-space-4)); margin-inline: calc(var(--ts-space-4) * -1);
+	flex-basis: calc(100% + 2 * var(--ts-space-4));
 }
 /* The inbox's label stays over its group while it scrolls (\`sticky top-0 bg-bg/95 backdrop-blur-sm\`). */
-[data-hz="section"][data-style="sticky"] > [data-hz-part="title"] {
+[data-ts="section"][data-style="sticky"] > [data-ts-part="title"] {
 	position: sticky; top: 0; z-index: 1; backdrop-filter: blur(4px);
-	background: color-mix(in oklab, var(--hz-cutout, var(--hz-color-bg)) 95%, transparent);
+	background: color-mix(in oklab, var(--ts-cutout, var(--ts-color-bg)) 95%, transparent);
 }
-${reorderCss('[data-hz="section"] > [data-hz-part="content"]')}
+${reorderCss('[data-ts="section"] > [data-ts-part="content"]')}
 `
 
 export const primitive = definePrimitive("section", ({ document, tag, outer }) => {

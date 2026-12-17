@@ -123,12 +123,12 @@ export const attachReorder = (options: {
 export const reorderCss = (scope: string, axis: "vertical" | "horizontal" = "vertical") => {
 	const [before, after] =
 		axis === "horizontal"
-			? ["calc(-1 * var(--hz-space-0_5)) 0", "var(--hz-space-0_5) 0"]
-			: ["0 calc(-1 * var(--hz-space-0_5))", "0 var(--hz-space-0_5)"]
+			? ["calc(-1 * var(--ts-space-0_5)) 0", "var(--ts-space-0_5) 0"]
+			: ["0 calc(-1 * var(--ts-space-0_5))", "0 var(--ts-space-0_5)"]
 	return `
 ${scope} > [draggable="true"] { cursor: grab; }
 ${scope} > [data-dragging] { opacity: 0.5; }
-${scope} > [data-drop-before] { box-shadow: ${before} 0 0 var(--hz-color-ring); }
-${scope}[data-drop-end] > :nth-last-child(1 of [draggable="true"]) { box-shadow: ${after} 0 0 var(--hz-color-ring); }
+${scope} > [data-drop-before] { box-shadow: ${before} 0 0 var(--ts-color-ring); }
+${scope}[data-drop-end] > :nth-last-child(1 of [draggable="true"]) { box-shadow: ${after} 0 0 var(--ts-color-ring); }
 `
 }

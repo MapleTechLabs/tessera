@@ -6,11 +6,11 @@ import { pressable } from "./press.ts"
 // A mark's picture is a step larger than the glyph on the 40pt tile (`sourceMark` `md`: `size-6`).
 // `fill` is square at its cell's width; pressed, it dims as the people strip's tiles.
 const css = `
-[data-hz="iconTile"] > img[data-hz-part="icon"] { object-fit: contain; }
-[data-hz="iconTile"]:not([data-size]) > img[data-hz-part="icon"] { width: var(--hz-space-6); height: var(--hz-space-6); }
-[data-hz="iconTile"][data-size="fill"] { aspect-ratio: 1; height: auto; }
-[data-hz="iconTile"][role="button"] { cursor: pointer; transition: opacity var(--hz-duration-micro); }
-[data-hz="iconTile"][role="button"]:active { opacity: 0.6; }
+[data-ts="iconTile"] > img[data-ts-part="icon"] { object-fit: contain; }
+[data-ts="iconTile"]:not([data-size]) > img[data-ts-part="icon"] { width: var(--ts-space-6); height: var(--ts-space-6); }
+[data-ts="iconTile"][data-size="fill"] { aspect-ratio: 1; height: auto; }
+[data-ts="iconTile"][role="button"] { cursor: pointer; transition: opacity var(--ts-duration-micro); }
+[data-ts="iconTile"][role="button"]:active { opacity: 0.6; }
 `
 
 // Decoration beside a row's text (`activity-icon-tile`): hidden from assistive technology, as the kit's.

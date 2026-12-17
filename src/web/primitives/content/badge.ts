@@ -5,19 +5,19 @@ import { definePrimitive, flag, option, part, type Primitive } from "../define.t
 // The severity bars (`severityGlyph`): three 3px bars, 4, 7 and 10px tall, lit up to the level.
 // A truncated badge stops at today's `max-w-32`.
 const css = `
-[data-hz="badge"] > [data-hz-part="icon"][hidden], [data-hz="badge"] > [data-hz-part="detail"][hidden] { display: none; }
-[data-hz="badge"] > img[data-hz-part="icon"] { object-fit: contain; }
-[data-hz="badge"] > [data-hz-part="icon"][data-bars] { display: flex; align-items: flex-end; gap: 1.5px; width: var(--hz-space-3); height: var(--hz-space-3); }
-[data-hz="badge"] > [data-hz-part="icon"][data-bars] > span { display: block; width: 3px; border-radius: var(--hz-radius-xs); background: var(--hz-color-severity-off); }
-[data-hz="badge"] > [data-hz-part="icon"][data-bars] > span:nth-child(1) { height: var(--hz-space-1); }
-[data-hz="badge"] > [data-hz-part="icon"][data-bars] > span:nth-child(2) { height: 7px; }
-[data-hz="badge"] > [data-hz-part="icon"][data-bars] > span:nth-child(3) { height: var(--hz-space-2_5); }
-[data-hz="badge"][data-severity="high"] > [data-hz-part="icon"] > span { background: var(--hz-color-severity-high); }
-[data-hz="badge"][data-severity="medium"] > [data-hz-part="icon"] > span:nth-child(-n + 2) { background: var(--hz-color-severity-medium); }
-[data-hz="badge"][data-severity="low"] > [data-hz-part="icon"] > span:nth-child(1) { background: var(--hz-color-severity-low); }
-[data-hz="badge"][data-truncate] { max-width: calc(var(--hz-space-16) * 2); }
+[data-ts="badge"] > [data-ts-part="icon"][hidden], [data-ts="badge"] > [data-ts-part="detail"][hidden] { display: none; }
+[data-ts="badge"] > img[data-ts-part="icon"] { object-fit: contain; }
+[data-ts="badge"] > [data-ts-part="icon"][data-bars] { display: flex; align-items: flex-end; gap: 1.5px; width: var(--ts-space-3); height: var(--ts-space-3); }
+[data-ts="badge"] > [data-ts-part="icon"][data-bars] > span { display: block; width: 3px; border-radius: var(--ts-radius-xs); background: var(--ts-color-severity-off); }
+[data-ts="badge"] > [data-ts-part="icon"][data-bars] > span:nth-child(1) { height: var(--ts-space-1); }
+[data-ts="badge"] > [data-ts-part="icon"][data-bars] > span:nth-child(2) { height: 7px; }
+[data-ts="badge"] > [data-ts-part="icon"][data-bars] > span:nth-child(3) { height: var(--ts-space-2_5); }
+[data-ts="badge"][data-severity="high"] > [data-ts-part="icon"] > span { background: var(--ts-color-severity-high); }
+[data-ts="badge"][data-severity="medium"] > [data-ts-part="icon"] > span:nth-child(-n + 2) { background: var(--ts-color-severity-medium); }
+[data-ts="badge"][data-severity="low"] > [data-ts-part="icon"] > span:nth-child(1) { background: var(--ts-color-severity-low); }
+[data-ts="badge"][data-truncate] { max-width: calc(var(--ts-space-16) * 2); }
 /* \`sourceChip\` is a bordered box, not the badge's inset ring: the border takes a pixel each side. */
-[data-hz="badge"][data-size="large"][data-style="outline"] { box-shadow: none; border: 1px solid var(--hz-color-border); }
+[data-ts="badge"][data-size="large"][data-style="outline"] { box-shadow: none; border: 1px solid var(--ts-color-border); }
 `
 
 export const primitive = definePrimitive("badge", ({ document, tag, outer }) => {

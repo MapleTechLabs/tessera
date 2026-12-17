@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { parseColor, toHex } from "../src/style/color.ts"
 import { tokens } from "../src/style/tokens.ts"
+import { generateJson, JSON_VERSION, type ThemeJson } from "./json.ts"
 import { generateSwift } from "./swift.ts"
 import { colorCss, generateCss, motionAnimation, recipeRules } from "./css.ts"
 import { recipes } from "../src/style/recipes/index.ts"
@@ -22,14 +23,14 @@ describe("ui:generate", () => {
 
 	it("writes tracking only for tracked roles, and `code` in the mono family", () => {
 		const css = generateCss(tokens, recipes)
-		expect(css).toContain("--hz-text-display-tracking: -0.48px;")
-		expect(css).toContain("--hz-text-body-tracking: -0.084px;")
-		expect(css).not.toContain("--hz-text-caption-tracking")
+		expect(css).toContain("--ts-text-display-tracking: -0.48px;")
+		expect(css).toContain("--ts-text-body-tracking: -0.084px;")
+		expect(css).not.toContain("--ts-text-caption-tracking")
 		const code = recipeRules(
 			{ primitive: "text", parts: {}, base: { root: { text: "code" } }, options: {} },
 			new Set(),
 		)
-		expect(code[0]?.lines).toContain("font-family: var(--hz-font-mono);")
+		expect(code[0]?.lines).toContain("font-family: var(--ts-font-mono);")
 		expect(generateSwift(tokens, recipes)).toContain(
 			"TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)",
 		)
@@ -55,8 +56,8 @@ describe("ui:generate", () => {
 		expect(row).toEqual([
 			{
 				media: ["(hover: hover)"],
-				selector: '[data-hz="tableRow"]:hover',
-				lines: ["background-color: var(--hz-color-wash);"],
+				selector: '[data-ts="tableRow"]:hover',
+				lines: ["background-color: var(--ts-color-wash);"],
 			},
 		])
 		const chip = recipeRules(
@@ -77,10 +78,10 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(chip.map((rule) => rule.selector)).toEqual([
-			'[data-hz="button"][data-selected]',
-			'[data-hz="button"]:hover:not([data-disabled], [data-selected])',
-			'[data-hz="button"]:active:not([data-disabled], [data-selected])',
-			'[data-hz="button"]:focus-visible:not([data-disabled])',
+			'[data-ts="button"][data-selected]',
+			'[data-ts="button"]:hover:not([data-disabled], [data-selected])',
+			'[data-ts="button"]:active:not([data-disabled], [data-selected])',
+			'[data-ts="button"]:focus-visible:not([data-disabled])',
 		])
 	})
 
@@ -102,10 +103,10 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(row.map((rule) => rule.selector)).toEqual([
-			'[data-hz="tableRow"][data-selected]',
-			'[data-hz="tableRow"]:hover:not([data-selected], [data-disabled])',
-			'[data-hz="tableRow"]:active:not([data-selected], [data-disabled])',
-			'[data-hz="tableRow"]:focus-visible:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"][data-selected]',
+			'[data-ts="tableRow"]:hover:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"]:active:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"]:focus-visible:not([data-selected], [data-disabled])',
 		])
 	})
 
@@ -201,28 +202,51 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(rules.map((rule) => [rule.media.join(" and "), rule.selector])).toEqual([
-			["(hover: hover)", '[data-hz="item"]:hover'],
-			["(hover: hover) and (width >= 48rem)", '[data-hz="item"]:hover'],
-			["", '[data-hz="item"]:hover > [data-hz-part="control"][data-selected]'],
-			["", '[data-hz="item"]:hover:active'],
+			["(hover: hover)", '[data-ts="item"]:hover'],
+			["(hover: hover) and (width >= 48rem)", '[data-ts="item"]:hover'],
+			["", '[data-ts="item"]:hover > [data-ts-part="control"][data-selected]'],
+			["", '[data-ts="item"]:hover:active'],
 		])
 	})
 
 	it("writes the motion layer: keyframes, uses per trigger, today's reduced-motion rule", () => {
 		const css = generateCss(tokens, recipes)
-		expect(css).toContain("@keyframes hz-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
+		expect(css).toContain("@keyframes ts-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
 		expect(css).toContain(
-			'[data-hz="toast"] [data-hz-part="panel"][data-motion~="exit"] {\n\tanimation: hz-toastOut var(--hz-duration-fast) var(--hz-ease-in) 0s 1 both;',
+			'[data-ts="toast"] [data-ts-part="panel"][data-motion~="exit"] {\n\tanimation: ts-toastOut var(--ts-duration-fast) var(--ts-ease-in) 0s 1 both;',
 		)
-		expect(css).toContain('[data-hz="dialog"] [data-hz-part="panel"][data-motion~="enter"]::backdrop')
+		expect(css).toContain('[data-ts="dialog"] [data-ts-part="panel"][data-motion~="enter"]::backdrop')
 		expect(css).toContain("animation-duration: 0.01ms !important;")
-		expect(css).toContain("--hz-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
+		expect(css).toContain("--ts-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
 		// A loop has no fill: Reduce Motion's one instant iteration leaves it at its own pose.
 		expect(motionAnimation(tokens, "progressSweep")).toMatch(/ infinite none$/)
 		const swift = generateSwift(tokens, recipes)
 		expect(swift).toContain('public static let reduceMotion = "instant"')
 		expect(swift).toContain(
 			'"toast": [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],',
+		)
+	})
+
+	it("plays a sheet's own motion for its placement, and an exit before it goes", () => {
+		const css = generateCss(tokens, recipes)
+		// The plain use, then the top one, which outranks it by its option.
+		expect(css).toContain('[data-ts="sheet"] [data-ts-part="panel"][data-motion~="enter"]')
+		const top = '[data-ts="sheet"][data-placement="top"] [data-ts-part="panel"][data-motion~="enter"]'
+		expect(css).toContain(`\t${top} {\n\t\tanimation: ts-drop `)
+		expect(css).toContain('[data-ts="sheet"] [data-ts-part="panel"][data-motion~="exit"]')
+		const swift = generateSwift(tokens, recipes)
+		expect(swift).toContain('when: ["placement": "top"]')
+		expect(swift).toContain("public var when: [String: String] = [:]")
+	})
+
+	it("writes the theme as data, colours resolved, for a host that is neither web nor Swift", () => {
+		// SAFETY: the generator writes a `ThemeJson`; the test reads it back.
+		const theme = JSON.parse(generateJson(tokens, recipes)) as ThemeJson
+		expect(theme.version).toBe(JSON_VERSION)
+		expect(theme.color["overlay"]).toEqual({ light: "#ffffffff", dark: "#1e1e1eff" })
+		expect(theme.tokens.motion["dropIn"]?.keyframes).toBe("drop")
+		expect(theme.recipes.find((recipe) => recipe.primitive === "sheet")?.options["placement"]?.default).toBe(
+			"center",
 		)
 	})
 })

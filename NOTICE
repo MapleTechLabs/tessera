@@ -1,5 +1,7 @@
 Tessera is derived from MapleTechLabs/hazel packages/ui at
 f56d135d040647e9b75419062cb0e76eb013d89c. Copyright 2026 David Granzin.
+The native host and screen header include updates from Hazel commits
+905f5cb31 and f76d01999, respectively.
 See LICENSE for the original terms. The hz wire format, identifiers and CSS hooks
 are retained for compatibility with the deployed renderers.
 

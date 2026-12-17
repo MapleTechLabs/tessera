@@ -1,4 +1,4 @@
-// `hz:list`: rows in a scroll viewport.
+// `ts:list`: rows in a scroll viewport.
 // Every row stays mounted (the renderer owns them); rows far from the viewport skip layout and paint.
 // A list fills the column it sits in, so its viewport, not the page, scrolls.
 // The skeleton and edge spinners are renderer-owned (GAPS `skeleton`): their look is here, over tokens.
@@ -21,58 +21,58 @@ const REACH_MIN = 64
 const RENDER_BAND = 2
 
 const css = `
-[data-hz="list"] { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-[data-hz="list"] > [data-hz-part="viewport"] {
+[data-ts="list"] { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+[data-ts="list"] > [data-ts-part="viewport"] {
 	flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain;
 }
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] { display: flex; flex-direction: column; }
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"] { display: flex; flex-direction: column; }
 /* Chat rhythm, today's: 8px above an author group's first row and below its last (no collapsing). */
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz="message"]:not([data-grouped]) {
-	margin-top: var(--hz-space-2);
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"] > [data-ts="message"]:not([data-grouped]) {
+	margin-top: var(--ts-space-2);
 }
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz="message"]:not(:has(+ [data-hz="message"][data-grouped])) {
-	margin-bottom: var(--hz-space-2);
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"] > [data-ts="message"]:not(:has(+ [data-ts="message"][data-grouped])) {
+	margin-bottom: var(--ts-space-2);
 }
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz-offscreen] {
-	content-visibility: auto; contain-intrinsic-size: auto var(--hz-row-size, var(--hz-space-11));
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"] > [data-ts-offscreen] {
+	content-visibility: auto; contain-intrinsic-size: auto var(--ts-row-size, var(--ts-space-11));
 }
-[data-hz="list"][data-loading] > [data-hz-part="viewport"] > [data-hz-part="content"] > :not([data-hz="slot"]) { display: none; }
-/* Over the rows and a stuck day (\`z-index: 1\`). The renderer measures it (\`--hz-list-overlay\`: its
+[data-ts="list"][data-loading] > [data-ts-part="viewport"] > [data-ts-part="content"] > :not([data-ts="slot"]) { display: none; }
+/* Over the rows and a stuck day (\`z-index: 1\`). The renderer measures it (\`--ts-list-overlay\`: its
    height and the gap under it), and whichever block comes first in the viewport starts below it: the
    skeleton, else the top spinner, else the rows. A margin, not the viewport's padding: a day then
    rests at scroll top exactly where it sticks (\`listDivider.ts\`), so it never slides onto the first row. */
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz-slot="overlay"] {
-	position: absolute; inset-inline: 0; top: var(--hz-space-2); z-index: 2;
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"] > [data-ts-slot="overlay"] {
+	position: absolute; inset-inline: 0; top: var(--ts-space-2); z-index: 2;
 	display: flex; justify-content: center; pointer-events: none;
 }
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="skeleton"],
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="skeleton"][hidden] + [data-hz-part="loadingStart"],
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="skeleton"][hidden] + [data-hz-part="loadingStart"][hidden] + [data-hz-part="content"] {
-	margin-top: var(--hz-list-overlay, 0px);
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="skeleton"],
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="skeleton"][hidden] + [data-ts-part="loadingStart"],
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="skeleton"][hidden] + [data-ts-part="loadingStart"][hidden] + [data-ts-part="content"] {
+	margin-top: var(--ts-list-overlay, 0px);
 }
-[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz-slot="overlay"] > * { pointer-events: auto; }
-[data-hz="list"] [data-hz-part="skeleton"] {
-	display: flex; flex-direction: column; gap: var(--hz-space-5); padding: var(--hz-space-4);
+[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"] > [data-ts-slot="overlay"] > * { pointer-events: auto; }
+[data-ts="list"] [data-ts-part="skeleton"] {
+	display: flex; flex-direction: column; gap: var(--ts-space-5); padding: var(--ts-space-4);
 }
-[data-hz="list"] [data-hz-part="skeletonRow"] { display: flex; align-items: flex-start; gap: var(--hz-space-3); }
-[data-hz="list"] [data-hz-part="skeletonAvatar"] {
-	flex: none; width: var(--hz-space-9); height: var(--hz-space-9); border-radius: var(--hz-radius-xl);
-	background: var(--hz-color-muted);
+[data-ts="list"] [data-ts-part="skeletonRow"] { display: flex; align-items: flex-start; gap: var(--ts-space-3); }
+[data-ts="list"] [data-ts-part="skeletonAvatar"] {
+	flex: none; width: var(--ts-space-9); height: var(--ts-space-9); border-radius: var(--ts-radius-xl);
+	background: var(--ts-color-muted);
 }
-[data-hz="list"] [data-hz-part="skeletonLines"] {
-	display: flex; flex-direction: column; gap: var(--hz-space-2); flex: 1 1 auto; padding-block: var(--hz-space-1);
+[data-ts="list"] [data-ts-part="skeletonLines"] {
+	display: flex; flex-direction: column; gap: var(--ts-space-2); flex: 1 1 auto; padding-block: var(--ts-space-1);
 }
-[data-hz="list"] [data-hz-part="skeletonLine"] {
-	height: var(--hz-space-3); border-radius: var(--hz-radius-sm); background: var(--hz-color-muted);
+[data-ts="list"] [data-ts-part="skeletonLine"] {
+	height: var(--ts-space-3); border-radius: var(--ts-radius-sm); background: var(--ts-color-muted);
 }
-[data-hz="list"] [data-hz-part="spinner"] {
-	display: block; width: var(--hz-space-1_5); height: var(--hz-space-1_5); border-radius: var(--hz-radius-full);
-	background: var(--hz-color-fg-2);
+[data-ts="list"] [data-ts-part="spinner"] {
+	display: block; width: var(--ts-space-1_5); height: var(--ts-space-1_5); border-radius: var(--ts-radius-full);
+	background: var(--ts-color-fg-2);
 }
-[data-hz="list"] [data-hz-part="skeletonRow"]:nth-child(3n + 2) [data-hz-part="skeletonLine"]:last-child { width: 40%; }
-[data-hz="list"] [data-hz-part="skeletonRow"]:nth-child(3n) [data-hz-part="skeletonLine"]:last-child { width: 85%; }
-[data-hz="list"] [data-hz-part="skeletonLine"]:first-child { width: 30%; }
-${reorderCss('[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"]')}
+[data-ts="list"] [data-ts-part="skeletonRow"]:nth-child(3n + 2) [data-ts-part="skeletonLine"]:last-child { width: 40%; }
+[data-ts="list"] [data-ts-part="skeletonRow"]:nth-child(3n) [data-ts-part="skeletonLine"]:last-child { width: 85%; }
+[data-ts="list"] [data-ts-part="skeletonLine"]:first-child { width: 30%; }
+${reorderCss('[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="content"]')}
 ${refreshCss}
 `
 
@@ -135,7 +135,7 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 	const rows = () => rowsOf(content)
 	// A divider can be stuck to the viewport's top (a day): its box then follows the viewport, not the
 	// rows, so it says nothing about where they went. Anchoring reads the rows between them.
-	const anchorRows = () => rows().filter((row) => row.dataset.hz !== "listDivider")
+	const anchorRows = () => rows().filter((row) => row.dataset.ts !== "listDivider")
 
 	// What anchoring keeps still: the first row showing, and how far its top sits below the viewport's.
 	let anchorRow: HTMLElement | undefined
@@ -248,13 +248,13 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 					(entries) => {
 						for (const entry of entries) {
 							const row = entry.target as HTMLElement
-							if (entry.isIntersecting) delete row.dataset.hzOffscreen
+							if (entry.isIntersecting) delete row.dataset.tsOffscreen
 							else {
 								// Skipped at its measured height, so leaving the band never moves the rows below it.
 								// `contain-intrinsic-size` sizes the content box, so padding and borders come off.
 								const height = entry.boundingClientRect.height - boxEdges(row)
-								if (height > 0) row.style.setProperty("--hz-row-size", `${height}px`)
-								row.dataset.hzOffscreen = ""
+								if (height > 0) row.style.setProperty("--ts-row-size", `${height}px`)
+								row.dataset.tsOffscreen = ""
 							}
 						}
 					},
@@ -277,7 +277,7 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		move: (id, before) => fire(primitive, "move", { id, before }),
 	})
 
-	// The overlay slot's room (`--hz-list-overlay`): its height plus the gap under it, none while empty.
+	// The overlay slot's room (`--ts-list-overlay`): its height plus the gap under it, none while empty.
 	const resizes =
 		win?.ResizeObserver === undefined
 			? undefined
@@ -288,17 +288,17 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 	let overlay: HTMLElement | null = null
 	let room = ""
 	const clearance = () => {
-		const slot = content.querySelector<HTMLElement>(':scope > [data-hz-slot="overlay"]')
+		const slot = content.querySelector<HTMLElement>(':scope > [data-ts-slot="overlay"]')
 		if (slot !== overlay) {
 			if (overlay !== null) resizes?.unobserve(overlay)
 			if (slot !== null) resizes?.observe(slot)
 			overlay = slot
 		}
 		const height = slot === null || slot.childElementCount === 0 ? 0 : slot.getBoundingClientRect().height
-		const next = height > 0 ? `calc(${Math.round(height)}px + var(--hz-space-2))` : "0px"
+		const next = height > 0 ? `calc(${Math.round(height)}px + var(--ts-space-2))` : "0px"
 		if (next === room) return
 		room = next
-		node.style.setProperty("--hz-list-overlay", next)
+		node.style.setProperty("--ts-list-overlay", next)
 	}
 
 	viewport.addEventListener("scroll", record, { passive: true })
@@ -332,6 +332,12 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		outer: node,
 		content,
 		set: (name, value) => {
+			if (name === "role") {
+				option(node, "role", value === "listbox" ? "listbox" : undefined)
+				if (value === "listbox") content.setAttribute("role", "listbox")
+				else content.removeAttribute("role")
+				return
+			}
 			if (name === "anchor") {
 				props.anchor = value === "end" ? "end" : "start"
 				option(node, "anchor", value)

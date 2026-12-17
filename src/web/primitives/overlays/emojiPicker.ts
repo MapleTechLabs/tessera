@@ -1,12 +1,12 @@
 /**
- * `hz:emojiPicker` on the web: today's frimousse picker as a non-modal panel the view
+ * `ts:emojiPicker` on the web: today's frimousse picker as a non-modal panel the view
  * opens (`open`), anchored at what had focus when it opened. It draws the screen's `categories` (the
  * built-in set when none), custom emojis as images; typing narrows by name and tags, best first;
  * arrow keys move through nine columns (a roving tab stop) and the footer names the emoji under the
  * pointer or focus; Enter or a press picks (`select`); Escape or a press outside asks to close
  * (`dismiss`). `loading` shows a spinner, `error` the reason with "Try again" (`retry`).
  */
-import type { Rect } from "../../../vocabulary/Hazel.ts"
+import type { Rect } from "../../../vocabulary/Tessera.ts"
 import { focusElement } from "../../focus/focusable.ts"
 import { measureNode } from "../../focus/measure.ts"
 import { trackPlacement } from "../../focus/position.ts"
@@ -24,38 +24,38 @@ const COLUMNS = 9
 // Renderer-owned (`rendererFeatures`): the panel's height (a phone caps it at 60% of the view), its
 // width, the nine-column grid, sticky titles, the footer's top edge, the field's hover and focus-within.
 //
-// The width is the grid's: nine cells (the recipe's `emoji` size, `--hz-emoji-cell` here) and the
+// The width is the grid's: nine cells (the recipe's `emoji` size, `--ts-emoji-cell` here) and the
 // row's padding, plus the scrollbar's gutter where there is one. Every state of the grid holds that
 // width (the loading and error lines too), and the field and the footer add none of their own, so
 // the panel is one size loading, drawn and failed.
 const css = `
-[data-hz=emojiPicker] > [data-hz-part=panel] {
-	--hz-emoji-cell: var(--hz-space-9);
-	height: var(--hz-space-105);
-	max-width: calc(100vw - 2 * var(--hz-space-3));
+[data-ts=emojiPicker] > [data-ts-part=panel] {
+	--ts-emoji-cell: var(--ts-space-9);
+	height: var(--ts-space-105);
+	max-width: calc(100vw - 2 * var(--ts-space-3));
 	max-height: 60dvh;
 	overflow: hidden;
 }
-@media (width >= 48rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { --hz-emoji-cell: var(--hz-space-10); } }
-@media (width >= 48rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { max-height: none; } }
-[data-hz=emojiPicker] :is([data-hz-part=header], [data-hz-part=footer]) { contain: inline-size; }
-[data-hz=emojiPicker] [data-hz-part=grid] { position: relative; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none; }
-[data-hz=emojiPicker] [data-hz-part=grid] > * {
-	width: calc(${COLUMNS} * var(--hz-emoji-cell) + 2 * var(--hz-space-1_5));
+@media (width >= 48rem) { [data-ts=emojiPicker] > [data-ts-part=panel] { --ts-emoji-cell: var(--ts-space-10); } }
+@media (width >= 48rem) { [data-ts=emojiPicker] > [data-ts-part=panel] { max-height: none; } }
+[data-ts=emojiPicker] :is([data-ts-part=header], [data-ts-part=footer]) { contain: inline-size; }
+[data-ts=emojiPicker] [data-ts-part=grid] { position: relative; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none; }
+[data-ts=emojiPicker] [data-ts-part=grid] > * {
+	width: calc(${COLUMNS} * var(--ts-emoji-cell) + 2 * var(--ts-space-1_5));
 	max-width: 100%;
 }
-[data-hz=emojiPicker] [data-hz-part=categoryTitle] { position: sticky; top: 0; z-index: 1; user-select: none; }
-[data-hz=emojiPicker] [data-hz-part=emojis] { display: grid; grid-template-columns: repeat(${COLUMNS}, max-content); }
-[data-hz=emojiPicker] [data-hz-part=emoji] { cursor: pointer; }
-[data-hz=emojiPicker] [data-hz-part=emojiImage], [data-hz=emojiPicker] [data-hz-part=footerImage] { object-fit: contain; }
-[data-hz=emojiPicker] [data-hz-part=searchBox]:is(:hover, :focus-within) { background-color: var(--hz-color-field-hover); }
-[data-hz=emojiPicker] [data-hz-part=searchBox]:focus-within { color: var(--hz-color-fg); }
-[data-hz=emojiPicker] [data-hz-part=searchIcon] > svg { display: block; width: 100%; height: 100%; }
-[data-hz=emojiPicker] [data-hz-part=search]:is(:focus, :focus-visible) { outline: none; }
-[data-hz=emojiPicker] [data-hz-part=search]::placeholder { color: var(--hz-color-muted-fg); opacity: 1; }
-[data-hz=emojiPicker] [data-hz-part=search]::-webkit-search-cancel-button { display: none; }
-[data-hz=emojiPicker] [data-hz-part=footer] { border-top: 1px solid var(--hz-color-border); }
-[data-hz=emojiPicker] [data-hz-part=status] [data-hz-spinner] { width: var(--hz-space-4); height: var(--hz-space-4); }
+[data-ts=emojiPicker] [data-ts-part=categoryTitle] { position: sticky; top: 0; z-index: 1; user-select: none; }
+[data-ts=emojiPicker] [data-ts-part=emojis] { display: grid; grid-template-columns: repeat(${COLUMNS}, max-content); }
+[data-ts=emojiPicker] [data-ts-part=emoji] { cursor: pointer; }
+[data-ts=emojiPicker] [data-ts-part=emojiImage], [data-ts=emojiPicker] [data-ts-part=footerImage] { object-fit: contain; }
+[data-ts=emojiPicker] [data-ts-part=searchBox]:is(:hover, :focus-within) { background-color: var(--ts-color-field-hover); }
+[data-ts=emojiPicker] [data-ts-part=searchBox]:focus-within { color: var(--ts-color-fg); }
+[data-ts=emojiPicker] [data-ts-part=searchIcon] > svg { display: block; width: 100%; height: 100%; }
+[data-ts=emojiPicker] [data-ts-part=search]:is(:focus, :focus-visible) { outline: none; }
+[data-ts=emojiPicker] [data-ts-part=search]::placeholder { color: var(--ts-color-muted-fg); opacity: 1; }
+[data-ts=emojiPicker] [data-ts-part=search]::-webkit-search-cancel-button { display: none; }
+[data-ts=emojiPicker] [data-ts-part=footer] { border-top: 1px solid var(--ts-color-border); }
+[data-ts=emojiPicker] [data-ts-part=status] [data-ts-spinner] { width: var(--ts-space-4); height: var(--ts-space-4); }
 `
 
 const installed = new WeakSet<Document>()
@@ -63,7 +63,7 @@ const ensureCss = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzRenderer = "emojiPicker"
+	style.dataset.tsRenderer = "emojiPicker"
 	style.textContent = css
 	document.head.append(style)
 }
@@ -136,13 +136,13 @@ export const primitive = definePrimitive("emojiPicker", ({ document, tag, outer 
 	// "Try again" under the reason (`button` `outline` `small`, today's).
 	const retry = buttonRenderer.create({
 		document,
-		tag: "hz:button",
+		tag: "ts:button",
 		outer: (tagName) => {
 			const button = document.createElement(tagName)
-			button.dataset.hz = "button"
+			button.dataset.ts = "button"
 			return button
 		},
-		self: (button, set) => ({ tag: "hz:button", outer: button, content: button, set, events: undefined }),
+		self: (button, set) => ({ tag: "ts:button", outer: button, content: button, set, events: undefined }),
 	})
 	for (const [name, value] of [
 		["label", "Try again"],
@@ -158,7 +158,7 @@ export const primitive = definePrimitive("emojiPicker", ({ document, tag, outer 
 	let error: string | undefined
 	let hovered: PickerEmoji | undefined
 
-	const buttons = () => [...grid.querySelectorAll<HTMLButtonElement>("[data-hz-part=emoji]")]
+	const buttons = () => [...grid.querySelectorAll<HTMLButtonElement>("[data-ts-part=emoji]")]
 	const entries = new WeakMap<Element, PickerEmoji>()
 	const drawFooter = () => {
 		if (hovered === undefined) {
@@ -233,7 +233,7 @@ export const primitive = definePrimitive("emojiPicker", ({ document, tag, outer 
 	search.addEventListener("input", render)
 	// The footer follows the pointer (frimousse's active emoji); leaving the grid clears it.
 	grid.addEventListener("pointerover", (event) => {
-		const target = event.target instanceof Element ? event.target.closest("[data-hz-part=emoji]") : null
+		const target = event.target instanceof Element ? event.target.closest("[data-ts-part=emoji]") : null
 		if (target instanceof HTMLButtonElement) activate(target)
 	})
 	grid.addEventListener("pointerleave", () => activate(undefined))

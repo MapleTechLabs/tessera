@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:slider` (`ui/slider.ts`, `slider.styles.ts`): the label and value text over a `h-1.5` track with
+ * `ts:slider` (`ui/slider.ts`, `slider.styles.ts`): the label and value text over a `h-1.5` track with
  * its fill and a `size-5` white thumb. Positions along the track, the drag scale and the focus ring are
  * the web renderer's (`controls/choice-styles.ts`). With a `level` the track draws that reading in
  * place of the fill: quiet ink here, and the renderer's success ink once it reaches the thumb.

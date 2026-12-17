@@ -2,7 +2,7 @@ import type { BadgeTone } from "../schema.ts"
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:toast`: a card with a title (inked by `tone`), a muted description, its action and a close button;
+ * `ts:toast`: a card with a title (inked by `tone`), a muted description, its action and a close button;
  * a `loading` toast leads with a spinner.
  */
 export const toast = defineRecipe<

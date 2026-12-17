@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:richText` (`chat/markdown/markdown-view.ts`): each paragraph and list item is a `line` holding
+ * `ts:richText` (`chat/markdown/markdown-view.ts`): each paragraph and list item is a `line` holding
  * its runs; a mention is the kit's chip (`bg-primary/10 text-primary font-medium rounded px-1`),
  * inline code a muted chip, a code block a `bg-muted rounded-lg p-4` well, a quote an indented,
  * muted block. Weights and chip metrics are the message body's (`chat/styles.ts`), so the same

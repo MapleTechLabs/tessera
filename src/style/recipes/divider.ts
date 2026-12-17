@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:divider` (`separator.styles.ts`, horizontal): a hairline across its container, `bg-border`.
+ * `ts:divider` (`separator.styles.ts`, horizontal): a hairline across its container, `bg-border`.
  * It may give way in a row, as SwiftUI's flexible width does: beside other children it takes the
  * room they leave, never its container's whole width on top of theirs.
  * With a `label` (`p4-divider-label`, sign-in's `or`): the label between two hairlines that share

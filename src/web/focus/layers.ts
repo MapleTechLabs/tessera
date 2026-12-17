@@ -52,7 +52,7 @@ interface State {
 
 const states = new WeakMap<Document, State>()
 
-/** Roots of the app's overlays. A hazel layer's own elements carry `data-hz-layer` and are skipped. */
+/** Roots of the app's overlays. A hazel layer's own elements carry `data-ts-layer` and are skipped. */
 const foreignRoots = "[data-overlay-root], dialog[open]"
 
 const elementOf = (target: EventTarget | null): Element | null =>
@@ -64,7 +64,7 @@ const foreignOverlayAt = (target: EventTarget | null, panel: HTMLElement): boole
 	while (node !== null) {
 		const root: Element | null = node.closest(foreignRoots)
 		if (root === null) return false
-		if (!root.hasAttribute("data-hz-layer")) return !root.contains(panel)
+		if (!root.hasAttribute("data-ts-layer")) return !root.contains(panel)
 		node = root.parentElement
 	}
 	return false

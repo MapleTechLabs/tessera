@@ -2,8 +2,10 @@
  * Type-level checks, run by `bun run typecheck`: each `@ts-expect-error` must stay an error. They prove
  * the closed sets and the closed escape hatches (`attr`, `attrs`, `prop`, `h.el`, text placement).
  */
+import { UiSchema } from "@effect/ui"
+import { Schema } from "effect"
 import { MeshBackground } from "../demo/extensions.ts"
-import { actionMenu, type H } from "./Hazel.ts"
+import { actionMenu, core, type H } from "./Tessera.ts"
 
 export const closed = (h: H<"m">) => [
 	h.item.title("ok").badge(2).selected().href("#/x").leading(h.icon.name("hashtag")).on("press", "m"),
@@ -87,3 +89,23 @@ export const contract = (h: H<"m">) => [
 	// @ts-expect-error a controlled value is the revision State, not a string
 	h.textField.value("text"),
 ]
+
+/** The core vocabulary has every design-system tag and none of Hazel's product ones. */
+export const coreOnly = core({
+	name: "CoreOnly",
+	props: Schema.Struct({}),
+	model: Schema.Struct({ at: Schema.Finite }),
+	message: UiSchema.TaggedEnum({ Moved: {} }),
+}).make({
+	init: () => ({ at: 0 }),
+	update: { Moved: ($) => $.evolve({ at: (at) => at + 1 }) },
+	view: (h) =>
+		h.stack.children(
+		h.list.role("listbox").children(h.item.title("GitHub").detail("github.com").current()),
+		h.searchField.style("bare").completion("hub").token("Tabs").keys(["ctrl+j"]),
+		// @ts-expect-error Hazel's sealed palette is not in the core
+		h.commandPalette,
+		// @ts-expect-error a key is a chord's text, not a code
+		h.searchField.keys([1]),
+		),
+})

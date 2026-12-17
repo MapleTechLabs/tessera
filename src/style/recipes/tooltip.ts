@@ -1,6 +1,6 @@
 import { defineRecipe } from "../recipe.ts"
 
-/** `hz:tooltip` (the kit's `tooltip.ts`): a small inverted label; placement and timing are the renderer's. */
+/** `ts:tooltip` (the kit's `tooltip.ts`): a small inverted label; placement and timing are the renderer's. */
 export const tooltip = defineRecipe<{}, never, "content" | "bubble">({
 	primitive: "tooltip",
 	parts: { content: "part", bubble: "part" },

@@ -148,7 +148,7 @@ export type CallSummary = typeof CallSummary.Type
 
 /**
  * One message row, readable keys only. Grouping is the message's own `grouped` flag, not row data.
- * `HazelUI/Chat/RowData.swift` decodes the same keys.
+ * `TesseraUI/Chat/RowData.swift` decodes the same keys.
  */
 export const MessageRow = Schema.Struct({
 	/** Author name and initials; absent on a grouped row. */

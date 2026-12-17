@@ -1,4 +1,4 @@
-// `hz:tableRow`: a `<tr>` of its cells, after the select column's checkbox (shown while its table is
+// `ts:tableRow`: a `<tr>` of its cells, after the select column's checkbox (shown while its table is
 // `selectable`). `group` is a heading spanning every column (`title`), `footer` the totals row, `current` the
 // screen's j/k row; `actions` show over the last cell.
 import { definePrimitive, type Events, flag, part, type Primitive } from "../define.ts"
@@ -29,7 +29,7 @@ export const primitive = definePrimitive("tableRow", ({ document, tag, outer }) 
 
 	let named = ""
 	const name = () => {
-		const firstCell = node.querySelector<HTMLElement>(':scope > [data-hz="tableCell"]')
+		const firstCell = node.querySelector<HTMLElement>(':scope > [data-ts="tableCell"]')
 		const subject = title !== "" ? title : (firstCell?.textContent ?? "").trim()
 		const next = subject === "" ? "Select row" : `Select ${subject}`
 		if (next !== named) check.set("label", (named = next))
@@ -60,7 +60,7 @@ export const primitive = definePrimitive("tableRow", ({ document, tag, outer }) 
 		if (event.key === "Home") return move(rows[0])
 		if (event.key === "End") return move(rows[rows.length - 1])
 		if (disabled || event.metaKey || event.ctrlKey) return
-		const selectable = node.closest('[data-hz="table"]')?.hasAttribute("data-selectable") === true
+		const selectable = node.closest('[data-ts="table"]')?.hasAttribute("data-selectable") === true
 		if (event.key === " " && selectable) {
 			event.preventDefault()
 			return select()

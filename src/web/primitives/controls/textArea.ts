@@ -1,5 +1,5 @@
 /**
- * `hz:textArea`: a labelled multi-line field on a real `textarea`, with the revision pair. Enter is a
+ * `ts:textArea`: a labelled multi-line field on a real `textarea`, with the revision pair. Enter is a
  * new line; Cmd or Ctrl+Enter submits. `focus`, `blur` and `select` commands reach the textarea.
  */
 import { definePrimitive, part, type Primitive } from "../define.ts"
@@ -11,7 +11,7 @@ export const primitive = definePrimitive("textArea", ({ document, tag, outer }) 
 	const node = outer("div")
 	const area = part(document, "textarea", "input") as HTMLTextAreaElement
 	area.rows = 3
-	area.dataset.hzFocus = ""
+	area.dataset.tsFocus = ""
 	const field = labelledField(document, node, area)
 	const events = () => primitive.events
 	const text = revisioned(area, (change) => fire(events(), "change", { ...change }))

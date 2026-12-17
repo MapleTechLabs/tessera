@@ -1,7 +1,7 @@
 import { definePrimitive, flag, part } from "../define.ts"
 
 /**
- * `hz:divider`: a separator to assistive technology; the recipe draws its hairline. With a `label`
+ * `ts:divider`: a separator to assistive technology; the recipe draws its hairline. With a `label`
  * (sign-in's `or`) it is the label between two hairlines, and the label names the separator.
  */
 export const primitive = definePrimitive("divider", ({ document, outer, self }) => {

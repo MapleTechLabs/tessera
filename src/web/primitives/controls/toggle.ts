@@ -1,5 +1,5 @@
 /**
- * `hz:toggle`: a switch, a `button role=switch` (Space and Enter flip it), or with style `checkbox` a
+ * `ts:toggle`: a switch, a `button role=switch` (Space and Enter flip it), or with style `checkbox` a
  * `button role=checkbox` before its label whose `indeterminate` is `aria-checked=mixed`. Named by its
  * label and described by its description; pressing the label flips it too. Controlled: a press raises
  * `change {checked}` with the next value (mixed goes to checked) and it moves when the Model sends `checked`.
@@ -28,7 +28,7 @@ export const primitive = definePrimitive("toggle", ({ document, tag, outer }) =>
 	box.append(mark)
 	control.type = "button"
 	control.id = uniqueId("toggle")
-	control.dataset.hzFocus = ""
+	control.dataset.tsFocus = ""
 	label.id = uniqueId("toggle-label")
 	label.htmlFor = control.id
 	description.id = uniqueId("toggle-description")

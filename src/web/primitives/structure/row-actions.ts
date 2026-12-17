@@ -5,7 +5,7 @@
 // horizontal swipe uncovers an `edge`'s actions (a full swipe runs its first).
 // No `primitive` export, so the registry glob skips this file.
 import type { RowAction } from "../../../vocabulary/content.ts"
-import type { Rect } from "../../../vocabulary/Hazel.ts"
+import type { Rect } from "../../../vocabulary/Tessera.ts"
 import { svg } from "../../icons.ts"
 import { flag, part, type Plain } from "../define.ts"
 import { ariaKeys } from "../aria-keys.ts"
@@ -25,41 +25,41 @@ export const rowActionsOf = (value: Plain): ReadonlyArray<RowAction> =>
 /** The swipe panes and the row's slide; the hover buttons share the `actions` slot's rules (`item.ts`). */
 export const rowActionsCss = (I: string) => `
 ${I}[data-swipe] { position: relative; }
-${I}[data-swipe] > [data-hz-part="control"] {
-	transition: translate var(--hz-duration-fast) var(--hz-ease-out);
-	translate: var(--hz-swipe, 0px) 0;
+${I}[data-swipe] > [data-ts-part="control"] {
+	transition: translate var(--ts-duration-fast) var(--ts-ease-out);
+	translate: var(--ts-swipe, 0px) 0;
 }
-${I}[data-swiping] > [data-hz-part="control"] { transition: none; }
+${I}[data-swiping] > [data-ts-part="control"] { transition: none; }
 ${I}:is([data-swiping], [data-swiped]) { overflow: clip; }
-@media (pointer: coarse) { ${I}[data-swipe] > [data-hz-part="control"] { touch-action: pan-y; } }
-${I} > :is([data-hz-part="swipeLeading"], [data-hz-part="swipeTrailing"]) {
+@media (pointer: coarse) { ${I}[data-swipe] > [data-ts-part="control"] { touch-action: pan-y; } }
+${I} > :is([data-ts-part="swipeLeading"], [data-ts-part="swipeTrailing"]) {
 	position: absolute; inset-block: 0; display: flex; overflow: hidden;
 }
-${I} > [data-hz-part="swipeLeading"] { inset-inline-start: 0; width: max(0px, var(--hz-swipe, 0px)); }
-${I} > [data-hz-part="swipeTrailing"] {
-	inset-inline-end: 0; width: max(0px, -1 * var(--hz-swipe, 0px)); justify-content: flex-end;
+${I} > [data-ts-part="swipeLeading"] { inset-inline-start: 0; width: max(0px, var(--ts-swipe, 0px)); }
+${I} > [data-ts-part="swipeTrailing"] {
+	inset-inline-end: 0; width: max(0px, -1 * var(--ts-swipe, 0px)); justify-content: flex-end;
 }
-${I}:dir(rtl) > [data-hz-part="swipeLeading"] { width: max(0px, -1 * var(--hz-swipe, 0px)); }
-${I}:dir(rtl) > [data-hz-part="swipeTrailing"] { width: max(0px, var(--hz-swipe, 0px)); }
-${I} [data-hz-part="swipeAction"] {
-	appearance: none; border: 0; padding: 0 var(--hz-space-2); flex: 1 0 ${SWIPE_ACTION}px;
-	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--hz-space-1);
-	background: var(--hz-color-secondary); color: var(--hz-color-fg);
-	font-size: var(--hz-text-caption-size); line-height: var(--hz-text-caption-leading); font-weight: var(--hz-weight-strong);
+${I}:dir(rtl) > [data-ts-part="swipeLeading"] { width: max(0px, -1 * var(--ts-swipe, 0px)); }
+${I}:dir(rtl) > [data-ts-part="swipeTrailing"] { width: max(0px, var(--ts-swipe, 0px)); }
+${I} [data-ts-part="swipeAction"] {
+	appearance: none; border: 0; padding: 0 var(--ts-space-2); flex: 1 0 ${SWIPE_ACTION}px;
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ts-space-1);
+	background: var(--ts-color-secondary); color: var(--ts-color-fg);
+	font-size: var(--ts-text-caption-size); line-height: var(--ts-text-caption-leading); font-weight: var(--ts-weight-strong);
 }
-${I} [data-hz-part="swipeAction"][data-outer] { background: var(--hz-color-primary); color: var(--hz-color-primary-fg); }
-${I} [data-hz-part="swipeAction"][data-destructive] { background: var(--hz-color-danger); color: var(--hz-color-danger-fg); }
-${I} [data-hz-part="swipeAction"] > svg { width: var(--hz-space-5); height: var(--hz-space-5); }
-${I} [data-hz-part="rowActions"] { display: flex; align-items: center; }
-${I} [data-hz-part="rowActions"] > [data-hz="button"][data-destructive],
-${I} [data-hz-part="rowActions"] > [data-hz="button"][data-destructive] > [data-hz-part="icon"] { color: var(--hz-color-danger-subtle-fg); }
+${I} [data-ts-part="swipeAction"][data-outer] { background: var(--ts-color-primary); color: var(--ts-color-primary-fg); }
+${I} [data-ts-part="swipeAction"][data-destructive] { background: var(--ts-color-danger); color: var(--ts-color-danger-fg); }
+${I} [data-ts-part="swipeAction"] > svg { width: var(--ts-space-5); height: var(--ts-space-5); }
+${I} [data-ts-part="rowActions"] { display: flex; align-items: center; }
+${I} [data-ts-part="rowActions"] > [data-ts="button"][data-destructive],
+${I} [data-ts-part="rowActions"] > [data-ts="button"][data-destructive] > [data-ts-part="icon"] { color: var(--ts-color-danger-subtle-fg); }
 `
 
 const iconOf = (document: Document, name: string, partName: string) => {
 	const holder = document.createElement("span")
 	holder.innerHTML = svg(name)
 	const icon = holder.firstElementChild ?? document.createElement("span")
-	icon.setAttribute("data-hz-part", partName)
+	icon.setAttribute("data-ts-part", partName)
 	icon.setAttribute("aria-hidden", "true")
 	return icon
 }
@@ -92,11 +92,11 @@ export const attachRowActions = (options: {
 	}
 	// The hover buttons: inner controls, so a press on one is not the row's (`host.ts`).
 	const buttons = part(document, "span", "rowActions")
-	buttons.dataset.hzInner = ""
+	buttons.dataset.tsInner = ""
 	const leading = part(document, "div", "swipeLeading")
 	const trailing = part(document, "div", "swipeTrailing")
 	for (const pane of [leading, trailing]) {
-		pane.dataset.hzInner = ""
+		pane.dataset.tsInner = ""
 		pane.setAttribute("aria-hidden", "true")
 	}
 
@@ -119,8 +119,8 @@ export const attachRowActions = (options: {
 	const menuList = () => {
 		if (menu !== undefined) return menu
 		const host = document.createElement("div")
-		host.dataset.hz = "contextMenu"
-		host.dataset.hzInner = ""
+		host.dataset.ts = "contextMenu"
+		host.dataset.tsInner = ""
 		node.append(host)
 		menuHost = host
 		menu = createMenuList(document, host, run)
@@ -132,7 +132,7 @@ export const attachRowActions = (options: {
 		const made = document.createElement("button")
 		made.type = "button"
 		// The kit's ghost icon button (`button` recipe), as the `actions` slot's controls are.
-		made.dataset.hz = "button"
+		made.dataset.ts = "button"
 		made.dataset.variant = "ghost"
 		made.dataset.size = "xsmall"
 		made.disabled = action.disabled === true
@@ -177,8 +177,8 @@ export const attachRowActions = (options: {
 	const sideOf = (slide: number): "leading" | "trailing" => (slide > 0 !== rtl() ? "leading" : "trailing")
 	const slideTo = (value: number) => {
 		offset = value
-		if (value === 0) node.style.removeProperty("--hz-swipe")
-		else node.style.setProperty("--hz-swipe", `${value}px`)
+		if (value === 0) node.style.removeProperty("--ts-swipe")
+		else node.style.setProperty("--ts-swipe", `${value}px`)
 	}
 	const close = () => {
 		open = false
@@ -293,8 +293,8 @@ export const attachRowActions = (options: {
 		buttons.replaceChildren(...actions.filter(atRest).map(button))
 		// More than one button at the row's end: the title and badge clear them all (`item.ts`).
 		if (buttons.childElementCount > 1)
-			node.style.setProperty("--hz-actions-count", String(buttons.childElementCount))
-		else node.style.removeProperty("--hz-actions-count")
+			node.style.setProperty("--ts-actions-count", String(buttons.childElementCount))
+		else node.style.removeProperty("--ts-actions-count")
 		const edges = JSON.stringify([edge("leading"), edge("trailing")])
 		if (edges !== drawnEdges && (open || offset !== 0 || gesture !== undefined)) {
 			// A swipe in progress keeps its pointer until release, so that release's click is no press

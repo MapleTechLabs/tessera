@@ -3,7 +3,7 @@
  * points. A primitive drawn with `display: contents` (a tooltip, a slot) has no box of its own, so it
  * measures as the union of what it draws; text measures through a Range.
  */
-import type { Rect } from "../../vocabulary/Hazel.ts"
+import type { Rect } from "../../vocabulary/Tessera.ts"
 
 export const emptyRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
 

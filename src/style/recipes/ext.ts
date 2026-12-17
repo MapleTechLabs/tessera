@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * An extension's placeholder (`hz:ext`): `surface` holds the platform's drawing, `content` the
+ * An extension's placeholder (`ts:ext`): `surface` holds the platform's drawing, `content` the
  * fallback slot. The host hides whichever one is not in use.
  */
 export const ext = defineRecipe<{}, never, "surface" | "content">({

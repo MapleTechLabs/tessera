@@ -8,342 +8,342 @@
  */
 const css = `
 /* A root primitive takes the page's ink, as the app's body gives every island. */
-:where([data-hz]:not([data-hz] *)) { color: var(--hz-color-fg); }
+:where([data-ts]:not([data-ts] *)) { color: var(--ts-color-fg); }
 
-:where(:not([data-hz-slot], [data-hz-part]) > [data-hz=icon]) {
-	width: var(--hz-space-5);
-	height: var(--hz-space-5);
+:where(:not([data-ts-slot], [data-ts-part]) > [data-ts=icon]) {
+	width: var(--ts-space-5);
+	height: var(--ts-space-5);
 	flex-shrink: 0;
 }
 @media (width >= 48rem) {
-	:where(:not([data-hz-slot], [data-hz-part]) > [data-hz=icon]) {
-		width: var(--hz-space-4);
-		height: var(--hz-space-4);
+	:where(:not([data-ts-slot], [data-ts-part]) > [data-ts=icon]) {
+		width: var(--ts-space-4);
+		height: var(--ts-space-4);
 	}
 }
 
 /* A centred or wrapping title never leaves one word on its last line. */
-[data-hz=heading],
-[data-hz=emptyState] > :is([data-hz-part=title], [data-hz-part=description]) { text-wrap: balance; }
+[data-ts=heading],
+[data-ts=emptyState] > :is([data-ts-part=title], [data-ts-part=description]) { text-wrap: balance; }
 /* An overlay's title balances too; its prose, and every paragraph of text, avoids a lone last word
    (\`pretty\` only reflows the last lines, so a long message costs nothing). */
-:is([data-hz=dialog], [data-hz=toast], [data-hz=banner]) [data-hz-part=title] { text-wrap: balance; }
-:is([data-hz=dialog], [data-hz=toast], [data-hz=banner]) [data-hz-part=description],
-[data-hz=richText], [data-hz=text] { text-wrap: pretty; }
+:is([data-ts=dialog], [data-ts=toast], [data-ts=banner]) [data-ts-part=title] { text-wrap: balance; }
+:is([data-ts=dialog], [data-ts=toast], [data-ts=banner]) [data-ts-part=description],
+[data-ts=richText], [data-ts=text] { text-wrap: pretty; }
 
-[data-hz=text][data-role=kbd] {
-	min-width: var(--hz-space-5_5);
-	border-bottom-color: var(--hz-color-border-hover);
+[data-ts=text][data-role=kbd] {
+	min-width: var(--ts-space-5_5);
+	border-bottom-color: var(--ts-color-border-hover);
 	user-select: none;
 }
 
 /* The kit's status dot (\`statusLine\`): 6px, \`gap-1.5\`, in the tone's fill (\`status-dot.ts\` \`TONE\`). */
-[data-hz=text][data-dot] { display: inline-flex; align-items: center; gap: var(--hz-space-1_5); white-space: nowrap; }
-[data-hz=text][data-dot]::before {
-	content: ""; flex-shrink: 0; width: var(--hz-space-1_5); height: var(--hz-space-1_5);
-	border-radius: var(--hz-radius-full); background: var(--hz-color-muted-fg);
+[data-ts=text][data-dot] { display: inline-flex; align-items: center; gap: var(--ts-space-1_5); white-space: nowrap; }
+[data-ts=text][data-dot]::before {
+	content: ""; flex-shrink: 0; width: var(--ts-space-1_5); height: var(--ts-space-1_5);
+	border-radius: var(--ts-radius-full); background: var(--ts-color-muted-fg);
 }
-[data-hz=text][data-dot][data-tone=success]::before { background: var(--hz-color-success); }
-[data-hz=text][data-dot][data-tone=warning]::before { background: var(--hz-color-warning-mark); }
-[data-hz=text][data-dot][data-tone=danger]::before { background: var(--hz-color-danger); }
-[data-hz=text][data-dot][data-tone=info]::before { background: var(--hz-color-info-subtle-fg); }
-[data-hz=text][data-dot][data-tone=accent]::before { background: var(--hz-color-primary); }
+[data-ts=text][data-dot][data-tone=success]::before { background: var(--ts-color-success); }
+[data-ts=text][data-dot][data-tone=warning]::before { background: var(--ts-color-warning-mark); }
+[data-ts=text][data-dot][data-tone=danger]::before { background: var(--ts-color-danger); }
+[data-ts=text][data-dot][data-tone=info]::before { background: var(--ts-color-info-subtle-fg); }
+[data-ts=text][data-dot][data-tone=accent]::before { background: var(--ts-color-primary); }
 
 /* \`regularOnly\` (\`p5-adaptive\`): the recipe hides it on a phone; from the regular size class it shows
    again in its own display, which a text recipe never names (a run is inline, a key cap and a dot inline-flex). */
-@media (width < 48rem) { [data-hz=text][data-regular-only][data-regular-only] { display: none; } }
+@media (width < 48rem) { [data-ts=text][data-regular-only][data-regular-only] { display: none; } }
 @media (width >= 48rem) {
-	[data-hz=text][data-regular-only][data-regular-only] { display: inline; }
-	[data-hz=text][data-regular-only]:is([data-role=kbd], [data-dot]) { display: inline-flex; }
-	[data-hz=text][data-regular-only][data-clamp] { display: -webkit-box; }
+	[data-ts=text][data-regular-only][data-regular-only] { display: inline; }
+	[data-ts=text][data-regular-only]:is([data-role=kbd], [data-dot]) { display: inline-flex; }
+	[data-ts=text][data-regular-only][data-clamp] { display: -webkit-box; }
 }
 
-:where([data-hz=avatar]) { position: relative; }
-[data-hz=avatar][data-seeded] { container-type: size; }
-[data-hz=avatar]:is([data-size=medium], [data-size=large], [data-size=xlarge]):not([data-corners]),
-[data-hz=avatar]:is([data-size=medium], [data-size=large], [data-size=xlarge]):not([data-corners]) > :is([data-hz-part=image], [data-hz-part=dither]),
-[data-hz=avatarStack][data-layout=pair] > [data-hz=avatar],
-[data-hz=avatarStack][data-layout=pair] > [data-hz=avatar] > :is([data-hz-part=image], [data-hz-part=dither]),
-[data-hz=peopleStrip] [data-hz-part=avatar],
-[data-hz=peopleStrip] [data-hz-part=avatar] > :is([data-hz-part=image], [data-hz-part=dither]) {
+:where([data-ts=avatar]) { position: relative; }
+[data-ts=avatar][data-seeded] { container-type: size; }
+[data-ts=avatar]:is([data-size=medium], [data-size=large], [data-size=xlarge]):not([data-corners]),
+[data-ts=avatar]:is([data-size=medium], [data-size=large], [data-size=xlarge]):not([data-corners]) > :is([data-ts-part=image], [data-ts-part=dither]),
+[data-ts=avatarStack][data-layout=pair] > [data-ts=avatar],
+[data-ts=avatarStack][data-layout=pair] > [data-ts=avatar] > :is([data-ts-part=image], [data-ts-part=dither]),
+[data-ts=peopleStrip] [data-ts-part=avatar],
+[data-ts=peopleStrip] [data-ts-part=avatar] > :is([data-ts-part=image], [data-ts-part=dither]) {
 	corner-shape: squircle;
 }
 /* "Unassigned" (\`placeholder\`): a dashed ring around a 12px user glyph. */
-[data-hz=avatar][data-placeholder] { border-style: dashed; }
+[data-ts=avatar][data-placeholder] { border-style: dashed; }
 /* \`speaking\`: a ring off the avatar's edge that takes no space. It comes in at once and leaves
    slowly after a short hold, so the gaps between words do not make it flicker. */
-[data-hz=avatar] {
+[data-ts=avatar] {
 	outline: 2px solid transparent;
 	outline-offset: 2px;
-	transition: outline-color var(--hz-duration-slow) ease-out var(--hz-duration-fast);
+	transition: outline-color var(--ts-duration-slow) ease-out var(--ts-duration-fast);
 }
-[data-hz=avatar][data-speaking] {
-	outline-color: var(--hz-color-success);
-	transition: outline-color var(--hz-duration-fast) ease-out;
+[data-ts=avatar][data-speaking] {
+	outline-color: var(--ts-color-success);
+	transition: outline-color var(--ts-duration-fast) ease-out;
 }
 /* Reduced motion: no fade, the hold stays (it is what stops the flicker). */
 @media (prefers-reduced-motion: reduce) {
-	[data-hz=avatar], [data-hz=avatar][data-speaking] { transition-duration: 0s; }
+	[data-ts=avatar], [data-ts=avatar][data-speaking] { transition-duration: 0s; }
 }
-[data-hz=avatar][data-placeholder] > [data-hz-part=initials] { width: var(--hz-space-3); height: var(--hz-space-3); }
+[data-ts=avatar][data-placeholder] > [data-ts-part=initials] { width: var(--ts-space-3); height: var(--ts-space-3); }
 /* The dot's edge, and the hollow of an offline one, are cut from the surface under the avatar
-   (\`--hz-cutout\`, below); the recipe's \`bg\` is the page's. */
-[data-hz=avatar][data-presence] > [data-hz-part=presence] { border-color: var(--hz-cutout, var(--hz-color-bg)); }
-[data-hz=avatar][data-presence=offline] > [data-hz-part=presence]:not([hidden]) {
-	background-color: var(--hz-cutout, var(--hz-color-bg));
+   (\`--ts-cutout\`, below); the recipe's \`bg\` is the page's. */
+[data-ts=avatar][data-presence] > [data-ts-part=presence] { border-color: var(--ts-cutout, var(--ts-color-bg)); }
+[data-ts=avatar][data-presence=offline] > [data-ts-part=presence]:not([hidden]) {
+	background-color: var(--ts-cutout, var(--ts-color-bg));
 }
 /* A 40pt row avatar's dot is today's \`presenceDot\` \`xs\`: 10px, cut out by a 2px outer ring (\`ring-2 ring-bg\`). */
-[data-hz=avatar][data-size=medium] > [data-hz-part=presence] {
+[data-ts=avatar][data-size=medium] > [data-ts-part=presence] {
 	border-width: 0;
-	box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));
+	box-shadow: 0 0 0 2px var(--ts-cutout, var(--ts-color-bg));
 }
-[data-hz=avatar][data-size=medium][data-presence=offline] > [data-hz-part=presence] {
-	box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg)), inset 0 0 0 2px var(--hz-color-presence-offline);
+[data-ts=avatar][data-size=medium][data-presence=offline] > [data-ts-part=presence] {
+	box-shadow: 0 0 0 2px var(--ts-cutout, var(--ts-color-bg)), inset 0 0 0 2px var(--ts-color-presence-offline);
 }
 /* A loaded picture covers the avatar alone (\`showsPicture\`). */
-[data-pictured] > :is([data-hz-part=dither], [data-hz-part=initials]) { visibility: hidden; }
-[data-hz-part=dither] {
+[data-pictured] > :is([data-ts-part=dither], [data-ts-part=initials]) { visibility: hidden; }
+[data-ts-part=dither] {
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
 	border-radius: inherit;
 }
-[data-hz-part=dither] > [data-hz-part=ditherFill] { position: absolute; inset: 0; overflow: hidden; }
-[data-hz-part=ditherFill] > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-[data-hz=avatar][data-seeded] > [data-hz-part=initials],
-[data-hz=peopleStrip] [data-seeded] > [data-hz-part=initials] {
+[data-ts-part=dither] > [data-ts-part=ditherFill] { position: absolute; inset: 0; overflow: hidden; }
+[data-ts-part=ditherFill] > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-ts=avatar][data-seeded] > [data-ts-part=initials],
+[data-ts=peopleStrip] [data-seeded] > [data-ts-part=initials] {
 	position: relative;
 	color: white;
-	font-weight: var(--hz-weight-semibold);
+	font-weight: var(--ts-weight-semibold);
 	font-size: 46cqw;
 	line-height: 1;
 	text-box: trim-both cap alphabetic;
 }
 
 /* A stacked avatar's ring, over the recipe's \`bg\`: the surface the stack sits on. */
-[data-hz=avatarStack]:not([data-layout=pair]) > [data-hz] {
-	box-shadow: inset 0 0 0 1px var(--hz-cutout, var(--hz-color-bg));
+[data-ts=avatarStack]:not([data-layout=pair]) > [data-ts] {
+	box-shadow: inset 0 0 0 1px var(--ts-cutout, var(--ts-color-bg));
 }
-[data-hz=avatarStack][data-layout=pair] {
+[data-ts=avatarStack][data-layout=pair] {
 	position: relative;
 	display: block;
-	width: var(--hz-space-10);
-	height: var(--hz-space-10);
+	width: var(--ts-space-10);
+	height: var(--ts-space-10);
 }
-[data-hz=avatarStack][data-layout=pair] > [data-hz=avatar] {
+[data-ts=avatarStack][data-layout=pair] > [data-ts=avatar] {
 	position: absolute;
-	width: var(--hz-space-7);
-	height: var(--hz-space-7);
+	width: var(--ts-space-7);
+	height: var(--ts-space-7);
 	margin: 0;
-	border-radius: var(--hz-radius-xl);
-	box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));
+	border-radius: var(--ts-radius-xl);
+	box-shadow: 0 0 0 2px var(--ts-cutout, var(--ts-color-bg));
 }
-[data-hz=avatarStack][data-layout=pair] > [data-hz=avatar] > [data-hz-part=image] {
+[data-ts=avatarStack][data-layout=pair] > [data-ts=avatar] > [data-ts-part=image] {
 	width: 100%;
 	height: 100%;
 	border-radius: inherit;
 }
-[data-hz=avatarStack][data-layout=pair] > [data-hz-part=overflow] + [data-hz=avatar] { top: 0; left: 0; }
-[data-hz=avatarStack][data-layout=pair] > [data-hz-part=overflow] + [data-hz=avatar] + [data-hz=avatar] {
+[data-ts=avatarStack][data-layout=pair] > [data-ts-part=overflow] + [data-ts=avatar] { top: 0; left: 0; }
+[data-ts=avatarStack][data-layout=pair] > [data-ts-part=overflow] + [data-ts=avatar] + [data-ts=avatar] {
 	right: 0;
 	bottom: 0;
 }
-[data-hz=avatarStack][data-layout=pair] > [data-hz-part=overflow] { display: none; }
+[data-ts=avatarStack][data-layout=pair] > [data-ts-part=overflow] { display: none; }
 
 /* A banner's \`actions\` slot mounts before its children; it reads after them, as the kit's. */
-[data-hz=banner] > [data-hz-part=content] > [data-hz-slot=actions] { order: 1; }
-[data-hz=banner] > [data-hz-part=content] > [data-hz-slot=actions]:empty { display: none; }
-[data-hz=banner] > [data-hz-part=dismiss] { cursor: pointer; }
+[data-ts=banner] > [data-ts-part=content] > [data-ts-slot=actions] { order: 1; }
+[data-ts=banner] > [data-ts-part=content] > [data-ts-slot=actions]:empty { display: none; }
+[data-ts=banner] > [data-ts-part=dismiss] { cursor: pointer; }
 @media (hover: hover) {
-	[data-hz=banner] > [data-hz-part=dismiss]:hover { opacity: 1; }
+	[data-ts=banner] > [data-ts-part=dismiss]:hover { opacity: 1; }
 }
-[data-hz=banner] > [data-hz-part=dismiss]:focus-visible {
+[data-ts=banner] > [data-ts-part=dismiss]:focus-visible {
 	opacity: 1;
-	outline: 2px solid var(--hz-color-ring);
+	outline: 2px solid var(--ts-color-ring);
 	outline-offset: 1px;
 }
 /* A bar's fill-less action takes the band's ink (a ghost button's \`fg\` is black on the accent band),
    and washes in it where the button's own hover would paint grey. A filled one keeps its own ink. */
-[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]:is([data-variant=ghost], [data-variant=quiet]) {
+[data-ts=banner][data-style=bar] [data-ts-slot=actions] [data-ts=button]:is([data-variant=ghost], [data-variant=quiet]) {
 	color: inherit;
 }
-[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]:is([data-variant=ghost], [data-variant=quiet]):active {
+[data-ts=banner][data-style=bar] [data-ts-slot=actions] [data-ts=button]:is([data-variant=ghost], [data-variant=quiet]):active {
 	background-color: color-mix(in oklab, currentColor 15%, transparent);
 }
 @media (hover: hover) {
-	[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]:is([data-variant=ghost], [data-variant=quiet]):hover {
+	[data-ts=banner][data-style=bar] [data-ts-slot=actions] [data-ts=button]:is([data-variant=ghost], [data-variant=quiet]):hover {
 		background-color: color-mix(in oklab, currentColor 15%, transparent);
 	}
 }
 
-/* \`hz:codeBlock\`: the code keeps the part's mono step, not the browser's; \`wrap\` breaks long lines. */
-[data-hz=codeBlock] > [data-hz-part=code] > code { font: inherit; }
-[data-hz=codeBlock] > [data-hz-part=code] { white-space: pre; }
-[data-hz=codeBlock][data-wrap] > [data-hz-part=code] { white-space: pre-wrap; overflow-wrap: anywhere; }
-[data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy] { cursor: pointer; }
+/* \`ts:codeBlock\`: the code keeps the part's mono step, not the browser's; \`wrap\` breaks long lines. */
+[data-ts=codeBlock] > [data-ts-part=code] > code { font: inherit; }
+[data-ts=codeBlock] > [data-ts-part=code] { white-space: pre; }
+[data-ts=codeBlock][data-wrap] > [data-ts-part=code] { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-ts=codeBlock] > [data-ts-part=header] > [data-ts-part=copy] { cursor: pointer; }
 @media (hover: hover) {
-	[data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy]:hover {
-		background-color: var(--hz-color-fg-tint-hover);
+	[data-ts=codeBlock] > [data-ts-part=header] > [data-ts-part=copy]:hover {
+		background-color: var(--ts-color-fg-tint-hover);
 	}
 }
-[data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy]:focus-visible {
-	outline: 2px solid var(--hz-color-ring);
+[data-ts=codeBlock] > [data-ts-part=header] > [data-ts-part=copy]:focus-visible {
+	outline: 2px solid var(--ts-color-ring);
 	outline-offset: 1px;
 }
-[data-hz=codeBlock] [data-hz-part=copy][data-copied] > [data-hz-part=copyIcon] { color: var(--hz-color-success); }
+[data-ts=codeBlock] [data-ts-part=copy][data-copied] > [data-ts-part=copyIcon] { color: var(--ts-color-success); }
 
-/* \`hz:richText\` reads as a message's markdown does (\`chat/styles.ts\`): a link is underlined (its
+/* \`ts:richText\` reads as a message's markdown does (\`chat/styles.ts\`): a link is underlined (its
    ink alone is too close to the body's), a quote hangs from the accent bar, and inline code keeps the
    part's mono step, not the browser's. */
-[data-hz=richText] [data-hz-part=mention],
-[data-hz=richText] [data-hz-part=link] { cursor: pointer; }
-[data-hz=richText] [data-hz-part=link] { text-decoration: underline; }
-[data-hz=richText] [data-hz-part=code] > code { font: inherit; }
-[data-hz=richText] > [data-hz-part=quote] { position: relative; }
-[data-hz=richText] > [data-hz-part=quote]::before {
+[data-ts=richText] [data-ts-part=mention],
+[data-ts=richText] [data-ts-part=link] { cursor: pointer; }
+[data-ts=richText] [data-ts-part=link] { text-decoration: underline; }
+[data-ts=richText] [data-ts-part=code] > code { font: inherit; }
+[data-ts=richText] > [data-ts-part=quote] { position: relative; }
+[data-ts=richText] > [data-ts-part=quote]::before {
 	content: "";
 	position: absolute;
 	inset-block: 0;
 	left: 0;
-	width: var(--hz-space-1);
-	border-radius: var(--hz-radius-xs);
-	background-color: var(--hz-color-primary);
+	width: var(--ts-space-1);
+	border-radius: var(--ts-radius-xs);
+	background-color: var(--ts-color-primary);
 }
 
 /* A richText code block (\`markdown-view.ts\`): the tools over the well's corner, the copy chip shown
    while the block is hovered or focused, and always where no pointer hovers; a right gutter for them
    from regular, the code under the language on compact. */
-[data-hz=richText] > [data-hz-part=codeFrame] { position: relative; }
-[data-hz=richText] > [data-hz-part=codeFrame] > [data-hz-part=codeTools] {
+[data-ts=richText] > [data-ts-part=codeFrame] { position: relative; }
+[data-ts=richText] > [data-ts-part=codeFrame] > [data-ts-part=codeTools] {
 	position: absolute;
-	top: var(--hz-space-2);
-	right: var(--hz-space-2);
+	top: var(--ts-space-2);
+	right: var(--ts-space-2);
 	z-index: 1;
 }
-[data-hz=richText] [data-hz-part=codeBlock] { overflow-x: auto; white-space: pre-wrap; }
-[data-hz=richText] [data-hz-part=codeBlock] > code { font: inherit; }
-[data-hz=richText] [data-hz-part=codeBlock][data-named] { padding-top: var(--hz-space-10); }
-[data-hz=richText] [data-hz-part=codeBlock][data-collapsed] { max-height: calc(4 * var(--hz-space-20)); overflow: hidden; }
+[data-ts=richText] [data-ts-part=codeBlock] { overflow-x: auto; white-space: pre-wrap; }
+[data-ts=richText] [data-ts-part=codeBlock] > code { font: inherit; }
+[data-ts=richText] [data-ts-part=codeBlock][data-named] { padding-top: var(--ts-space-10); }
+[data-ts=richText] [data-ts-part=codeBlock][data-collapsed] { max-height: calc(4 * var(--ts-space-20)); overflow: hidden; }
 @media (width >= 48rem) {
-	[data-hz=richText] [data-hz-part=codeBlock],
-	[data-hz=richText] [data-hz-part=codeBlock][data-named] {
-		padding-top: var(--hz-space-4);
-		padding-inline-end: var(--hz-space-24);
+	[data-ts=richText] [data-ts-part=codeBlock],
+	[data-ts=richText] [data-ts-part=codeBlock][data-named] {
+		padding-top: var(--ts-space-4);
+		padding-inline-end: var(--ts-space-24);
 	}
 }
-[data-hz=richText] [data-hz-part=codeCopy] { cursor: pointer; transition-property: opacity, background-color; }
-[data-hz=richText] [data-hz-part=codeFrame]:hover [data-hz-part=codeCopy],
-[data-hz=richText] [data-hz-part=codeCopy]:focus-visible { opacity: 1; }
+[data-ts=richText] [data-ts-part=codeCopy] { cursor: pointer; transition-property: opacity, background-color; }
+[data-ts=richText] [data-ts-part=codeFrame]:hover [data-ts-part=codeCopy],
+[data-ts=richText] [data-ts-part=codeCopy]:focus-visible { opacity: 1; }
 @media (hover: hover) {
-	[data-hz=richText] [data-hz-part=codeCopy]:hover { background-color: var(--hz-color-fg-tint-hover); }
+	[data-ts=richText] [data-ts-part=codeCopy]:hover { background-color: var(--ts-color-fg-tint-hover); }
 }
 @media (hover: none) {
-	[data-hz=richText] [data-hz-part=codeCopy] { opacity: 1; }
+	[data-ts=richText] [data-ts-part=codeCopy] { opacity: 1; }
 }
-[data-hz=richText] [data-hz-part=codeCopy]:focus-visible {
-	outline: 2px solid var(--hz-color-ring);
+[data-ts=richText] [data-ts-part=codeCopy]:focus-visible {
+	outline: 2px solid var(--ts-color-ring);
 	outline-offset: 1px;
 }
 
 /* Prism's ink groups (\`code.ts\`). */
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=comment] { color: var(--hz-color-syntax-comment); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=punctuation] { color: var(--hz-color-syntax-punctuation); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=constant] { color: var(--hz-color-syntax-constant); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=string] { color: var(--hz-color-syntax-string); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=operator] { color: var(--hz-color-syntax-operator); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=keyword] { color: var(--hz-color-syntax-keyword); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=function] { color: var(--hz-color-syntax-function); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=variable] { color: var(--hz-color-syntax-variable); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=comment] { font-style: italic; }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=namespace] { opacity: 0.7; }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-bold] { font-weight: var(--hz-weight-bold); }
-:is([data-hz=codeBlock], [data-hz=richText]) [data-italic] { font-style: italic; }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=comment] { color: var(--ts-color-syntax-comment); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=punctuation] { color: var(--ts-color-syntax-punctuation); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=constant] { color: var(--ts-color-syntax-constant); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=string] { color: var(--ts-color-syntax-string); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=operator] { color: var(--ts-color-syntax-operator); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=keyword] { color: var(--ts-color-syntax-keyword); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=function] { color: var(--ts-color-syntax-function); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=variable] { color: var(--ts-color-syntax-variable); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=comment] { font-style: italic; }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-syntax=namespace] { opacity: 0.7; }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-bold] { font-weight: var(--ts-weight-bold); }
+:is([data-ts=codeBlock], [data-ts=richText]) [data-italic] { font-style: italic; }
 
-/* \`hz:grid\`: one column on compact; \`columns\` equal tracks from regular, \`auto\` as many 16rem as fit. */
-[data-hz=grid] { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* \`ts:grid\`: one column on compact; \`columns\` equal tracks from regular, \`auto\` as many 16rem as fit. */
+[data-ts=grid] { display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (width >= 48rem) {
-	[data-hz=grid] {
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(4 * var(--hz-space-16))), 1fr));
+	[data-ts=grid] {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(4 * var(--ts-space-16))), 1fr));
 	}
-	[data-hz=grid][data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	[data-hz=grid][data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-	[data-hz=grid][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
+	[data-ts=grid][data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	[data-ts=grid][data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	[data-ts=grid][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	[data-ts=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
 }
 /* \`compact\` \`2\` or \`4\`: that many columns below the regular size class, where \`columns\` does not apply. */
 @media (width < 48rem) {
-	[data-hz=grid][data-compact="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	[data-hz=grid][data-compact="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	[data-ts=grid][data-compact="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	[data-ts=grid][data-compact="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 /* \`aside\`: the main column and a 20rem side column from \`lg\`, the side column at its content's height. */
 @media (width >= 64rem) {
-	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr) calc(5 * var(--hz-space-16)); }
-	[data-hz=grid][data-columns=aside] > :nth-child(2) { align-self: start; }
+	[data-ts=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr) calc(5 * var(--ts-space-16)); }
+	[data-ts=grid][data-columns=aside] > :nth-child(2) { align-self: start; }
 }
 
-[data-hz=channelIcon] > :is([data-hz-part=lock], [data-hz-part=partners], [data-hz-part=sync]) {
+[data-ts=channelIcon] > :is([data-ts-part=lock], [data-ts-part=partners], [data-ts-part=sync]) {
 	position: absolute;
 }
 /* The marks, presence dots and avatar rings are cut from the surface they sit on
-   (\`channel-icon-surface\`): each painted surface sets \`--hz-cutout\`, so the nearest one wins; the
+   (\`channel-icon-surface\`): each painted surface sets \`--ts-cutout\`, so the nearest one wins; the
    page (\`bg\`) when none does. A floating primitive's panel is the surface, not its root, which
    also holds the trigger or the region on the page. A popover's panel holds its anchor too, drawn in
    place on the page, so its other children take the panel's colour; first here, so a child that
    paints a surface of its own (a card, a tile) still names that one. */
-:where([data-hz=popover] > [data-hz-part=panel] > :not([data-hz-slot=anchor])) { --hz-cutout: var(--hz-color-overlay); }
-:where([data-hz=screen]) { --hz-cutout: var(--hz-color-sidebar); }
-:where([data-hz=screen]:is([data-surface=page], [data-surface=centered]),
-	[data-hz=frame]:is(:not([data-surface]), [data-surface=card], [data-surface=tile], [data-surface=flush])) {
-	--hz-cutout: var(--hz-color-bg);
+:where([data-ts=popover] > [data-ts-part=panel] > :not([data-ts-slot=anchor])) { --ts-cutout: var(--ts-color-overlay); }
+:where([data-ts=screen]) { --ts-cutout: var(--ts-color-sidebar); }
+:where([data-ts=screen]:is([data-surface=page], [data-surface=centered]),
+	[data-ts=frame]:is(:not([data-surface]), [data-surface=card], [data-surface=tile], [data-surface=flush])) {
+	--ts-cutout: var(--ts-color-bg);
 }
-:where([data-hz=frame][data-surface=muted]) { --hz-cutout: var(--hz-color-muted); }
-:where([data-hz=statTile], [data-hz=composer]) { --hz-cutout: var(--hz-color-surface); }
-:where(:is([data-hz=dialog], [data-hz=sheet], [data-hz=menu], [data-hz=contextMenu],
-		[data-hz=toast], [data-hz=commandPalette]) > [data-hz-part=panel]) {
-	--hz-cutout: var(--hz-color-overlay);
+:where([data-ts=frame][data-surface=muted]) { --ts-cutout: var(--ts-color-muted); }
+:where([data-ts=statTile], [data-ts=composer]) { --ts-cutout: var(--ts-color-surface); }
+:where(:is([data-ts=dialog], [data-ts=sheet], [data-ts=menu], [data-ts=contextMenu],
+		[data-ts=toast], [data-ts=commandPalette]) > [data-ts-part=panel]) {
+	--ts-cutout: var(--ts-color-overlay);
 }
-:where([data-hz=channelIcon][data-tile]) { --hz-cutout: var(--hz-color-secondary); }
-[data-hz=channelIcon] > :is([data-hz-part=lock], [data-hz-part=sync]) {
-	background-color: var(--hz-cutout, var(--hz-color-bg));
+:where([data-ts=channelIcon][data-tile]) { --ts-cutout: var(--ts-color-secondary); }
+[data-ts=channelIcon] > :is([data-ts-part=lock], [data-ts-part=sync]) {
+	background-color: var(--ts-cutout, var(--ts-color-bg));
 }
-[data-hz=channelIcon] > [data-hz-part=lock] {
-	top: calc(-1 * var(--hz-space-1));
-	left: calc(-1 * var(--hz-space-1));
+[data-ts=channelIcon] > [data-ts-part=lock] {
+	top: calc(-1 * var(--ts-space-1));
+	left: calc(-1 * var(--ts-space-1));
 }
-[data-hz=channelIcon] > :is([data-hz-part=partners], [data-hz-part=sync]) {
-	right: calc(-1 * var(--hz-space-1));
-	bottom: calc(-1 * var(--hz-space-0_5));
+[data-ts=channelIcon] > :is([data-ts-part=partners], [data-ts-part=sync]) {
+	right: calc(-1 * var(--ts-space-1));
+	bottom: calc(-1 * var(--ts-space-0_5));
 }
-[data-hz=channelIcon] > [data-hz-part=partners] > * + * { margin-inline-start: calc(-1 * var(--hz-space-1)); }
-[data-hz=channelIcon] > [data-hz-part=partners] > * {
-	box-shadow: 0 0 0 1.5px var(--hz-cutout, var(--hz-color-bg));
+[data-ts=channelIcon] > [data-ts-part=partners] > * + * { margin-inline-start: calc(-1 * var(--ts-space-1)); }
+[data-ts=channelIcon] > [data-ts-part=partners] > * {
+	box-shadow: 0 0 0 1.5px var(--ts-cutout, var(--ts-color-bg));
 }
-[data-hz=channelIcon][data-partnered] > [data-hz-part=sync] { top: calc(-1 * var(--hz-space-1)); bottom: auto; }
-[data-hz=channelIcon] > [data-hz-part=sync][data-provider=discord] > [data-hz-part=syncLogo] {
-	width: var(--hz-space-2_5);
-	height: var(--hz-space-2_5);
+[data-ts=channelIcon][data-partnered] > [data-ts-part=sync] { top: calc(-1 * var(--ts-space-1)); bottom: auto; }
+[data-ts=channelIcon] > [data-ts-part=sync][data-provider=discord] > [data-ts-part=syncLogo] {
+	width: var(--ts-space-2_5);
+	height: var(--ts-space-2_5);
 }
 
-[data-hz=peopleStrip] {
+[data-ts=peopleStrip] {
 	scroll-snap-type: x;
 	scrollbar-width: none;
-	padding-top: var(--hz-space-4);
-	padding-bottom: var(--hz-space-1);
+	padding-top: var(--ts-space-4);
+	padding-bottom: var(--ts-space-1);
 }
-[data-hz=peopleStrip] > [data-hz-part=tile] {
-	width: var(--hz-space-14);
+[data-ts=peopleStrip] > [data-ts-part=tile] {
+	width: var(--ts-space-14);
 	scroll-snap-align: start;
 	text-decoration: none;
-	transition: opacity var(--hz-duration-micro) var(--hz-ease-out);
+	transition: opacity var(--ts-duration-micro) var(--ts-ease-out);
 }
-[data-hz=peopleStrip] > [data-hz-part=tile]:active { opacity: 0.6; }
-[data-hz=peopleStrip] > [data-hz-part=tile]:focus-visible {
-	outline: 2px solid var(--hz-color-ring);
+[data-ts=peopleStrip] > [data-ts-part=tile]:active { opacity: 0.6; }
+[data-ts=peopleStrip] > [data-ts-part=tile]:focus-visible {
+	outline: 2px solid var(--ts-color-ring);
 	outline-offset: 2px;
 }
-[data-hz=peopleStrip] [data-hz-part=avatar] { position: relative; }
-[data-hz=peopleStrip] [data-seeded] { container-type: size; }
-[data-hz=peopleStrip] [data-hz-part=avatar] > [data-hz-part=image] {
+[data-ts=peopleStrip] [data-ts-part=avatar] { position: relative; }
+[data-ts=peopleStrip] [data-seeded] { container-type: size; }
+[data-ts=peopleStrip] [data-ts-part=avatar] > [data-ts-part=image] {
 	position: absolute;
 	inset: 0;
 	width: 100%;
@@ -351,32 +351,32 @@ const css = `
 	object-fit: cover;
 	border-radius: inherit;
 }
-[data-hz=peopleStrip] [data-hz-part=presence] {
+[data-ts=peopleStrip] [data-ts-part=presence] {
 	position: absolute;
 	right: 0;
 	bottom: 0;
 	transform: translate(25%, 25%);
-	box-shadow: 0 0 0 2.5px var(--hz-cutout, var(--hz-color-bg));
+	box-shadow: 0 0 0 2.5px var(--ts-cutout, var(--ts-color-bg));
 }
-[data-hz=peopleStrip] [data-hz-part=presence][data-presence=online] {
-	background-color: var(--hz-color-presence-online);
+[data-ts=peopleStrip] [data-ts-part=presence][data-presence=online] {
+	background-color: var(--ts-color-presence-online);
 }
-[data-hz=peopleStrip] [data-hz-part=presence][data-presence=away] {
-	background-color: var(--hz-color-presence-away);
+[data-ts=peopleStrip] [data-ts-part=presence][data-presence=away] {
+	background-color: var(--ts-color-presence-away);
 }
-[data-hz=peopleStrip] [data-hz-part=presence][data-presence=busy] {
-	background-color: var(--hz-color-presence-busy);
+[data-ts=peopleStrip] [data-ts-part=presence][data-presence=busy] {
+	background-color: var(--ts-color-presence-busy);
 }
-[data-hz=peopleStrip] [data-hz-part=presence][data-presence=offline] {
-	background-color: var(--hz-cutout, var(--hz-color-bg));
-	box-shadow: 0 0 0 2.5px var(--hz-cutout, var(--hz-color-bg)), inset 0 0 0 2px var(--hz-color-presence-offline);
+[data-ts=peopleStrip] [data-ts-part=presence][data-presence=offline] {
+	background-color: var(--ts-cutout, var(--ts-color-bg));
+	box-shadow: 0 0 0 2.5px var(--ts-cutout, var(--ts-color-bg)), inset 0 0 0 2px var(--ts-color-presence-offline);
 }
-[data-hz=peopleStrip] [data-emphasized] > [data-hz-part=label] {
-	color: var(--hz-color-fg);
-	font-weight: var(--hz-weight-semibold);
+[data-ts=peopleStrip] [data-emphasized] > [data-ts-part=label] {
+	color: var(--ts-color-fg);
+	font-weight: var(--ts-weight-semibold);
 }
 @media (prefers-reduced-motion: reduce) {
-	[data-hz=peopleStrip] > [data-hz-part=tile] { transition: none; }
+	[data-ts=peopleStrip] > [data-ts-part=tile] { transition: none; }
 }
 `
 
@@ -387,7 +387,7 @@ export const ensureStyles = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzRenderer = "content"
+	style.dataset.tsRenderer = "content"
 	style.textContent = css
 	;(document.head ?? document.documentElement).append(style)
 }

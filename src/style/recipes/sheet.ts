@@ -1,12 +1,17 @@
 import { defineRecipe } from "../recipe.ts"
-import type { SheetStyle } from "../schema.ts"
+import type { SheetChrome, SheetPlacement, SheetStyle, SheetWidth } from "../schema.ts"
 
 /**
- * `hz:sheet`: a panel with a title row and a close button (the kit's `dialogCloseIconBase`); the
+ * `ts:sheet`: a panel with a title row and a close button (the kit's `dialogCloseIconBase`); the
  * renderer places it by size class and style.
  */
 export const sheet = defineRecipe<
-	{ readonly style: SheetStyle },
+	{
+		readonly style: SheetStyle
+		readonly width: SheetWidth
+		readonly placement: SheetPlacement
+		readonly chrome: SheetChrome
+	},
 	never,
 	"panel" | "header" | "title" | "close" | "content"
 >({
@@ -79,11 +84,31 @@ export const sheet = defineRecipe<
 				},
 			},
 		},
+		// The panel's size and place are the renderer's (the top layer's geometry); these name them.
+		width: { default: "regular", values: { regular: {}, narrow: {}, wide: {} } },
+		placement: { default: "center", values: { center: {}, top: {} } },
+		chrome: {
+			default: "standard",
+			values: {
+				standard: {},
+				none: {
+					parts: { panel: { rowGap: "0", paddingX: "0", paddingY: "0" } },
+					regular: { parts: { panel: { paddingX: "0", paddingY: "0" } } },
+				},
+			},
+		},
 	},
 	motion: {
 		enter: [
 			{ motion: "slideUpIn", part: "panel", regular: "scaleIn" },
+			{ motion: "slideUpIn", part: "panel", regular: "dropIn", when: { placement: "top" } },
 			{ motion: "scrimIn", part: "panel", backdrop: true },
+		],
+		// It stays drawn until these end (`overlay.ts`), quicker than it came.
+		exit: [
+			{ motion: "slideDownOut", part: "panel", regular: "scaleOut" },
+			{ motion: "slideDownOut", part: "panel", regular: "dropOut", when: { placement: "top" } },
+			{ motion: "scrimOut", part: "panel", backdrop: true },
 		],
 	},
 })

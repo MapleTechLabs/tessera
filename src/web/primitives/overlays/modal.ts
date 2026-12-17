@@ -1,5 +1,5 @@
 /**
- * The modal panel `hz:dialog` and `hz:sheet` share: a native `<dialog>` shown with
+ * The modal panel `ts:dialog` and `ts:sheet` share: a native `<dialog>` shown with
  * `showModal()` (the page goes inert, the panel joins the top layer), a header with the title, the
  * content parent, and the layer stack's focus trap and return. Escape, a press on the scrim and the
  * platform's own close request (Android's back) ask to close (`dismiss`); the panel closes when the
@@ -33,7 +33,7 @@ export type ModalSetup = (parts: ModalParts) => (name: string, value: Plain) => 
 
 const createModal = (document: Document, tag: string, node: HTMLElement, setup: ModalSetup): Primitive => {
 	const panel = part(document, "dialog", "panel") as HTMLDialogElement
-	panel.dataset.hzLayer = ""
+	panel.dataset.tsLayer = ""
 	panel.setAttribute("aria-modal", "true")
 	panel.setAttribute("role", "dialog")
 	const header = part(document, "header", "header")

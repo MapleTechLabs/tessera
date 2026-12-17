@@ -4,7 +4,7 @@ import { defineRecipe } from "../recipe.ts"
  * A sidebar row: `sidebarItem` + `sidebarLabel` (`apps/web/src/ui/sidebar.ts`), the channel
  * row's emphasized label and its active link (`CHANNEL_ACTIVE`).
  * The host builds `control` (the link or button that is the row's box) with `content` (the renderer's
- * children, so its slots), `title`, `subtitle`, `badge` and `shortcut` inside it. Slot order, the
+ * children, so its slots), `title`, `detail`, `subtitle`, `badge` and `shortcut` inside it. Slot order, the
  * subtitle's second line and the thread elbow are the web renderer's (`structure/item.ts`).
  */
 export const item = defineRecipe<
@@ -15,8 +15,17 @@ export const item = defineRecipe<
 		leadingSize: "regular" | "large" | "conversation"
 		style: "row" | "nav" | "switcher" | "account"
 	},
-	"muted" | "destructive",
-	"control" | "content" | "leading" | "title" | "subtitle" | "trailing" | "badge" | "count" | "shortcut"
+	"muted" | "destructive" | "current",
+	| "control"
+	| "content"
+	| "leading"
+	| "title"
+	| "detail"
+	| "subtitle"
+	| "trailing"
+	| "badge"
+	| "count"
+	| "shortcut"
 >({
 	primitive: "item",
 	parts: {
@@ -25,6 +34,7 @@ export const item = defineRecipe<
 		leading: { kind: "slot", in: "content" },
 		trailing: { kind: "slot", in: "content" },
 		title: { kind: "part", in: "control" },
+		detail: { kind: "part", in: "control" },
 		subtitle: { kind: "part", in: "control" },
 		badge: { kind: "part", in: "control" },
 		// The number inside the badge, re-keyed on a change so it can roll (`structure/item.ts`).
@@ -52,6 +62,8 @@ export const item = defineRecipe<
 			leading: { size: "5", color: "fg-2", shrink: false },
 			title: { grow: true, truncate: true },
 			trailing: { layout: "row", align: "center", gap: "1", shrink: false },
+			// On the title's line, quieter; it gives way first (the renderer's shrink order).
+			detail: { color: "muted-fg", truncate: true },
 			subtitle: { text: "caption", color: "fg-2", truncate: true },
 			// The sidebar's palette hint (`channels-sidebar/view.ts`): bare `font-mono text-xs` in muted ink;
 			// its family, its place at the row's end and its breakpoint are the renderer's.
@@ -210,6 +222,10 @@ export const item = defineRecipe<
 	},
 	// A muted channel steps back, still pressable: its label at 75%, the least that keeps it at AA.
 	flags: {
+		// The keyboard's row in a listbox: the pointer's wash, which the pointer cannot take away.
+		current: {
+			parts: { control: { background: "wash", color: "fg" }, leading: { color: "fg-3" } },
+		},
 		muted: { parts: { title: { opacity: 0.75 }, leading: { opacity: 0.6 } } },
 		// A row that removes something (a message's Delete): danger ink, the wash under the pointer kept.
 		destructive: {

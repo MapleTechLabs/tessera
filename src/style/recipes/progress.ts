@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { ProgressStyle } from "../schema.ts"
 
 /**
- * `hz:progress` (`progress-bar.styles.ts`): an optional label over a `h-1.5` rounded track in
+ * `ts:progress` (`progress-bar.styles.ts`): an optional label over a `h-1.5` rounded track in
  * `bg-secondary` with a `bg-primary` fill. The fill's width (from `value`) and the indeterminate
  * slide are the web renderer's; `flex-1` in a row like a spacer. `spinner` is a wait for what fills
  * the space it stands in: a 3×3 dot grid a wave crosses (`size-6`) centred over a caption a highlight

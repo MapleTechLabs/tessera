@@ -9,11 +9,11 @@ export const ARC =
 
 // HAZEL-GAP(motion-spin): the turn (0.8s linear, looping) is renderer CSS, not a named motion.
 const css = `
-@keyframes hz-spinner-turn { to { rotate: 360deg; } }
-[data-hz-spinner] { display: block; flex-shrink: 0; }
-[data-hz-spinner][hidden] { display: none; }
-[data-hz-spinner] > svg { display: block; width: 100%; height: 100%; animation: hz-spinner-turn 0.8s linear infinite; }
-@media (prefers-reduced-motion: reduce) { [data-hz-spinner] > svg { animation-duration: 2.4s; } }
+@keyframes ts-spinner-turn { to { rotate: 360deg; } }
+[data-ts-spinner] { display: block; flex-shrink: 0; }
+[data-ts-spinner][hidden] { display: none; }
+[data-ts-spinner] > svg { display: block; width: 100%; height: 100%; animation: ts-spinner-turn 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { [data-ts-spinner] > svg { animation-duration: 2.4s; } }
 `
 
 const installed = new WeakSet<Document>()
@@ -23,12 +23,12 @@ export const spinner = (document: Document, name: string): HTMLElement => {
 	if (!installed.has(document)) {
 		installed.add(document)
 		const style = document.createElement("style")
-		style.dataset.hzSpinner = ""
+		style.dataset.tsSpinner = ""
 		style.textContent = css
 		;(document.head ?? document.documentElement).append(style)
 	}
 	const node = part(document, "span", name)
-	node.dataset.hzSpinner = ""
+	node.dataset.tsSpinner = ""
 	node.innerHTML = ARC
 	return node
 }

@@ -1,5 +1,5 @@
 /**
- * `hz:menu` on the web: a menu button. The `trigger` slot is the button (a plain one with
+ * `ts:menu` on the web: a menu button. The `trigger` slot is the button (a plain one with
  * `label` and a chevron when the view gives none); pressing it, or ArrowDown/ArrowUp on it, opens
  * the entries below it (`menu-list.ts`). The menu holds its own open state; a pick raises `select`, a slider entry `change {id, value}`.
  * In a gallery frame it draws open in place, so the case shows its entries.
@@ -33,16 +33,16 @@ export const primitive = definePrimitive("menu", ({ document, tag, outer }) => {
 
 	/** The slot's own control, else the slot; the plain button when there is no slot. */
 	const trigger = (): HTMLElement => {
-		const slot = content.querySelector<HTMLElement>(":scope > [data-hz-slot=trigger]")
+		const slot = content.querySelector<HTMLElement>(":scope > [data-ts-slot=trigger]")
 		if (slot === null) return button
 		return slot.querySelector<HTMLElement>("button, a[href], [tabindex], [role=button]") ?? slot
 	}
 	const sync = () => {
-		const hasSlot = content.querySelector(":scope > [data-hz-slot=trigger]") !== null
+		const hasSlot = content.querySelector(":scope > [data-ts-slot=trigger]") !== null
 		button.hidden = hasSlot
 		const control = trigger()
 		// A slot of plain content (a line of text) becomes the button itself: focusable and named.
-		if (control !== button && control.matches("[data-hz-slot=trigger]")) {
+		if (control !== button && control.matches("[data-ts-slot=trigger]")) {
 			control.setAttribute("role", "button")
 			if (!control.hasAttribute("tabindex")) control.tabIndex = 0
 		}
@@ -72,7 +72,7 @@ export const primitive = definePrimitive("menu", ({ document, tag, outer }) => {
 	const onKey = (event: KeyboardEvent) => {
 		// Enter and Space on a slot-as-button (a native button already clicks on its own).
 		const onSlot =
-			event.target instanceof HTMLElement && event.target.matches("[data-hz-slot=trigger][role=button]")
+			event.target instanceof HTMLElement && event.target.matches("[data-ts-slot=trigger][role=button]")
 		if (onSlot && (event.key === "Enter" || event.key === " ")) {
 			event.preventDefault()
 			toggle()

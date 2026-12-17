@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:listDivider`: today's date separator (a pill on a hairline, `chat/message/list.ts`) and the
+ * `ts:listDivider`: today's date separator (a pill on a hairline, `chat/message/list.ts`) and the
  * unread line (danger ink, the label at the end). The unread kind drops `lineEnd` in the renderer.
  */
 export const listDivider = defineRecipe<

@@ -1,9 +1,9 @@
 /**
- * `hz:contextMenu` on the web: its children are the region; a right click, a long press
+ * `ts:contextMenu` on the web: its children are the region; a right click, a long press
  * (touch), Shift+F10 or the ContextMenu key inside it opens the entries at the pointer or the focused
  * element (`menu-list.ts`). A pick raises `select`; a slider entry raises `change {id, value}` and stays open. In a gallery frame it draws open in place.
  */
-import type { Rect } from "../../../vocabulary/Hazel.ts"
+import type { Rect } from "../../../vocabulary/Tessera.ts"
 import { measureNode } from "../../focus/measure.ts"
 import { isSpecimen, whenConnected } from "../../focus/surface.ts"
 import { definePrimitive, part, type Primitive } from "../define.ts"
@@ -17,7 +17,7 @@ const SLOP = 8
 // On a touch screen a long press is the menu's, not Safari's callout or a text selection.
 const css = `
 @media (pointer: coarse) {
-	[data-hz="contextMenu"] > [data-hz-part="content"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+	[data-ts="contextMenu"] > [data-ts-part="content"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
 `
 

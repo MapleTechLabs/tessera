@@ -1,5 +1,5 @@
 /**
- * `hz:dropZone`: today's dashed file target, a native `button` (Enter and Space press it) holding an
+ * `ts:dropZone`: today's dashed file target, a native `button` (Enter and Space press it) holding an
  * icon, a label and a description. A press raises `press` (the screen opens `Files.pick`); dropped files
  * that `accept` allows are held for `Files.dropped` and raise `files {count}`. A file drag over it sets
  * `data-over`.
@@ -38,7 +38,7 @@ export const primitive = definePrimitive("dropZone", ({ document, tag, outer }) 
 	ensureStyles(document)
 	const node = outer("button") as HTMLButtonElement
 	node.type = "button"
-	node.dataset.hzFocus = ""
+	node.dataset.tsFocus = ""
 	const icon = part(document, "span", "icon")
 	icon.setAttribute("aria-hidden", "true")
 	const label = part(document, "span", "label")

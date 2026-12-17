@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { StackAlign, StackAxis, StackDensity, StackInset } from "../schema.ts"
 
 /**
- * `hz:stack`: a column or row whose gap is its `density` (the kit's `gap-2`, `gap-4`, `gap-6`).
+ * `ts:stack`: a column or row whose gap is its `density` (the kit's `gap-2`, `gap-4`, `gap-6`).
  * `align` places children across the axis; `inset` pads it as a page's gutter (`p-4`) or header
  * (`px-4 py-3`); `wrap` lets a row's children wrap; `regularOnly` draws it only at the regular size class;
  * `pinned` sticks it to its scroll area's bottom edge; `entering` plays its enter motion once.

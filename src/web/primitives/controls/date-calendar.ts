@@ -1,5 +1,5 @@
 /**
- * `hz:datePicker`'s month calendar: today's `ui/calendar.ts` and `calendar-view.ts` (React
+ * `ts:datePicker`'s month calendar: today's `ui/calendar.ts` and `calendar-view.ts` (React
  * Aria's Calendar) as DOM. A grid of day buttons with one tab stop, arrow, Page and Home/End keys,
  * month and year selects, page buttons, `min`/`max` disabling, and the live announcements. No `primitive` export.
  */
@@ -122,7 +122,7 @@ const keyOffsets = new Map<string, (date: CalendarDate) => CalendarDate>([
 ])
 
 const visuallyHidden = (node: HTMLElement) => {
-	node.dataset.hzVisuallyHidden = ""
+	node.dataset.tsVisuallyHidden = ""
 	return node
 }
 
@@ -140,7 +140,7 @@ export const makeCalendar = (config: CalendarConfig) => {
 	// Each select's chevron (`datePicker.ts` lays it over the select's end); decorative.
 	const chevron = () => {
 		const mark = document.createElement("span")
-		mark.dataset.hzChevron = ""
+		mark.dataset.tsChevron = ""
 		mark.setAttribute("aria-hidden", "true")
 		glyph(mark, "chevron-down")
 		return mark
@@ -273,7 +273,7 @@ export const makeCalendar = (config: CalendarConfig) => {
 	}
 
 	grid.addEventListener("click", (event) => {
-		const day = (event.target as Element | null)?.closest<HTMLElement>("[data-hz-part=day]")
+		const day = (event.target as Element | null)?.closest<HTMLElement>("[data-ts-part=day]")
 		const date = day?.dataset.date
 		if (date === undefined || day?.hasAttribute("data-disabled") === true) return
 		pick(date)

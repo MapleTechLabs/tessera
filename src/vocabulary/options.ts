@@ -236,6 +236,30 @@ export type SheetStyle = typeof SheetStyle.Type
 export const SheetDetent = Schema.Literals(Sets.sheetDetents)
 export type SheetDetent = typeof SheetDetent.Type
 
+export const SheetWidth = Schema.Literals(Sets.sheetWidths)
+export type SheetWidth = typeof SheetWidth.Type
+
+export const SheetPlacement = Schema.Literals(Sets.sheetPlacements)
+export type SheetPlacement = typeof SheetPlacement.Type
+
+export const SheetChrome = Schema.Literals(Sets.sheetChromes)
+export type SheetChrome = typeof SheetChrome.Type
+
+export const SearchFieldStyle = Schema.Literals(Sets.searchFieldStyles)
+export type SearchFieldStyle = typeof SearchFieldStyle.Type
+
+export const ListRole = Schema.Literals(Sets.listRoles)
+export type ListRole = typeof ListRole.Type
+
+/**
+ * A key a screen takes from a field (`searchField.keys`): `KeyboardEvent.key`, after any of `ctrl+`,
+ * `alt+`, `shift+` and `meta+` in that order (`ArrowDown`, `ctrl+j`, `alt+meta+Backspace`, `Tab`).
+ */
+export const KeyChord = Schema.String.check(
+	Schema.isPattern(/^(ctrl\+)?(alt\+)?(shift\+)?(meta\+)?([A-Za-z0-9]+|[^\sA-Za-z0-9])$/),
+)
+export type KeyChord = typeof KeyChord.Type
+
 /**
  * The return key of a field's keyboard and what it does (`p5-submit-label`): `send` and `search`
  * submit, `next` moves to the next field, `done` closes the keyboard (and submits a lone field).

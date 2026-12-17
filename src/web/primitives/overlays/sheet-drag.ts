@@ -1,6 +1,6 @@
 /**
  * The drag a phone sheet answers: a vertical pull on its handle (the header) follows the
- * finger as `--hz-sheet-drag` on the panel, and the release reports how far and how fast it went, so
+ * finger as `--ts-sheet-drag` on the panel, and the release reports how far and how fast it went, so
  * the sheet settles, changes detent or asks to close. No `primitive` export, so the registry skips it.
  */
 
@@ -36,8 +36,8 @@ export const attachSheetDrag = (options: {
 	let dy = 0
 	const set = (value: number) => {
 		dy = value
-		if (value === 0) panel.style.removeProperty("--hz-sheet-drag")
-		else panel.style.setProperty("--hz-sheet-drag", `${value}px`)
+		if (value === 0) panel.style.removeProperty("--ts-sheet-drag")
+		else panel.style.setProperty("--ts-sheet-drag", `${value}px`)
 	}
 	const down = (event: PointerEvent) => {
 		// One finger drags: a second press while one is tracked (or a non-primary one) is ignored.

@@ -1,5 +1,5 @@
 /**
- * The menu `hz:menu` and `hz:contextMenu` open: `MenuGroups` as an ARIA menu with groups,
+ * The menu `ts:menu` and `ts:contextMenu` open: `MenuGroups` as an ARIA menu with groups,
  * separators, check marks and one level of submenus (`menu-submenu`). Arrow keys, Home, End and
  * typeahead move between entries, Enter or Space picks one, ArrowRight opens a submenu and ArrowLeft
  * or Escape closes it. Picking an entry (a submenu's too) reports its id and closes the whole menu.
@@ -15,7 +15,7 @@
  * sending the value back.
  */
 import type { MenuEntry, MenuGroups, MenuLeaf, MenuRange } from "../../../vocabulary/content.ts"
-import type { Rect } from "../../../vocabulary/Hazel.ts"
+import type { Rect } from "../../../vocabulary/Tessera.ts"
 import { focusElement } from "../../focus/focusable.ts"
 import { type Layer, openLayer } from "../../focus/layers.ts"
 import { measureNode } from "../../focus/measure.ts"
@@ -83,7 +83,7 @@ const icon = (document: Document, name: string, partName: string) => {
 }
 
 const itemsOf = (menu: HTMLElement): ReadonlyArray<HTMLElement> =>
-	[...menu.querySelectorAll<HTMLElement>("[data-hz-part=item]")].filter(
+	[...menu.querySelectorAll<HTMLElement>("[data-ts-part=item]")].filter(
 		(item) => item.closest("[role=menu]") === menu,
 	)
 
@@ -101,31 +101,31 @@ const stepFor = (key: string): 1 | -1 | "first" | "last" | undefined =>
 
 const enabled = (item: HTMLElement) => item.getAttribute("aria-disabled") !== "true"
 
-/** Ten steps a press: Page Up and Page Down on a slider entry, as on `hz:slider`. */
+/** Ten steps a press: Page Up and Page Down on a slider entry, as on `ts:slider`. */
 const PAGE = 10
 
 /** A slider entry's positions along its track; its look is the recipe's (`itemRange*`). */
 const rangeCss = `
-[data-hz-part="itemRangeTrack"] {
-	position: relative; flex: 1; margin-inline-end: calc(var(--hz-space-4) / 2); touch-action: pan-y; cursor: pointer;
+[data-ts-part="itemRangeTrack"] {
+	position: relative; flex: 1; margin-inline-end: calc(var(--ts-space-4) / 2); touch-action: pan-y; cursor: pointer;
 }
 /* The track starts in the labels' column, so the slider lines up with the rows under it; the
    thumb's half at 0% sits in the gap after the icon. Wide enough for "200%": the track does not move as the value changes. */
-[data-hz-part="itemRangeValue"] { min-inline-size: 4ch; text-align: end; }
-[data-hz-part="itemRangeFill"] {
-	position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--hz-range-at); pointer-events: none;
+[data-ts-part="itemRangeValue"] { min-inline-size: 4ch; text-align: end; }
+[data-ts-part="itemRangeFill"] {
+	position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--ts-range-at); pointer-events: none;
 }
-[data-hz-part="itemRangeThumb"] {
-	position: absolute; top: 50%; inset-inline-start: var(--hz-range-at); translate: -50% -50%; pointer-events: none;
-	transition: scale var(--hz-duration-fast) var(--hz-ease-out);
+[data-ts-part="itemRangeThumb"] {
+	position: absolute; top: 50%; inset-inline-start: var(--ts-range-at); translate: -50% -50%; pointer-events: none;
+	transition: scale var(--ts-duration-fast) var(--ts-ease-out);
 }
-[data-hz-part="item"][data-dragging] [data-hz-part="itemRangeThumb"] { scale: 1.1; }
-[data-hz-part="item"][role="slider"]:focus-visible [data-hz-part="itemRangeThumb"] { border-color: var(--hz-color-focus-ring); }
-@media (prefers-reduced-motion: reduce) { [data-hz-part="itemRangeThumb"] { transition: none; } }
+[data-ts-part="item"][data-dragging] [data-ts-part="itemRangeThumb"] { scale: 1.1; }
+[data-ts-part="item"][role="slider"]:focus-visible [data-ts-part="itemRangeThumb"] { border-color: var(--ts-color-focus-ring); }
+@media (prefers-reduced-motion: reduce) { [data-ts-part="itemRangeThumb"] { transition: none; } }
 @media (forced-colors: active) {
-	[data-hz-part="itemRangeTrack"] { border: 1px solid ButtonText; }
-	[data-hz-part="itemRangeFill"] { background-color: Highlight; }
-	[data-hz-part="itemRangeThumb"] { background-color: ButtonText; border-color: ButtonText; }
+	[data-ts-part="itemRangeTrack"] { border: 1px solid ButtonText; }
+	[data-ts-part="itemRangeFill"] { background-color: Highlight; }
+	[data-ts-part="itemRangeThumb"] { background-color: ButtonText; border-color: ButtonText; }
 }
 `
 
@@ -253,14 +253,14 @@ export const createMenuList = (
 		const { min, max } = range
 		const shown = Math.min(max, Math.max(min, range.value))
 		ranges.set(item, shown)
-		item.style.setProperty("--hz-range-at", `${(max > min ? (shown - min) / (max - min) : 0) * 100}%`)
+		item.style.setProperty("--ts-range-at", `${(max > min ? (shown - min) / (max - min) : 0) * 100}%`)
 		item.setAttribute("aria-label", label)
 		item.setAttribute("aria-valuemin", String(min))
 		item.setAttribute("aria-valuemax", String(max))
 		item.setAttribute("aria-valuenow", String(shown))
 		if (range.valueText === undefined) item.removeAttribute("aria-valuetext")
 		else item.setAttribute("aria-valuetext", range.valueText)
-		const value = item.querySelector<HTMLElement>("[data-hz-part=itemRangeValue]")
+		const value = item.querySelector<HTMLElement>("[data-ts-part=itemRangeValue]")
 		if (value !== null) value.textContent = range.valueText ?? String(shown)
 	}
 
@@ -323,11 +323,11 @@ export const createMenuList = (
 			drawRange(item, entry.label, entry.range)
 			return
 		}
-		const label = item.querySelector<HTMLElement>(":scope > [data-hz-part=itemLabel]")
+		const label = item.querySelector<HTMLElement>(":scope > [data-ts-part=itemLabel]")
 		if (label !== null) label.textContent = entry.label
 		if (entry.checked !== undefined) {
 			item.setAttribute("aria-checked", String(entry.checked === true))
-			const check = item.querySelector<HTMLElement>(":scope > [data-hz-part=itemCheck]")
+			const check = item.querySelector<HTMLElement>(":scope > [data-ts-part=itemCheck]")
 			if (check !== null) check.hidden = entry.checked !== true
 		}
 	}
@@ -425,15 +425,15 @@ export const createMenuList = (
 	/** Patch the open panel to `next` when its entries are the same ids; false when it must be drawn anew. */
 	const patch = (next: MenuListGroups): boolean => {
 		if (layoutKeyOf(next) !== layoutKeyOf(groups)) return false
-		const nodes = [...panel.querySelectorAll<HTMLElement>(":scope > [data-hz-part=group]")]
+		const nodes = [...panel.querySelectorAll<HTMLElement>(":scope > [data-ts-part=group]")]
 		next.forEach((group, index) => {
 			const node = nodes[index]
 			if (node === undefined) return
-			const title = node.querySelector<HTMLElement>(":scope > [data-hz-part=groupTitle]")
+			const title = node.querySelector<HTMLElement>(":scope > [data-ts-part=groupTitle]")
 			if (title !== null) title.textContent = group.title ?? ""
-			const subtitle = node.querySelector<HTMLElement>(":scope > [data-hz-part=groupSubtitle]")
+			const subtitle = node.querySelector<HTMLElement>(":scope > [data-ts-part=groupSubtitle]")
 			if (subtitle !== null) subtitle.textContent = group.subtitle ?? ""
-			const items = [...node.querySelectorAll<HTMLElement>(":scope > [data-hz-part=item]")]
+			const items = [...node.querySelectorAll<HTMLElement>(":scope > [data-ts-part=item]")]
 			group.entries.forEach((entry, at) => {
 				const item = items[at]
 				if (item !== undefined) patchItem(item, entry)
@@ -489,7 +489,7 @@ export const createMenuList = (
 
 	const onKey = (menu: HTMLElement) => (event: KeyboardEvent) => {
 		const target = event.target instanceof HTMLElement ? event.target : undefined
-		const current = target?.closest<HTMLElement>("[data-hz-part=item]") ?? undefined
+		const current = target?.closest<HTMLElement>("[data-ts-part=item]") ?? undefined
 		const inSubmenu = menu === submenu
 		const handled = () => {
 			event.preventDefault()

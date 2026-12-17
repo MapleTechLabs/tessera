@@ -63,8 +63,8 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 		fill.style.background =
 			style !== "meter" || value < 1
 				? ""
-				: `var(--hz-color-chart-${value >= 1.2 ? "churn" : "contraction"})`
-		fill.style.transition = "width var(--hz-duration-normal) var(--hz-ease-linear)"
+				: `var(--ts-color-chart-${value >= 1.2 ? "churn" : "contraction"})`
+		fill.style.transition = "width var(--ts-duration-normal) var(--ts-ease-linear)"
 		fill.style.width = `${percent}%`
 	}
 	draw()

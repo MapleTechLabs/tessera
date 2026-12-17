@@ -14,7 +14,7 @@ type Part =
 	| "secondaryActions"
 
 /**
- * `hz:dialog` (the kit's `modal.styles.ts` panel and `dialog.styles.ts` parts): a card with an optional
+ * `ts:dialog` (the kit's `modal.styles.ts` panel and `dialog.styles.ts` parts): a card with an optional
  * icon tile, a title, a muted description, then the content with its footer slots last (placed by the
  * renderer, as are the width, the placement and the close button's position). A destructive title is red.
  */

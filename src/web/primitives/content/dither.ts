@@ -22,11 +22,11 @@ const SVG = "http://www.w3.org/2000/svg"
  */
 export const ditherLayer = (document: Document) => {
 	const layer = document.createElement("span")
-	layer.dataset.hzPart = "dither"
+	layer.dataset.tsPart = "dither"
 	layer.setAttribute("aria-hidden", "true")
 	layer.hidden = true
 	const fill = document.createElement("span")
-	fill.dataset.hzPart = "ditherFill"
+	fill.dataset.tsPart = "ditherFill"
 	const svg = document.createElementNS(SVG, "svg")
 	svg.setAttribute("preserveAspectRatio", "none")
 	svg.setAttribute("shape-rendering", "crispEdges")

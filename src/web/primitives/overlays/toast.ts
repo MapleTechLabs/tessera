@@ -1,5 +1,5 @@
 /**
- * `hz:toast` on the web: a notice at the bottom edge, in the top layer so it shows over
+ * `ts:toast` on the web: a notice at the bottom edge, in the top layer so it shows over
  * the app's overlays too. Open toasts stack upwards, newest at the bottom. It takes no focus and no
  * Escape (it is not a layer); its close button and the view's timer close it (`dismiss`). A danger or
  * warning tone is an `alert`, the rest a polite `status`. `loading` leads with today's spinner (and
@@ -34,7 +34,7 @@ const stack = (document: Document) => {
 	const heights = newestFirst.map((panel) => panel.getBoundingClientRect().height)
 	let offset = 0
 	newestFirst.forEach((panel, at) => {
-		panel.style.setProperty("--hz-toast-offset", `${offset}px`)
+		panel.style.setProperty("--ts-toast-offset", `${offset}px`)
 		offset += (heights[at] ?? 0) + GAP
 	})
 }
@@ -89,7 +89,7 @@ export const primitive = definePrimitive("toast", ({ document, tag, outer }) => 
 			const stacked = (open.get(document) ?? []).includes(panel)
 			// A toast joining the stack is at the edge: set before it draws, or it would glide in
 			// from the place it last held.
-			if (!stacked) panel.style.setProperty("--hz-toast-offset", "0px")
+			if (!stacked) panel.style.setProperty("--ts-toast-offset", "0px")
 			showPanel(panel, { modal: false, inPlace })
 			void play(panel, "enter")
 			if (!inPlace && !stacked) open.set(document, [...(open.get(document) ?? []), panel])

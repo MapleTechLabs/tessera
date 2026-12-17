@@ -75,7 +75,7 @@ export const primitive = definePrimitive("peopleStrip", ({ document, tag, outer 
 		events: undefined,
 	}
 	const press = (event: Event) => {
-		const tile = event.target instanceof Element ? event.target.closest("[data-hz-part=tile]") : null
+		const tile = event.target instanceof Element ? event.target.closest("[data-ts-part=tile]") : null
 		const events = primitive.events
 		const handler = events?.handlers.press
 		if (!(tile instanceof HTMLElement) || events === undefined || handler === undefined) return

@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { EmptyIllustration } from "../schema.ts"
 
 /**
- * `hz:emptyState` (`empty-state.styles.ts`): a centred column, the icon on the kit's neutral `lg`
+ * `ts:emptyState` (`empty-state.styles.ts`): a centred column, the icon on the kit's neutral `lg`
  * `iconTile` (`size-12 rounded-xl border bg-secondary`, glyph `size-6 text-muted-fg`), a semibold
  * title, a muted description, then the action slot. `squirrel` is the message list's empty state
  * (`emptyStateView`): its masked picture at half opacity right over a bold mono 20/28 line, `p-4 sm:p-8`.

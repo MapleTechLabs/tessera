@@ -1,11 +1,11 @@
 /**
  * The native host: a DOM-less `Renderer.Host` for the `hazel` vocabulary that keeps plain nodes and
  * sends each flush to Swift as one wire batch (`wire.ts`). Inbound `fire` and `reply` messages arrive
- * through `receive` (Swift's `__hazel.receive(json)`); `Hazel.Host` commands resolve on their reply.
+ * through `receive` (Swift's `__hazel.receive(json)`); `Tessera.Host` commands resolve on their reply.
  */
 import { Renderer, type View } from "@effect/ui"
-import { Effect, Layer, Schema } from "effect"
-import { Hazel, Spec } from "../vocabulary/index.ts"
+import { Effect, Layer, Option, Schema } from "effect"
+import { Tessera, Spec } from "../vocabulary/index.ts"
 import * as Revisions from "./revisions.ts"
 import {
 	type Batch,
@@ -18,16 +18,18 @@ import {
 	WireError,
 } from "./wire.ts"
 
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+
 type Handlers = Readonly<Record<string, View.Handler<unknown, any>>>
 
-export interface NativeNode extends Hazel.HostNode {
+export interface NativeNode extends Tessera.HostNode {
 	readonly id: number
 	readonly tag: string
 	readonly children: Array<NativeNode>
 	parent: NativeNode | undefined
 	text: string
-	/** The canonical JSON of each prop as last sent, for dedupe. */
-	readonly sent: Map<string, string>
+	/** Each prop as last sent: its JSON value, and that value's canonical JSON for dedupe. */
+	readonly sent: Map<string, { readonly json: string; readonly value: Json }>
 	events: { readonly handlers: Handlers; readonly dispatch: Renderer.Dispatch } | undefined
 	/** False once freed: its id is never reused, so a late event or command on it is dropped. */
 	live: boolean
@@ -47,7 +49,7 @@ export class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandF
 
 export interface NativeHostOptions {
 	/** Extensions whose props are encoded and whose events are decoded with their Schemas. */
-	readonly extensions?: ReadonlyArray<Hazel.AnyExtension>
+	readonly extensions?: ReadonlyArray<Tessera.AnyExtension>
 }
 
 export interface NativeHost {
@@ -66,27 +68,37 @@ export interface NativeHost {
 	readonly nodes: ReadonlyMap<number, NativeNode>
 	/** Commands sent and not yet answered, by request id. */
 	readonly pendingCommands: () => number
-	/** The Layer to mount with: the `Renderer` and the vocabulary's `Hazel.Host`. */
-	readonly layer: Layer.Layer<Renderer.Renderer | Hazel.Host>
+	/** The Layer to mount with: the `Renderer` and the vocabulary's `Tessera.Host`. */
+	readonly layer: Layer.Layer<Renderer.Renderer | Tessera.Host>
 }
 
-// Canonical JSON (what `JSON.stringify` writes, keys sorted): equal values dedupe in any key order.
-const canonical = (value: unknown): string => {
+/**
+ * The JSON `JSON.stringify` would write for `value`, as a value, with object keys sorted: its
+ * `JSON.stringify` is the canonical form, so equal values dedupe in any key order.
+ */
+const toJson = (value: unknown): Json => {
 	if (value === null || value === undefined || typeof value === "function" || typeof value === "symbol")
-		return "null"
-	if (typeof value !== "object") return JSON.stringify(value) ?? "null"
+		return null
+	if (typeof value === "number") return Number.isFinite(value) ? value : null
+	if (typeof value === "string" || typeof value === "boolean") return value
+	// A bigint: `JSON.stringify` refuses it, as it always did here.
+	if (typeof value !== "object") return JSON.stringify(value)
 	if ("toJSON" in value && typeof value.toJSON === "function") {
 		const json: unknown = value.toJSON()
-		return canonical(json)
+		return toJson(json)
 	}
-	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`
-	const entries = Object.entries(value)
-		.filter(([, item]) => item !== undefined && typeof item !== "function" && typeof item !== "symbol")
-		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-	return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`
+	if (Array.isArray(value)) return value.map(toJson)
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(
+				([, item]) => item !== undefined && typeof item !== "function" && typeof item !== "symbol",
+			)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([key, item]) => [key, toJson(item)]),
+	)
 }
 
-const isRect = (value: Json): value is Json & Hazel.Rect =>
+const isRect = (value: Json): value is Json & Tessera.Rect =>
 	typeof value === "object" &&
 	value !== null &&
 	!Array.isArray(value) &&
@@ -191,7 +203,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		if (found === undefined) {
 			const key = tag.slice(3)
 			found = new Set(
-				tag.startsWith("hz:") && key in Spec.tags ? Spec.controlledProps(key as Spec.TagKey) : [],
+				tag.startsWith("ts:") && key in Spec.tags ? Spec.controlledProps(key as Spec.TagKey) : [],
 			)
 			controlledByTag.set(tag, found)
 		}
@@ -239,13 +251,12 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 
 	const sendProp = (target: NativeNode, name: string, value: unknown) => {
 		if (value === undefined && !target.sent.has(name)) return
-		const json = value === undefined ? "null" : canonical(value)
-		if (target.sent.get(name) === json) return
+		const parsed = value === undefined ? null : toJson(value)
+		const json = JSON.stringify(parsed)
+		if (target.sent.get(name)?.json === json) return
 		if (staleRevision(target, name, value)) return
-		if (json === "null") target.sent.delete(name)
-		else target.sent.set(name, json)
-		// SAFETY: `json` is `JSON.stringify` output, so it parses back to JSON.
-		const parsed = JSON.parse(json) as Json
+		if (parsed === null) target.sent.delete(name)
+		else target.sent.set(name, { json, value: parsed })
 		const last = pending[pending.length - 1]
 		// The renderer sets one element's props together: they share one `props` op.
 		if (last !== undefined && last[0] === "props" && last[1] === target.id) {
@@ -254,7 +265,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	}
 
 	const setProp = (target: NativeNode, name: string, value: unknown) => {
-		if (target.tag !== "hz:ext") return sendProp(target, name, value)
+		if (target.tag !== "ts:ext") return sendProp(target, name, value)
 		if (name === "args") {
 			extArgs.set(target, value)
 			return sendArgs(target)
@@ -291,7 +302,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			target.text = text
 			push(["text", target.id, text])
 		},
-		// `hazel` elements carry no attributes; `Html` is not on this host.
+		// `tessera` elements carry no attributes; `Html` is not on this host.
 		setAttr: () => {},
 		setProp,
 		insertBefore: (parent, child, ref) => {
@@ -325,7 +336,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			target.events = names.length === 0 ? undefined : { handlers, dispatch }
 			if (names.join() !== before.join()) push(["events", target.id, names])
 		},
-		elements: [Hazel.name],
+		elements: [Tessera.name],
 		controlled: new Set(),
 		runsMounts: false,
 		commit: flush,
@@ -341,7 +352,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		event: string,
 		payload: Json,
 	): { readonly ok: boolean; value: unknown } => {
-		if (at.tag !== "hz:ext") return { ok: true, value: payload }
+		if (at.tag !== "ts:ext") return { ok: true, value: payload }
 		const schema = definitionOf(at)?.events[event]
 		if (schema === undefined) return { ok: true, value: payload }
 		try {
@@ -404,10 +415,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			ops.push(["create", at.id, at.tag])
 			if (at.tag === "#text") ops.push(["text", at.id, at.text])
 			if (at.sent.size > 0) {
-				// SAFETY: `sent` holds `JSON.stringify` output.
-				const props = Object.fromEntries(
-					[...at.sent].map(([name, json]) => [name, JSON.parse(json) as Json]),
-				)
+				const props = Object.fromEntries([...at.sent].map(([name, sent]) => [name, sent.value]))
 				ops.push(["props", at.id, props])
 			}
 			if (at.events !== undefined) ops.push(["events", at.id, Object.keys(at.events.handlers).sort()])
@@ -434,14 +442,12 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		for (const request of resent) sentIn.set(request, seq)
 	}
 
-	const parse = (json: string): Json => {
-		try {
-			// SAFETY: `JSON.parse` returns JSON; `decodeInbound` checks its shape.
-			return JSON.parse(json) as Json
-		} catch {
-			throw new WireError("inbound is not JSON")
-		}
-	}
+	const parse = (json: string): Json =>
+		Option.getOrThrowWith(
+			// SAFETY: what parses is JSON; `decodeInbound` checks its shape.
+			decodeJson(json) as Option.Option<Json>,
+			() => new WireError("inbound is not JSON"),
+		)
 	const receive = (json: string) => handle(decodeInbound(parse(json)))
 	const receiveMany = (json: string) => {
 		const messages = parse(json)
@@ -453,7 +459,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	// commands: a `command` op each, resolved by its `reply`
 	// ---------------------------------------------------------------------------
 
-	const command = (target: Hazel.HostNode, name: CommandName, args: Json) =>
+	const command = (target: Tessera.HostNode, name: CommandName, args: Json) =>
 		Effect.callback<Json, CommandFailed>((resume) => {
 			const at = target as NativeNode
 			if (nodes.get(at.id) !== at) {
@@ -480,13 +486,13 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		})
 
 	// A focus or scroll that fails is not the screen's error: it is logged and the command completes.
-	const effect = (target: Hazel.HostNode, name: CommandName, args: Json) =>
+	const effect = (target: Tessera.HostNode, name: CommandName, args: Json) =>
 		command(target, name, args).pipe(
 			Effect.asVoid,
 			Effect.catchTag("CommandFailed", (error) => Effect.logWarning(error.message)),
 		)
 
-	const commands: Hazel.Host["Service"] = {
+	const commands: Tessera.Host["Service"] = {
 		focus: (target) => effect(target, "focus", null),
 		blur: (target) => effect(target, "blur", null),
 		scrollTo: (target, to) => effect(target, "scrollTo", to),
@@ -510,7 +516,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			),
 	}
 
-	const layer = Layer.mergeAll(Renderer.layer(host), Layer.succeed(Hazel.Host, commands))
+	const layer = Layer.mergeAll(Renderer.layer(host), Layer.succeed(Tessera.Host, commands))
 	return {
 		host,
 		container,

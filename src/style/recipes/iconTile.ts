@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { IconTileSize, IconTileTone } from "../schema.ts"
 
 /**
- * `hz:iconTile` (`ui/icon-tile.ts`, size `md`): a glyph on a tinted square, `size-10 rounded-lg border`,
+ * `ts:iconTile` (`ui/icon-tile.ts`, size `md`): a glyph on a tinted square, `size-10 rounded-lg border`,
  * the glyph `size-5`. Tones are the kit's intents (`accent` is its `primary`); the glyph's ink is each
  * tone's readable `*-fg` role, not its fill (`primary` and `danger` are under 4:1 on the tint in dark).
  * `mark` and the smaller sizes are customers' `sourceMark` (`rounded-lg bg-secondary`, `xsmall`

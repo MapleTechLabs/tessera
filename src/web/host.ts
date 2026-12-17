@@ -1,11 +1,11 @@
 /**
- * The web host: wraps `BrowserHost`'s host so `hz:*` tags get the DOM their primitive builds
+ * The web host: wraps `BrowserHost`'s host so `ts:*` tags get the DOM their primitive builds
  * (`primitives.ts`) while every other tag, and `Html.Host` with the document services, pass through.
  */
 import { Renderer, type View } from "@effect/ui"
 import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
 import { Context, Effect, Layer, Scheduler } from "effect"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import type { Plain } from "./primitives/define.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
@@ -18,7 +18,7 @@ type Handlers = Readonly<Record<string, View.Handler<unknown, any>>>
 const domEvent = new Map([["press", "click"]])
 
 /** Tags whose renderer raises `press` itself, with its own payload (`chart`'s `{index}`). */
-const ownPress = new Set(["hz:chart"])
+const ownPress = new Set(["ts:chart"])
 
 /**
  * The target of the click being delivered, per document: a window capture listener runs before Effect
@@ -38,21 +38,21 @@ const INTERACTIVE =
 	'a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [role="checkbox"], [role="switch"]'
 
 /**
- * A click from an inner control: one the renderer marked `data-hz-inner` (a statTile's definition
+ * A click from an inner control: one the renderer marked `data-ts-inner` (a statTile's definition
  * label), or an interactive control the view placed in one of the primitive's slots (`item`'s actions).
  */
 const fromInnerControl = (primitive: Primitive) => {
 	const target = clickTargets.get(primitive.outer.ownerDocument)?.target
 	if (!(target instanceof Element)) return false
-	const inner = target.closest("[data-hz-inner]")
-	if (inner !== null && inner.parentElement?.closest("[data-hz]") === primitive.outer) return true
+	const inner = target.closest("[data-ts-inner]")
+	if (inner !== null && inner.parentElement?.closest("[data-ts]") === primitive.outer) return true
 	// Walk out through nested slots (a menu's trigger inside an item's actions) to one of ours.
-	let slot = target.closest(INTERACTIVE)?.closest("[data-hz-slot]") ?? null
+	let slot = target.closest(INTERACTIVE)?.closest("[data-ts-slot]") ?? null
 	while (slot !== null) {
-		// A slot is itself `data-hz="slot"`; its owner is the nearest primitive above it.
-		const owner = slot.parentElement?.closest('[data-hz]:not([data-hz="slot"])') ?? null
+		// A slot is itself `data-ts="slot"`; its owner is the nearest primitive above it.
+		const owner = slot.parentElement?.closest('[data-ts]:not([data-ts="slot"])') ?? null
 		if (owner === primitive.outer) return true
-		slot = owner?.closest("[data-hz-slot]") ?? null
+		slot = owner?.closest("[data-ts-slot]") ?? null
 	}
 	return false
 }
@@ -86,7 +86,7 @@ const pressDispatch =
 		// `press` carries no payload (`spec.ts`), never the DOM click's.
 		if (ownLink(primitive) === null) return dispatch(event, handler, {})
 		if (!isPlain(payload)) return false
-		// The runtime fills `onMessage`'s options from the `hz:*` element's own, which hold no
+		// The runtime fills `onMessage`'s options from the `ts:*` element's own, which hold no
 		// `click`: a link that sends cancels the browser's navigation here.
 		return dispatch(
 			event,
@@ -109,7 +109,7 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 		return {
 			...inner,
 			createElement: (tag, props) => {
-				const primitive = tag.startsWith("hz:") ? create(document, tag) : undefined
+				const primitive = tag.startsWith("ts:") ? create(document, tag) : undefined
 				if (primitive === undefined) return inner.createElement(tag, props)
 				primitives.set(primitive.outer, primitive)
 				if (primitive.content !== primitive.outer) owners.set(primitive.content, primitive.outer)
@@ -126,12 +126,12 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 				const primitive = primitives.get(node)
 				if (primitive === undefined) inner.setProp(node, name, value)
 				// `row-key`: every keyed element's key, for rows, anchors and `scrollTo({key})`.
-				else if (name === Hazel.KEY_PROP) {
+				else if (name === Tessera.KEY_PROP) {
 					if (!(node instanceof Element)) return
-					if (typeof value === "string") node.setAttribute("data-hz-key", value)
-					else node.removeAttribute("data-hz-key")
+					if (typeof value === "string") node.setAttribute("data-ts-key", value)
+					else node.removeAttribute("data-ts-key")
 				}
-				// SAFETY: `hz:*` props are plain data: `spec.ts` types every prop with a JSON schema.
+				// SAFETY: `ts:*` props are plain data: `spec.ts` types every prop with a JSON schema.
 				else primitive.set(name, value as Plain)
 			},
 			insertBefore: (parent, node, ref) => inner.insertBefore(contentOf(parent), node, ref),
@@ -157,16 +157,16 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 					mapped.click === undefined ? {} : { click: { preventDefault: true } }
 				inner.setEvents(node, mapped, pressDispatch(primitive, dispatch), press)
 			},
-			elements: [Hazel.name, ...(inner.elements === "any" ? [] : inner.elements)],
+			elements: [Tessera.name, ...(inner.elements === "any" ? [] : inner.elements)],
 		}
 	}
 
-	/** The element a command acts on: a control's `data-hz-focus` part (its input), else the node. */
-	const target = (node: Hazel.HostNode): HTMLElement => {
+	/** The element a command acts on: a control's `data-ts-focus` part (its input), else the node. */
+	const target = (node: Tessera.HostNode): HTMLElement => {
 		const element = node as HTMLElement
-		return element.querySelector<HTMLElement>("[data-hz-focus]") ?? element
+		return element.querySelector<HTMLElement>("[data-ts-focus]") ?? element
 	}
-	const commands: Hazel.Host["Service"] = {
+	const commands: Tessera.Host["Service"] = {
 		focus: (node) => Effect.sync(() => target(node).focus()),
 		blur: (node) => Effect.sync(() => target(node).blur()),
 		scrollTo: (node, to) => Effect.sync(() => scrollTo(node, to)),
@@ -185,12 +185,12 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 	}
 
 	/**
-	 * `BrowserHost.layer()` with its `Renderer` wrapped, plus `Hazel.Host` and the scheduler
+	 * `BrowserHost.layer()` with its `Renderer` wrapped, plus `Tessera.Host` and the scheduler
 	 * `BrowserHost.mount` would have given (a `hazel` root mounts with `Renderer.mount`).
 	 */
 	const layer = (options?: {
 		readonly document?: Document | undefined
-	}): Layer.Layer<Renderer.Renderer | Hazel.Host | Layer.Success<ReturnType<typeof BrowserHost.layer>>> =>
+	}): Layer.Layer<Renderer.Renderer | Tessera.Host | Layer.Success<ReturnType<typeof BrowserHost.layer>>> =>
 		Layer.effectContext(
 			Effect.gen(function* () {
 				const document = options?.document ?? globalThis.document
@@ -198,7 +198,7 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 				const inner = Context.get(context, Renderer.Renderer).host as Renderer.Host<Node>
 				return context.pipe(
 					Context.add(Renderer.Renderer, { host: wrapHost(inner, document) }),
-					Context.add(Hazel.Host, commands),
+					Context.add(Tessera.Host, commands),
 					Context.add(Scheduler.Scheduler, HtmlScheduler.make()),
 				)
 			}),

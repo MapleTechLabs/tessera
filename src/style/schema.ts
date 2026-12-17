@@ -7,9 +7,9 @@
  *   colours, spacing, radii, text roles, durations, opacity, a fixed set of shadows.
  * - Colour tokens as literals (`oklch`, `rgb`, hex), aliases, `color-mix` in oklab (`mix`) and alpha
  *   (`alpha`). CSS keeps the expression; Swift gets the sRGB value computed at codegen.
- * - Named parts and slots of the primitive's own structure (`parts`): `[data-hz-part=x]` or
- *   `[data-hz-slot=x]` children of the root or of another named part (`in`), and `children`, the
- *   renderer's children (`> [data-hz]`). Never arbitrary descendants or other primitives.
+ * - Named parts and slots of the primitive's own structure (`parts`): `[data-ts-part=x]` or
+ *   `[data-ts-slot=x]` children of the root or of another named part (`in`), and `children`, the
+ *   renderer's children (`> [data-ts]`). Never arbitrary descendants or other primitives.
  * - Closed options (`data-<option>=<value>`), boolean states (`data-<state>`), interaction states
  *   (hover, pressed, focusVisible as `:hover`, `:active`, `:focus-visible`, suppressed while disabled
  *   or loading), compounds of options, and the size class (`regular` overrides `compact`; on the web
@@ -291,6 +291,41 @@ export type SheetStyle = (typeof sheetStyles)[number]
  */
 export const sheetDetents = ["fit", "medium", "large"] as const
 export type SheetDetent = (typeof sheetDetents)[number]
+
+/**
+ * A sheet's width from the regular size class: `regular` the kit's form sheet, `narrow` a short form
+ * (520), `wide` a command surface with columns (640). The compact size class keeps the screen's width.
+ */
+export const sheetWidths = ["regular", "narrow", "wide"] as const
+export type SheetWidth = (typeof sheetWidths)[number]
+
+/**
+ * Where a sheet stands from the regular size class: `center` in the window's middle, `top` a fifth of
+ * the way down, as a command palette does, so its results grow downwards without moving its field.
+ */
+export const sheetPlacements = ["center", "top"] as const
+export type SheetPlacement = (typeof sheetPlacements)[number]
+
+/**
+ * What a sheet draws around its content: `standard` its title row and close button, `none` only the
+ * panel, for a screen whose first row is its own (a command field, a toolbar with its own close).
+ */
+export const sheetChromes = ["standard", "none"] as const
+export type SheetChrome = (typeof sheetChromes)[number]
+
+/**
+ * A search field's look: `field` a bordered box with a search glyph, `bare` the text alone at title
+ * size, for a field that is the whole header of the surface it is in (a command palette's).
+ */
+export const searchFieldStyles = ["field", "bare"] as const
+export type SearchFieldStyle = (typeof searchFieldStyles)[number]
+
+/**
+ * What a list is to assistive tech and the keyboard: `list` rows that each take focus, `listbox`
+ * options a field drives, where the screen marks one item `current` and focus stays in the field.
+ */
+export const listRoles = ["list", "listbox"] as const
+export type ListRole = (typeof listRoles)[number]
 
 /** A dialog's width (the kit's modal sizes): `regular` 28rem, `large` 32rem, `fullscreen` the window. */
 export const dialogSizes = ["regular", "large", "fullscreen"] as const
@@ -588,6 +623,11 @@ export interface MotionUse<Part extends string, T extends TokenNames> {
 	/** The motion at the `regular` size class, when it differs. */
 	readonly regular?: T["motion"]
 	/**
+	 * Option values the primitive must hold for this use to play (a sheet placed at the top drops in
+	 * where a centred one scales). A use with `when` is played over the same trigger's use without.
+	 */
+	readonly when?: Readonly<Record<string, string>>
+	/**
 	 * Seconds between siblings (`motion-stagger`): the n-th starts n steps later; with `staggerAhead`
 	 * the last starts at once and earlier ones are already that far into the loop (the typing dots).
 	 */
@@ -597,7 +637,7 @@ export interface MotionUse<Part extends string, T extends TokenNames> {
 
 // Recipes
 
-/** `children` is every renderer child of the primitive (`> [data-hz]`). */
+/** `children` is every renderer child of the primitive (`> [data-ts]`). */
 export type PartKind = "part" | "slot" | "children"
 
 /** A part directly under the root, or under another named part (`in`). */
@@ -728,9 +768,9 @@ export interface Recipe<
 	Part extends string = string,
 	T extends TokenNames = TokenNames,
 > {
-	/** The `data-hz` tag. */
+	/** The `data-ts` tag. */
 	readonly primitive: string
-	/** Named parts and slots, each `part` (`data-hz-part`, host-built) or `slot` (`data-hz-slot`). */
+	/** Named parts and slots, each `part` (`data-ts-part`, host-built) or `slot` (`data-ts-slot`). */
 	readonly parts: Readonly<Record<Part, PartSpec<Part>>>
 	readonly base: Layer<Part, T>
 	readonly options: { readonly [K in keyof Options]: Option<Options[K], Part, T> }

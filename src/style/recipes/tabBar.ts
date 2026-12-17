@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { TabBarStyle } from "../schema.ts"
 
 /**
- * `hz:tabBar`: the selected tab's panel over a bar of tabs, icon above label as on iOS. The bar's top
+ * `ts:tabBar`: the selected tab's panel over a bar of tabs, icon above label as on iOS. The bar's top
  * hairline, the selected tab's ink and the badge's place over the icon are the web renderer's
  * (`structure/tabBar.ts`). `page`: in-page tabs over the panel (`components/ui/tabs.styles.ts`
  * horizontal, with `customers/ui/filter-bar.ts`'s counts); the selected tab's colour and underline, the
