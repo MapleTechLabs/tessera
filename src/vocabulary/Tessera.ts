@@ -456,7 +456,8 @@ export const component: Component.Define<Elements> = Component.withElements(voca
 
 /** A product can expose just the builders its host supports. Internal slots remain host-owned. */
 export interface Subset<K extends PublicKey> extends Requires<K> {
-	readonly Tags: Pick<TesseraTags<this["Msg"]>, K | "el">
+	// Extensions and composites stay: a product's own pieces, whatever tags it draws.
+	readonly Tags: Pick<TesseraTags<this["Msg"]>, K | "el" | "extension" | "custom">
 }
 
 export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Define<Subset<K>> =>
@@ -464,7 +465,11 @@ export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Defin
 		name,
 		textParents,
 		// Object.fromEntries loses the relationship between each key and its builder.
-		tags: Object.fromEntries(keys.map((key) => [key, tags[key]])) as View.Vocabulary<Subset<K>>["tags"],
+		tags: Object.fromEntries([
+			...keys.map((key) => [key, tags[key]]),
+			["extension", makeExtension],
+			["custom", makeCustom],
+		]) as View.Vocabulary<Subset<K>>["tags"],
 	})
 
 /** The design system without Hazel's product tags (`Spec.hazelKeys`): what a product outside chat uses. */

@@ -88,6 +88,12 @@ describe("a command palette from the core vocabulary", () => {
 
 	it("lets the screen's keys win, names the field, colours its token and holds what trails it", async () => {
 		const Message = UiSchema.TaggedEnum({ Pressed: { chord: Schema.String }, Accepted: {}, Hovered: {} })
+		// A product's own piece, which a core screen can still name.
+		const Favicon = Tessera.extension({
+			name: "test.favicon",
+			props: Schema.Struct({ url: Schema.String }),
+			platforms: ["ios"],
+		})
 		const Field = Tessera.core({
 			name: "Field",
 			props: Schema.Struct({}),
@@ -115,7 +121,15 @@ describe("a command palette from the core vocabulary", () => {
 						.on("key", ({ chord }) => Message.Pressed({ chord }))
 						.on("accept", () => Message.Accepted()),
 					h.list.role("listbox").children(
-						h.item.key("a").title(`A ${model.hovered}`).on("hover", () => Message.Hovered()),
+						h.item
+							.key("a")
+							.title(`A ${model.hovered}`)
+							.leading(
+								h
+									.extension(Favicon, { url: "https://example.com" })
+									.fallback(h.text.children("Favicon fallback")),
+							)
+							.on("hover", () => Message.Hovered()),
 					),
 				),
 		})
@@ -128,6 +142,8 @@ describe("a command palette from the core vocabulary", () => {
 			const field = root.querySelector("[data-ts=searchField]")
 			const input = field?.querySelector("input") ?? null
 			expect(input?.getAttribute("aria-label")).toBe("Search or enter address")
+			// The web does not draw the extension: its fallback stands in.
+			expect(root.textContent).toContain("Favicon fallback")
 			expect(input?.placeholder).toBe("Search…")
 			const token = field?.querySelector<HTMLElement>('[data-ts-part="token"]')
 			expect(token?.hasAttribute("data-colored")).toBe(true)
