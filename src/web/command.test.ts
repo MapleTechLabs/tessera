@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { Renderer } from "@effect/ui"
-import { Effect } from "effect"
+import { Renderer, UiSchema } from "@effect/ui"
+import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { CommandDemo } from "../demo/CommandDemo.ts"
-import { Tessera, Spec } from "../vocabulary/index.ts"
+import { Tessera, Spec, TextField } from "../vocabulary/index.ts"
 import { primitives } from "./defaults.ts"
 import { makeWebHost } from "./host.ts"
 import { makeRegistry } from "./primitives.ts"
@@ -82,6 +82,79 @@ describe("a command palette from the core vocabulary", () => {
 			press(input, "Backspace")
 			yield* settle
 			expect(token?.hasAttribute("hidden")).toBe(true)
+		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		root.remove()
+	})
+
+	it("lets the screen's keys win, names the field, colours its token and holds what trails it", async () => {
+		const Message = UiSchema.TaggedEnum({ Pressed: { chord: Schema.String }, Accepted: {}, Hovered: {} })
+		const Field = Tessera.core({
+			name: "Field",
+			props: Schema.Struct({}),
+			model: Schema.Struct({ chords: Schema.Array(Schema.String), accepted: Schema.Finite, hovered: Schema.Finite }),
+			message: Message,
+		}).make({
+			init: () => ({ chords: [], accepted: 0, hovered: 0 }),
+			update: {
+				Pressed: ($, { chord }) => $.evolve({ chords: (chords) => [...chords, chord] }),
+				Accepted: ($) => $.evolve({ accepted: (n) => n + 1 }),
+				Hovered: ($) => $.evolve({ hovered: (n) => n + 1 }),
+			},
+			view: (h, model) =>
+				h.stack.children(
+					h.searchField
+						.style("bare")
+						.placeholder("Search…")
+						.label("Search or enter address")
+						.value({ text: "yo", rev: 0, edit: 1 } satisfies TextField.State)
+						.completion("utube.com")
+						.token("YouTube")
+						.tokenColor("#6938EF")
+						.keys(["Tab"])
+						.trailing(h.text.tone("muted").children(`Search YouTube ${model.chords.length}`))
+						.on("key", ({ chord }) => Message.Pressed({ chord }))
+						.on("accept", () => Message.Accepted()),
+					h.list.role("listbox").children(
+						h.item.key("a").title(`A ${model.hovered}`).on("hover", () => Message.Hovered()),
+					),
+				),
+		})
+		const root = document.createElement("main")
+		document.body.append(root)
+		const host = makeWebHost(makeRegistry(primitives))
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Field, {}, root)
+			yield* settle
+			const field = root.querySelector("[data-ts=searchField]")
+			const input = field?.querySelector("input") ?? null
+			expect(input?.getAttribute("aria-label")).toBe("Search or enter address")
+			expect(input?.placeholder).toBe("Search…")
+			const token = field?.querySelector<HTMLElement>('[data-ts-part="token"]')
+			expect(token?.hasAttribute("data-colored")).toBe(true)
+			expect(token?.style.getPropertyValue("--ts-token-ink")).toBe("#ffffff")
+			// The trailing slot stands at the field's end.
+			expect(field?.lastElementChild?.getAttribute("data-ts")).toBe("slot")
+			expect(field?.lastElementChild?.textContent).toBe("Search YouTube 0")
+
+			// Tab is the screen's: it raises `key`, not `accept`, though a completion is offered.
+			input?.setSelectionRange(2, 2)
+			press(input, "Tab")
+			yield* settle
+			expect(field?.lastElementChild?.textContent).toBe("Search YouTube 1")
+
+			// A mouse moving onto the row raises `hover` once; a move with no movement raises nothing.
+			const row = root.querySelector("[data-ts=item]")
+			const move = (movementX: number) =>
+				row?.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", movementX, bubbles: true }))
+			move(0)
+			move(3)
+			move(3)
+			yield* settle
+			expect(row?.querySelector('[data-ts-part="title"]')?.textContent).toContain("A 1")
+			row?.dispatchEvent(new PointerEvent("pointerleave"))
+			move(2)
+			yield* settle
+			expect(row?.querySelector('[data-ts-part="title"]')?.textContent).toContain("A 2")
 		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})

@@ -112,6 +112,8 @@ const css = `
 	pointer-events: none; white-space: pre;
 }
 [data-ts=searchField] > [data-ts-part=completion][hidden], [data-ts=searchField] > [data-ts-part=token][hidden] { display: none; }
+/* A brand's colour as data (tokenColor): the pill fills with it, in the ink the renderer chose. */
+[data-ts=searchField] > [data-ts-part=token][data-colored] { background: var(--ts-token-color); color: var(--ts-token-ink); }
 /* A command field takes no focus edge: the surface it heads is its frame. */
 [data-ts=searchField][data-style="bare"]:has(> input:focus) { box-shadow: none; border-color: transparent; }
 [data-ts=searchField] > [data-ts-part=shortcut] {

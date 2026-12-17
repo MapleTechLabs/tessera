@@ -453,6 +453,15 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	node.addEventListener("pointermove", (event) => {
 		if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > LONG_PRESS_SLOP) cancelHold()
 	})
+	// `hover`: once each time a mouse moves onto the row. A row that moves under a still pointer (a list
+	// scrolling or changing) raises `pointerover` with no movement, so only a move counts.
+	let pointed = false
+	node.addEventListener("pointermove", (event) => {
+		if (pointed || event.pointerType !== "mouse" || (event.movementX === 0 && event.movementY === 0)) return
+		pointed = true
+		fire(primitive, "hover")
+	})
+	node.addEventListener("pointerleave", () => (pointed = false))
 	node.addEventListener("pointerup", cancelHold)
 	node.addEventListener("pointercancel", cancelHold)
 	node.addEventListener("contextmenu", (event) => {

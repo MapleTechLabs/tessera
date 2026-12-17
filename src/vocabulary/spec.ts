@@ -781,12 +781,18 @@ export const tags = {
 			// value. Typing over it is the screen's to recompute.
 			completion: text,
 			// A pill before the value (a palette's scope, `Tabs`). Backspace in an empty field raises
-			// `clearToken`.
+			// `clearToken`. `tokenColor` is a brand's colour as data (`#FF0000`, a site's scope): the pill
+			// fills with it and the renderer picks a legible ink.
 			token: text,
+			tokenColor: value(Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/))),
+			// Its accessible name, when it is not the placeholder (a placeholder that changes with a scope).
+			label: text,
 			// The keys the screen takes, each raising `key` in place of the field's own handling
 			// (moving a list's `current` row, picking it). Text input and the caret keep the rest.
 			keys: value(Schema.Array(O.KeyChord)),
 		},
+		// `trailing`: what stands at the field's end (what Tab would do, "Search YouTube ⇥").
+		slots: ["trailing"],
 		events: {
 			change: TextField.ChangePayload,
 			submit: TextField.ChangePayload,
@@ -1248,7 +1254,9 @@ export const tags = {
 		// `actions`: controls shown on hover or focus within (always on touch), after `trailing`; they
 		// never grow the row (`item-hover-trailing`, `item-hover-action`). Prefer `rowActions`.
 		slots: ["leading", "trailing", "actions"],
-		events: { press: none, longPress: none, action: ids },
+		// `hover`: the pointer moved onto the row, never a row moving under a still pointer (a list that
+		// scrolls or changes); a listbox's screen moves `current` there, so pointer and keys share one row.
+		events: { press: none, longPress: none, action: ids, hover: none },
 		commands: ["scrollTo"],
 	}),
 
