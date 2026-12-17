@@ -1,4 +1,4 @@
-// `hz:tabBar`: the selected tab's content over a bar of tabs (`tabs` data, `selected` id). A press or arrow
+// `ts:tabBar`: the selected tab's content over a bar of tabs (`tabs` data, `selected` id). A press or arrow
 // key on a tab raises `change {id}`.
 // The `accessory` slot (an `app` bar's) sits over the bar on every tab.
 // `style` `page` puts in-page tabs over the panel; `reorderable` tabs drag (`move {id, before}`).
@@ -20,36 +20,36 @@ interface Tab {
 // SAFETY: the host only passes `tabs` that decoded as `Content.Tab` arrays (`spec.ts`).
 const tabsOf = (value: Plain): ReadonlyArray<Tab> => (Array.isArray(value) ? (value as never) : [])
 
-const ROOT = '[data-hz="tabBar"]'
+const ROOT = '[data-ts="tabBar"]'
 const PAGE = `${ROOT}[data-style="page"]`
-const PAGE_TAB = `${PAGE} > [data-hz-part="bar"] > [data-hz-part="tab"]`
+const PAGE_TAB = `${PAGE} > [data-ts-part="bar"] > [data-ts-part="tab"]`
 
 // `page` (`tabs.styles.ts` horizontal): the first and last tab bleed by their gutter, the selected
 // one is primary ink over a 2px underline that sits on the bar's border; hover and press wash.
 const pageCss = `
-${PAGE} > [data-hz-part="bar"] { order: -1; position: relative; }
+${PAGE} > [data-ts-part="bar"] { order: -1; position: relative; }
 ${PAGE_TAB} { text-decoration: none; cursor: pointer; }
-${PAGE_TAB}:first-child { margin-inline-start: calc(-1 * var(--hz-space-2_5)); }
-@media (hover: hover) { ${PAGE_TAB}:hover { background: var(--hz-color-secondary); color: var(--hz-color-fg); } }
-${PAGE_TAB}:active { background: var(--hz-color-secondary); color: var(--hz-color-fg); }
-${PAGE_TAB}[data-selected] { color: var(--hz-color-primary-subtle-fg); }
-@media (hover: hover) { ${PAGE_TAB}[data-selected]:hover { background: var(--hz-color-primary-subtle); } }
-${PAGE_TAB}[data-selected]:active { background: var(--hz-color-primary-subtle); }
-${PAGE_TAB} > [data-hz-part="tabIcon"] { color: var(--hz-color-muted-fg); }
-${PAGE_TAB} > :is([data-hz-part="tabIcon"], [data-hz-part="tabDot"]) { margin-inline-start: calc(-1 * var(--hz-space-0_5)); }
-${PAGE_TAB}[data-selected] > [data-hz-part="tabIcon"] { color: var(--hz-color-primary-subtle-fg); }
-${PAGE_TAB} > [data-hz-part="tabBadge"] { position: static; }
+${PAGE_TAB}:first-child { margin-inline-start: calc(-1 * var(--ts-space-2_5)); }
+@media (hover: hover) { ${PAGE_TAB}:hover { background: var(--ts-color-secondary); color: var(--ts-color-fg); } }
+${PAGE_TAB}:active { background: var(--ts-color-secondary); color: var(--ts-color-fg); }
+${PAGE_TAB}[data-selected] { color: var(--ts-color-primary-subtle-fg); }
+@media (hover: hover) { ${PAGE_TAB}[data-selected]:hover { background: var(--ts-color-primary-subtle); } }
+${PAGE_TAB}[data-selected]:active { background: var(--ts-color-primary-subtle); }
+${PAGE_TAB} > [data-ts-part="tabIcon"] { color: var(--ts-color-muted-fg); }
+${PAGE_TAB} > :is([data-ts-part="tabIcon"], [data-ts-part="tabDot"]) { margin-inline-start: calc(-1 * var(--ts-space-0_5)); }
+${PAGE_TAB}[data-selected] > [data-ts-part="tabIcon"] { color: var(--ts-color-primary-subtle-fg); }
+${PAGE_TAB} > [data-ts-part="tabBadge"] { position: static; }
 ${PAGE_TAB}[data-selected]::after {
-	content: ""; position: absolute; inset-inline: var(--hz-space-2_5); bottom: calc(-1 * (var(--hz-space-1) + 1px));
-	height: 2px; border-radius: var(--hz-radius-full); background: var(--hz-color-primary-subtle-fg);
+	content: ""; position: absolute; inset-inline: var(--ts-space-2_5); bottom: calc(-1 * (var(--ts-space-1) + 1px));
+	height: 2px; border-radius: var(--ts-radius-full); background: var(--ts-color-primary-subtle-fg);
 }
 @media (width < 48rem) {
 	/* A phone scrolls the tabs sideways, never down (a tab's touch target is taller than the bar); the
 	   extra pixel keeps the underline inside the scroller. */
-	${PAGE} > [data-hz-part="bar"] {
-		overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-bottom: calc(var(--hz-space-1) + 1px);
+	${PAGE} > [data-ts-part="bar"] {
+		overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-bottom: calc(var(--ts-space-1) + 1px);
 	}
-	${PAGE_TAB}[data-selected]::after { bottom: calc(-1 * var(--hz-space-1)); }
+	${PAGE_TAB}[data-selected]::after { bottom: calc(-1 * var(--ts-space-1)); }
 }
 ${hitArea(PAGE_TAB, { pseudo: "before", positioned: true })}
 `
@@ -57,52 +57,52 @@ ${hitArea(PAGE_TAB, { pseudo: "before", positioned: true })}
 // `collapse` (`p4-mobile-select-tabs`): below `md` the bar is today's native select (`appearance-none
 // rounded-lg border-input bg-bg`, `px-3.5 py-2.5` less the border, `text-base/6`, the ring on focus),
 // with a chevron at its end as the `select` primitive's trigger has, so it does not read as a text field.
-const COLLAPSED = `${ROOT}[data-collapse] > [data-hz-part="collapsed"]`
+const COLLAPSED = `${ROOT}[data-collapse] > [data-ts-part="collapsed"]`
 const collapseCss = `
-${ROOT} > [data-hz-part="collapsed"] { display: none; }
+${ROOT} > [data-ts-part="collapsed"] { display: none; }
 @media (width < 48rem) {
-	${ROOT}[data-collapse] > [data-hz-part="bar"] { display: none; }
+	${ROOT}[data-collapse] > [data-ts-part="bar"] { display: none; }
 	${COLLAPSED} { display: block; order: -1; position: relative; }
-	${COLLAPSED} > [data-hz-part="select"] {
+	${COLLAPSED} > [data-ts-part="select"] {
 		display: block; width: 100%; appearance: none; outline: none;
-		border: 1px solid var(--hz-color-input); border-radius: var(--hz-radius-lg); background: var(--hz-color-bg);
-		padding: calc(var(--hz-space-2_5) - 1px) calc(var(--hz-space-3_5) - 1px);
-		padding-inline-end: calc(var(--hz-space-3_5) - 1px + var(--hz-space-4) + var(--hz-space-2));
-		font: inherit; font-size: var(--hz-text-reading-size); line-height: var(--hz-text-reading-leading); color: var(--hz-color-fg);
+		border: 1px solid var(--ts-color-input); border-radius: var(--ts-radius-lg); background: var(--ts-color-bg);
+		padding: calc(var(--ts-space-2_5) - 1px) calc(var(--ts-space-3_5) - 1px);
+		padding-inline-end: calc(var(--ts-space-3_5) - 1px + var(--ts-space-4) + var(--ts-space-2));
+		font: inherit; font-size: var(--ts-text-reading-size); line-height: var(--ts-text-reading-leading); color: var(--ts-color-fg);
 	}
-	${COLLAPSED} > [data-hz-part="select"]:focus {
-		border-color: var(--hz-color-focus-ring); box-shadow: 0 0 0 3px var(--hz-color-focus-halo);
+	${COLLAPSED} > [data-ts-part="select"]:focus {
+		border-color: var(--ts-color-focus-ring); box-shadow: 0 0 0 3px var(--ts-color-focus-halo);
 	}
-	${COLLAPSED} > [data-hz-part="selectIcon"] {
-		position: absolute; top: 50%; inset-inline-end: calc(var(--hz-space-3_5) - 1px); translate: 0 -50%;
-		width: var(--hz-space-4); height: var(--hz-space-4); color: var(--hz-color-muted-fg); pointer-events: none;
+	${COLLAPSED} > [data-ts-part="selectIcon"] {
+		position: absolute; top: 50%; inset-inline-end: calc(var(--ts-space-3_5) - 1px); translate: 0 -50%;
+		width: var(--ts-space-4); height: var(--ts-space-4); color: var(--ts-color-muted-fg); pointer-events: none;
 	}
 }
 `
 
 // The `app` bar (the phone's): the selected tab is full ink over the quieter rest, a press washes, and
 // the bar clears the home indicator.
-const APP_BAR = `${ROOT}:not([data-style="page"]) > [data-hz-part="bar"]`
+const APP_BAR = `${ROOT}:not([data-style="page"]) > [data-ts-part="bar"]`
 const css = `
 ${ROOT} { display: flex; flex-direction: column; min-height: 0; }
-${ROOT} > [data-hz-part="panel"] { flex: 1 1 auto; min-height: 0; }
+${ROOT} > [data-ts-part="panel"] { flex: 1 1 auto; min-height: 0; }
 ${APP_BAR} {
-	border-top: 1px solid var(--hz-color-separator);
-	padding-bottom: max(var(--hz-space-1), env(safe-area-inset-bottom));
+	border-top: 1px solid var(--ts-color-separator);
+	padding-bottom: max(var(--ts-space-1), env(safe-area-inset-bottom));
 }
 /* \`accessory\` (a running call's bar): over the bar on every tab, kept in view at the panel's foot. */
-${ROOT} > [data-hz-part="panel"] > [data-hz-slot="accessory"] {
-	position: sticky; bottom: 0; z-index: 1; padding: var(--hz-space-1_5) var(--hz-space-3);
+${ROOT} > [data-ts-part="panel"] > [data-ts-slot="accessory"] {
+	position: sticky; bottom: 0; z-index: 1; padding: var(--ts-space-1_5) var(--ts-space-3);
 }
-${APP_BAR} > [data-hz-part="tab"][data-selected] { color: var(--hz-color-fg); }
-${APP_BAR} > [data-hz-part="tab"]:active { background: var(--hz-color-wash); }
-${ROOT} [data-hz-part="tab"] { position: relative; }
-${ROOT} [data-hz-part="tab"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: -2px; }
-${ROOT} [data-hz-part="tabIcon"] > svg { display: block; width: 100%; height: 100%; }
-${ROOT} [data-hz-part="tabBadge"] { position: absolute; top: var(--hz-space-1); inset-inline-start: calc(50% + var(--hz-space-1)); }
+${APP_BAR} > [data-ts-part="tab"][data-selected] { color: var(--ts-color-fg); }
+${APP_BAR} > [data-ts-part="tab"]:active { background: var(--ts-color-wash); }
+${ROOT} [data-ts-part="tab"] { position: relative; }
+${ROOT} [data-ts-part="tab"]:focus-visible { outline: 2px solid var(--ts-color-ring); outline-offset: -2px; }
+${ROOT} [data-ts-part="tabIcon"] > svg { display: block; width: 100%; height: 100%; }
+${ROOT} [data-ts-part="tabBadge"] { position: absolute; top: var(--ts-space-1); inset-inline-start: calc(50% + var(--ts-space-1)); }
 ${pageCss}
 ${collapseCss}
-${reorderCss(`${ROOT} > [data-hz-part="bar"]`, "horizontal")}
+${reorderCss(`${ROOT} > [data-ts-part="bar"]`, "horizontal")}
 `
 
 export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) => {
@@ -145,7 +145,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 	const mark = () => {
 		const current = tabs.some((tab) => tab.id === selected) ? selected : tabs[0]?.id
 		for (const button of buttons()) {
-			const on = button.dataset.hzKey === current
+			const on = button.dataset.tsKey === current
 			button.setAttribute("aria-selected", String(on))
 			button.tabIndex = on ? 0 : -1
 			if (on) {
@@ -185,9 +185,9 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 				button.setAttribute("aria-controls", panel.id)
 				button.id = `${panel.id}-${tab.id}`
 				// What `move` reports (`rowId`).
-				button.dataset.hzKey = tab.id
+				button.dataset.tsKey = tab.id
 				// A `tint` colours the icon, or is a dot when the tab has none (`pk0-tab-leading`).
-				const tint = tab.tint === undefined ? undefined : `var(--hz-color-tint-${tab.tint})`
+				const tint = tab.tint === undefined ? undefined : `var(--ts-color-tint-${tab.tint})`
 				if (tab.icon !== undefined) {
 					const icon = part(document, "span", "tabIcon")
 					icon.setAttribute("aria-hidden", "true")
@@ -245,7 +245,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 		if (next === undefined) return
 		event.preventDefault()
 		list[next]?.focus()
-		const id = list[next]?.dataset.hzKey
+		const id = list[next]?.dataset.tsKey
 		if (id !== undefined) choose(id)
 	})
 

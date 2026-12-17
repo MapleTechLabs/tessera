@@ -1,12 +1,12 @@
-// `hz:stepper`: where a wizard is, "Step 2 of 6" over one segment per step (onboarding's `stepCounter`). A
+// `ts:stepper`: where a wizard is, "Step 2 of 6" over one segment per step (onboarding's `stepCounter`). A
 // progress bar to assistive tech; the segments are hidden.
 import { definePrimitive, part, type Plain, type Primitive } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
 
 // Segments up to the current one are done (today's step number is 1-based).
 const css = `
-[data-hz="stepper"] > [data-hz-part="track"] > [data-hz-part="step"][data-done] { background: var(--hz-color-primary); }
-[data-hz="stepper"] > [data-hz-part="label"]:empty { display: none; }
+[data-ts="stepper"] > [data-ts-part="track"] > [data-ts-part="step"][data-done] { background: var(--ts-color-primary); }
+[data-ts="stepper"] > [data-ts-part="label"]:empty { display: none; }
 `
 
 const countOf = (value: Plain) =>

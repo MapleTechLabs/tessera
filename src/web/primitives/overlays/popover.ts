@@ -1,5 +1,5 @@
 /**
- * `hz:popover` on the web: a non-modal panel the view opens (`open`) and is asked to close
+ * `ts:popover` on the web: a non-modal panel the view opens (`open`) and is asked to close
  * (`dismiss`: Escape, a press outside). It anchors at `anchorTo` (a run of a keyed leaf, such as a
  * pressed mention), else at its `anchor` slot, else at what had focus when it opened.
  *
@@ -21,7 +21,7 @@
  * close button or a pull down on its header asks to close. A hover card opens on a press there and is
  * a press popover while it shows. The regular size class draws the popover as before.
  */
-import type { Rect } from "../../../vocabulary/Hazel.ts"
+import type { Rect } from "../../../vocabulary/Tessera.ts"
 import { isLeafAnchor, resolveLeafAnchor } from "../../focus/anchors.ts"
 import { tabbables } from "../../focus/focusable.ts"
 import { measureNode } from "../../focus/measure.ts"
@@ -51,45 +51,45 @@ const setDescribedBy = (control: Element, ids: ReadonlyArray<string>) => {
 // The compact sheet is the sheet's \`card\` (\`overlays/sheet.ts\`, \`focus/surface.ts\`): 8px from the edges
 // over the scrim, its title row and close button its own. The anchor stays where it was, under the
 // scrim (its pinned copy would cover the sheet).
-const SHEET = '[data-hz=popover][data-sheet][data-sheet] > [data-hz-part="panel"]'
+const SHEET = '[data-ts=popover][data-sheet][data-sheet] > [data-ts-part="panel"]'
 const css = `
-[data-hz=popover][data-hover] > [data-hz-part="panel"][data-open],
-[data-hz=popover][data-hover] > [data-hz-part="panel"][data-open] > :not([data-hz-slot="anchor"]) { pointer-events: none; }
-[data-hz=popover][data-hover] [data-hz-slot="anchor"] { pointer-events: auto; }
-[data-hz=popover] > [data-hz-part="panel"] > [data-hz-part="sheetHeader"] { display: none; }
+[data-ts=popover][data-hover] > [data-ts-part="panel"][data-open],
+[data-ts=popover][data-hover] > [data-ts-part="panel"][data-open] > :not([data-ts-slot="anchor"]) { pointer-events: none; }
+[data-ts=popover][data-hover] [data-ts-slot="anchor"] { pointer-events: auto; }
+[data-ts=popover] > [data-ts-part="panel"] > [data-ts-part="sheetHeader"] { display: none; }
 ${SHEET}[data-open] {
-	inset: auto var(--hz-space-2) max(var(--hz-space-2), env(safe-area-inset-bottom)) var(--hz-space-2);
+	inset: auto var(--ts-space-2) max(var(--ts-space-2), env(safe-area-inset-bottom)) var(--ts-space-2);
 	width: auto; max-width: none; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain;
-	padding: var(--hz-space-4); border-width: 0; border-radius: var(--hz-radius-lg);
-	box-shadow: var(--hz-shadow-sheet-card); pointer-events: auto;
-	translate: 0 max(0px, var(--hz-sheet-drag, 0px));
-	transition: translate var(--hz-duration-normal) var(--hz-ease-out);
+	padding: var(--ts-space-4); border-width: 0; border-radius: var(--ts-radius-lg);
+	box-shadow: var(--ts-shadow-sheet-card); pointer-events: auto;
+	translate: 0 max(0px, var(--ts-sheet-drag, 0px));
+	transition: translate var(--ts-duration-normal) var(--ts-ease-out);
 }
 ${SHEET}[data-open][data-dragging] { transition: none; }
-${SHEET}[data-open] > :not([data-hz-slot="anchor"]) { pointer-events: auto; }
-${SHEET}::backdrop { background: var(--hz-color-scrim); }
-${SHEET} > [data-hz-slot="anchor"][data-pinned] { visibility: hidden; }
-${SHEET} > [data-hz-part="sheetHeader"] {
-	display: flex; align-items: center; gap: var(--hz-space-2); min-height: var(--hz-space-8); touch-action: none;
+${SHEET}[data-open] > :not([data-ts-slot="anchor"]) { pointer-events: auto; }
+${SHEET}::backdrop { background: var(--ts-color-scrim); }
+${SHEET} > [data-ts-slot="anchor"][data-pinned] { visibility: hidden; }
+${SHEET} > [data-ts-part="sheetHeader"] {
+	display: flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-space-8); touch-action: none;
 }
-${SHEET} > [data-hz-part="sheetHeader"] > [data-hz-part="sheetTitle"] {
+${SHEET} > [data-ts-part="sheetHeader"] > [data-ts-part="sheetTitle"] {
 	flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-	font-size: var(--hz-text-title-size); line-height: var(--hz-text-title-leading); font-weight: var(--hz-weight-semibold);
+	font-size: var(--ts-text-title-size); line-height: var(--ts-text-title-leading); font-weight: var(--ts-weight-semibold);
 }
-${SHEET} > [data-hz-part="sheetHeader"] > [data-hz-part="sheetClose"] {
+${SHEET} > [data-ts-part="sheetHeader"] > [data-ts-part="sheetClose"] {
 	display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-	width: var(--hz-space-8); height: var(--hz-space-8); border-radius: var(--hz-radius-lg); color: var(--hz-color-fg-2);
+	width: var(--ts-space-8); height: var(--ts-space-8); border-radius: var(--ts-radius-lg); color: var(--ts-color-fg-2);
 	appearance: none; border: 0; background: transparent; padding: 0;
 }
-${SHEET} > [data-hz-part="sheetHeader"] > [data-hz-part="sheetClose"]:active { background: var(--hz-color-wash); }
-${SHEET} > [data-hz-part="sheetHeader"] > [data-hz-part="sheetClose"] > svg { width: 1rem; height: 1rem; }
+${SHEET} > [data-ts-part="sheetHeader"] > [data-ts-part="sheetClose"]:active { background: var(--ts-color-wash); }
+${SHEET} > [data-ts-part="sheetHeader"] > [data-ts-part="sheetClose"] > svg { width: 1rem; height: 1rem; }
 `
 const installed = new WeakSet<Document>()
 const ensureStyles = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzPopover = ""
+	style.dataset.tsPopover = ""
 	style.textContent = css
 	;(document.head ?? document.documentElement).append(style)
 }
@@ -128,7 +128,7 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 	/** A hover card that is one now: as a sheet it is a press popover. */
 	const card = () => hover && !sheeted()
 
-	const anchorSlot = () => panel.querySelector<HTMLElement>(":scope > [data-hz-slot=anchor]")
+	const anchorSlot = () => panel.querySelector<HTMLElement>(":scope > [data-ts-slot=anchor]")
 	const anchorControl = (): HTMLElement | null => {
 		const slot = anchorSlot()
 		return slot === null ? null : (tabbables(slot)[0] ?? slot)
@@ -147,10 +147,10 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 			const out = card() && slot?.contains(stop) !== true
 			if (out && !stop.hasAttribute("inert")) {
 				stop.setAttribute("inert", "")
-				stop.dataset.hzOutOfReach = ""
-			} else if (!out && stop.dataset.hzOutOfReach !== undefined) {
+				stop.dataset.tsOutOfReach = ""
+			} else if (!out && stop.dataset.tsOutOfReach !== undefined) {
 				stop.removeAttribute("inert")
-				delete stop.dataset.hzOutOfReach
+				delete stop.dataset.tsOutOfReach
 			}
 		}
 		const control = anchorControl()
@@ -214,7 +214,7 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 	const overlay = controlledOverlay({
 		outer: node,
 		panel,
-		// As a sheet on a phone its scrim shields the page, as `hz:sheet`'s does: modal and isolated.
+		// As a sheet on a phone its scrim shields the page, as `ts:sheet`'s does: modal and isolated.
 		modal: () => sheeted(),
 		isolate: () => sheeted(),
 		layer: () =>

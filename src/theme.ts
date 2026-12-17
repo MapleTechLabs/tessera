@@ -6,8 +6,8 @@ import { generateRgbShades } from "./shades"
 /**
  * The app's theme customization (brand colour, gray palette, radius) as the tokens it changes: the
  * one place the derivation lives. The web sets it as CSS variables (`web/src/core/lib/theme/
- * apply.ts`); the phone resolves it here to sRGB tables and hands them to HazelUI (`apps/ios/script/
- * theme.ts`); the generator writes the default theme's table into `HazelTheme.generated.swift`.
+ * apply.ts`); the phone resolves it here to sRGB tables and hands them to TesseraUI (`apps/ios/script/
+ * theme.ts`); the generator writes the default theme's table into `TesseraTheme.generated.swift`.
  */
 
 export const GRAY_PALETTES = [

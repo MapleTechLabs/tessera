@@ -1,5 +1,5 @@
 /**
- * `hz:textField` in the DOM: a label, the field's box (`control`: an optional prefix, a real `input`, an
+ * `ts:textField` in the DOM: a label, the field's box (`control`: an optional prefix, a real `input`, an
  * optional suffix, the reveal and copy buttons), a description and an error line. The input owns its
  * text while editing; Model `value`s go through the same revision rule as Swift (`revisions.ts`). Enter
  * submits (not while composing); `focus`, `blur` and `select` reach the input. `submitLabel` is the
@@ -36,7 +36,7 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 	const node = outer("div")
 	const input = part(document, "input", "input") as HTMLInputElement
 	input.type = "text"
-	input.dataset.hzFocus = ""
+	input.dataset.tsFocus = ""
 	const field = labelledField(document, node, input)
 	field.caption.id = uniqueId("caption")
 	// Named by the caption alone, so the prefix, suffix and buttons in the label never join the name.

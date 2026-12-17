@@ -7,9 +7,9 @@
  *   colours, spacing, radii, text roles, durations, opacity, a fixed set of shadows.
  * - Colour tokens as literals (`oklch`, `rgb`, hex), aliases, `color-mix` in oklab (`mix`) and alpha
  *   (`alpha`). CSS keeps the expression; Swift gets the sRGB value computed at codegen.
- * - Named parts and slots of the primitive's own structure (`parts`): `[data-hz-part=x]` or
- *   `[data-hz-slot=x]` children of the root or of another named part (`in`), and `children`, the
- *   renderer's children (`> [data-hz]`). Never arbitrary descendants or other primitives.
+ * - Named parts and slots of the primitive's own structure (`parts`): `[data-ts-part=x]` or
+ *   `[data-ts-slot=x]` children of the root or of another named part (`in`), and `children`, the
+ *   renderer's children (`> [data-ts]`). Never arbitrary descendants or other primitives.
  * - Closed options (`data-<option>=<value>`), boolean states (`data-<state>`), interaction states
  *   (hover, pressed, focusVisible as `:hover`, `:active`, `:focus-visible`, suppressed while disabled
  *   or loading), compounds of options, and the size class (`regular` overrides `compact`; on the web
@@ -637,7 +637,7 @@ export interface MotionUse<Part extends string, T extends TokenNames> {
 
 // Recipes
 
-/** `children` is every renderer child of the primitive (`> [data-hz]`). */
+/** `children` is every renderer child of the primitive (`> [data-ts]`). */
 export type PartKind = "part" | "slot" | "children"
 
 /** A part directly under the root, or under another named part (`in`). */
@@ -768,9 +768,9 @@ export interface Recipe<
 	Part extends string = string,
 	T extends TokenNames = TokenNames,
 > {
-	/** The `data-hz` tag. */
+	/** The `data-ts` tag. */
 	readonly primitive: string
-	/** Named parts and slots, each `part` (`data-hz-part`, host-built) or `slot` (`data-hz-slot`). */
+	/** Named parts and slots, each `part` (`data-ts-part`, host-built) or `slot` (`data-ts-slot`). */
 	readonly parts: Readonly<Record<Part, PartSpec<Part>>>
 	readonly base: Layer<Part, T>
 	readonly options: { readonly [K in keyof Options]: Option<Options[K], Part, T> }

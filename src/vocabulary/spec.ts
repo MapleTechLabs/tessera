@@ -1,6 +1,6 @@
 /**
  * The `hazel` vocabulary as data (`docs/hazel-ui.md` "The vocabulary"): every v1 tag's props, slots,
- * events, commands and owning lanes. The builders (`Hazel.ts`), both hosts' registries, the manifest and
+ * events, commands and owning lanes. The builders (`Tessera.ts`), both hosts' registries, the manifest and
  * `CONTRACTS.md` read this; a change here is a contract change the user reviews.
  */
 import { Schema } from "effect"
@@ -1195,7 +1195,7 @@ export const tags = {
 		web: "A4",
 		ios: "S4",
 		content: "elements",
-		// Header actions: `.action(icon, message, label)` appends an `hz:action` (`Hazel.ts`).
+		// Header actions: `.action(icon, message, label)` appends an `ts:action` (`Tessera.ts`).
 		props: {
 			title: text,
 			collapsible: flag,
@@ -1346,16 +1346,16 @@ export type HazelKey = (typeof hazelKeys)[number]
 
 export type Tags = typeof tags
 export type TagKey = keyof Tags
-/** The runtime tag, `hz:<key>`. */
-export type TagName = `hz:${TagKey}`
-export const tagName = <K extends TagKey>(key: K): `hz:${K}` => `hz:${key}`
+/** The runtime tag, `ts:<key>`. */
+export type TagName = `ts:${TagKey}`
+export const tagName = <K extends TagKey>(key: K): `ts:${K}` => `ts:${key}`
 export const tagKeys = Object.keys(tags) as ReadonlyArray<TagKey>
 
 export const isTagKey = (key: string): key is TagKey => Object.hasOwn(tags, key)
 
-/** `hz:button` to `button`; undefined for any other tag. */
+/** `ts:button` to `button`; undefined for any other tag. */
 export const keyOf = (name: string): TagKey | undefined => {
-	const key = name.startsWith("hz:") ? name.slice(3) : ""
+	const key = name.startsWith("ts:") ? name.slice(3) : ""
 	return isTagKey(key) ? key : undefined
 }
 
@@ -1380,6 +1380,6 @@ export class NotImplemented extends Schema.TaggedError<NotImplemented>()("NotImp
 	}
 }
 
-/** The web renderer's lane for `hz:<key>`, as a `NotImplemented` to throw. */
+/** The web renderer's lane for `ts:<key>`, as a `NotImplemented` to throw. */
 export const notOnWeb = (key: TagKey) =>
 	new NotImplemented({ what: `${tagName(key)} on the web`, lane: tags[key].web })

@@ -1,5 +1,5 @@
 /**
- * `hz:link`: an `a href` (role `link`), or a `button` styled as a link when there is no `href`. A plain
+ * `ts:link`: an `a href` (role `link`), or a `button` styled as a link when there is no `href`. A plain
  * click on a link the view handles (`press`) has its navigation cancelled, so only the Model navigates;
  * a modified or middle click keeps the browser's own behaviour and raises no `press`. An href to another
  * origin (a provider's dashboard, its docs) opens in a new tab, never in Hazel's.
@@ -27,7 +27,7 @@ export const primitive = definePrimitive("link", ({ document, tag, outer }) => {
 	const node = outer("span")
 	const make = (tagName: string) => {
 		const next = part(document, tagName, "control")
-		next.dataset.hzFocus = ""
+		next.dataset.tsFocus = ""
 		next.addEventListener("click", onClick)
 		return next
 	}

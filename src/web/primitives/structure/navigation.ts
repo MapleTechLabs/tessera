@@ -1,4 +1,4 @@
-// `hz:navigation`: a stack of screens, the last child on top. The top screen's back button, or Alt+ArrowLeft,
+// `ts:navigation`: a stack of screens, the last child on top. The top screen's back button, or Alt+ArrowLeft,
 // raises `pop {depth: 1}`.
 import { definePrimitive, flag, type Primitive } from "../define.ts"
 import { ensureSheet, fire } from "../list/runtime.ts"
@@ -6,14 +6,14 @@ import { ensureSheet, fire } from "../list/runtime.ts"
 // Only the top screen shows; the ones under it stay mounted (their scroll and state kept). The
 // `rootToolbar` slot sits over the root screen's bar end, and only while the root is on top.
 const css = `
-[data-hz="navigation"] { position: relative; display: flex; flex-direction: column; min-height: 0; }
-[data-hz="navigation"] > [data-under] { display: none; }
-[data-hz="navigation"] > [data-top] { flex: 1 1 auto; min-height: 0; }
-[data-hz="navigation"] > [data-hz-slot="rootToolbar"] {
-	position: absolute; top: 0; inset-inline-end: var(--hz-space-4); height: var(--hz-space-14);
-	display: flex; align-items: center; gap: var(--hz-space-1); z-index: 12;
+[data-ts="navigation"] { position: relative; display: flex; flex-direction: column; min-height: 0; }
+[data-ts="navigation"] > [data-under] { display: none; }
+[data-ts="navigation"] > [data-top] { flex: 1 1 auto; min-height: 0; }
+[data-ts="navigation"] > [data-ts-slot="rootToolbar"] {
+	position: absolute; top: 0; inset-inline-end: var(--ts-space-4); height: var(--ts-space-14);
+	display: flex; align-items: center; gap: var(--ts-space-1); z-index: 12;
 }
-[data-hz="navigation"]:not([data-at-root]) > [data-hz-slot="rootToolbar"] { display: none; }
+[data-ts="navigation"]:not([data-at-root]) > [data-ts-slot="rootToolbar"] { display: none; }
 `
 
 export const primitive = definePrimitive("navigation", ({ document, outer, self }) => {
@@ -22,7 +22,7 @@ export const primitive = definePrimitive("navigation", ({ document, outer, self 
 	const screens = () =>
 		Array.from(node.children).filter(
 			(child): child is HTMLElement =>
-				child instanceof HTMLElement && child.dataset.hzSlot === undefined,
+				child instanceof HTMLElement && child.dataset.tsSlot === undefined,
 		)
 	const top = () => screens().at(-1)
 	const depth = () => screens().length
@@ -40,7 +40,7 @@ export const primitive = definePrimitive("navigation", ({ document, outer, self 
 		new win.MutationObserver(restack).observe(node, { childList: true })
 	node.addEventListener("click", (event) => {
 		const target = event.target instanceof Element ? event.target : null
-		const back = target?.closest("[data-hz-part=back]")
+		const back = target?.closest("[data-ts-part=back]")
 		const screen = back?.parentElement?.parentElement
 		if (back === null || back === undefined || screen !== top() || depth() < 2) return
 		fire(primitive, "pop", { depth: 1 })

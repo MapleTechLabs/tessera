@@ -3,7 +3,7 @@
  * other side when it does not fit, and shifts to stay inside the viewport, as the kit's Floating UI
  * setup does (`apps/web/src/ui/aria/overlay.ts`, 12px viewport padding).
  */
-import type { Rect } from "../../vocabulary/Hazel.ts"
+import type { Rect } from "../../vocabulary/Tessera.ts"
 
 export type Side = "bottom" | "top" | "right" | "left"
 export type Align = "start" | "center" | "end"

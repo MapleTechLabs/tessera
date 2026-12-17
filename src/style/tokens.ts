@@ -455,7 +455,7 @@ export const tokens = {
 		pulse: 2000,
 		/** The lightbox's morph between the page's image and the slide (`image-viewer.css`). */
 		morph: 320,
-		/** The list's edge spinner dots (`hz-list-pulse`, 1.4s, `motion-renderer-loops`). */
+		/** The list's edge spinner dots (`ts-list-pulse`, 1.4s, `motion-renderer-loops`). */
 		spinnerPulse: 1400,
 	},
 	/** styles.css `--ease-*` (theme and `:root`) and the curves its animations name. */
@@ -621,7 +621,7 @@ export const tokens = {
 	],
 } as const satisfies Tokens
 
-export interface HazelTokenNames {
+export interface TesseraTokenNames {
 	readonly color: keyof typeof tokens.color & string
 	readonly radius: keyof typeof tokens.radius & string
 	readonly space: keyof typeof tokens.space & string

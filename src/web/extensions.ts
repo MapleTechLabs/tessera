@@ -1,9 +1,9 @@
 /**
  * The web's extension registry (`docs/hazel-ui.md`, "Platform extensions"): what the web host draws in
- * an `hz:ext` placeholder whose extension it implements.
+ * an `ts:ext` placeholder whose extension it implements.
  */
 import type { Plain } from "./primitives/define.ts"
-import type { Hazel } from "../vocabulary/index.ts"
+import type { Tessera } from "../vocabulary/index.ts"
 
 export interface WebExtensionInstance<P> {
 	readonly update?: (props: P) => void
@@ -11,14 +11,14 @@ export interface WebExtensionInstance<P> {
 }
 
 /** Draws an extension into `container`; `send` fires one of its declared events. */
-export type WebExtension<D extends Hazel.AnyExtension> = (
+export type WebExtension<D extends Tessera.AnyExtension> = (
 	container: HTMLElement,
-	props: Hazel.PropsOf<D>,
-	send: <K extends keyof Hazel.ExtensionEvents<D> & string>(
+	props: Tessera.PropsOf<D>,
+	send: <K extends keyof Tessera.ExtensionEvents<D> & string>(
 		event: K,
-		payload: Hazel.ExtensionEvents<D>[K],
+		payload: Tessera.ExtensionEvents<D>[K],
 	) => boolean,
-) => WebExtensionInstance<Hazel.PropsOf<D>> | void
+) => WebExtensionInstance<Tessera.PropsOf<D>> | void
 
 const registry = new Map<string, WebExtension<any>>()
 const live = new WeakMap<
@@ -26,12 +26,12 @@ const live = new WeakMap<
 	{ readonly name: string; readonly json: string; readonly instance: WebExtensionInstance<any> }
 >()
 
-export const registerWebExtension = <D extends Hazel.AnyExtension>(definition: D, draw: WebExtension<D>) => {
+export const registerWebExtension = <D extends Tessera.AnyExtension>(definition: D, draw: WebExtension<D>) => {
 	registry.set(definition.name, draw)
 }
 
 /** The declared extensions that list `web` but the web has not registered (the startup check). */
-export const missingWebExtensions = (declared: ReadonlyArray<Hazel.AnyExtension>) =>
+export const missingWebExtensions = (declared: ReadonlyArray<Tessera.AnyExtension>) =>
 	declared.filter((definition) => definition.platforms.includes("web") && !registry.has(definition.name))
 
 /** Draws or updates `name` in `surface`. False when the web does not implement it (fallback shows). */

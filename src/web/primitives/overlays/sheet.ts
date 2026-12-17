@@ -1,5 +1,5 @@
 /**
- * `hz:sheet` on the web: a modal sheet, from the bottom edge in the compact size class and
+ * `ts:sheet` on the web: a modal sheet, from the bottom edge in the compact size class and
  * a centred form sheet in the regular one (as iOS draws it), with a title and a close button that
  * asks to close (`dismiss`). `style` `card` floats it 8px from the edges with the close in its corner.
  *
@@ -15,34 +15,34 @@ import { ensureSheet } from "../list/runtime.ts"
 import { modalPrimitive } from "./modal.ts"
 import { attachSheetDrag, isCompact, isDismissal, isExpansion } from "./sheet-drag.ts"
 
-const S = "[data-hz=sheet]"
-const PANEL = `${S} > [data-hz-part="panel"]`
+const S = "[data-ts=sheet]"
+const PANEL = `${S} > [data-ts-part="panel"]`
 // The full detent stops short of the status bar, as iOS's large sheet does.
-const FULL = "calc(100dvh - env(safe-area-inset-top, 0px) - var(--hz-space-2))"
+const FULL = "calc(100dvh - env(safe-area-inset-top, 0px) - var(--ts-space-2))"
 const css = `
-${S}[data-fill] > [data-hz-part="panel"] > [data-hz-part="content"] {
+${S}[data-fill] > [data-ts-part="panel"] > [data-ts-part="content"] {
 	display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
-${S}[data-fill] > [data-hz-part="panel"] > [data-hz-part="content"] > * { flex: 1 1 auto; min-height: 0; }
+${S}[data-fill] > [data-ts-part="panel"] > [data-ts-part="content"] > * { flex: 1 1 auto; min-height: 0; }
 @media (width < 48rem) {
 	${PANEL} {
-		translate: 0 max(0px, var(--hz-sheet-drag, 0px));
-		transition: translate var(--hz-duration-normal) var(--hz-ease-out), height var(--hz-duration-normal) var(--hz-ease-out);
+		translate: 0 max(0px, var(--ts-sheet-drag, 0px));
+		transition: translate var(--ts-duration-normal) var(--ts-ease-out), height var(--ts-duration-normal) var(--ts-ease-out);
 	}
 	${PANEL}[data-dragging] { transition: none; }
-	${PANEL} > [data-hz-part="header"] { touch-action: none; }
-	${S}[data-detent="medium"][data-detent] > [data-hz-part="panel"] {
-		height: calc(50dvh + max(0px, -1 * var(--hz-sheet-drag, 0px))); max-height: ${FULL};
+	${PANEL} > [data-ts-part="header"] { touch-action: none; }
+	${S}[data-detent="medium"][data-detent] > [data-ts-part="panel"] {
+		height: calc(50dvh + max(0px, -1 * var(--ts-sheet-drag, 0px))); max-height: ${FULL};
 	}
-	${S}:is([data-detent="large"], [data-detent="medium"][data-expanded])[data-detent] > [data-hz-part="panel"] {
+	${S}:is([data-detent="large"], [data-detent="medium"][data-expanded])[data-detent] > [data-ts-part="panel"] {
 		height: ${FULL}; max-height: none;
 	}
-	${S}[data-detent] > [data-hz-part="panel"] > [data-hz-part="content"] { flex: 1 1 auto; }
+	${S}[data-detent] > [data-ts-part="panel"] > [data-ts-part="content"] { flex: 1 1 auto; }
 	/* The grabber that says the sheet moves. */
-	${S}:is([data-detent="medium"], [data-detent="large"]) > [data-hz-part="panel"]::before {
-		content: ""; position: absolute; top: var(--hz-space-1_5); left: 50%; translate: -50% 0;
-		width: var(--hz-space-9); height: var(--hz-space-1); border-radius: var(--hz-radius-full);
-		background: var(--hz-color-border);
+	${S}:is([data-detent="medium"], [data-detent="large"]) > [data-ts-part="panel"]::before {
+		content: ""; position: absolute; top: var(--ts-space-1_5); left: 50%; translate: -50% 0;
+		width: var(--ts-space-9); height: var(--ts-space-1); border-radius: var(--ts-radius-full);
+		background: var(--ts-color-border);
 	}
 }
 `

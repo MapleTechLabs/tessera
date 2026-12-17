@@ -3,7 +3,7 @@ import { Renderer } from "@effect/ui"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { CommandDemo } from "../demo/CommandDemo.ts"
-import { Hazel, Spec } from "../vocabulary/index.ts"
+import { Tessera, Spec } from "../vocabulary/index.ts"
 import { primitives } from "./defaults.ts"
 import { makeWebHost } from "./host.ts"
 import { makeRegistry } from "./primitives.ts"
@@ -14,10 +14,10 @@ const press = (target: Element | null, key: string, init: KeyboardEventInit = {}
 
 describe("a command palette from the core vocabulary", () => {
 	it("leaves Hazel's product tags out of the core", () => {
-		expect(Hazel.coreKeys).not.toContain("commandPalette")
-		expect(Hazel.coreKeys).toContain("searchField")
-		for (const key of Spec.hazelKeys) expect(Hazel.coreKeys).not.toContain(key)
-		expect(Hazel.coreKeys.length + Spec.hazelKeys.length + 3).toBe(Spec.tagKeys.length)
+		expect(Tessera.coreKeys).not.toContain("commandPalette")
+		expect(Tessera.coreKeys).toContain("searchField")
+		for (const key of Spec.hazelKeys) expect(Tessera.coreKeys).not.toContain(key)
+		expect(Tessera.coreKeys.length + Spec.hazelKeys.length + 3).toBe(Spec.tagKeys.length)
 	})
 
 	it("drives a listbox from its field: the row, the completion and the scope are the screen's", async () => {
@@ -27,22 +27,22 @@ describe("a command palette from the core vocabulary", () => {
 		await Effect.gen(function* () {
 			yield* Renderer.mount(CommandDemo, {}, root)
 			yield* settle
-			const sheet = root.querySelector("[data-hz=sheet]")
+			const sheet = root.querySelector("[data-ts=sheet]")
 			expect(sheet?.getAttribute("data-chrome")).toBe("none")
 			expect(sheet?.getAttribute("data-placement")).toBe("top")
 			expect(sheet?.getAttribute("data-width")).toBe("wide")
-			const field = root.querySelector("[data-hz=searchField]")
+			const field = root.querySelector("[data-ts=searchField]")
 			expect(field?.getAttribute("data-style")).toBe("bare")
 			const input = field?.querySelector("input") ?? null
-			const token = field?.querySelector('[data-hz-part="token"]')
+			const token = field?.querySelector('[data-ts-part="token"]')
 			expect(token?.textContent).toBe("Tabs")
 			expect(token?.hasAttribute("hidden")).toBe(false)
 
 			// The rows are options with their detail on the title's line; the first is current.
-			const rows = () => [...root.querySelectorAll("[data-hz=item]")]
+			const rows = () => [...root.querySelectorAll("[data-ts=item]")]
 			expect(rows()).toHaveLength(3)
-			expect(rows()[0]?.querySelector('[data-hz-part="detail"]')?.textContent).toBe("github.com")
-			const controls = () => rows().map((row) => row.querySelector('[data-hz-part="control"]'))
+			expect(rows()[0]?.querySelector('[data-ts-part="detail"]')?.textContent).toBe("github.com")
+			const controls = () => rows().map((row) => row.querySelector('[data-ts-part="control"]'))
 			expect(controls()[0]?.getAttribute("role")).toBe("option")
 			expect(controls().map((control) => control?.getAttribute("aria-selected"))).toEqual([
 				"true",
@@ -68,7 +68,7 @@ describe("a command palette from the core vocabulary", () => {
 			input?.dispatchEvent(new Event("input", { bubbles: true }))
 			yield* settle
 			expect(rows()).toHaveLength(1)
-			const completion = field?.querySelector('[data-hz-part="completion"]')
+			const completion = field?.querySelector('[data-ts-part="completion"]')
 			expect(completion?.textContent).toBe("tHub")
 			input?.setSelectionRange(2, 2)
 			press(input, "Tab")

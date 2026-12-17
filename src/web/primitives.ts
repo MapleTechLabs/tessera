@@ -12,7 +12,7 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 	/** The primitive whose outer node is `node`, if it is one. */
 	const primitiveOf = (node: Node): Primitive | undefined => live.get(node)
 	for (const found of implementations) {
-		if (registry.has(found.key)) throw new Error(`two web renderers for hz:${found.key}`)
+		if (registry.has(found.key)) throw new Error(`two web renderers for ts:${found.key}`)
 		registry.set(found.key, found)
 	}
 
@@ -34,7 +34,7 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 		if (renderer === undefined) throw notOnWeb(key)
 		const outer = (tagName: string) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = key
+			node.dataset.ts = key
 			return node
 		}
 		const self = (node: HTMLElement, set: Primitive["set"]): Primitive => ({
@@ -52,7 +52,7 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 	/** Before a subtree leaves: ends the extension instances in it and disposes its primitives. */
 	const release = (node: Node) => {
 		if (!(node instanceof Element)) return
-		for (const element of [node, ...node.querySelectorAll("[data-hz]")]) {
+		for (const element of [node, ...node.querySelectorAll("[data-ts]")]) {
 			const primitive = live.get(element)
 			if (primitive === undefined) continue
 			live.delete(element)

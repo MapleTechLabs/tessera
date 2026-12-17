@@ -1,4 +1,4 @@
-// Pull to refresh for `hz:list` (`p5-refresh`): on a touch screen, a pull down while the list rests at its
+// Pull to refresh for `ts:list` (`p5-refresh`): on a touch screen, a pull down while the list rests at its
 // top drags a spinner out of its top edge; let go past the threshold and the list raises `refresh`, the
 // spinner held turning while the view says `refreshing`. A fine pointer draws nothing (a page puts a refresh
 // button in its toolbar there). No `primitive` export.
@@ -16,19 +16,19 @@ const RESISTANCE = 0.5
 /** A refresh the view never marks `refreshing` puts the spinner away after this long. */
 const UNANSWERED_MS = 1000
 
-const R = '[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="refresh"]'
+const R = '[data-ts="list"] > [data-ts-part="viewport"] > [data-ts-part="refresh"]'
 export const refreshCss = `
 ${R} {
 	display: flex; align-items: center; justify-content: center; overflow: hidden;
-	height: var(--hz-pull, 0px); transition: height var(--hz-duration-normal) var(--hz-ease-out);
+	height: var(--ts-pull, 0px); transition: height var(--ts-duration-normal) var(--ts-ease-out);
 }
 ${R}[data-pulling] { transition: none; }
-${R} > [data-hz-part="refreshSpinner"] {
-	width: var(--hz-space-5); height: var(--hz-space-5); color: var(--hz-color-muted-fg);
-	opacity: var(--hz-pull-progress, 0);
+${R} > [data-ts-part="refreshSpinner"] {
+	width: var(--ts-space-5); height: var(--ts-space-5); color: var(--ts-color-muted-fg);
+	opacity: var(--ts-pull-progress, 0);
 }
-${R}:not([data-refreshing]) > [data-hz-part="refreshSpinner"] > svg {
-	animation: none; rotate: calc(var(--hz-pull-progress, 0) * 270deg);
+${R}:not([data-refreshing]) > [data-ts-part="refreshSpinner"] > svg {
+	animation: none; rotate: calc(var(--ts-pull-progress, 0) * 270deg);
 }
 @media (pointer: fine) { ${R} { display: none; } }
 `
@@ -60,8 +60,8 @@ export const attachRefresh = (options: {
 	const coarse = () => document.defaultView?.matchMedia?.("(pointer: coarse)").matches === true
 	const show = (px: number) => {
 		pull = px
-		indicator.style.setProperty("--hz-pull", `${px}px`)
-		indicator.style.setProperty("--hz-pull-progress", String(Math.min(1, px / THRESHOLD)))
+		indicator.style.setProperty("--ts-pull", `${px}px`)
+		indicator.style.setProperty("--ts-pull-progress", String(Math.min(1, px / THRESHOLD)))
 	}
 	const settle = () => {
 		indicator.toggleAttribute("data-refreshing", refreshing)

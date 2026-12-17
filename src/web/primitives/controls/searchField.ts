@@ -1,5 +1,5 @@
 /**
- * `hz:searchField`: a search box (`input type=search`, role `searchbox`) with a leading search icon and
+ * `ts:searchField`: a search box (`input type=search`, role `searchbox`) with a leading search icon and
  * the revision pair. Enter submits; Escape clears through the same `change` path as typing.
  * `submitLabel` (default `search`) is the keyboard's return key; `next` moves Enter to the next field.
  *
@@ -20,7 +20,7 @@ import { ensureStyles } from "./styles.ts"
 export const chordOf = (event: KeyboardEvent): string =>
 	`${event.ctrlKey ? "ctrl+" : ""}${event.altKey ? "alt+" : ""}${event.shiftKey ? "shift+" : ""}${event.metaKey ? "meta+" : ""}${event.key}`
 
-const LISTBOX = '[data-hz="list"][data-role="listbox"]'
+const LISTBOX = '[data-ts="list"][data-role="listbox"]'
 let options = 0
 
 export const primitive = definePrimitive("searchField", ({ document, tag, outer }) => {
@@ -33,7 +33,7 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 	token.hidden = true
 	const input = part(document, "input", "input") as HTMLInputElement
 	input.type = "search"
-	input.dataset.hzFocus = ""
+	input.dataset.tsFocus = ""
 	input.setAttribute("aria-label", "Search")
 	// The rest of the suggestion: shown, never typed, so assistive tech hears it through the option.
 	const completion = part(document, "span", "completion")
@@ -60,7 +60,7 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 		measure.font = style.font
 		const typed = measure.measureText(input.value).width
 		const start = input.offsetLeft + parseFloat(style.paddingLeft) - input.scrollLeft
-		node.style.setProperty("--hz-completion-at", `${start + typed}px`)
+		node.style.setProperty("--ts-completion-at", `${start + typed}px`)
 	}
 	input.addEventListener("input", () => {
 		syncShortcut()
@@ -71,12 +71,12 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 	// Beside a listbox the field is its combobox: it names the current option, which the screen moves.
 	let watched: { readonly list: Element; readonly observer: MutationObserver } | undefined
 	const syncOption = () => {
-		const current = watched?.list.querySelector('[data-hz="item"][data-current] > [data-hz-part="control"]')
+		const current = watched?.list.querySelector('[data-ts="item"][data-current] > [data-ts-part="control"]')
 		if (current === null || current === undefined) {
 			input.removeAttribute("aria-activedescendant")
 			return
 		}
-		if (current.id === "") current.id = `hz-option-${++options}`
+		if (current.id === "") current.id = `ts-option-${++options}`
 		input.setAttribute("aria-activedescendant", current.id)
 	}
 	const watch = () => {
@@ -85,8 +85,8 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 		while (scope !== null && scope.querySelector(LISTBOX) === null) scope = scope.parentElement
 		const list = scope?.querySelector(LISTBOX)
 		if (list === null || list === undefined) return
-		const content = list.querySelector('[data-hz-part="content"][role="listbox"]') ?? list
-		if (content.id === "") content.id = `hz-listbox-${++options}`
+		const content = list.querySelector('[data-ts-part="content"][role="listbox"]') ?? list
+		if (content.id === "") content.id = `ts-listbox-${++options}`
 		input.setAttribute("role", "combobox")
 		input.setAttribute("aria-controls", content.id)
 		input.setAttribute("aria-expanded", "true")

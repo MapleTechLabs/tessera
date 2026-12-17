@@ -1,6 +1,6 @@
 import type { TagKey } from "../vocabulary/spec.ts"
 import type { Recipe } from "./schema.ts"
-import type { HazelTokenNames } from "./tokens.ts"
+import type { TesseraTokenNames } from "./tokens.ts"
 
 /**
  * Types a recipe against Hazel's token names. One file per primitive, `recipes/<tag>.ts`, exporting
@@ -13,5 +13,5 @@ export const defineRecipe = <
 	Flags extends string = never,
 	Part extends string = never,
 >(
-	recipe: Recipe<Options, Flags, Part, HazelTokenNames> & { readonly primitive: TagKey },
-): Recipe<Options, Flags, Part, HazelTokenNames> => recipe
+	recipe: Recipe<Options, Flags, Part, TesseraTokenNames> & { readonly primitive: TagKey },
+): Recipe<Options, Flags, Part, TesseraTokenNames> => recipe

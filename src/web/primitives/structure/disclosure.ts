@@ -1,4 +1,4 @@
-// `hz:disclosure`: a header button that shows or hides the children (customers' `disclosure`,
+// `ts:disclosure`: a header button that shows or hides the children (customers' `disclosure`,
 // `ui/thought-line.ts`). The view owns `open`; a press raises `toggle {open}`.
 import { glyph, svg } from "../../icons.ts"
 import { loop } from "../../motion.ts"
@@ -6,35 +6,35 @@ import { definePrimitive, flag, option, part, type Primitive } from "../define.t
 import { ensureSheet, fire, hitArea, textOf } from "../list/runtime.ts"
 import { uniqueId } from "../../unique-id.ts"
 
-const ROOT = '[data-hz="disclosure"]'
-const BODY = `${ROOT} > [data-hz-part="body"]`
-const HEADER = `${ROOT} > [data-hz-part="header"]`
+const ROOT = '[data-ts="disclosure"]'
+const BODY = `${ROOT} > [data-ts-part="body"]`
+const HEADER = `${ROOT} > [data-ts-part="header"]`
 
 // The body is `contents`: the trailing slot ends the header's line, every other child takes a line
 // of its own and is hidden while closed. The chevron turns a quarter when open.
 const css = `
-${BODY} > [data-hz]:not([data-hz-slot]) { flex: 1 0 100%; min-width: 0; }
-${ROOT}:not([data-open]) > [data-hz-part="body"] > [data-hz]:not([data-hz-slot]) { display: none; }
-${BODY} > [data-hz-slot="trailing"] { margin-inline-start: auto; }
-${BODY} > [data-hz-slot="trailing"]:empty { display: none; }
+${BODY} > [data-ts]:not([data-ts-slot]) { flex: 1 0 100%; min-width: 0; }
+${ROOT}:not([data-open]) > [data-ts-part="body"] > [data-ts]:not([data-ts-slot]) { display: none; }
+${BODY} > [data-ts-slot="trailing"] { margin-inline-start: auto; }
+${BODY} > [data-ts-slot="trailing"]:empty { display: none; }
 ${HEADER} { min-width: 0; cursor: pointer; }
-${HEADER}:active { color: var(--hz-color-fg); }
-${HEADER}:active > [data-hz-part="chevron"] { opacity: 1; }
+${HEADER}:active { color: var(--ts-color-fg); }
+${HEADER}:active > [data-ts-part="chevron"] { opacity: 1; }
 @media (hover: hover) {
-	${HEADER}:hover { color: var(--hz-color-fg); }
-	${HEADER}:hover > [data-hz-part="chevron"] { opacity: 1; }
+	${HEADER}:hover { color: var(--ts-color-fg); }
+	${HEADER}:hover > [data-ts-part="chevron"] { opacity: 1; }
 }
-${ROOT} > [data-hz-part="header"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 2px; }
-${ROOT} > [data-hz-part="header"] > [data-hz-part="chevron"] > svg { display: block; width: 100%; height: 100%; }
-${ROOT} > [data-hz-part="header"] > [data-hz-part="chevron"] { transition-property: transform, opacity; }
-${ROOT}[data-open] > [data-hz-part="header"] > [data-hz-part="chevron"] { transform: rotate(90deg); }
-${ROOT} > [data-hz-part="header"] > [data-hz-part="subtitle"]:empty { display: none; }
-${ROOT} > [data-hz-part="header"] > [data-hz-part="icon"]:empty { display: none; }
+${ROOT} > [data-ts-part="header"]:focus-visible { outline: 2px solid var(--ts-color-ring); outline-offset: 2px; }
+${ROOT} > [data-ts-part="header"] > [data-ts-part="chevron"] > svg { display: block; width: 100%; height: 100%; }
+${ROOT} > [data-ts-part="header"] > [data-ts-part="chevron"] { transition-property: transform, opacity; }
+${ROOT}[data-open] > [data-ts-part="header"] > [data-ts-part="chevron"] { transform: rotate(90deg); }
+${ROOT} > [data-ts-part="header"] > [data-ts-part="subtitle"]:empty { display: none; }
+${ROOT} > [data-ts-part="header"] > [data-ts-part="icon"]:empty { display: none; }
 /* With a glyph (the thought line), the chevron trails the title. */
-${ROOT}[data-icon] > [data-hz-part="header"] > [data-hz-part="chevron"] { order: 1; }
-${ROOT}[data-tone="danger"] > [data-hz-part="header"]:active { color: var(--hz-color-danger-subtle-fg); }
+${ROOT}[data-icon] > [data-ts-part="header"] > [data-ts-part="chevron"] { order: 1; }
+${ROOT}[data-tone="danger"] > [data-ts-part="header"]:active { color: var(--ts-color-danger-subtle-fg); }
 @media (hover: hover) {
-	${ROOT}[data-tone="danger"] > [data-hz-part="header"]:hover { color: var(--hz-color-danger-subtle-fg); }
+	${ROOT}[data-tone="danger"] > [data-ts-part="header"]:hover { color: var(--ts-color-danger-subtle-fg); }
 }
 ${hitArea(HEADER)}
 `

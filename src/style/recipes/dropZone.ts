@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:dropZone`: today's dashed file target: an icon (`icon`, else picked from `accept`) over a centred
+ * `ts:dropZone`: today's dashed file target: an icon (`icon`, else picked from `accept`) over a centred
  * label and a caption line, inside a dashed 2px edge, tinted while a file drag is `over` it.
  */
 export const dropZone = defineRecipe<{}, "over", "icon" | "text" | "label" | "description">({

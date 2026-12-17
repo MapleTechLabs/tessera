@@ -21,7 +21,7 @@ type Part =
 	| "footerHint"
 
 /**
- * `hz:emojiPicker` (today's frimousse picker, `emoji-picker/view.ts` and `dialog.ts`): a 420px panel
+ * `ts:emojiPicker` (today's frimousse picker, `emoji-picker/view.ts` and `dialog.ts`): a 420px panel
  * with a search field, sticky category titles over nine columns of 40px cells (36px on a phone), the
  * loading, error and empty lines, and a footer naming the emoji under the pointer. The height, the
  * columns, the sticky titles, the footer's top edge, the field's hover and focus rings are the

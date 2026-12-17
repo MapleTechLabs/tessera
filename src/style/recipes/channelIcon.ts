@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { ProviderMark } from "../schema.ts"
 
 /**
- * `hz:channelIcon` (`ui/channel-icon.ts`, size `sm`): the glyph (`#`, a lock, the emoji or the
+ * `ts:channelIcon` (`ui/channel-icon.ts`, size `sm`): the glyph (`#`, a lock, the emoji or the
  * customer's logo) at the icon size, `size-5 sm:size-4`, in its row's ink. Marks are `size-3` discs
  * cut from the page: the private customer's lock, up to two partners' logos, the sync provider's
  * logo. The web renderer places the marks (absolute offsets) and colours the logos by name.

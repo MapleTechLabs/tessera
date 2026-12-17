@@ -1,5 +1,5 @@
-/** Tessera uses the established hz tag and wire names so existing native clients keep working. */
-export * as UI from "./vocabulary/Hazel.ts"
+/** Tessera: `ts:*` tags, `data-ts` hooks and `--ts-*` tokens, on the web and over the native wire. */
+export * as UI from "./vocabulary/Tessera.ts"
 export * as Spec from "./vocabulary/spec.ts"
 export * as Content from "./vocabulary/content.ts"
 export * as TextField from "./vocabulary/TextField.ts"

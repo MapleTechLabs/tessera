@@ -1,5 +1,5 @@
 /**
- * `hz:button`: a native `button` (Enter and Space press it) holding an icon part and a label part, the
+ * `ts:button`: a native `button` (Enter and Space press it) holding an icon part and a label part, the
  * structure `tokens.css` and the parity gallery (`gallery/hazel.ts`) style. `iconOnly` drops the label
  * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses, and
  * draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
@@ -56,7 +56,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		const holder = document.createElement("span")
 		holder.innerHTML = svg(name)
 		const found = holder.firstElementChild ?? document.createElement("span")
-		found.setAttribute("data-hz-part", "icon")
+		found.setAttribute("data-ts-part", "icon")
 		found.setAttribute("aria-hidden", "true")
 		return found
 	}
@@ -72,7 +72,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		icon?.remove()
 		icon = wanted
 		trailing = trailingName === undefined ? undefined : iconOf(trailingName)
-		trailing?.setAttribute("data-hz-part", "trailingIcon")
+		trailing?.setAttribute("data-ts-part", "trailingIcon")
 		const named = iconOnly || text === ""
 		node.replaceChildren(
 			...(icon === undefined ? [] : [icon]),

@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { CallTileKind } from "../schema.ts"
 
 /**
- * `hz:callTile`: one tile of a call, a quiet raised block (`secondary`) that a picture covers. The
+ * `ts:callTile`: one tile of a call, a quiet raised block (`secondary`) that a picture covers. The
  * name chip, the marks and the actions sit on the overlay surface, so they read over any picture in
  * both themes. Where each sits, the picture's fit (`kind`), the speaking ring and when the actions
  * show are the web renderer's.

@@ -1,6 +1,6 @@
 /**
- * The `hazel` element vocabulary (`docs/hazel-ui.md`): one typed builder per tag in `spec.ts`, runtime
- * tags `hz:*`. Props are plain data from closed sets; slots compile to `hz:slot` children; `attr`,
+ * The `tessera` element vocabulary (`docs/hazel-ui.md`): one typed builder per tag in `spec.ts`, runtime
+ * tags `ts:*`. Props are plain data from closed sets; slots compile to `ts:slot` children; `attr`,
  * `attrs`, `prop` and `h.el` are closed (types, a throw, and `hazel/no-raw-escape`).
  */
 import * as Component from "@effect/ui/Component"
@@ -13,8 +13,8 @@ import type { PropSpec, TagKey, Tags } from "./spec.ts"
 
 export type { TagKey, TagName } from "./spec.ts"
 
-/** Runtime tag names by key: `tag.button` is `"hz:button"`. */
-export const tag: { readonly [K in TagKey]: `hz:${K}` } = Object.fromEntries(
+/** Runtime tag names by key: `tag.button` is `"ts:button"`. */
+export const tag: { readonly [K in TagKey]: `ts:${K}` } = Object.fromEntries(
 	Spec.tagKeys.map((key) => [key, Spec.tagName(key)]),
 ) as never
 
@@ -65,7 +65,7 @@ type ChildInput<Msg, K extends TagKey> = Tags[K]["content"] extends "text"
 
 /** A header action that opens a menu: its entries and the message for the chosen entry's id. */
 export interface ActionMenu<Msg> {
-	readonly _tag: "HazelActionMenu"
+	readonly _tag: "TesseraActionMenu"
 	readonly entries: MenuGroups
 	readonly select: (choice: { readonly id: string }) => Msg
 }
@@ -74,13 +74,13 @@ export interface ActionMenu<Msg> {
 export const actionMenu = <Msg>(
 	entries: MenuGroups,
 	select: (choice: { readonly id: string }) => Msg,
-): ActionMenu<Msg> => ({ _tag: "HazelActionMenu", entries, select })
+): ActionMenu<Msg> => ({ _tag: "TesseraActionMenu", entries, select })
 
 const isActionMenu = (value: unknown): value is ActionMenu<unknown> =>
-	typeof value === "object" && value !== null && "_tag" in value && value._tag === "HazelActionMenu"
+	typeof value === "object" && value !== null && "_tag" in value && value._tag === "TesseraActionMenu"
 
 /**
- * Per-tag methods that are not a prop or a slot: a section's one header `action` (an `hz:action`
+ * Per-tag methods that are not a prop or a slot: a section's one header `action` (an `ts:action`
  * child), which raises a message on press or, given an `actionMenu`, opens a menu.
  */
 type Extra<Msg, R, K extends TagKey> = K extends "section"
@@ -102,7 +102,7 @@ type Chain<Msg, R, K extends TagKey> = Extra<Msg, R, K> & {
 	) => Hz<Msg, R | View.Requirements<C[number]>, K>
 }
 
-/** A `hazel` element of tag `K`: its chain methods are its props and slots from `spec.ts`. */
+/** A `tessera` element of tag `K`: its chain methods are its props and slots from `spec.ts`. */
 export type Hz<Msg, R, K extends TagKey> = HzBuilder<Msg, R, K> & Chain<Msg, R, K>
 
 // ---------------------------------------------------------------------------
@@ -110,13 +110,13 @@ export type Hz<Msg, R, K extends TagKey> = HzBuilder<Msg, R, K> & Chain<Msg, R, 
 // ---------------------------------------------------------------------------
 
 /**
- * The wire prop every keyed `hz:*` element carries (`row-key`): hosts name rows by it (`move`,
- * `scrollTo({key})`, `popover.anchorTo`); the web host writes it as `data-hz-key`.
+ * The wire prop every keyed `ts:*` element carries (`row-key`): hosts name rows by it (`move`,
+ * `scrollTo({key})`, `popover.anchorTo`); the web host writes it as `data-ts-key`.
  */
 export const KEY_PROP = "key"
 
 const banned = (what: string) =>
-	new Error(`hazel elements take no raw ${what}: use the vocabulary's typed props (docs/hazel-ui.md)`)
+	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props (docs/hazel-ui.md)`)
 
 const merge = <B extends View.ElementBuilder<any, any, any, any>>(
 	builder: B,
@@ -147,7 +147,7 @@ const stored = (spec: PropSpec, value: unknown): unknown => {
 }
 
 /**
- * Every `hz:*` builder. `children` is typed by the tag's `content`; its chain methods are added per
+ * Every `ts:*` builder. `children` is typed by the tag's `content`; its chain methods are added per
  * tag from `spec.ts` (`builders` below), and typed by `Hz`.
  */
 export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
@@ -155,7 +155,7 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	R,
 	EventsOf<K>,
 	unknown,
-	`hz:${K}`
+	`ts:${K}`
 > {
 	/** Phantom: keeps the tag's chain methods through `View.WithRequirements`. */
 	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K>
@@ -191,7 +191,7 @@ const slot = (name: string, content: ReadonlyArray<View.Input<any, any>>) =>
 		merge(new HzBuilder<any, never, "slot">(Spec.tagName("slot")), { name }),
 		content,
 		{
-			name: "hazel",
+			name: "tessera",
 			textParents,
 		},
 	)
@@ -250,7 +250,7 @@ export interface Extension<
 	in out P = unknown,
 	out Ev extends Readonly<Record<string, Schema.Top>> = Readonly<Record<string, Schema.Top>>,
 > {
-	readonly _tag: "HazelExtension"
+	readonly _tag: "TesseraExtension"
 	readonly name: Name
 	readonly props: Schema.Codec<P, any>
 	readonly events: Ev
@@ -271,20 +271,20 @@ export const extension = <
 	readonly events?: Ev
 	readonly platforms: ReadonlyArray<Platform>
 }): Extension<Name, P, Ev> => ({
-	_tag: "HazelExtension",
+	_tag: "TesseraExtension",
 	name: options.name,
 	props: options.props,
 	events: options.events ?? ({} as Ev),
 	platforms: options.platforms,
 })
 
-/** `h.extension(def, props)`: an `hz:ext` placeholder with the extension's events and a fallback slot. */
+/** `h.extension(def, props)`: an `ts:ext` placeholder with the extension's events and a fallback slot. */
 export class HzExtension<out Msg, out R, in out Ev> extends View.ElementBuilder<
 	Msg,
 	R,
 	Ev,
 	unknown,
-	"hz:ext"
+	"ts:ext"
 > {
 	/** Phantom: keeps `fallback` through `View.WithRequirements`. */
 	declare readonly "~With"?: HzExtension<Msg, R | this["~Add"], Ev>
@@ -298,9 +298,9 @@ export class HzExtension<out Msg, out R, in out Ev> extends View.ElementBuilder<
 		throw banned("props")
 	}
 	children(..._inputs: ReadonlyArray<never>): this {
-		throw new Error("hz:ext takes no children: use .fallback(...)")
+		throw new Error("ts:ext takes no children: use .fallback(...)")
 	}
-	/** What a platform that does not implement it draws, as an `hz:slot` named `fallback`. */
+	/** What a platform that does not implement it draws, as an `ts:slot` named `fallback`. */
 	fallback(...content: ReadonlyArray<NoTextInput<Msg, any>>): this {
 		return View.withContent(this, [
 			slot("fallback", content as ReadonlyArray<View.Input<any, any>>),
@@ -316,11 +316,11 @@ const makeExtension = (definition: AnyExtension, props: unknown) =>
 // ---------------------------------------------------------------------------
 
 /**
- * A composite built only from `hazel` primitives (`docs/hazel-ui.md`, "Settled with the user"). Defined
+ * A composite built only from `tessera` primitives (`docs/hazel-ui.md`, "Settled with the user"). Defined
  * in `packages/ui/src/custom/<Name>.ts`, capped by `hazel/custom-cap`; it never takes raw styling.
  */
 export interface Composite<out Name extends string, in out P, out Ev extends string> {
-	readonly _tag: "HazelComposite"
+	readonly _tag: "TesseraComposite"
 	readonly name: Name
 	readonly props: Schema.Codec<P, any>
 	readonly events: ReadonlyArray<Ev>
@@ -334,7 +334,7 @@ export const composite = <const Name extends string, P, const Ev extends string 
 	readonly events?: ReadonlyArray<Ev>
 	readonly view: <Msg>(h: H<Msg>, props: P, on: { readonly [K in Ev]?: Msg }) => NoTextContent<Msg>
 }): Composite<Name, P, Ev> => ({
-	_tag: "HazelComposite",
+	_tag: "TesseraComposite",
 	name: options.name,
 	props: options.props,
 	events: options.events ?? [],
@@ -392,7 +392,7 @@ export class Host extends Context.Service<
 			range: { readonly start: number; readonly end: number },
 		) => Effect.Effect<void>
 	}
->()("@hazel/ui/Hazel/Host") {}
+>()("@mapletechlabs/tessera/Host") {}
 
 // ---------------------------------------------------------------------------
 // the vocabulary
@@ -405,7 +405,7 @@ type TagBuilder<Msg, K extends TagKey> = Tags[K]["content"] extends "none"
 	? Hz<Msg, never, K>
 	: View.Shorthand<Hz<Msg, never, K>>
 
-export type HazelTags<Msg> = { readonly [K in PublicKey]: TagBuilder<Msg, K> } & {
+export type TesseraTags<Msg> = { readonly [K in PublicKey]: TagBuilder<Msg, K> } & {
 	readonly extension: <D extends AnyExtension>(
 		definition: D,
 		props: PropsOf<D>,
@@ -415,7 +415,7 @@ export type HazelTags<Msg> = { readonly [K in PublicKey]: TagBuilder<Msg, K> } &
 		props: NoInfer<P>,
 		on?: { readonly [K in NoInfer<Ev>]?: Msg },
 	) => NoTextContent<Msg>
-	/** Closed: a shared screen names only `hazel` tags (`hazel/no-raw-escape` covers runtime). */
+	/** Closed: a shared screen names only `tessera` tags (`hazel/no-raw-escape` covers runtime). */
 	readonly el: never
 }
 
@@ -426,14 +426,14 @@ export interface Requires<K extends PublicKey> extends View.Elements {
 }
 
 export interface Elements extends Requires<PublicKey> {
-	readonly Tags: HazelTags<this["Msg"]>
+	readonly Tags: TesseraTags<this["Msg"]>
 }
 
-/** `h` for reusable `hazel` view functions. */
+/** `h` for reusable `tessera` view functions. */
 export type H<Msg> = View.WithTags<Msg, unknown, Elements>
 
 export const Elements: Elements | undefined = undefined
-export const name = "hazel"
+export const name = "tessera"
 
 const tags: Record<string, unknown> = {}
 for (const key of Spec.tagKeys) {
@@ -451,12 +451,12 @@ export const vocabulary: View.Vocabulary<Elements> = {
 	textParents,
 }
 
-/** `Component.define` with the `hazel` vocabulary. */
+/** `Component.define` with the `tessera` vocabulary. */
 export const component: Component.Define<Elements> = Component.withElements(vocabulary)
 
 /** A product can expose just the builders its host supports. Internal slots remain host-owned. */
 export interface Subset<K extends PublicKey> extends Requires<K> {
-	readonly Tags: Pick<HazelTags<this["Msg"]>, K | "el">
+	readonly Tags: Pick<TesseraTags<this["Msg"]>, K | "el">
 }
 
 export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Define<Subset<K>> =>

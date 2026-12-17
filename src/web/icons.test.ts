@@ -9,7 +9,7 @@ import { tablerIcons } from "./tabler.ts"
 it("draws every supported icon in a named icon-only button", () => {
 	registerIcons(tablerIcons)
 	const registry = makeRegistry([button])
-	const node = registry.create(document, "hz:button")!
+	const node = registry.create(document, "ts:button")!
 	node.set("iconOnly", true)
 	for (const name of iconNames) {
 		node.set("label", name)

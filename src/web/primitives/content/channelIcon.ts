@@ -42,14 +42,14 @@ const drawLogo = (node: HTMLElement, logo: Logo) => {
 		image.style.height = "100%"
 		image.style.objectFit = "cover"
 		image.style.borderRadius = "inherit"
-		node.style.backgroundColor = "var(--hz-color-secondary)"
+		node.style.backgroundColor = "var(--ts-color-secondary)"
 		node.style.color = ""
 		node.append(image)
 		return
 	}
 	const [fill, ink] = tintOf(logo.name)
-	node.style.backgroundColor = `var(--hz-color-${fill})`
-	node.style.color = `var(--hz-color-${ink})`
+	node.style.backgroundColor = `var(--ts-color-${fill})`
+	node.style.color = `var(--ts-color-${ink})`
 	// At 16px two letters do not fit: the first one only.
 	node.textContent = [...(logo.initials || logo.name)][0]?.toUpperCase() ?? ""
 }
@@ -82,7 +82,7 @@ export const primitive = definePrimitive("channelIcon", ({ document, tag, outer 
 	const emoji = part(document, "span", "emoji")
 	const logo = part(document, "span", "logo")
 	logo.setAttribute("aria-hidden", "true")
-	// The marks are cut from the surface the icon sits on (`--hz-cutout`, `styles.ts`).
+	// The marks are cut from the surface the icon sits on (`--ts-cutout`, `styles.ts`).
 	// Each mark is an image with a name: a `title` alone on a role-less span is not announced.
 	const lock = part(document, "span", "lock")
 	named(lock, PRIVATE)

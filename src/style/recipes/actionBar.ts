@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:actionBar`: the bulk-action bar over the page's bottom edge (`bulkBar`: `gap-1 rounded-xl border
+ * `ts:actionBar`: the bulk-action bar over the page's bottom edge (`bulkBar`: `gap-1 rounded-xl border
  * bg-overlay p-1.5 text-sm shadow-lg`, the count a primary pill). Its place over the page, the phone's
  * wrap and hiding while closed are the web renderer's.
  */

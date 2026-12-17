@@ -1,6 +1,6 @@
 import { defineRecipe } from "../recipe.ts"
 
-/** A section's header action (`hz:action`): a quiet square button around an icon. */
+/** A section's header action (`ts:action`): a quiet square button around an icon. */
 export const action = defineRecipe<{}, never, "icon">({
 	primitive: "action",
 	parts: { icon: "children" },

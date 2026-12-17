@@ -8,7 +8,7 @@ import { ensureStyles } from "./styles.ts"
 // `size-4` box), in the icon's ink. `tint` is a `tint-*` colour token; with none the dot is muted.
 const DOT =
 	'<svg viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="9" cy="9" r="4.5" fill="currentColor"/></svg>'
-const css = `[data-hz="icon"][data-dot]:not([data-tint]) { color: var(--hz-color-tint-muted); }`
+const css = `[data-ts="icon"][data-dot]:not([data-tint]) { color: var(--ts-color-tint-muted); }`
 
 // An icon outside an owner's slot or part draws at the icon size (`icon-standalone-size`).
 export const primitive = definePrimitive("icon", ({ document, outer, self }) => {
@@ -33,7 +33,7 @@ export const primitive = definePrimitive("icon", ({ document, outer, self }) => 
 		} else if (prop === "tint") {
 			// Inline, so it wins over the ink a row's slot gives its icons (a selected nav row's brand ink).
 			const tint = typeof value === "string" ? value : undefined
-			node.style.color = tint === undefined ? "" : `var(--hz-color-tint-${tint})`
+			node.style.color = tint === undefined ? "" : `var(--ts-color-tint-${tint})`
 			flag(node, "tint", tint !== undefined)
 		}
 	})

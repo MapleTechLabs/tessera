@@ -28,7 +28,7 @@ export const ensureSheet = (document: Document, id: string, css: string) => {
 	if (done.has(id)) return
 	done.add(id)
 	const style = document.createElement("style")
-	style.dataset.hzSheet = id
+	style.dataset.tsSheet = id
 	style.textContent = css
 	;(document.head ?? document.documentElement).append(style)
 }
@@ -51,37 +51,37 @@ export const hitArea = (
 @media (pointer: coarse) {${options.positioned === true ? "" : `\n\t${selector} { position: relative; }`}
 	${selector}::${options.pseudo ?? "after"} {
 		content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
-		width: max(100%, var(--hz-space-11)); height: max(100%, var(--hz-space-11));${options.behind === true ? " z-index: -1;" : ""}
+		width: max(100%, var(--ts-space-11)); height: max(100%, var(--ts-space-11));${options.behind === true ? " z-index: -1;" : ""}
 	}
 }
 `
 
 /**
  * Whether `target` sits in an overlay open inside `host` (a menu, popover or dialog: `web/focus` marks
- * its panel `data-hz-layer`, and `data-open` while shown). A keydown handler on `host` runs before the
+ * its panel `data-ts-layer`, and `data-open` while shown). A keydown handler on `host` runs before the
  * layer stack's document one, so it leaves that overlay's Escape alone.
  */
 export const inOpenLayer = (host: Element, target: EventTarget | null): boolean => {
-	const layer = target instanceof Element ? target.closest("[data-hz-layer][data-open]") : null
+	const layer = target instanceof Element ? target.closest("[data-ts-layer][data-open]") : null
 	return layer !== null && layer !== host && host.contains(layer)
 }
 
 /**
  * A row's id for `move` and `scrollTo({key})`.
  * HAZEL-GAP(row-key): a row's `.key()` never reaches a host (Effect UI keeps keys in the kernel and
- * wire v2 has no key), so the id is the row's position unless a host sets `data-hz-key`.
+ * wire v2 has no key), so the id is the row's position unless a host sets `data-ts-key`.
  */
 export const rowId = (row: Element, index: number): string =>
-	row instanceof HTMLElement && row.dataset.hzKey !== undefined ? row.dataset.hzKey : String(index)
+	row instanceof HTMLElement && row.dataset.tsKey !== undefined ? row.dataset.tsKey : String(index)
 
 /** The rows of a content parent: its renderer children other than slots and header actions. */
 export const rowsOf = (content: Element): ReadonlyArray<HTMLElement> =>
 	[...content.children].filter(
 		(child): child is HTMLElement =>
 			child instanceof HTMLElement &&
-			child.dataset.hz !== undefined &&
-			child.dataset.hz !== "slot" &&
-			child.dataset.hz !== "action",
+			child.dataset.ts !== undefined &&
+			child.dataset.ts !== "slot" &&
+			child.dataset.ts !== "action",
 	)
 
 /** A plain primary click: no modifier, the main button. */

@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:datePicker` (`date-field.styles.ts`, `date-picker.styles.ts`, `calendar.styles.ts`): a caption,
+ * `ts:datePicker` (`date-field.styles.ts`, `date-picker.styles.ts`, `calendar.styles.ts`): a caption,
  * the field (segments, clear and calendar buttons on the field's fill), description and error lines,
  * and the calendar popover. Per-day and per-segment states (focus, selected, today) are the renderer's.
  */

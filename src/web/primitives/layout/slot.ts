@@ -5,7 +5,7 @@ export const primitive = definePrimitive("slot", ({ outer, self }) => {
 	return self(node, (name, value) => {
 		if (name !== "name") return
 		option(node, "name", value)
-		// What the owner's recipe targets (`[data-hz-slot=leading]`).
-		option(node, "hz-slot", value)
+		// What the owner's recipe targets (`[data-ts-slot=leading]`).
+		option(node, "ts-slot", value)
 	})
 })

@@ -5,7 +5,7 @@
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
 import { MeshBackground } from "../demo/extensions.ts"
-import { actionMenu, core, type H } from "./Hazel.ts"
+import { actionMenu, core, type H } from "./Tessera.ts"
 
 export const closed = (h: H<"m">) => [
 	h.item.title("ok").badge(2).selected().href("#/x").leading(h.icon.name("hashtag")).on("press", "m"),

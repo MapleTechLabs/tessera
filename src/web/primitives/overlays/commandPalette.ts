@@ -1,5 +1,5 @@
 /**
- * `hz:commandPalette` on the web, today's `ui/command-menu-view.ts`: a modal `<dialog>` with a
+ * `ts:commandPalette` on the web, today's `ui/command-menu-view.ts`: a modal `<dialog>` with a
  * query field over the screen's filtered `groups`. Arrows move a wrapping virtual highlight, Enter picks
  * it, Escape clears the query and then asks to close. With a `title` it is a form page over its children.
  * Its close control is the "Esc" hint on a wide screen and a close button under it, where a finger has
@@ -15,10 +15,10 @@ import { controlledOverlay, fire, textOf } from "./overlay.ts"
 import { uniqueId } from "../../unique-id.ts"
 import { spinner } from "./spinner.ts"
 
-const P = "[data-hz=commandPalette]"
+const P = "[data-ts=commandPalette]"
 // Placement, resets and the wide-screen key hints (`rendererFeatures`); looks are the recipe's.
 const css = `
-${P} > [data-hz-part="panel"] {
+${P} > [data-ts-part="panel"] {
 	inset: auto 0 0 0;
 	width: 100%;
 	max-height: 80dvh;
@@ -28,21 +28,21 @@ ${P} > [data-hz-part="panel"] {
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
 }
-${P} > [data-hz-part="panel"][data-open] { display: flex; }
+${P} > [data-ts-part="panel"][data-open] { display: flex; }
 @media (width >= 48rem) {
-	${P} > [data-hz-part="panel"] {
+	${P} > [data-ts-part="panel"] {
 		inset: 10% 0 auto 0;
 		margin: 0 auto;
-		width: min(100% - 2 * var(--hz-space-4), 32rem);
+		width: min(100% - 2 * var(--ts-space-4), 32rem);
 		padding-bottom: 0;
-		border-bottom-left-radius: var(--hz-radius-xl);
-		border-bottom-right-radius: var(--hz-radius-xl);
+		border-bottom-left-radius: var(--ts-radius-xl);
+		border-bottom-right-radius: var(--ts-radius-xl);
 	}
-	${P} [data-hz-part="results"] { max-height: 27.5rem; }
+	${P} [data-ts-part="results"] { max-height: 27.5rem; }
 }
-${P} :is([data-hz-part="results"], [data-hz-part="content"]) { flex: 1; min-height: 0; overflow-y: auto; }
-${P} :is([data-hz-part="field"], [data-hz-part="header"], [data-hz-part="results"], [data-hz-part="content"], [data-hz-part="back"], [data-hz-part="empty"])[hidden] { display: none; }
-${P} [data-hz-part="input"] {
+${P} :is([data-ts-part="results"], [data-ts-part="content"]) { flex: 1; min-height: 0; overflow-y: auto; }
+${P} :is([data-ts-part="field"], [data-ts-part="header"], [data-ts-part="results"], [data-ts-part="content"], [data-ts-part="back"], [data-ts-part="empty"])[hidden] { display: none; }
+${P} [data-ts-part="input"] {
 	appearance: none;
 	min-width: 0;
 	border: 0;
@@ -51,61 +51,61 @@ ${P} [data-hz-part="input"] {
 	font-family: inherit;
 	outline: none;
 }
-${P} [data-hz-part="input"]::placeholder { color: var(--hz-color-muted-fg); }
-${P} [data-hz-part="input"]::-webkit-search-cancel-button { display: none; }
-${P} :is([data-hz-part="escape"], [data-hz-part="back"]) {
+${P} [data-ts-part="input"]::placeholder { color: var(--ts-color-muted-fg); }
+${P} [data-ts-part="input"]::-webkit-search-cancel-button { display: none; }
+${P} :is([data-ts-part="escape"], [data-ts-part="back"]) {
 	appearance: none;
 	margin: 0;
 	background: transparent;
 	font-family: inherit;
 	cursor: default;
 }
-${P} [data-hz-part="back"] { border: 0; }
+${P} [data-ts-part="back"] { border: 0; }
 @media (hover: hover) {
-	${P} :is([data-hz-part="escape"], [data-hz-part="back"]):hover { background: var(--hz-color-muted); color: var(--hz-color-fg); }
+	${P} :is([data-ts-part="escape"], [data-ts-part="back"]):hover { background: var(--ts-color-muted); color: var(--ts-color-fg); }
 }
-${P} [data-hz-part="back"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 1px; }
-${P} [data-hz-part="fieldIcon"] > svg { display: block; width: 100%; height: 100%; }
+${P} [data-ts-part="back"]:focus-visible { outline: 2px solid var(--ts-color-ring); outline-offset: 1px; }
+${P} [data-ts-part="fieldIcon"] > svg { display: block; width: 100%; height: 100%; }
 /* The glyph keeps its size (20px, 16px from \`sm\`), centred in a box the width of a face. */
-${P} [data-hz-part="itemIcon"] { display: grid; place-items: center; }
-${P} [data-hz-part="itemIcon"] > svg { display: block; width: var(--hz-space-5); height: var(--hz-space-5); }
+${P} [data-ts-part="itemIcon"] { display: grid; place-items: center; }
+${P} [data-ts-part="itemIcon"] > svg { display: block; width: var(--ts-space-5); height: var(--ts-space-5); }
 @media (width >= 48rem) {
-	${P} [data-hz-part="itemIcon"] > svg { width: var(--hz-space-4); height: var(--hz-space-4); }
+	${P} [data-ts-part="itemIcon"] > svg { width: var(--ts-space-4); height: var(--ts-space-4); }
 }
-${P} [data-hz-part="back"] > svg { display: block; width: 1rem; height: 1rem; }
-${P} [data-hz-part="escape"] > svg { display: none; width: 1rem; height: 1rem; }
-${P} [data-hz-part="itemFace"] {
+${P} [data-ts-part="back"] > svg { display: block; width: 1rem; height: 1rem; }
+${P} [data-ts-part="escape"] > svg { display: none; width: 1rem; height: 1rem; }
+${P} [data-ts-part="itemFace"] {
 	display: grid;
 	place-items: center;
 	overflow: hidden;
-	background: var(--hz-color-secondary);
-	color: var(--hz-color-secondary-fg);
+	background: var(--ts-color-secondary);
+	color: var(--ts-color-secondary-fg);
 }
-${P} [data-hz-part="itemFace"] > img { width: 100%; height: 100%; object-fit: cover; }
+${P} [data-ts-part="itemFace"] > img { width: 100%; height: 100%; object-fit: cover; }
 /* A long description gives way before the label is cut: a deficit is shared by \`flex-shrink\`, and
    even a hundredth of it is enough to put an ellipsis on the label. */
-${P} [data-hz-part="itemDescription"] { margin-left: auto; flex-shrink: 100000; min-width: 0; }
-${P} [data-hz-part="itemShortcut"] { margin-left: auto; padding-left: var(--hz-space-2); font-family: inherit; letter-spacing: 0.025em; }
-${P} [data-hz-part="item"][data-highlighted] [data-hz-part="itemShortcut"] { color: var(--hz-color-fg-2); }
+${P} [data-ts-part="itemDescription"] { margin-left: auto; flex-shrink: 100000; min-width: 0; }
+${P} [data-ts-part="itemShortcut"] { margin-left: auto; padding-left: var(--ts-space-2); font-family: inherit; letter-spacing: 0.025em; }
+${P} [data-ts-part="item"][data-highlighted] [data-ts-part="itemShortcut"] { color: var(--ts-color-fg-2); }
 /* Under \`lg\` there are no key hints, and "Esc" is a close button: the glyph, 44px to a finger. */
 @media (width < 64rem) {
-	${P} [data-hz-part="itemShortcut"] { display: none; }
-	${P} > [data-hz-part="panel"] > :is([data-hz-part="field"], [data-hz-part="header"]) > button[data-hz-part="escape"] {
+	${P} [data-ts-part="itemShortcut"] { display: none; }
+	${P} > [data-ts-part="panel"] > :is([data-ts-part="field"], [data-ts-part="header"]) > button[data-ts-part="escape"] {
 		position: relative;
 		display: grid;
 		flex: none;
 		place-items: center;
-		width: var(--hz-space-8);
-		height: var(--hz-space-8);
+		width: var(--ts-space-8);
+		height: var(--ts-space-8);
 		padding: 0;
 		border-color: transparent;
-		border-radius: var(--hz-radius-lg);
+		border-radius: var(--ts-radius-lg);
 		cursor: pointer;
 	}
-	${P} [data-hz-part="escape"] { color: var(--hz-color-fg-2); }
-	${P} [data-hz-part="escape"] > [data-hz-part="escapeLabel"] { display: none; }
-	${P} [data-hz-part="escape"] > svg { display: block; }
-	${P} [data-hz-part="escape"]::after {
+	${P} [data-ts-part="escape"] { color: var(--ts-color-fg-2); }
+	${P} [data-ts-part="escape"] > [data-ts-part="escapeLabel"] { display: none; }
+	${P} [data-ts-part="escape"] > svg { display: block; }
+	${P} [data-ts-part="escape"]::after {
 		content: "";
 		position: absolute;
 		top: 50%;
@@ -118,12 +118,12 @@ ${P} [data-hz-part="item"][data-highlighted] [data-hz-part="itemShortcut"] { col
 ${P}[data-specimen] {
 	display: grid;
 	place-items: start center;
-	padding: var(--hz-space-6);
-	background: var(--hz-color-scrim);
+	padding: var(--ts-space-6);
+	background: var(--ts-color-scrim);
 }
-${P}[data-specimen] > [data-hz-part="panel"][data-open] {
+${P}[data-specimen] > [data-ts-part="panel"][data-open] {
 	width: min(100%, 32rem);
-	border-radius: var(--hz-radius-xl);
+	border-radius: var(--ts-radius-xl);
 }
 `
 
@@ -132,7 +132,7 @@ const ensureStyles = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzCommandPalette = ""
+	style.dataset.tsCommandPalette = ""
 	style.textContent = css
 	;(document.head ?? document.documentElement).append(style)
 }
@@ -189,7 +189,7 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 	ensureStyles(document)
 	const node = outer("div")
 	const panel = part(document, "dialog", "panel") as HTMLDialogElement
-	panel.dataset.hzLayer = ""
+	panel.dataset.tsLayer = ""
 	panel.setAttribute("aria-modal", "true")
 	panel.setAttribute("role", "dialog")
 	panel.setAttribute("aria-label", "Command Menu")
@@ -202,7 +202,7 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 	busy.hidden = true
 	const input = part(document, "input", "input") as HTMLInputElement
 	input.type = "search"
-	input.dataset.hzFocus = ""
+	input.dataset.tsFocus = ""
 	input.autocomplete = "off"
 	input.spellcheck = false
 	input.enterKeyHint = "go"

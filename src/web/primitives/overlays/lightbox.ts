@@ -1,5 +1,5 @@
 /**
- * `hz:lightbox` on the web: today's image viewer (`apps/web/src/chat/image-viewer.ts`)
+ * `ts:lightbox` on the web: today's image viewer (`apps/web/src/chat/image-viewer.ts`)
  * as a modal `<dialog>` over the page. Swipe, zoom (click, double tap, pinch, ctrl + wheel, the
  * buttons, `+` `-` `0`), pan with momentum and pull to dismiss are `lightbox-gestures.ts`; the counter,
  * step buttons, toolbar, thumbnail strip and the image's right-click menu (`entries`) are drawn here.
@@ -7,7 +7,7 @@
  * A slide the user reaches raises `change`; the view's `index` moves the track; `dismiss` asks to close.
  */
 import type { Attachment, MenuGroups } from "../../../vocabulary/content.ts"
-import type { Rect } from "../../../vocabulary/Hazel.ts"
+import type { Rect } from "../../../vocabulary/Tessera.ts"
 import { focusElement } from "../../focus/focusable.ts"
 import { lockScroll } from "../../focus/isolate.ts"
 import { type Layer, openLayer } from "../../focus/layers.ts"
@@ -39,7 +39,7 @@ import { fire } from "./overlay.ts"
 const PRELOAD = 1
 const KEY_PAN_PX = 50
 /** The image on the page that shows the open slide: what the viewer opens from and closes into. */
-const PLATE = "data-hz-lightbox-plate"
+const PLATE = "data-ts-lightbox-plate"
 
 /** The view's `items` and `index`, as they arrive. */
 interface Update {
@@ -83,7 +83,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 	listenForPresses(document)
 	const node = outer("div")
 	const stage = part(document, "dialog", "stage") as HTMLDialogElement
-	stage.dataset.hzLayer = ""
+	stage.dataset.tsLayer = ""
 	stage.setAttribute("aria-modal", "true")
 	// The dialog never closes by itself: that would skip the exit (and the view). Escape is the layer
 	// stack's, which prevents the keydown, so no `cancel` follows it; a close request the platform
@@ -189,7 +189,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 
 	const clamp = (at: number) => Math.min(Math.max(Math.round(at), 0), Math.max(items.length - 1, 0))
 	const slideAt = (at: number) => slides.children.item(at) as HTMLElement | null
-	const activeMedia = () => slideAt(index)?.querySelector<HTMLElement>('[data-hz-part="media"]') ?? null
+	const activeMedia = () => slideAt(index)?.querySelector<HTMLElement>('[data-ts-part="media"]') ?? null
 	const activeImage = () => {
 		const media = activeMedia()
 		return media instanceof HTMLImageElement ? media : undefined
@@ -198,7 +198,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 	const morphParts = {
 		stage,
 		backdrop,
-		chrome: () => [...stage.querySelectorAll<HTMLElement>('[data-chrome], [data-hz-part="caption"]')],
+		chrome: () => [...stage.querySelectorAll<HTMLElement>('[data-chrome], [data-ts-part="caption"]')],
 	}
 
 	const mediaOf = (item: Attachment, active: boolean): HTMLElement => {
@@ -404,7 +404,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 		viewer = undefined
 		stage.removeAttribute("data-pulling")
 		stage.removeAttribute("data-pull-dismissing")
-		for (const zoom of slides.querySelectorAll<HTMLElement>('[data-hz-part="zoom"]')) {
+		for (const zoom of slides.querySelectorAll<HTMLElement>('[data-ts-part="zoom"]')) {
 			zoom.style.transform = ""
 			zoom.style.touchAction = ""
 		}

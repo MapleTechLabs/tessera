@@ -1,4 +1,4 @@
-// `hz:listDivider`: a labelled rule between rows, a day (`date`, the label centred) or where unread begins
+// `ts:listDivider`: a labelled rule between rows, a day (`date`, the label centred) or where unread begins
 // (`unread`, the label at the end).
 import { definePrimitive, option, part } from "../define.ts"
 import { ensureSheet } from "./runtime.ts"
@@ -8,15 +8,15 @@ const CONNECT_TRIES = 30
 
 // The unread rule runs up to its label at the end; a recipe cannot drop a part. A day sticks to the
 // list's top with its pill where today's stuck one sits (`top-0` in a `py-2` list, `my-2`), under the
-// list's overlay bar when it has one (`--hz-list-overlay`, `list/list.ts`, which starts its first block
+// list's overlay bar when it has one (`--ts-list-overlay`, `list/list.ts`, which starts its first block
 // that far down too, so the first day rests where it sticks). The full-width box takes no pointer (it
 // has no controls), so the rows beside a stuck pill still hover and press.
-const css = `[data-hz="listDivider"] { pointer-events: none; }
-[data-hz="listDivider"][data-kind="unread"] > [data-hz-part="lineEnd"] { display: none; }
-[data-hz="listDivider"]:not([data-kind="unread"]) {
-	position: sticky; top: calc(var(--hz-space-2) + var(--hz-list-overlay, 0px)); z-index: 1;
+const css = `[data-ts="listDivider"] { pointer-events: none; }
+[data-ts="listDivider"][data-kind="unread"] > [data-ts-part="lineEnd"] { display: none; }
+[data-ts="listDivider"]:not([data-kind="unread"]) {
+	position: sticky; top: calc(var(--ts-space-2) + var(--ts-list-overlay, 0px)); z-index: 1;
 }
-[data-hz="listDivider"][data-stuck] > :is([data-hz-part="lineStart"], [data-hz-part="lineEnd"]) { visibility: hidden; }`
+[data-ts="listDivider"][data-stuck] > :is([data-ts-part="lineStart"], [data-ts-part="lineEnd"]) { visibility: hidden; }`
 
 /** The nearest scrolling ancestor, which a sticky day sticks to. */
 const scrollerOf = (node: HTMLElement): HTMLElement | null => {
@@ -68,7 +68,7 @@ const watchStuck = (node: HTMLElement) => {
 			return
 		}
 		observe()
-		const list = node.closest('[data-hz="list"]')
+		const list = node.closest('[data-ts="list"]')
 		if (list === null || typeof view.MutationObserver !== "function") return
 		styles = new view.MutationObserver(observe)
 		styles.observe(list, { attributes: true, attributeFilter: ["style"] })

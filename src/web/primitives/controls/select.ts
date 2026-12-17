@@ -1,5 +1,5 @@
 /**
- * `hz:select`: a labelled native `select` (role `combobox`; arrows, type-ahead and the system list come
+ * `ts:select`: a labelled native `select` (role `combobox`; arrows, type-ahead and the system list come
  * with it), options under `optgroup`s by `group`. With `searchable` it is today's combo box
  * (`ui/combo-box.ts`): focus stays in a text input, the list below it uses virtual focus
  * (`aria-activedescendant`), typing filters and raises `query`, and the `footer` slot sits under the list.
@@ -97,7 +97,7 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 	caption.hidden = true
 	const control = part(document, "span", "control")
 	const select = part(document, "select", "input") as HTMLSelectElement
-	select.dataset.hzFocus = ""
+	select.dataset.tsFocus = ""
 	const chevron = part(document, "span", "icon")
 	chevron.setAttribute("aria-hidden", "true")
 	glyph(chevron, "chevron-down")
@@ -240,7 +240,7 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 	}
 	/** Draws the one highlighted row; `reveal` scrolls it into view (the keyboard's, not the pointer's). */
 	const drawFocus = (reveal = true) => {
-		for (const row of listbox.querySelectorAll<HTMLElement>("[data-hz-part=option]"))
+		for (const row of listbox.querySelectorAll<HTMLElement>("[data-ts-part=option]"))
 			flag(row, "highlighted", row.dataset.value === focused)
 		const id = focused === undefined ? undefined : optionIds.get(focused)
 		if (id === undefined) input.removeAttribute("aria-activedescendant")
@@ -267,7 +267,7 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		showingAll = all
 		focused = focus
 		const wasOpen = open
-		const before = wasOpen ? listbox.querySelectorAll("[data-hz-part=option]").length : -1
+		const before = wasOpen ? listbox.querySelectorAll("[data-ts-part=option]").length : -1
 		drawList()
 		const count = visible().length
 		if (count === 0 && !hasFooter()) {
@@ -414,8 +414,8 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 	const drawMode = () => {
 		const field = searchable ? input : select
 		const away = searchable ? select : input
-		delete away.dataset.hzFocus
-		field.dataset.hzFocus = ""
+		delete away.dataset.tsFocus
+		field.dataset.tsFocus = ""
 		if (searchable) {
 			select.replaceWith(input)
 			chevron.replaceWith(button)

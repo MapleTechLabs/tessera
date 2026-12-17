@@ -1,4 +1,4 @@
-// `hz:splitView`: today's app shell row (`ui/sidebar.ts`, `shell/app-shell.ts`) and side panel
+// `ts:splitView`: today's app shell row (`ui/sidebar.ts`, `shell/app-shell.ts`) and side panel
 // (`ui/split-panel.ts`): rail, sidebar, the content, then the detail panel. Slots never move: flex order
 // places them.
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
@@ -19,119 +19,119 @@ const STEP = 24
 /** A swipe toward the trailing edge this far closes the compact detail (today's `SwipeCloses`). */
 const SWIPE_CLOSE = 80
 
-const R = `[data-hz="splitView"]`
-const RAIL = `${R} > [data-hz-slot="rail"]`
-const SIDEBAR = `${R} > [data-hz-slot="sidebar"]`
-const DETAIL = `${R} > [data-hz-slot="detail"]`
-const EDGE = `${R} > [data-hz-part="edge"]`
-const CONTENT = `${R} > :not([data-hz-slot], [data-hz-part="edge"])`
-const tint = (percent: number) => `color-mix(in oklab, var(--hz-color-primary) ${percent}%, transparent)`
+const R = `[data-ts="splitView"]`
+const RAIL = `${R} > [data-ts-slot="rail"]`
+const SIDEBAR = `${R} > [data-ts-slot="sidebar"]`
+const DETAIL = `${R} > [data-ts-slot="detail"]`
+const EDGE = `${R} > [data-ts-part="edge"]`
+const CONTENT = `${R} > :not([data-ts-slot], [data-ts-part="edge"])`
+const tint = (percent: number) => `color-mix(in oklab, var(--ts-color-primary) ${percent}%, transparent)`
 
 // Regular from 48rem, today's `md` (the dock's `md:flex`, the panels' `max-md:` cover, `MOBILE_QUERY`).
 // The dock is 350px wide (`sidebarProvider` width) with a 3.25rem rail (`--sidebar-width-dock`) and its border.
 const css = `
 ${R} {
-	--hz-split-dock: 350px; --hz-split-rail: calc(var(--hz-space-12) + var(--hz-space-1) + var(--hz-space-px));
+	--ts-split-dock: 350px; --ts-split-rail: calc(var(--ts-space-12) + var(--ts-space-1) + var(--ts-space-px));
 	position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
-${R} > [data-hz-slot] { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+${R} > [data-ts-slot] { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* A slot that holds only what the size class hides (\`regularOnly\`, \`compactOnly\`, \`p5-adaptive\`) is not drawn
    either: its own box (the compact detail covers the content) would stand empty. */
 @media (width < 48rem) {
-	${R} > [data-hz-slot]:has(> [data-regular-only]):not(:has(> :not([data-regular-only]))) { display: none; }
+	${R} > [data-ts-slot]:has(> [data-regular-only]):not(:has(> :not([data-regular-only]))) { display: none; }
 }
 @media (width >= 48rem) {
-	${R} > [data-hz-slot]:has(> [data-compact-only]):not(:has(> :not([data-compact-only]))) { display: none; }
+	${R} > [data-ts-slot]:has(> [data-compact-only]):not(:has(> :not([data-compact-only]))) { display: none; }
 }
 ${RAIL} { display: none; }
 ${SIDEBAR} { order: -1; }
-${R}[data-sidebar-collapsed] > [data-hz-slot="sidebar"] { display: none; }
+${R}[data-sidebar-collapsed] > [data-ts-slot="sidebar"] { display: none; }
 /* \`sidebarSheet\` (\`p4-split-compact-sidebar\`): compact, the sidebar is a leading sheet over a scrim, shown
    while \`sidebarOpen\` (today's \`mobileSidebarSheet\`); a scrim tap, a swipe or Escape raise \`dismissSidebar\`. */
-${R} > [data-hz-part="scrim"] { display: none; }
+${R} > [data-ts-part="scrim"] { display: none; }
 @media (width < 48rem) {
-	${R}[data-sidebar-sheet] > [data-hz-slot="sidebar"] {
+	${R}[data-sidebar-sheet] > [data-ts-slot="sidebar"] {
 		display: flex; position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 31;
-		width: min(85%, calc(var(--hz-space-20) * 4)); background: var(--hz-color-sidebar); color: var(--hz-color-sidebar-fg);
-		border-inline-end: 1px solid var(--hz-color-sidebar-border); padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
-		animation: hz-split-sidebar var(--hz-duration-normal) var(--hz-ease-out);
+		width: min(85%, calc(var(--ts-space-20) * 4)); background: var(--ts-color-sidebar); color: var(--ts-color-sidebar-fg);
+		border-inline-end: 1px solid var(--ts-color-sidebar-border); padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+		animation: ts-split-sidebar var(--ts-duration-normal) var(--ts-ease-out);
 	}
-	${R}[data-sidebar-sheet]:dir(rtl) > [data-hz-slot="sidebar"] { animation-name: hz-split-sheet; }
-	${R}[data-sidebar-sheet]:not([data-sidebar-open]) > [data-hz-slot="sidebar"] { display: none; }
-	${R}[data-sidebar-sheet][data-sidebar-open] > [data-hz-part="scrim"] {
-		display: block; position: absolute; inset: 0; z-index: 30; background: var(--hz-color-scrim);
-		animation: hz-split-scrim var(--hz-duration-normal) var(--hz-ease-out);
+	${R}[data-sidebar-sheet]:dir(rtl) > [data-ts-slot="sidebar"] { animation-name: ts-split-sheet; }
+	${R}[data-sidebar-sheet]:not([data-sidebar-open]) > [data-ts-slot="sidebar"] { display: none; }
+	${R}[data-sidebar-sheet][data-sidebar-open] > [data-ts-part="scrim"] {
+		display: block; position: absolute; inset: 0; z-index: 30; background: var(--ts-color-scrim);
+		animation: ts-split-scrim var(--ts-duration-normal) var(--ts-ease-out);
 	}
 }
-@keyframes hz-split-sidebar { from { transform: translateX(-100%); } }
-@keyframes hz-split-scrim { from { opacity: 0; } }
+@keyframes ts-split-sidebar { from { transform: translateX(-100%); } }
+@keyframes ts-split-scrim { from { opacity: 0; } }
 ${CONTENT} { flex: 1 1 auto; min-width: 0; min-height: 0; }
 ${EDGE} { display: none; }
 /* Compact: the detail covers the content, full width, from the trailing edge (today's thread panel);
    a swipe toward that edge or Escape raises \`dismissDetail\` (\`p4-split-sheet-dismiss\`). */
 ${DETAIL} {
-	position: absolute; inset: 0; z-index: 20; overflow: hidden; background: var(--hz-color-bg);
+	position: absolute; inset: 0; z-index: 20; overflow: hidden; background: var(--ts-color-bg);
 	padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
-	animation: hz-split-sheet var(--hz-duration-normal) var(--hz-ease-out);
+	animation: ts-split-sheet var(--ts-duration-normal) var(--ts-ease-out);
 }
-${R}:dir(rtl) > [data-hz-slot="detail"] { animation-name: hz-split-sheet-rtl; }
-@keyframes hz-split-sheet { from { transform: translateX(100%); } }
-@keyframes hz-split-sheet-rtl { from { transform: translateX(-100%); } }
+${R}:dir(rtl) > [data-ts-slot="detail"] { animation-name: ts-split-sheet-rtl; }
+@keyframes ts-split-sheet { from { transform: translateX(100%); } }
+@keyframes ts-split-sheet-rtl { from { transform: translateX(-100%); } }
 @media (width >= 48rem) {
 	${R} { flex-direction: row; }
 	${RAIL} {
-		display: flex; order: -2; flex: none; width: var(--hz-split-rail); overflow: hidden; align-items: center;
-		background: var(--hz-color-sidebar); color: var(--hz-color-sidebar-fg);
-		border-inline-end: 1px solid var(--hz-color-sidebar-border);
+		display: flex; order: -2; flex: none; width: var(--ts-split-rail); overflow: hidden; align-items: center;
+		background: var(--ts-color-sidebar); color: var(--ts-color-sidebar-fg);
+		border-inline-end: 1px solid var(--ts-color-sidebar-border);
 	}
 	${SIDEBAR} {
-		flex: none; width: var(--hz-split-dock); overflow: hidden; color: var(--hz-color-sidebar-fg);
-		border-inline-end: 1px solid var(--hz-color-sidebar-border);
-		transition: width var(--hz-duration-normal) var(--hz-ease-out);
+		flex: none; width: var(--ts-split-dock); overflow: hidden; color: var(--ts-color-sidebar-fg);
+		border-inline-end: 1px solid var(--ts-color-sidebar-border);
+		transition: width var(--ts-duration-normal) var(--ts-ease-out);
 	}
-	${R}:has(> [data-hz-slot="rail"]) > [data-hz-slot="sidebar"] { width: calc(var(--hz-split-dock) - var(--hz-split-rail)); }
+	${R}:has(> [data-ts-slot="rail"]) > [data-ts-slot="sidebar"] { width: calc(var(--ts-split-dock) - var(--ts-split-rail)); }
 	/* Collapsed: the dock keeps only its rail (today's \`collapsible="dock"\`). */
-	${R}[data-sidebar-collapsed] > [data-hz-slot="sidebar"] {
+	${R}[data-sidebar-collapsed] > [data-ts-slot="sidebar"] {
 		display: flex; width: 0; border-inline-end-width: 0; visibility: hidden;
-		transition: width var(--hz-duration-normal) var(--hz-ease-out), visibility 0s var(--hz-duration-normal);
+		transition: width var(--ts-duration-normal) var(--ts-ease-out), visibility 0s var(--ts-duration-normal);
 	}
 	${DETAIL} {
 		position: relative; inset: auto; z-index: auto; order: 2; flex: 0 1 auto; padding-block: 0; animation: none;
-		width: var(--hz-split-detail, ${DEFAULT_DETAIL}px); min-width: min(var(--hz-split-detail-min, ${MIN_DETAIL}px), 50%);
-		border-inline-start: 1px solid var(--hz-color-border);
+		width: var(--ts-split-detail, ${DEFAULT_DETAIL}px); min-width: min(var(--ts-split-detail-min, ${MIN_DETAIL}px), 50%);
+		border-inline-start: 1px solid var(--ts-color-border);
 	}
-	${R}[data-resizable]:has(> [data-hz-slot="detail"]) > [data-hz-part="edge"] {
+	${R}[data-resizable]:has(> [data-ts-slot="detail"]) > [data-ts-part="edge"] {
 		display: block; order: 1; flex: none; position: relative; z-index: 10; width: 0;
 	}
 }
 /* The edge: a 6px strip centred on the panel's border, and a pill that shows on hover and focus. */
-${EDGE} > [data-hz-part="handle"] {
-	position: absolute; inset-block: 0; inset-inline-start: calc(var(--hz-space-1_5) / -2); width: var(--hz-space-1_5);
+${EDGE} > [data-ts-part="handle"] {
+	position: absolute; inset-block: 0; inset-inline-start: calc(var(--ts-space-1_5) / -2); width: var(--ts-space-1_5);
 	cursor: col-resize; touch-action: none; background: transparent; outline: none;
-	transition: background-color var(--hz-duration-fast) var(--hz-ease-out);
+	transition: background-color var(--ts-duration-fast) var(--ts-ease-out);
 }
-@media (hover: hover) { ${EDGE} > [data-hz-part="handle"]:hover { background: ${tint(20)}; } }
-${EDGE} > [data-hz-part="handle"]:focus-visible { background: ${tint(30)}; box-shadow: inset 0 0 0 2px var(--hz-color-ring); }
-${EDGE} > [data-hz-part="handle"]:active, ${R}[data-resizing] ${EDGE} > [data-hz-part="handle"] { background: ${tint(40)}; }
-${EDGE} [data-hz-part="grip"] {
-	position: absolute; top: 50%; inset-inline-start: 0; width: var(--hz-space-1); height: var(--hz-space-8);
-	transform: translateY(-50%); border-radius: var(--hz-radius-full); background: var(--hz-color-border); opacity: 0;
-	transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
+@media (hover: hover) { ${EDGE} > [data-ts-part="handle"]:hover { background: ${tint(20)}; } }
+${EDGE} > [data-ts-part="handle"]:focus-visible { background: ${tint(30)}; box-shadow: inset 0 0 0 2px var(--ts-color-ring); }
+${EDGE} > [data-ts-part="handle"]:active, ${R}[data-resizing] ${EDGE} > [data-ts-part="handle"] { background: ${tint(40)}; }
+${EDGE} [data-ts-part="grip"] {
+	position: absolute; top: 50%; inset-inline-start: 0; width: var(--ts-space-1); height: var(--ts-space-8);
+	transform: translateY(-50%); border-radius: var(--ts-radius-full); background: var(--ts-color-border); opacity: 0;
+	transition: opacity var(--ts-duration-fast) var(--ts-ease-out);
 }
-${EDGE} > [data-hz-part="handle"]:focus-visible > [data-hz-part="grip"] { opacity: 1; }
-@media (hover: hover) { ${EDGE} > [data-hz-part="handle"]:hover > [data-hz-part="grip"] { opacity: 1; } }
-${R}[data-resizing] ${EDGE} [data-hz-part="grip"] { opacity: 1; background: var(--hz-color-primary); }
+${EDGE} > [data-ts-part="handle"]:focus-visible > [data-ts-part="grip"] { opacity: 1; }
+@media (hover: hover) { ${EDGE} > [data-ts-part="handle"]:hover > [data-ts-part="grip"] { opacity: 1; } }
+${R}[data-resizing] ${EDGE} [data-ts-part="grip"] { opacity: 1; background: var(--ts-color-primary); }
 /* While the edge is dragged: no text selection, and frames never take the pointer (today's shell). */
 ${R}[data-resizing] { cursor: col-resize; user-select: none; }
 ${R}[data-resizing] iframe { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-	${SIDEBAR}, ${EDGE} > [data-hz-part="handle"], ${EDGE} [data-hz-part="grip"] { transition: none; }
-	${DETAIL}, ${SIDEBAR}, ${R} > [data-hz-part="scrim"] { animation: none; }
+	${SIDEBAR}, ${EDGE} > [data-ts-part="handle"], ${EDGE} [data-ts-part="grip"] { transition: none; }
+	${DETAIL}, ${SIDEBAR}, ${R} > [data-ts-part="scrim"] { animation: none; }
 }
 `
 
 const slotOf = (node: HTMLElement, name: string) =>
-	Array.from(node.children).find((child) => (child as HTMLElement).dataset.hzSlot === name) as
+	Array.from(node.children).find((child) => (child as HTMLElement).dataset.tsSlot === name) as
 		| HTMLElement
 		| undefined
 
@@ -177,8 +177,8 @@ export const primitive = definePrimitive("splitView", ({ document, tag, outer })
 		| undefined
 	node.addEventListener("pointerdown", (event) => {
 		if (event.pointerType === "mouse" || !compact() || !(event.target instanceof Element)) return
-		const slot = event.target.closest<HTMLElement>("[data-hz-slot]")
-		const on = slot?.parentElement === node ? slot.dataset.hzSlot : undefined
+		const slot = event.target.closest<HTMLElement>("[data-ts-slot]")
+		const on = slot?.parentElement === node ? slot.dataset.tsSlot : undefined
 		if (on === "detail" || (on === "sidebar" && sheet && sidebarOpen))
 			swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, on }
 	})
@@ -202,7 +202,7 @@ export const primitive = definePrimitive("splitView", ({ document, tag, outer })
 
 	const show = (next: number) => {
 		width = next
-		node.style.setProperty("--hz-split-detail", `${next}px`)
+		node.style.setProperty("--ts-split-detail", `${next}px`)
 		handle.setAttribute("aria-valuenow", String(next))
 	}
 	show(DEFAULT_DETAIL)
@@ -222,7 +222,7 @@ export const primitive = definePrimitive("splitView", ({ document, tag, outer })
 	const limits = () => {
 		handle.setAttribute("aria-valuemin", String(minDetail))
 		handle.setAttribute("aria-valuemax", String(maxDetail))
-		node.style.setProperty("--hz-split-detail-min", `${minDetail}px`)
+		node.style.setProperty("--ts-split-detail-min", `${minDetail}px`)
 	}
 	const countOf = (value: unknown, fallback: number) =>
 		typeof value === "number" && value > 0 ? Math.round(value) : fallback

@@ -36,7 +36,7 @@ type LightboxPart =
 	| MenuListPart
 
 /**
- * `hz:lightbox` (today's `chat/image-viewer.ts`): the stage over the page with the slides, a counter,
+ * `ts:lightbox` (today's `chat/image-viewer.ts`): the stage over the page with the slides, a counter,
  * the step buttons, the toolbar (zoom, the entries, close), the thumbnail strip, and the entries again
  * as the image's right-click menu (`menu.ts`). Placement, the track and the dark palette are the
  * renderer's (`web/primitives/overlays/lightbox-styles.ts`).

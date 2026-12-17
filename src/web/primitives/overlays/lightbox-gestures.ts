@@ -1,20 +1,20 @@
 import * as M from "./lightbox-math.ts"
 
 /**
- * `hz:lightbox`'s gestures on its drawn parts: the scroll-snap track, zoom and pan, pull to
+ * `ts:lightbox`'s gestures on its drawn parts: the scroll-snap track, zoom and pan, pull to
  * dismiss. Frames are written straight to the elements; the view only hears what changes it. Today's
- * viewer gestures (`apps/web/src/chat/viewer/gestures.ts`) on the `data-hz-part` names; they
+ * viewer gestures (`apps/web/src/chat/viewer/gestures.ts`) on the `data-ts-part` names; they
  * follow ramka's React lightbox (MIT, Copyright (c) 2026 Artur Bień): see ./LICENSE-ramka.
  */
 
 const PART = {
-	slides: '[data-hz-part="slides"]',
-	zoom: '[data-hz-part="zoom"]',
-	media: 'img[data-hz-part="media"]',
+	slides: '[data-ts-part="slides"]',
+	zoom: '[data-ts-part="zoom"]',
+	media: 'img[data-ts-part="media"]',
 } as const
 
 const partIs = (target: EventTarget | null, name: string): boolean =>
-	target instanceof HTMLElement && target.dataset.hzPart === name
+	target instanceof HTMLElement && target.dataset.tsPart === name
 
 const STATE = {
 	pulling: "data-pulling",
@@ -22,9 +22,9 @@ const STATE = {
 } as const
 
 const VAR = {
-	pullProgress: "--hz-lightbox-pull-progress",
-	pullSnapDuration: "--hz-lightbox-pull-snap-duration",
-	pullSnapEasing: "--hz-lightbox-pull-snap-easing",
+	pullProgress: "--ts-lightbox-pull-progress",
+	pullSnapDuration: "--ts-lightbox-pull-snap-duration",
+	pullSnapEasing: "--ts-lightbox-pull-snap-easing",
 } as const
 
 export type ViewerEvent =

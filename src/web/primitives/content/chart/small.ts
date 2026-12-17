@@ -57,16 +57,16 @@ const sparkline = (document: Document, input: SmallInput): Element => {
 	// Inset by the dot's radius, so the end dot and a 1.5px stroke never clip.
 	const points = seriesPoints(numbers(series), { width, height, inset: 2.5 })
 	const svg = svgNode(document, "svg", {
-		"data-hz-part": "spark",
+		"data-ts-part": "spark",
 		"data-tone": tone,
 		"aria-hidden": "true",
 	})
 	svg.setAttribute("viewBox", `0 0 ${width} ${height}`)
 	if (input.size === "large")
-		svg.append(svgNode(document, "path", { "data-hz-part": "area", d: areaPath(points, height) }))
+		svg.append(svgNode(document, "path", { "data-ts-part": "area", d: areaPath(points, height) }))
 	svg.append(
 		svgNode(document, "path", {
-			"data-hz-part": "line",
+			"data-ts-part": "line",
 			d: linePath(points),
 			"stroke-width": "1.5",
 			"stroke-linejoin": "round",
@@ -77,7 +77,7 @@ const sparkline = (document: Document, input: SmallInput): Element => {
 	if (input.size === "regular" && last !== undefined)
 		svg.append(
 			svgNode(document, "circle", {
-				"data-hz-part": "endDot",
+				"data-ts-part": "endDot",
 				cx: String(last[0]),
 				cy: String(last[1]),
 				r: "2.5",

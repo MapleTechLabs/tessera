@@ -125,7 +125,7 @@ const FIELDS = "input, textarea, select, [contenteditable=''], [contenteditable=
  * false when it is the last, so Enter submits as before.
  */
 export const focusNextField = (control: Control): boolean => {
-	const scope = control.closest("[data-hz-layer]") ?? control.ownerDocument.body
+	const scope = control.closest("[data-ts-layer]") ?? control.ownerDocument.body
 	const fields = tabbables(scope).filter((each) => each.matches(FIELDS))
 	const next = fields[fields.indexOf(control) + 1]
 	if (next === undefined) return false

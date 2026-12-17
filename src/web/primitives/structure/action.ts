@@ -1,4 +1,4 @@
-// `hz:action`: a section's header action. A press, or with `entries` a menu button (`Hazel.actionMenu`) whose
+// `ts:action`: a section's header action. A press, or with `entries` a menu button (`Tessera.actionMenu`) whose
 // choice raises `select {id}`.
 import { measureNode } from "../../focus/measure.ts"
 import { type Placement, trackPlacement } from "../../focus/position.ts"
@@ -26,55 +26,55 @@ interface Group {
 // SAFETY: the host only passes `entries` that decoded as `Content.MenuGroups` (`spec.ts`).
 const groupsOf = (value: Plain): ReadonlyArray<Group> => (Array.isArray(value) ? (value as never) : [])
 
-/** Where the menu opens (`web/focus/position.ts` flips and clamps it), as `hz:menu` and its submenu. */
+/** Where the menu opens (`web/focus/position.ts` flips and clamps it), as `ts:menu` and its submenu. */
 const BELOW: Placement = { side: "bottom", align: "start", gap: 4 }
 const BESIDE: Placement = { side: "right", align: "start", gap: 2 }
 
 // The menu is drawn in the top layer (`popover`), outside the section, so its look is renderer CSS
-// over tokens: the panel and rows of `hz:menu` (`menuListStyles`, `style/recipes/menu.ts`). It is
-// outside every `[data-hz]` tree too, so its fade names Reduce Motion itself.
+// over tokens: the panel and rows of `ts:menu` (`menuListStyles`, `style/recipes/menu.ts`). It is
+// outside every `[data-ts]` tree too, so its fade names Reduce Motion itself.
 const css = `
-[data-hz-menu] {
-	position: fixed; inset: auto; margin: 0; min-width: calc(var(--hz-space-12) * 4);
-	padding: var(--hz-space-1); border: 1px solid var(--hz-color-overlay-border); border-radius: var(--hz-radius-xl);
-	background: var(--hz-color-overlay); color: var(--hz-color-overlay-fg); box-shadow: var(--hz-shadow-lg);
-	font-family: var(--hz-font-sans); font-size: var(--hz-text-body-size); line-height: var(--hz-text-body-leading);
+[data-ts-menu] {
+	position: fixed; inset: auto; margin: 0; min-width: calc(var(--ts-space-12) * 4);
+	padding: var(--ts-space-1); border: 1px solid var(--ts-color-overlay-border); border-radius: var(--ts-radius-xl);
+	background: var(--ts-color-overlay); color: var(--ts-color-overlay-fg); box-shadow: var(--ts-shadow-lg);
+	font-family: var(--ts-font-sans); font-size: var(--ts-text-body-size); line-height: var(--ts-text-body-leading);
 }
-[data-hz-menu][data-motion~="enter"] { animation: hz-fade var(--hz-duration-fast) var(--hz-ease-out) 0s 1 both; }
-@media (prefers-reduced-motion: reduce) { [data-hz-menu][data-motion~="enter"] { animation: none; } }
+[data-ts-menu][data-motion~="enter"] { animation: ts-fade var(--ts-duration-fast) var(--ts-ease-out) 0s 1 both; }
+@media (prefers-reduced-motion: reduce) { [data-ts-menu][data-motion~="enter"] { animation: none; } }
 /* The menu's separator (\`menuListStyles.separator\`): a hairline inset from the panel's edges. */
-[data-hz-menu] [data-hz-part="group"] + [data-hz-part="group"]::before {
-	content: ""; display: block; margin: var(--hz-space-1); border-top: 1px solid var(--hz-color-separator);
+[data-ts-menu] [data-ts-part="group"] + [data-ts-part="group"]::before {
+	content: ""; display: block; margin: var(--ts-space-1); border-top: 1px solid var(--ts-color-separator);
 }
-[data-hz-menu] [data-hz-part="groupTitle"] {
-	padding: var(--hz-space-1_5) var(--hz-space-2_5); color: var(--hz-color-muted-fg); font-weight: var(--hz-weight-strong);
-	font-size: var(--hz-text-caption-size); line-height: var(--hz-text-caption-leading);
+[data-ts-menu] [data-ts-part="groupTitle"] {
+	padding: var(--ts-space-1_5) var(--ts-space-2_5); color: var(--ts-color-muted-fg); font-weight: var(--ts-weight-strong);
+	font-size: var(--ts-text-caption-size); line-height: var(--ts-text-caption-leading);
 }
-[data-hz-menu] [data-hz-part="entry"] {
-	display: flex; align-items: center; gap: var(--hz-space-2); width: 100%; min-height: var(--hz-space-9);
-	padding: 0 var(--hz-space-2_5); border-radius: var(--hz-radius-lg); outline: none;
+[data-ts-menu] [data-ts-part="entry"] {
+	display: flex; align-items: center; gap: var(--ts-space-2); width: 100%; min-height: var(--ts-space-9);
+	padding: 0 var(--ts-space-2_5); border-radius: var(--ts-radius-lg); outline: none;
 	text-align: start; background: none; border: 0; color: inherit; font: inherit; cursor: default;
 }
-@media (width >= 48rem) { [data-hz-menu] [data-hz-part="entry"] { min-height: var(--hz-space-8); } }
+@media (width >= 48rem) { [data-ts-menu] [data-ts-part="entry"] { min-height: var(--ts-space-8); } }
 /* The highlight is the focused entry, as a menu's: the pointer moves focus, so there is no hover to stick. */
-[data-hz-menu] [data-hz-part="entry"]:is(:focus, [aria-expanded="true"]) { background: var(--hz-color-wash-strong); }
+[data-ts-menu] [data-ts-part="entry"]:is(:focus, [aria-expanded="true"]) { background: var(--ts-color-wash-strong); }
 @media (forced-colors: active) {
-	[data-hz-menu] [data-hz-part="entry"]:focus { outline: 2px solid Highlight; outline-offset: -2px; }
+	[data-ts-menu] [data-ts-part="entry"]:focus { outline: 2px solid Highlight; outline-offset: -2px; }
 }
-[data-hz-menu] [data-hz-part="entry"][data-destructive] { color: var(--hz-color-danger-subtle-fg); }
-[data-hz-menu] [data-hz-part="entry"][data-destructive]:is(:focus, [aria-expanded="true"]) {
-	background: var(--hz-color-danger-subtle);
+[data-ts-menu] [data-ts-part="entry"][data-destructive] { color: var(--ts-color-danger-subtle-fg); }
+[data-ts-menu] [data-ts-part="entry"][data-destructive]:is(:focus, [aria-expanded="true"]) {
+	background: var(--ts-color-danger-subtle);
 }
-[data-hz-menu] [data-hz-part="entry"][aria-disabled="true"] { opacity: 0.5; }
-[data-hz-menu] [data-hz-part="entryIcon"], [data-hz-menu] [data-hz-part="entryMark"] {
-	display: block; width: var(--hz-space-4); height: var(--hz-space-4); flex: none;
+[data-ts-menu] [data-ts-part="entry"][aria-disabled="true"] { opacity: 0.5; }
+[data-ts-menu] [data-ts-part="entryIcon"], [data-ts-menu] [data-ts-part="entryMark"] {
+	display: block; width: var(--ts-space-4); height: var(--ts-space-4); flex: none;
 }
-[data-hz-menu] [data-hz-part="entryIcon"] { color: var(--hz-color-muted-fg); }
+[data-ts-menu] [data-ts-part="entryIcon"] { color: var(--ts-color-muted-fg); }
 /* A destructive entry's icon takes its ink, as a menu's does. */
-[data-hz-menu] [data-hz-part="entry"][data-destructive] > [data-hz-part="entryIcon"] { color: currentColor; }
-[data-hz-menu] [data-hz-part="entryLabel"] { flex: 1 1 auto; }
-[data-hz="action"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: -2px; }
-${hitArea('[data-hz="action"]')}
+[data-ts-menu] [data-ts-part="entry"][data-destructive] > [data-ts-part="entryIcon"] { color: currentColor; }
+[data-ts-menu] [data-ts-part="entryLabel"] { flex: 1 1 auto; }
+[data-ts="action"]:focus-visible { outline: 2px solid var(--ts-color-ring); outline-offset: -2px; }
+${hitArea('[data-ts="action"]')}
 `
 
 const iconSpan = (document: Document, name: string, icon: string | undefined) => {
@@ -97,7 +97,7 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 	}> = []
 
 	const items = (menu: HTMLElement) =>
-		[...menu.querySelectorAll<HTMLElement>(":scope > [data-hz-part=group] > [role^=menuitem]")].filter(
+		[...menu.querySelectorAll<HTMLElement>(":scope > [data-ts-part=group] > [role^=menuitem]")].filter(
 			(item) => item.getAttribute("aria-disabled") !== "true",
 		)
 
@@ -124,7 +124,7 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 
 	const build = (list: ReadonlyArray<Group>, depth: number, label: string): HTMLElement => {
 		const menu = document.createElement("div")
-		menu.dataset.hzMenu = ""
+		menu.dataset.tsMenu = ""
 		menu.setAttribute("role", "menu")
 		menu.setAttribute("aria-label", label)
 		menu.setAttribute("popover", "manual")
@@ -134,7 +134,7 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 			if (group.title !== undefined) {
 				const heading = part(document, "div", "groupTitle")
 				heading.textContent = group.title
-				heading.id = `hz-menu-${Math.random().toString(36).slice(2)}`
+				heading.id = `ts-menu-${Math.random().toString(36).slice(2)}`
 				heading.setAttribute("role", "presentation")
 				section.setAttribute("aria-labelledby", heading.id)
 				section.append(heading)

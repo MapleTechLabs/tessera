@@ -1,6 +1,6 @@
 import { defineRecipe } from "../recipe.ts"
 
-/** The parts a menu's panel draws (`web/primitives/overlays/menu-list.ts`); `hz:contextMenu` shares them. */
+/** The parts a menu's panel draws (`web/primitives/overlays/menu-list.ts`); `ts:contextMenu` shares them. */
 export const menuListParts = {
 	panel: "part",
 	group: { kind: "part", in: "panel" },
@@ -62,7 +62,7 @@ export const menuListStyles = {
 	itemCheck: { size: "4", shrink: false },
 	itemChevron: { size: "4", shrink: false, color: "muted-fg" },
 	itemShortcut: { text: "caption", color: "muted-fg", shrink: false },
-	// `hz:slider`'s look, a size down to sit in a row: positions along the track are the renderer's.
+	// `ts:slider`'s look, a size down to sit in a row: positions along the track are the renderer's.
 	itemRange: { layout: "row", align: "center", gap: "2", grow: true },
 	itemRangeValue: { text: "caption", numeric: true, color: "muted-fg", shrink: false },
 	itemRangeTrack: { fill: true, minHeight: "1.5", radius: "full", background: "secondary" },

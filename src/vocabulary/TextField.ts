@@ -1,11 +1,11 @@
 /**
- * `hz:textField`: a controlled single-line field. The Model holds a `State` (`{text, rev, edit}`); the
+ * `ts:textField`: a controlled single-line field. The Model holds a `State` (`{text, rev, edit}`); the
  * field owns the text while editing and applies `value` by the revision rule in `native/revisions.ts`.
  * The builder is `h.textField` (`spec.ts`); `textArea`, `searchField` and `composer` share this State.
  */
 import { Schema } from "effect"
 
-export const tag = "hz:textField"
+export const tag = "ts:textField"
 
 /** What the Model keeps: its text, the highest field revision taken in, and its own edit count. */
 export const State = Schema.Struct({ text: Schema.String, rev: Schema.Finite, edit: Schema.Finite })

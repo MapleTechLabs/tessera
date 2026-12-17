@@ -6,7 +6,7 @@
  */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
-import { Hazel, TextField } from "../vocabulary/index.ts"
+import { Tessera, TextField } from "../vocabulary/index.ts"
 
 const Edit = { value: Schema.String, rev: Schema.Finite, edit: Schema.Finite }
 
@@ -39,7 +39,7 @@ export const completionOf = (query: string): string => {
 	return query !== "" && first !== undefined ? first.title.slice(query.length) : ""
 }
 
-export const CommandDemo = Hazel.core({
+export const CommandDemo = Tessera.core({
 	name: "CommandDemo",
 	props: Schema.Struct({}),
 	model: Schema.Struct({

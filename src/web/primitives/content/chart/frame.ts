@@ -92,7 +92,7 @@ export const gridlines = (
 /** The SVG layer in percent space: shapes stretch with the box, strokes keep their pixel width. */
 export const percentSvg = (document: Document) => {
 	const svg = document.createElementNS(SVG, "svg")
-	svg.setAttribute("data-hz-part", "layer")
+	svg.setAttribute("data-ts-part", "layer")
 	svg.setAttribute("aria-hidden", "true")
 	svg.setAttribute("viewBox", "0 0 100 100")
 	svg.setAttribute("preserveAspectRatio", "none")
@@ -108,7 +108,7 @@ export const svgPath = (
 	width = 1.75,
 ) => {
 	const path = document.createElementNS(SVG, "path")
-	path.setAttribute("data-hz-part", drawn)
+	path.setAttribute("data-ts-part", drawn)
 	path.setAttribute("d", d)
 	if (tone === "net") path.setAttribute("data-net", "")
 	else path.setAttribute("data-tone", tone)
@@ -171,7 +171,7 @@ export const fillTooltip = (
 		rows.append(part(document, "div", "tooltipRule"), tooltipRow(document, options.total, true))
 	tooltip.replaceChildren(heading, rows)
 	const onRight = options.x <= 60
-	tooltip.style.left = onRight ? `calc(${clamp(options.x, 0, 100)}% + var(--hz-space-3))` : ""
-	tooltip.style.right = onRight ? "" : `calc(${clamp(100 - options.x, 0, 100)}% + var(--hz-space-3))`
+	tooltip.style.left = onRight ? `calc(${clamp(options.x, 0, 100)}% + var(--ts-space-3))` : ""
+	tooltip.style.right = onRight ? "" : `calc(${clamp(100 - options.x, 0, 100)}% + var(--ts-space-3))`
 	tooltip.hidden = false
 }

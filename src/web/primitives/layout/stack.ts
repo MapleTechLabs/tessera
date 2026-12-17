@@ -4,9 +4,9 @@ import { definePrimitive, flag, option } from "../define.ts"
 
 /** `pinned` (`p4-onboarding-sticky-nav`): stays at its scroll area's bottom edge, over the content. */
 const css = `
-[data-hz="stack"][data-pinned] {
+[data-ts="stack"][data-pinned] {
 	position: sticky; bottom: 0; z-index: 1;
-	padding-bottom: max(var(--hz-space-2), env(safe-area-inset-bottom));
+	padding-bottom: max(var(--ts-space-2), env(safe-area-inset-bottom));
 }
 `
 

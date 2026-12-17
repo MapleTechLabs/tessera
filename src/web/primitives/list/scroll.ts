@@ -1,6 +1,6 @@
-// The web's `scrollTo` command (`Hazel.Host`): a list scrolls its viewport, any other node scrolls itself
+// The web's `scrollTo` command (`Tessera.Host`): a list scrolls its viewport, any other node scrolls itself
 // when it scrolls, or else into view (`item.scrollTo`).
-import type { ScrollTarget } from "../../../vocabulary/Hazel.ts"
+import type { ScrollTarget } from "../../../vocabulary/Tessera.ts"
 import { rowId } from "./runtime.ts"
 
 /** What a scrolling primitive does for `scrollTo`; the list registers one per element. */

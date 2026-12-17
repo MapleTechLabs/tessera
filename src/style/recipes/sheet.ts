@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { SheetChrome, SheetPlacement, SheetStyle, SheetWidth } from "../schema.ts"
 
 /**
- * `hz:sheet`: a panel with a title row and a close button (the kit's `dialogCloseIconBase`); the
+ * `ts:sheet`: a panel with a title row and a close button (the kit's `dialogCloseIconBase`); the
  * renderer places it by size class and style.
  */
 export const sheet = defineRecipe<

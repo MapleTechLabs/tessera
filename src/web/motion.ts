@@ -143,5 +143,5 @@ export const onRemoved = (node: Element, linger: () => void) => {
 /** After the host removed `node`: lets its showing overlays finish their exit. */
 export const afterRemoved = (node: Node) => {
 	if (!(node instanceof Element)) return
-	for (const each of [node, ...node.querySelectorAll("[data-hz=toast]")]) lingering.get(each)?.()
+	for (const each of [node, ...node.querySelectorAll("[data-ts=toast]")]) lingering.get(each)?.()
 }

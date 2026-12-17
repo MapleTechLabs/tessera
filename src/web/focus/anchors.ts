@@ -1,12 +1,12 @@
 /**
  * Where `popover.anchorTo({key, run})` points on the web: the element keyed `key` (the host
- * marks every keyed element `data-hz-key`, `row-key`), at its run `run` (leaves mark each run's
- * element `data-hz-run=<index>`), else the keyed element itself.
+ * marks every keyed element `data-ts-key`, `row-key`), at its run `run` (leaves mark each run's
+ * element `data-ts-run=<index>`), else the keyed element itself.
  */
 import type { LeafAnchor } from "../../vocabulary/content.ts"
 
-export const runAttribute = "data-hz-run"
-export const keyAttribute = "data-hz-key"
+export const runAttribute = "data-ts-run"
+export const keyAttribute = "data-ts-key"
 
 /** The element `anchor` names, or undefined when the leaf or run is not drawn. */
 export const resolveLeafAnchor = (document: Document, anchor: LeafAnchor): Element | undefined => {

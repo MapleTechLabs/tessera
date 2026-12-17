@@ -53,7 +53,7 @@ it("updates the same extension, replaces a different one and restores the fallba
 		const settle = Effect.sleep("30 millis")
 		yield* settle
 		const outer = root.firstElementChild
-		const surface = root.querySelector<HTMLElement>("[data-hz-part=surface]")
+		const surface = root.querySelector<HTMLElement>("[data-ts-part=surface]")
 		expect(surface?.textContent).toBe("Count")
 		app.send(Message.Next())
 		yield* settle
@@ -66,7 +66,7 @@ it("updates the same extension, replaces a different one and restores the fallba
 		expect(surface?.hidden).toBe(true)
 		expect(surface?.childNodes.length).toBe(0)
 		expect(outer?.hasAttribute("data-drawn")).toBe(false)
-		const fallback = root.querySelector<HTMLElement>("[data-hz-part=content]")
+		const fallback = root.querySelector<HTMLElement>("[data-ts-part=content]")
 		expect(fallback?.hidden).toBe(false)
 		expect(fallback?.textContent).toBe("Unavailable")
 	}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
@@ -76,7 +76,7 @@ it("updates the same extension, replaces a different one and restores the fallba
 it("replaces equal props under a new name and cancels draws when released", async () => {
 	const log: string[] = []
 	const registry = makeRegistry(primitives)
-	const node = registry.create(document, "hz:ext")!
+	const node = registry.create(document, "ts:ext")!
 	for (const name of ["Alpha", "Beta"]) {
 		const definition = UI.extension({ name, props: Schema.Struct({}), platforms: ["web"] })
 		registerWebExtension(definition, () => {

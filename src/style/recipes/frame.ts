@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { FrameSurface } from "../schema.ts"
 
 /**
- * `hz:frame` (`card.styles.ts`): a box that spaces its children as a column. `card` is the settings
+ * `ts:frame` (`card.styles.ts`): a box that spaces its children as a column. `card` is the settings
  * card (`rounded-xl border bg-bg shadow-xs`, `p-4`, `p-6` from the regular size class); `danger` the
  * danger zone (`border-danger/20`; the kit's `bg-danger/5` wash has no token yet, so it stays clear);
  * `muted` a quiet bar (the unread bar); `inset` a hairline well; `overlay` a floating panel's

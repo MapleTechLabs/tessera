@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { CallStageLayout } from "../schema.ts"
 
 /**
- * `hz:callStage`: a call's full view on the page's ground. Four boxes in a column: the `header` (who
+ * `ts:callStage`: a call's full view on the page's ground. Four boxes in a column: the `header` (who
  * and where, the view's own buttons), the `tiles` (all the room the bars leave), the `strip` (the
  * small tiles under a spotlight) and the `controls`. The rows' heights, how the tiles are sized to
  * fit and the strip's scroll are the web renderer's; the gutters and gaps are here.

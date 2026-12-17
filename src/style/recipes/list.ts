@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:list`: rows in a scroll viewport (the message list, `chat/message/list.ts`). The recipe spaces the
+ * `ts:list`: rows in a scroll viewport (the message list, `chat/message/list.ts`). The recipe spaces the
  * edge spinners; scrolling, anchoring, the overlay slot's place and the `loading` skeleton
  * (renderer-owned, GAPS `skeleton`) are the web renderer's (`list/list.ts`).
  */

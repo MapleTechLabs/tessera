@@ -1,5 +1,5 @@
 /**
- * `hz:lightbox`'s morph on the web: the image grows out of the picture on the page that shows it (the
+ * `ts:lightbox`'s morph on the web: the image grows out of the picture on the page that shows it (the
  * plate) when the viewer opens, and flies back into it when it closes (PR #685's `viewer/morph.ts`).
  *
  * It runs on the lightbox's own show and hide, with transform, opacity and clip-path animations on the
@@ -10,7 +10,7 @@
  */
 
 /** Marks the plate under the open viewer, hidden (`lightbox-styles.ts`) so the image is never on screen twice. */
-export const HIDDEN = "data-hz-lightbox-hidden"
+export const HIDDEN = "data-ts-lightbox-hidden"
 /** Set on the stage once its entrance has taken over; until then it is transparent. */
 export const SHOWN = "data-shown"
 /** The copy of the image that flies back into the plate on close. */
@@ -27,11 +27,11 @@ const timings = (element: Element) => {
 		if (!Number.isFinite(parsed)) return otherwise
 		return value.endsWith("ms") ? parsed : value.endsWith("s") ? parsed * 1000 : parsed
 	}
-	const ease = style?.getPropertyValue("--hz-ease-morph").trim()
+	const ease = style?.getPropertyValue("--ts-ease-morph").trim()
 	return {
-		morph: ms("--hz-duration-morph", fallback.morph),
-		normal: ms("--hz-duration-normal", fallback.normal),
-		enter: ms("--hz-duration-enter", fallback.enter),
+		morph: ms("--ts-duration-morph", fallback.morph),
+		normal: ms("--ts-duration-normal", fallback.normal),
+		enter: ms("--ts-duration-enter", fallback.enter),
 		ease: ease === undefined || ease === "" ? fallback.ease : ease,
 	}
 }
@@ -85,7 +85,7 @@ export const listenForPresses = (document: Document) => {
 		"click",
 		(event) => {
 			const target = event.target
-			if (!(target instanceof Element) || target.closest("[data-hz=lightbox]") !== null) return
+			if (!(target instanceof Element) || target.closest("[data-ts=lightbox]") !== null) return
 			const image =
 				target.closest("img") ?? target.closest("button, a, [role=button]")?.querySelector("img")
 			if (image instanceof HTMLImageElement) presses.set(document, { image, at: performance.now() })
@@ -117,7 +117,7 @@ const mediaRadius = (element: Element) => {
 	const view = element.ownerDocument.defaultView
 	const value = view
 		?.getComputedStyle(element.ownerDocument.documentElement)
-		.getPropertyValue("--hz-radius-md")
+		.getPropertyValue("--ts-radius-md")
 	const parsed = Number.parseFloat(value ?? "")
 	return Number.isFinite(parsed) ? parsed : 6
 }
@@ -324,7 +324,7 @@ export const morphClose = (
 		: atRest(mediaRadius(media) * scale)
 	for (const animation of media.getAnimations()) animation.cancel()
 	const flying = document.createElement("img")
-	flying.dataset.hzPart = FLIGHT
+	flying.dataset.tsPart = FLIGHT
 	flying.alt = ""
 	flying.setAttribute("aria-hidden", "true")
 	flying.decoding = "sync"

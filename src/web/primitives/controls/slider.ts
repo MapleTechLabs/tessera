@@ -1,5 +1,5 @@
 /**
- * `hz:slider`: a label and value text over a track whose thumb is the `role=slider` (today's
+ * `ts:slider`: a label and value text over a track whose thumb is the `role=slider` (today's
  * kit's Slider). Arrows step, Page Up and Down move ten steps, Home and End jump to the ends; a
  * press on the track jumps there and drags; Escape during a drag restores the value it started from,
  * and so does a press the browser cancels. A touch on the track may be the page's scroll (the track is
@@ -44,7 +44,7 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 	const level = part(document, "div", "level")
 	level.hidden = true
 	const thumb = part(document, "div", "thumb")
-	thumb.dataset.hzFocus = ""
+	thumb.dataset.tsFocus = ""
 	thumb.setAttribute("role", "slider")
 	thumb.setAttribute("aria-orientation", "horizontal")
 	thumb.setAttribute("aria-labelledby", label.id)
@@ -72,7 +72,7 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 	const draw = () => {
 		const shown = Math.min(max, Math.max(min, value))
 		const at = max > min ? (shown - min) / (max - min) : 0
-		node.style.setProperty("--hz-slider-at", `${at * 100}%`)
+		node.style.setProperty("--ts-slider-at", `${at * 100}%`)
 		thumb.setAttribute("aria-valuemin", String(min))
 		thumb.setAttribute("aria-valuemax", String(max))
 		thumb.setAttribute("aria-valuenow", String(shown))
@@ -82,12 +82,12 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 		level.hidden = reading === undefined
 		flag(node, "metered", reading !== undefined)
 		if (reading === undefined) {
-			node.style.removeProperty("--hz-slider-level")
+			node.style.removeProperty("--ts-slider-level")
 			flag(node, "passing", false)
 			return
 		}
 		const heard = Math.min(max, Math.max(min, reading))
-		node.style.setProperty("--hz-slider-level", `${(max > min ? (heard - min) / (max - min) : 0) * 100}%`)
+		node.style.setProperty("--ts-slider-level", `${(max > min ? (heard - min) / (max - min) : 0) * 100}%`)
 		// Silence passes nothing, wherever the thumb is.
 		flag(node, "passing", heard > min && heard >= shown)
 	}

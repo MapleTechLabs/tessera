@@ -1,6 +1,6 @@
 # Tessera
 
-Build typed Effect UI screens with semantic controls and layout, a DOM renderer, and a native host protocol. Tessera extracts the shared design system from [Hazel](https://github.com/MapleTechLabs/hazel). It keeps the existing `hz:*` tags, host service keys, and CSS hooks so native clients can keep reading the same wire format.
+Build typed Effect UI screens with semantic controls and layout, a DOM renderer, and a native host protocol. Tessera extracts the shared design system from [Hazel](https://github.com/MapleTechLabs/hazel). Its tags are `ts:*`, its CSS hooks `data-ts` and `--ts-*`, and its vocabulary `tessera`.
 
 ## Install
 

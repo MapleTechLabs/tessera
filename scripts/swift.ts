@@ -264,7 +264,7 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 import SwiftUI
 import UIKit
 
-public enum HazelTheme {
+public enum TesseraTheme {
 ${enumOf("TextRole", textRoles)}
 
 ${enumOf("TextTone", textTones)}
@@ -421,12 +421,12 @@ ${Object.entries(tokens.shadow)
 
         /// The corner radius under the theme's radius preset.
         public var radius: CGFloat? {
-            get { baseRadius.map(HazelTheme.scaledRadius) }
-            set { baseRadius = newValue.map(HazelTheme.unscaledRadius) }
+            get { baseRadius.map(TesseraTheme.scaledRadius) }
+            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius) }
         }
         public var radiusTop: CGFloat? {
-            get { baseRadiusTop.map(HazelTheme.scaledRadius) }
-            set { baseRadiusTop = newValue.map(HazelTheme.unscaledRadius) }
+            get { baseRadiusTop.map(TesseraTheme.scaledRadius) }
+            set { baseRadiusTop = newValue.map(TesseraTheme.unscaledRadius) }
         }
 
         /// \`other\`'s fields over these.

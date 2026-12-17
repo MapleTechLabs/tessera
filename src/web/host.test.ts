@@ -32,10 +32,10 @@ describe("web renderers", () => {
 		const minimal = makeRegistry([text])
 		expect(full.isImplemented("button")).toBe(true)
 		expect(minimal.isImplemented("button")).toBe(false)
-		expect(() => minimal.create(document, "hz:button")).toThrow()
+		expect(() => minimal.create(document, "ts:button")).toThrow()
 		expect(() => makeRegistry([text, text])).toThrow(/two web renderers/)
 		expect(minimal.create(document, "div")).toBeUndefined()
-		const node = minimal.create(document, "hz:text")!.outer
+		const node = minimal.create(document, "ts:text")!.outer
 		expect(full.primitiveOf(node)).toBeUndefined()
 		expect(minimal.primitiveOf(node)).toBeDefined()
 		minimal.release(node)
@@ -48,7 +48,7 @@ describe("web renderers", () => {
 		await Effect.gen(function* () {
 			yield* Renderer.mount(Counter, {}, root)
 			yield* Effect.sleep("30 millis")
-			const label = root.querySelector("[data-hz=text]")
+			const label = root.querySelector("[data-ts=text]")
 			expect(label?.textContent).toBe("0")
 			root.querySelector("button")?.click()
 			yield* Effect.sleep("30 millis")

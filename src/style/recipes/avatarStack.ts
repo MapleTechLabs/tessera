@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { AvatarStackLayout } from "../schema.ts"
 
 /**
- * `hz:avatarStack`: avatars overlapping in a row (the sidebar's group DM), each cut from the next by
+ * `ts:avatarStack`: avatars overlapping in a row (the sidebar's group DM), each cut from the next by
  * a ring of the page, then the `+N` overflow count. `pair` is the DMs' group mark: two avatars set
  * diagonally in one `medium` avatar's box, placed by the web renderer (absolute offsets).
  */

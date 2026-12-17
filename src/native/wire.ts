@@ -1,6 +1,6 @@
 /**
  * The native wire, v2 (`docs/hazel-ui.md` "Native host and the wire"): the single source.
- * `HazelUI/Sources/HazelUI/Wire/Wire.swift` mirrors it by hand; the goldens in `__goldens__/` are
+ * `TesseraUI/Sources/TesseraUI/Wire/Wire.swift` mirrors it by hand; the goldens in `__goldens__/` are
  * decoded by both (`wire.test.ts`, `GoldenTests.swift`) to the same canonical text (`describeOp`).
  *
  * Delivery: one batch per flush, `JSON.stringify(batch)` handed to `__native.post`; Swift reads the JS

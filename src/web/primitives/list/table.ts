@@ -1,4 +1,4 @@
-// `hz:table`: today's data table (`ui/data-table.ts`) as a real `<table>`: a head of column headers (sort
+// `ts:table`: today's data table (`ui/data-table.ts`) as a real `<table>`: a head of column headers (sort
 // marks, the select-all checkbox), a body of `tableRow`s and skeleton rows while `loading`. The screen sorts
 // and selects; the table marks and reports.
 // A selectable table, or one whose rows press, is a `grid` the keyboard moves through by row.
@@ -160,8 +160,8 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 
 	/** Hands each row's cells their column, spans group headings, and keeps one row in the tab order. */
 	const layout = () => {
-		node.style.setProperty("--hz-table-columns", columnTracks(columns, selectable, false))
-		node.style.setProperty("--hz-table-columns-compact", columnTracks(columns, selectable, true))
+		node.style.setProperty("--ts-table-columns", columnTracks(columns, selectable, false))
+		node.style.setProperty("--ts-table-columns-compact", columnTracks(columns, selectable, true))
 		const rows = rowsOf(body)
 		const role = interactive() ? "grid" : "table"
 		const cellRole = role === "grid" ? "gridcell" : "cell"
@@ -171,19 +171,19 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 		for (const row of rows) {
 			const group = row.hasAttribute("data-group")
 			const footer = row.hasAttribute("data-footer")
-			const heading = row.querySelector<HTMLElement>(':scope > [data-hz-part="heading"]')
+			const heading = row.querySelector<HTMLElement>(':scope > [data-ts-part="heading"]')
 			if (heading !== null && heading.getAttribute("colspan") !== span)
 				heading.setAttribute("colspan", span)
 			const cells = [...row.children].filter(
 				(child): child is HTMLElement =>
-					child instanceof HTMLElement && child.dataset.hz === "tableCell",
+					child instanceof HTMLElement && child.dataset.ts === "tableCell",
 			)
 			cells.forEach((cell, index) => {
 				const key = cell.dataset.column
 				applyColumn(cell, columns.find((column) => column.key === key) ?? columns[index])
 				if (cell.getAttribute("role") !== cellRole) cell.setAttribute("role", cellRole)
 			})
-			const check = row.querySelector(':scope > [data-hz-part="selectCell"]')
+			const check = row.querySelector(':scope > [data-ts-part="selectCell"]')
 			if (check !== null && check.getAttribute("role") !== cellRole)
 				check.setAttribute("role", cellRole)
 			if (selectable && !group && !footer) {
@@ -228,12 +228,12 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 	// A row that takes focus takes the tab stop; Ctrl or Cmd+A selects every row.
 	body.addEventListener("focusin", (event) => {
 		const row = event.target instanceof HTMLElement ? event.target : undefined
-		if (row?.dataset.hz !== "tableRow" || row.getAttribute("tabindex") === null) return
+		if (row?.dataset.ts !== "tableRow" || row.getAttribute("tabindex") === null) return
 		for (const other of focusableRows(body)) other.setAttribute("tabindex", other === row ? "0" : "-1")
 	})
 	grid.addEventListener("keydown", (event) => {
 		if (!selectable || event.key.toLowerCase() !== "a" || !(event.metaKey || event.ctrlKey)) return
-		if (!(event.target instanceof HTMLElement) || event.target.dataset.hz !== "tableRow") return
+		if (!(event.target instanceof HTMLElement) || event.target.dataset.ts !== "tableRow") return
 		if (fire(primitive, "selectAll", { selected: true })) event.preventDefault()
 	})
 

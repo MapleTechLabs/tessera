@@ -1,5 +1,5 @@
 /**
- * The axis kinds of `hz:chart`: `line` and `area` (today's `line-chart.ts`), `stackedBar` and `bar`
+ * The axis kinds of `ts:chart`: `line` and `area` (today's `line-chart.ts`), `stackedBar` and `bar`
  * (`stacked-bar-chart.ts`; `bar` sets one series per bar side by side). `layout` is pure (tested);
  * `drawPlot` and `drawHover` turn it into DOM through `frame.ts`.
  */

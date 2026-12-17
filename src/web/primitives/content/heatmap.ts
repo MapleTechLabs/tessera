@@ -1,4 +1,4 @@
-// `hz:heatmap`: today's year calendar (`customers/charts/calendar-heatmap.ts`): a square per day shaded by
+// `ts:heatmap`: today's year calendar (`customers/charts/calendar-heatmap.ts`): a square per day shaded by
 // level, month and weekday labels, the hovered or selected day's tooltip, one tab stop the arrow keys step,
 // and a legend.
 import type { HeatmapDay } from "../../../vocabulary/content.ts"
@@ -14,7 +14,7 @@ import {
 	tooltipAnchor,
 } from "./heatmap/layout.ts"
 
-const ROOT = '[data-hz="heatmap"]'
+const ROOT = '[data-ts="heatmap"]'
 const level = (alpha: number) => `color-mix(in oklab, ${toneOf("series-1")} ${alpha}%, transparent)`
 
 /**
@@ -22,49 +22,49 @@ const level = (alpha: number) => `color-mix(in oklab, ${toneOf("series-1")} ${al
  * fills (an empty day in `wash-strong`, which `muted` is too close to a dark page for, and mixes of
  * `chart-series-1`, strong enough that the first level still reads in dark), the phone's
  * scrolling year (`min-w-160` below `sm`, opened on the latest weeks by `rtl`), the width a short
- * range keeps (`--hz-heatmap-span`, its share of a year's), the focus ring and the tooltip's placement.
+ * range keeps (`--ts-heatmap-span`, its share of a year's), the focus ring and the tooltip's placement.
  */
 const css = `
-${ROOT} { display: flex; flex-direction: column; gap: var(--hz-space-4); min-width: 0; }
-${ROOT} > [data-hz-part="scroller"] { min-width: 0; }
+${ROOT} { display: flex; flex-direction: column; gap: var(--ts-space-4); min-width: 0; }
+${ROOT} > [data-ts-part="scroller"] { min-width: 0; }
 /* A short range keeps a year's cell size: it starts at the left (the scroller is \`rtl\`), the legend under its end. */
-${ROOT} [data-hz-part="grid"] {
-	position: relative; outline: none; border-radius: var(--hz-radius-md);
-	max-width: calc(100% * var(--hz-heatmap-span, 1)); margin-inline-end: auto;
+${ROOT} [data-ts-part="grid"] {
+	position: relative; outline: none; border-radius: var(--ts-radius-md);
+	max-width: calc(100% * var(--ts-heatmap-span, 1)); margin-inline-end: auto;
 }
-${ROOT} [data-hz-part="grid"]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-focus-ring); }
+${ROOT} [data-ts-part="grid"]:focus-visible { box-shadow: 0 0 0 2px var(--ts-color-focus-ring); }
 @media (width < 48rem) {
-	${ROOT} > [data-hz-part="scroller"] { overflow-x: auto; }
-	${ROOT} [data-hz-part="grid"] { min-width: calc(var(--hz-space-16) * 10 * var(--hz-heatmap-span, 1)); }
+	${ROOT} > [data-ts-part="scroller"] { overflow-x: auto; }
+	${ROOT} [data-ts-part="grid"] { min-width: calc(var(--ts-space-16) * 10 * var(--ts-heatmap-span, 1)); }
 }
-${ROOT} :is([data-hz-part="days"], [data-hz-part="months"], [data-hz-part="weekdays"]) { position: absolute; inset: 0; }
-${ROOT} :is([data-hz-part="months"], [data-hz-part="weekdays"]) { pointer-events: none; }
-${ROOT} [data-hz-part="day"] { position: absolute; border-radius: 20%; background: var(--hz-color-wash-strong); }
-${ROOT} [data-hz-part="day"][data-level="1"] { background: ${level(45)}; }
-${ROOT} [data-hz-part="day"][data-level="2"] { background: ${level(65)}; }
-${ROOT} [data-hz-part="day"][data-level="3"] { background: ${level(82)}; }
-${ROOT} [data-hz-part="day"][data-level="4"] { background: ${level(100)}; }
-${ROOT} [data-hz-part="day"][data-active] {
-	box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--hz-color-fg) 70%, transparent),
-		inset 0 0 0 0.5px color-mix(in oklab, var(--hz-color-fg) 70%, transparent);
+${ROOT} :is([data-ts-part="days"], [data-ts-part="months"], [data-ts-part="weekdays"]) { position: absolute; inset: 0; }
+${ROOT} :is([data-ts-part="months"], [data-ts-part="weekdays"]) { pointer-events: none; }
+${ROOT} [data-ts-part="day"] { position: absolute; border-radius: 20%; background: var(--ts-color-wash-strong); }
+${ROOT} [data-ts-part="day"][data-level="1"] { background: ${level(45)}; }
+${ROOT} [data-ts-part="day"][data-level="2"] { background: ${level(65)}; }
+${ROOT} [data-ts-part="day"][data-level="3"] { background: ${level(82)}; }
+${ROOT} [data-ts-part="day"][data-level="4"] { background: ${level(100)}; }
+${ROOT} [data-ts-part="day"][data-active] {
+	box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--ts-color-fg) 70%, transparent),
+		inset 0 0 0 0.5px color-mix(in oklab, var(--ts-color-fg) 70%, transparent);
 }
-${ROOT} :is([data-hz-part="month"], [data-hz-part="weekday"]) { position: absolute; white-space: nowrap; }
-${ROOT} [data-hz-part="weekday"] { left: 0; translate: 0 -50%; }
-${ROOT} [data-hz-part="month"] { top: 0; }
-${ROOT} [data-hz-part="tooltip"] { position: absolute; z-index: 10; pointer-events: none; white-space: nowrap; }
-${ROOT} [data-hz-part="tooltip"][hidden] { display: none; }
-${ROOT} [data-hz-part="legend"] {
+${ROOT} :is([data-ts-part="month"], [data-ts-part="weekday"]) { position: absolute; white-space: nowrap; }
+${ROOT} [data-ts-part="weekday"] { left: 0; translate: 0 -50%; }
+${ROOT} [data-ts-part="month"] { top: 0; }
+${ROOT} [data-ts-part="tooltip"] { position: absolute; z-index: 10; pointer-events: none; white-space: nowrap; }
+${ROOT} [data-ts-part="tooltip"][hidden] { display: none; }
+${ROOT} [data-ts-part="legend"] {
 	align-self: flex-start; justify-content: flex-end;
-	width: calc(100% * var(--hz-heatmap-span, 1)); min-width: max-content; max-width: 100%;
+	width: calc(100% * var(--ts-heatmap-span, 1)); min-width: max-content; max-width: 100%;
 }
-${ROOT} [data-hz-part="legendLabel"]:first-child { margin-inline-end: var(--hz-space-1_5); }
-${ROOT} [data-hz-part="legendLabel"]:last-child { margin-inline-start: var(--hz-space-1_5); }
-${ROOT} [data-hz-part="swatch"][data-level="0"] { background: var(--hz-color-wash-strong); }
-${ROOT} [data-hz-part="swatch"][data-level="1"] { background: ${level(45)}; }
-${ROOT} [data-hz-part="swatch"][data-level="2"] { background: ${level(65)}; }
-${ROOT} [data-hz-part="swatch"][data-level="3"] { background: ${level(82)}; }
-${ROOT} [data-hz-part="swatch"][data-level="4"] { background: ${level(100)}; }
-${ROOT} [data-hz-part="live"] {
+${ROOT} [data-ts-part="legendLabel"]:first-child { margin-inline-end: var(--ts-space-1_5); }
+${ROOT} [data-ts-part="legendLabel"]:last-child { margin-inline-start: var(--ts-space-1_5); }
+${ROOT} [data-ts-part="swatch"][data-level="0"] { background: var(--ts-color-wash-strong); }
+${ROOT} [data-ts-part="swatch"][data-level="1"] { background: ${level(45)}; }
+${ROOT} [data-ts-part="swatch"][data-level="2"] { background: ${level(65)}; }
+${ROOT} [data-ts-part="swatch"][data-level="3"] { background: ${level(82)}; }
+${ROOT} [data-ts-part="swatch"][data-level="4"] { background: ${level(100)}; }
+${ROOT} [data-ts-part="live"] {
 	position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 `
@@ -190,7 +190,7 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 		const centre = box.left + box.width / 2
 		const anchor = tooltipAnchor(centre, bounds.left, bounds.right, tooltip.getBoundingClientRect().width)
 		// Anchored by an edge, it reaches a little past the day, but never past the scroller's edge.
-		const reach = (room: number) => `min(var(--hz-space-3), ${Math.max(0, Math.floor(room))}px)`
+		const reach = (room: number) => `min(var(--ts-space-3), ${Math.max(0, Math.floor(room))}px)`
 		const across =
 			anchor === "end"
 				? `calc(-100% + ${reach(bounds.right - centre)})`
@@ -201,8 +201,8 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 		tooltip.style.left = `${((LEFT + cell.week * STEP + CELL / 2) / width()) * 100}%`
 		tooltip.style.translate = `${across} ${below ? "0" : "-100%"}`
 		tooltip.style.top = below
-			? `calc(${((TOP + (cell.weekday + 1) * STEP) / height) * 100}% + var(--hz-space-1))`
-			: `calc(${((TOP + cell.weekday * STEP) / height) * 100}% - var(--hz-space-1_5))`
+			? `calc(${((TOP + (cell.weekday + 1) * STEP) / height) * 100}% + var(--ts-space-1))`
+			: `calc(${((TOP + cell.weekday * STEP) / height) * 100}% - var(--ts-space-1_5))`
 	}
 
 	const percent = (value: number, of: number) => `${(value / of) * 100}%`
@@ -210,8 +210,8 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 	const draw = () => {
 		const w = width()
 		grid.style.aspectRatio = plan.weeks === 0 ? "" : `${w} / ${height}`
-		if (plan.weeks === 0 || span() === 1) node.style.removeProperty("--hz-heatmap-span")
-		else node.style.setProperty("--hz-heatmap-span", String(span()))
+		if (plan.weeks === 0 || span() === 1) node.style.removeProperty("--ts-heatmap-span")
+		else node.style.setProperty("--ts-heatmap-span", String(span()))
 		grid.setAttribute(
 			"aria-label",
 			label === ""
@@ -222,7 +222,7 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 			const day = part(document, "span", "day")
 			day.dataset.level = String(cell.day.level)
 			// What `scrollTo({key})` finds (`list/scroll.ts`): the day's date.
-			day.dataset.hzKey = cell.day.date
+			day.dataset.tsKey = cell.day.date
 			day.style.left = percent(LEFT + cell.week * STEP, w)
 			day.style.top = percent(TOP + cell.weekday * STEP, height)
 			day.style.width = percent(CELL, w)

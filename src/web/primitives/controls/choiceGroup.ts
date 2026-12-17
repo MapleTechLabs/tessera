@@ -1,5 +1,5 @@
 /**
- * `hz:choiceGroup`: one choice (a `radiogroup` of `role=radio` buttons) or several (`multiple`, a
+ * `ts:choiceGroup`: one choice (a `radiogroup` of `role=radio` buttons) or several (`multiple`, a
  * `group` of `role=checkbox` buttons), drawn as radio rows, cards, a segmented control, chips or
  * swatches. One option is in the tab order (roving tabindex); arrows move along the options (by
  * row in a card grid), Home and End jump. With one choice an arrow also selects, as native radios
@@ -65,7 +65,7 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 	// The option that keeps the tab stop with several choices (the last one focused).
 	let current: string | undefined
 
-	const buttons = () => [...options.querySelectorAll<HTMLButtonElement>(":scope > [data-hz-part=option]")]
+	const buttons = () => [...options.querySelectorAll<HTMLButtonElement>(":scope > [data-ts-part=option]")]
 	const enabled = () => buttons().filter((button) => !button.disabled)
 
 	const describe = () => {
@@ -102,7 +102,7 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 			button.setAttribute("aria-checked", String(checked))
 			flag(button, "selected", checked)
 			button.tabIndex = button === stop ? 0 : -1
-			const box = button.querySelector("[data-hz-part=box]")
+			const box = button.querySelector("[data-ts-part=box]")
 			const markNode = box?.firstElementChild
 			if (markNode instanceof HTMLElement)
 				markNode.hidden = style === "swatches" || (multiple && !checked)
@@ -113,7 +113,7 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 		const button = part(document, "button", "option") as HTMLButtonElement
 		button.type = "button"
 		button.dataset.value = choice.value
-		button.dataset.hzFocus = ""
+		button.dataset.tsFocus = ""
 		button.setAttribute("role", multiple ? "checkbox" : "radio")
 		button.disabled = disabled || choice.disabled === true
 		flag(button, "disabled", button.disabled)
