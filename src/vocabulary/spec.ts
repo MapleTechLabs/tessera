@@ -189,6 +189,8 @@ export const tags = {
 		props: {
 			// `listbox`: options a field drives (a command palette's results); focus stays in the field.
 			role: option(O.ListRole, "list"),
+			// Its accessible name (a listbox's "Results").
+			label: text,
 			anchor: option(O.ListAnchor, "start"),
 			stickToBottom: flag,
 			// `loading`: the first load; the renderer draws skeleton rows (renderer-owned, no API).

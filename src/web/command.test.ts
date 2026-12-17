@@ -44,6 +44,7 @@ describe("a command palette from the core vocabulary", () => {
 			expect(rows()[0]?.querySelector('[data-ts-part="detail"]')?.textContent).toBe("github.com")
 			const controls = () => rows().map((row) => row.querySelector('[data-ts-part="control"]'))
 			expect(controls()[0]?.getAttribute("role")).toBe("option")
+			expect(root.querySelector('[role="listbox"]')?.getAttribute("aria-label")).toBe("Results")
 			expect(controls().map((control) => control?.getAttribute("aria-selected"))).toEqual([
 				"true",
 				"false",

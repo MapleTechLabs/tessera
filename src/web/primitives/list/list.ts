@@ -332,7 +332,10 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		outer: node,
 		content,
 		set: (name, value) => {
-			if (name === "role") {
+			if (name === "label") {
+				if (typeof value === "string") content.setAttribute("aria-label", value)
+				else content.removeAttribute("aria-label")
+			} else if (name === "role") {
 				option(node, "role", value === "listbox" ? "listbox" : undefined)
 				if (value === "listbox") content.setAttribute("role", "listbox")
 				else content.removeAttribute("role")

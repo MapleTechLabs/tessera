@@ -85,7 +85,7 @@ export const CommandDemo = Tessera.core({
 					.on("key", ({ chord }) => CommandDemoMessage.Pressed({ chord }))
 					.on("accept", () => CommandDemoMessage.Accepted())
 					.on("clearToken", () => CommandDemoMessage.LeftScope()),
-				h.list.role("listbox").children(
+				h.list.role("listbox").label("Results").children(
 					shown(model.query.text).map((each, at) =>
 						h.item
 							.key(each.id)
