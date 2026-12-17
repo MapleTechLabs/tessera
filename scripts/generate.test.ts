@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { parseColor, toHex } from "../src/style/color.ts"
 import { tokens } from "../src/style/tokens.ts"
+import { generateJson, JSON_VERSION, type ThemeJson } from "./json.ts"
 import { generateSwift } from "./swift.ts"
 import { colorCss, generateCss, motionAnimation, recipeRules } from "./css.ts"
 import { recipes } from "../src/style/recipes/index.ts"
@@ -223,6 +224,29 @@ describe("ui:generate", () => {
 		expect(swift).toContain('public static let reduceMotion = "instant"')
 		expect(swift).toContain(
 			'"toast": [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],',
+		)
+	})
+
+	it("plays a sheet's own motion for its placement, and an exit before it goes", () => {
+		const css = generateCss(tokens, recipes)
+		// The plain use, then the top one, which outranks it by its option.
+		expect(css).toContain('[data-hz="sheet"] [data-hz-part="panel"][data-motion~="enter"]')
+		const top = '[data-hz="sheet"][data-placement="top"] [data-hz-part="panel"][data-motion~="enter"]'
+		expect(css).toContain(`\t${top} {\n\t\tanimation: hz-drop `)
+		expect(css).toContain('[data-hz="sheet"] [data-hz-part="panel"][data-motion~="exit"]')
+		const swift = generateSwift(tokens, recipes)
+		expect(swift).toContain('when: ["placement": "top"]')
+		expect(swift).toContain("public var when: [String: String] = [:]")
+	})
+
+	it("writes the theme as data, colours resolved, for a host that is neither web nor Swift", () => {
+		// SAFETY: the generator writes a `ThemeJson`; the test reads it back.
+		const theme = JSON.parse(generateJson(tokens, recipes)) as ThemeJson
+		expect(theme.version).toBe(JSON_VERSION)
+		expect(theme.color["overlay"]).toEqual({ light: "#ffffffff", dark: "#1e1e1eff" })
+		expect(theme.tokens.motion["dropIn"]?.keyframes).toBe("drop")
+		expect(theme.recipes.find((recipe) => recipe.primitive === "sheet")?.options["placement"]?.default).toBe(
+			"center",
 		)
 	})
 })

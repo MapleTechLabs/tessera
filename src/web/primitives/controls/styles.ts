@@ -106,6 +106,14 @@ const css = `
 [data-hz=searchField] input::-webkit-search-cancel-button { display: none; }
 [data-hz=textField] :is([data-hz-part=reveal], [data-hz-part=copy]),
 [data-hz=searchField] { position: relative; }
+/* The suggestion's rest, at the end of the typed text (\`--hz-completion-at\`, measured by the renderer). */
+[data-hz=searchField] > [data-hz-part=completion] {
+	position: absolute; inset-inline-start: var(--hz-completion-at, 0px); top: 50%; translate: 0 -50%;
+	pointer-events: none; white-space: pre;
+}
+[data-hz=searchField] > [data-hz-part=completion][hidden], [data-hz=searchField] > [data-hz-part=token][hidden] { display: none; }
+/* A command field takes no focus edge: the surface it heads is its frame. */
+[data-hz=searchField][data-style="bare"]:has(> input:focus) { box-shadow: none; border-color: transparent; }
 [data-hz=searchField] > [data-hz-part=shortcut] {
 	position: absolute; inset-inline-end: calc(var(--hz-space-2) - 1px); pointer-events: none;
 	/* Centred on the field; its bottom edge is heavier, as a key's. */

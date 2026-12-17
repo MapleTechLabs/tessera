@@ -86,6 +86,7 @@ export const primitive = modalPrimitive("sheet", ({ node, panel, header, dismiss
 			option(node, "detent", detent === "fit" ? undefined : detent)
 			expand(false)
 		} else if (name === "fill") flag(node, "fill", value)
+		else if (name === "width" || name === "placement" || name === "chrome") option(node, name, value)
 		else if (name === "persistent") {
 			persistent = value === true
 			flag(node, "persistent", value)

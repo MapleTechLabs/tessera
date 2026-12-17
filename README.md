@@ -50,6 +50,36 @@ Include the exported `tablerLicense` in your app’s notices if you bundle those
 
 When defining a host mount function, use `UI.Requires<SupportedKeys>` as the vocabulary accepted by `Component.Members`. A component defined with `UI.subset(["button"])` can then run in any host that supports buttons. A component defined with `UI.component` declares the full vocabulary, even if its current view only uses one builder.
 
+## Use the core vocabulary
+
+`UI.component` includes Hazel's product tags: chat, calls and Hazel's own `commandPalette`, whose results are a fixed shape it filters and highlights itself. A product outside chat uses `UI.core`, which has every other tag (`Spec.hazelKeys` lists the ones it leaves out).
+
+Compose a command palette from core tags, so the screen owns the query, the scope, the suggestion and the keyboard's row ([`demo/CommandDemo.ts`](src/demo/CommandDemo.ts)):
+
+```ts
+h.sheet.open().chrome("none").placement("top").width("wide").children(
+	h.searchField
+		.style("bare")
+		.value(model.query)
+		.completion(rest)
+		.token(model.scope ?? undefined)
+		.keys(["ArrowDown", "ArrowUp", "Enter"])
+		.on("key", ({ chord }) => Message.Pressed({ chord }))
+		.on("accept", () => Message.Accepted())
+		.on("clearToken", () => Message.LeftScope()),
+	h.list.role("listbox").children(
+		results.map((each, at) => h.item.title(each.title).detail(each.url).current(at === model.current)),
+	),
+)
+```
+
+- A `listbox` list's items are options. The screen marks one `current`, and the field beside the list names it to assistive tech while keeping focus.
+- `keys` are the chords the screen takes from the field, each raising `key`.
+- `completion` is drawn after the caret. Tab or the right arrow at the end of the text raises `accept`.
+- Backspace in an empty field raises `clearToken`.
+
+A sheet's `width` (`narrow`, `regular` or `wide`), `placement` (`center` or `top`) and `chrome` (`none` drops the title row) apply from the regular size class. Sheets play an exit motion before they leave, and a top-placed sheet drops in rather than scaling.
+
 ## Build a host
 
 - Use `makeRegistry` from `/web/primitives` with individual renderers or combine `primitives` from `/web/defaults` with app renderers. Pass that registry to `makeWebHost` from `/web/host`. Duplicate keys fail at startup.
@@ -61,10 +91,14 @@ import { tokens } from "@mapletechlabs/tessera/style/tokens"
 import { recipes } from "@mapletechlabs/tessera/style/recipes/index"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateSwift } from "@mapletechlabs/tessera/swift"
+import { generateJson } from "@mapletechlabs/tessera/json"
 
 await Bun.write("tokens.css", generateCss(tokens, recipes))
 await Bun.write("Theme.swift", generateSwift(tokens, recipes))
+await Bun.write("theme.json", generateJson(tokens, recipes))
 ```
+
+`generateJson` from `/json` writes the tokens and recipes for a host that is neither the web nor SwiftUI. Colours come resolved to `#rrggbbaa` in both schemes, and `version` changes when the shape does.
 
 ## Develop
 

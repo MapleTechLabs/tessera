@@ -562,7 +562,7 @@ const motionBlock = (tokens: Tokens, recipes: ReadonlyArray<Recipe>) => {
 		const uses = entries.flatMap(([trigger, list]) =>
 			(list ?? []).map(
 				(use) =>
-					`Use(trigger: .${trigger}, motion: ${ident(use.motion)}, part: ${use.part === undefined ? "nil" : str(use.part)}, backdrop: ${use.backdrop === true}, regular: ${use.regular === undefined ? "nil" : ident(use.regular)}${use.stagger === undefined ? "" : `, stagger: ${num(use.stagger)}, staggerAhead: ${use.staggerAhead === true}`})`,
+					`Use(trigger: .${trigger}, motion: ${ident(use.motion)}, part: ${use.part === undefined ? "nil" : str(use.part)}, backdrop: ${use.backdrop === true}, regular: ${use.regular === undefined ? "nil" : ident(use.regular)}${use.stagger === undefined ? "" : `, stagger: ${num(use.stagger)}, staggerAhead: ${use.staggerAhead === true}`}${use.when === undefined ? "" : `, when: [${Object.entries(use.when).map(([name, value]) => `${str(name)}: ${str(value)}`).join(", ")}]`})`,
 			),
 		)
 		return uses.length === 0 ? [] : [`            ${str(recipe.primitive)}: [${uses.join(", ")}],`]
@@ -604,6 +604,8 @@ ${enumOf("Trigger", motionTriggers).replace(/^    /gm, "        ")}
         public struct Use: Sendable, Equatable {
             public let trigger: Trigger, motion: Spec, part: String?, backdrop: Bool, regular: Spec?
             public var stagger: Double = 0, staggerAhead: Bool = false
+            /// The option values the primitive must hold; a use with them outranks the plain one.
+            public var when: [String: String] = [:]
         }
 
 ${specLines.join("\n")}

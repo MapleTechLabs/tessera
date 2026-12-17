@@ -332,6 +332,12 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		outer: node,
 		content,
 		set: (name, value) => {
+			if (name === "role") {
+				option(node, "role", value === "listbox" ? "listbox" : undefined)
+				if (value === "listbox") content.setAttribute("role", "listbox")
+				else content.removeAttribute("role")
+				return
+			}
 			if (name === "anchor") {
 				props.anchor = value === "end" ? "end" : "start"
 				option(node, "anchor", value)

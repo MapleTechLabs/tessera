@@ -187,6 +187,8 @@ export const tags = {
 		ios: "S5",
 		content: "elements",
 		props: {
+			// `listbox`: options a field drives (a command palette's results); focus stays in the field.
+			role: option(O.ListRole, "list"),
 			anchor: option(O.ListAnchor, "start"),
 			stickToBottom: flag,
 			// `loading`: the first load; the renderer draws skeleton rows (renderer-owned, no API).
@@ -773,9 +775,26 @@ export const tags = {
 			shortcut: text,
 			// The keyboard's return key (`p5-submit-label`); a search field submits on `search`.
 			submitLabel: option(O.SubmitLabel, "search"),
+			style: option(O.SearchFieldStyle, "field"),
+			// The rest of the suggestion the value begins, drawn after the caret in a fainter ink while
+			// the caret is at the end. Tab or the right arrow there raises `accept`; the screen sets the
+			// value. Typing over it is the screen's to recompute.
+			completion: text,
+			// A pill before the value (a palette's scope, `Tabs`). Backspace in an empty field raises
+			// `clearToken`.
+			token: text,
+			// The keys the screen takes, each raising `key` in place of the field's own handling
+			// (moving a list's `current` row, picking it). Text input and the caret keep the rest.
+			keys: value(Schema.Array(O.KeyChord)),
 		},
-		events: { change: TextField.ChangePayload, submit: TextField.ChangePayload },
-		commands: ["focus", "blur"],
+		events: {
+			change: TextField.ChangePayload,
+			submit: TextField.ChangePayload,
+			key: Schema.Struct({ chord: O.KeyChord }),
+			accept: none,
+			clearToken: none,
+		},
+		commands: ["focus", "blur", "select"],
 	}),
 	composer: tag({
 		group: "controls",
@@ -946,6 +965,10 @@ export const tags = {
 			// controls at the foot); without it the sheet scrolls its content.
 			// On a phone it stands at the `large` detent when none is given (it has no height to fit).
 			fill: flag,
+			// From the regular size class: its width, where it stands, and whether it draws a title row.
+			width: option(O.SheetWidth, "regular"),
+			placement: option(O.SheetPlacement, "center"),
+			chrome: option(O.SheetChrome, "standard"),
 		},
 		events: { dismiss: none },
 	}),
@@ -1191,9 +1214,15 @@ export const tags = {
 		props: {
 			title: text,
 			subtitle: text,
+			// Quieter text on the title's line, after it (an address after a page's title); it gives way
+			// before the title does.
+			detail: text,
 			badge: count,
 			emphasized: flag,
 			selected: flag,
+			// The keyboard's row in a `listbox` list: drawn as under the pointer, kept in view, and the
+			// option assistive tech reads while focus stays in the field. The screen moves it.
+			current: flag,
 			disabled: flag,
 			// Dimmed but still pressable (a muted channel, a discover row).
 			muted: flag,
@@ -1292,6 +1321,28 @@ export const tags = {
 		slots: ["fallback"],
 	}),
 } as const satisfies Readonly<Record<string, TagSpec>>
+
+/**
+ * The tags that are Hazel's product, not the design system's: chat, calls and Hazel's own command
+ * palette, whose results are a fixed shape it filters and highlights itself. A product outside chat
+ * builds from the rest (`coreKeys`, `UI.core`), and composes a palette from `sheet`, `searchField`,
+ * `list` and `item`.
+ */
+export const hazelKeys = [
+	"callStage",
+	"callTile",
+	"channelIcon",
+	"peopleStrip",
+	"message",
+	"reactionBar",
+	"attachmentGrid",
+	"embed",
+	"typingIndicator",
+	"composer",
+	"emojiPicker",
+	"commandPalette",
+] as const satisfies ReadonlyArray<keyof typeof tags>
+export type HazelKey = (typeof hazelKeys)[number]
 
 export type Tags = typeof tags
 export type TagKey = keyof Tags

@@ -8,6 +8,7 @@
 		"src",
 		"scripts/css.ts",
 		"scripts/swift.ts",
+		"scripts/json.ts",
 		"LICENSE",
 		"NOTICE",
 		"README.md"
@@ -17,6 +18,7 @@
 		".": "./src/index.ts",
 		"./css": "./scripts/css.ts",
 		"./swift": "./scripts/swift.ts",
+		"./json": "./scripts/json.ts",
 		"./*": "./src/*.ts"
 	},
 	"scripts": {

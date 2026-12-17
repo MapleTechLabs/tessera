@@ -466,3 +466,15 @@ export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Defin
 		// Object.fromEntries loses the relationship between each key and its builder.
 		tags: Object.fromEntries(keys.map((key) => [key, tags[key]])) as View.Vocabulary<Subset<K>>["tags"],
 	})
+
+/** The design system without Hazel's product tags (`Spec.hazelKeys`): what a product outside chat uses. */
+export type CoreKey = Exclude<PublicKey, Spec.HazelKey>
+
+const isCoreKey = (key: Spec.TagKey): key is CoreKey =>
+	key !== "slot" && key !== "ext" && key !== "action" && !(Spec.hazelKeys as ReadonlyArray<string>).includes(key)
+
+/** Every core tag, in the vocabulary's order. */
+export const coreKeys: ReadonlyArray<CoreKey> = Spec.tagKeys.filter(isCoreKey)
+
+/** `Component.define` with the core vocabulary: every tag but Hazel's product ones. */
+export const core: Component.Define<Subset<CoreKey>> = subset(coreKeys)

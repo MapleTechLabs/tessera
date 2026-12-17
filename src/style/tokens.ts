@@ -541,6 +541,14 @@ export const tokens = {
 		scale: [{ at: 0, pose: { opacity: 0, scale: 0.97 } }],
 		/** A bottom sheet (`starting:translate-y-full`). */
 		slideUp: [{ at: 0, pose: { opacity: 0, y: "100%" } }],
+		/** A bottom sheet leaving: back down its own height. */
+		slideDown: [{ at: 1, pose: { opacity: 0, y: "100%" } }],
+		/** A dialog or form sheet leaving, as `scale` came in. */
+		scaleAway: [{ at: 1, pose: { opacity: 0, scale: 0.97 } }],
+		/** A sheet placed at the top (a command palette): down from just above where it stands. */
+		drop: [{ at: 0, pose: { opacity: 0, y: -8, scale: 0.98 } }],
+		dropAway: [{ at: 1, pose: { opacity: 0, y: -8, scale: 0.98 } }],
+		fadeAway: [{ at: 1, pose: { opacity: 0 } }],
 		/** A toast (`data-closed:translate-y-2`), in and out. */
 		toast: [{ at: 0, pose: { opacity: 0, y: 8 } }],
 		toastOut: [{ at: 1, pose: { opacity: 0, y: 8 } }],
@@ -573,6 +581,12 @@ export const tokens = {
 		riseIn: { keyframes: "rise", duration: "normal", easing: "out" },
 		scaleIn: { keyframes: "scale", duration: "normal", easing: "out" },
 		slideUpIn: { keyframes: "slideUp", duration: "normal", easing: "out" },
+		/** An overlay leaving: quicker than it came, on the in-curve, and only then removed. */
+		slideDownOut: { keyframes: "slideDown", duration: "fast", easing: "in" },
+		scaleOut: { keyframes: "scaleAway", duration: "fast", easing: "in" },
+		dropIn: { keyframes: "drop", duration: "normal", easing: "out" },
+		dropOut: { keyframes: "dropAway", duration: "fast", easing: "in" },
+		scrimOut: { keyframes: "fadeAway", duration: "fast", easing: "in" },
 		toastIn: { keyframes: "toast", duration: "normal", easing: "out" },
 		toastOut: { keyframes: "toastOut", duration: "fast", easing: "in" },
 		messageIn: { keyframes: "message", duration: "enter", easing: "enter" },

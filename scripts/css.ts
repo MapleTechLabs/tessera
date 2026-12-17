@@ -517,12 +517,15 @@ export const motionAnimation = (tokens: Tokens, name: string): string => {
 
 /** Where a motion plays: the element a renderer marks with `data-motion~=<trigger>`. */
 const motionRules = (tokens: Tokens, recipe: Recipe): ReadonlyArray<Rule> => {
-	const root = `[data-hz="${recipe.primitive}"]`
 	const entries = Object.entries(recipe.motion ?? {}) as ReadonlyArray<
 		[MotionTrigger, ReadonlyArray<MotionUse<string, TokenNames>> | undefined]
 	>
 	return entries.flatMap(([trigger, uses]) =>
 		(uses ?? []).flatMap((use) => {
+			// The option values it needs, which also make it outrank the same trigger's plain use.
+			const root = `[data-hz="${recipe.primitive}"]${Object.entries(use.when ?? {})
+				.map(([name, value]) => optionSelector(recipe, name, value))
+				.join("")}`
 			// A descendant, not the part's full path: the renderer marks the one element that moves.
 			const target = `${use.part === undefined ? root : `${root} ${partSelector(recipe, use.part)}`}[data-motion~="${trigger}"]${use.backdrop ? "::backdrop" : ""}`
 			const rule = (media: ReadonlyArray<string>, name: string): Rule => ({

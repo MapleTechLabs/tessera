@@ -247,7 +247,18 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 		width: min(100% - 2 * var(--hz-space-8), 34rem);
 		max-height: 80%;
 	}
+	/* \`width\`: a short form, or a command surface with columns. */
+	[data-hz=sheet][data-width="narrow"] > [data-hz-part="panel"] { width: min(100% - 2 * var(--hz-space-8), 32.5rem); }
+	[data-hz=sheet][data-width="wide"] > [data-hz-part="panel"] { width: min(100% - 2 * var(--hz-space-8), 40rem); }
+	/* \`placement\` \`top\`: a fifth of the way down, so the results grow downwards under a still field. */
+	[data-hz=sheet][data-placement="top"] > [data-hz-part="panel"] {
+		margin: 20dvh auto auto;
+		max-height: min(80dvh - var(--hz-space-6), 32.5rem);
+	}
 }
+/* \`chrome\` \`none\`: the panel holds the content alone, edge to edge; the screen draws its own first row. */
+[data-hz=sheet][data-chrome="none"] > [data-hz-part="panel"] > [data-hz-part="header"] { display: none; }
+[data-hz=sheet][data-chrome="none"] > [data-hz-part="panel"] { --hz-modal-foot: 0px; }
 [data-hz=sheet] [data-hz-part="close"] { appearance: none; border: 0; background: transparent; padding: 0; }
 [data-hz=sheet] [data-hz-part="close"] > svg { width: 1rem; height: 1rem; }
 /* \`card\`: today's floating sheet (\`inset-x-2\`, \`bottom-[max(0.5rem,env(safe-area-inset-bottom))]\`,

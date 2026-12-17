@@ -1,15 +1,22 @@
 import { defineRecipe } from "../recipe.ts"
-import type { FieldWidth } from "../schema.ts"
+import type { FieldWidth, SearchFieldStyle } from "../schema.ts"
 
 /**
  * `searchField` (`search-field.styles.ts`): a leading search icon in the field's fill; while empty,
  * a `shortcut` key cap at its end (the kit's `kbd`, `pk0-search-hint`). The focus edge and halo on
  * the field are the renderer's (`controls/styles.ts`), as the text field's.
+ *
+ * `bare`: a command field, the whole header of the surface it is in: no box, no glyph, title-sized
+ * text, a scope `token` before it and the suggestion's `completion` after the caret, in fainter ink.
  */
-export const searchField = defineRecipe<{ readonly width: FieldWidth }, never, "icon" | "input" | "shortcut">(
+export const searchField = defineRecipe<
+	{ readonly width: FieldWidth; readonly style: SearchFieldStyle },
+	never,
+	"icon" | "token" | "input" | "completion" | "shortcut"
+>(
 	{
 		primitive: "searchField",
-		parts: { icon: "part", input: "part", shortcut: "part" },
+		parts: { icon: "part", token: "part", input: "part", completion: "part", shortcut: "part" },
 		base: {
 			root: {
 				layout: "row",
@@ -40,6 +47,22 @@ export const searchField = defineRecipe<{ readonly width: FieldWidth }, never, "
 					paddingStart: "px",
 					paddingY: { step: "2.5", lessBorder: true },
 				},
+				// A scope: a quiet pill in the field's own line.
+				token: {
+					layout: "inline-row",
+					align: "center",
+					shrink: false,
+					nowrap: true,
+					text: "caption",
+					strong: true,
+					color: "fg-2",
+					background: "wash-strong",
+					radius: "md",
+					paddingX: "1.5",
+					paddingY: "0.5",
+				},
+				// In the input's own text role, so it continues the typed line; the renderer places it.
+				completion: { text: "body", color: "muted-fg", nowrap: true },
 				// The customers kit's key cap (`kbd` `sm`), hidden on a phone; the renderer pins it 8px from the end.
 				shortcut: {
 					hidden: true,
@@ -70,6 +93,25 @@ export const searchField = defineRecipe<{ readonly width: FieldWidth }, never, "
 			states: { hover: { root: { background: "field-hover" } } },
 		},
 		options: {
+			style: {
+				default: "field",
+				values: {
+					field: {},
+					bare: {
+						root: { background: "transparent", paddingX: "0", gap: "2", radius: "none" },
+						parts: {
+							icon: { hidden: true },
+							input: { text: "title", paddingY: "0" },
+							completion: { text: "title" },
+						},
+						regular: {
+							root: { paddingX: "0", gap: "2" },
+							parts: { input: { paddingY: "0", leading: "7" } },
+						},
+						states: { hover: { root: { background: "transparent" } } },
+					},
+				},
+			},
 			width: {
 				default: "auto",
 				values: {

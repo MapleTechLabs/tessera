@@ -3,6 +3,7 @@
 // `rowActions` (`p5-row-actions`, `row-actions.ts`): hover buttons, a right-click and long-press menu,
 // and swipes, each raising `action {id}`.
 import { measureNode } from "../../focus/measure.ts"
+import { whenConnected } from "../../focus/surface.ts"
 import { rollCount } from "../../motion.ts"
 import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
@@ -229,6 +230,14 @@ const css = `
 [data-hz="item"] > [data-hz-part="control"] > [data-hz-part="title"],
 [data-hz="item"] > [data-hz-part="control"] > [data-hz-part="subtitle"] { order: 1; min-width: 0; }
 [data-hz="item"] > [data-hz-part="control"] > [data-hz-part="badge"] { order: 2; overflow: hidden; }
+/* \`detail\` follows the title on its line and gives way first; the title then takes only its own width. */
+[data-hz="item"] > [data-hz-part="control"] > [data-hz-part="detail"] { order: 1; min-width: 0; flex: 1 8 auto; }
+[data-hz="item"][data-detailed] > [data-hz-part="control"] > [data-hz-part="title"] { flex: 0 1 auto; }
+[data-hz="item"][data-subtitled][data-detailed] > [data-hz-part="control"] {
+	grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto auto auto;
+	grid-template-areas: "leading title detail badge shortcut trailing" "leading subtitle subtitle badge shortcut trailing";
+}
+[data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="detail"] { grid-area: detail; }
 /* The count rolls inside the pill (today's reaction count: \`inline-flex overflow-hidden\`). */
 [data-hz="item"] [data-hz-part="badge"] > [data-hz-part="count"] { display: inline-block; }
 /* An empty trailing slot (a DM row's) takes no gap, or the badge sits 8px off today's place. */
@@ -310,6 +319,8 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	const node = outer("div")
 	const content = part(document, "span", "content")
 	const title = part(document, "span", "title")
+	const detail = part(document, "span", "detail")
+	detail.hidden = true
 	const subtitle = part(document, "span", "subtitle")
 	subtitle.hidden = true
 	const badge = part(document, "span", "badge")
@@ -329,7 +340,7 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	title.append(titleText)
 	let control: HTMLElement = part(document, "button", "control")
 	control.setAttribute("type", "button")
-	control.append(unread, content, title, subtitle, badge, shortcut)
+	control.append(unread, content, title, detail, subtitle, badge, shortcut)
 	node.append(control)
 	// A control in `actions` sits inside the row's link: its click must not follow the link.
 	node.addEventListener("click", (event) => {
@@ -352,6 +363,21 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 		disabled: () => disabled,
 	})
 
+	// In a listbox the row is an option, and the current one is selected and kept in view; focus stays
+	// in the field that drives the list, which names it (`aria-activedescendant`, `searchField.ts`).
+	const afterConnect = whenConnected(node)
+	const markCurrent = () => {
+		const listbox = node.closest('[data-hz="list"][data-role="listbox"]') !== null
+		const current = node.dataset.current !== undefined
+		if (listbox) {
+			control.setAttribute("role", "option")
+			control.setAttribute("aria-selected", String(current))
+			control.tabIndex = -1
+			if (current) control.scrollIntoView?.({ block: "nearest" })
+		}
+	}
+	// A flag at its default never arrives: a row that was never current must still become an option.
+	afterConnect(markCurrent)
 	// Link vs button: a new control takes the same parts, so the content parent never leaves the item
 	// and the renderer's nodes are untouched. A disabled row is a disabled button, or a link with no href.
 	// Keyboard focus and the control's other ARIA (`aria-keyshortcuts`, a menu trigger's state) move to
@@ -386,6 +412,8 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 		flag(node, "linked", control instanceof HTMLAnchorElement)
 		if (selected) control.setAttribute("aria-current", "page")
 		else control.removeAttribute("aria-current")
+		// A fresh control (or a link's own role) loses what makes the row an option.
+		afterConnect(markCurrent)
 	}
 
 	// A touch held still is a long press; the click that ends it is not a press.
@@ -449,6 +477,13 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 		set: (name, value) => {
 			if (name === "title") {
 				titleText.data = textOf(value)
+			} else if (name === "detail") {
+				detail.textContent = textOf(value)
+				detail.hidden = textOf(value) === ""
+				flag(node, "detailed", textOf(value) !== "")
+			} else if (name === "current") {
+				flag(node, "current", value)
+				afterConnect(markCurrent)
 			} else if (name === "subtitle") {
 				subtitle.textContent = textOf(value)
 				subtitle.hidden = textOf(value) === ""
