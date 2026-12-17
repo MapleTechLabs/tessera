@@ -3,7 +3,7 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { CommandDemo } from "../demo/CommandDemo.ts"
-import { Tessera, Spec, TextField } from "../vocabulary/index.ts"
+import { Tessera, TesseraCommand, Spec, TextField } from "../vocabulary/index.ts"
 import { primitives } from "./defaults.ts"
 import { makeWebHost } from "./host.ts"
 import { makeRegistry } from "./primitives.ts"
@@ -171,6 +171,48 @@ describe("a command palette from the core vocabulary", () => {
 			move(2)
 			yield* settle
 			expect(row?.querySelector('[data-ts-part="title"]')?.textContent).toContain("A 2")
+		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		root.remove()
+	})
+
+	it("focuses and selects a field's text once the render that set it is committed", async () => {
+		const Query = Renderer.ref("Field.query")
+		const Message = UiSchema.TaggedEnum({ Opened: {}, Done: { found: Schema.Boolean } })
+		const Field = Tessera.core({
+			name: "Field",
+			props: Schema.Struct({}),
+			model: Schema.Struct({ query: TextField.State, found: Schema.Boolean }),
+			message: Message,
+		}).make({
+			init: () => ({ query: TextField.empty, found: false }),
+			update: {
+				// The same update sets the text and selects it: the selection waits for the render.
+				Opened: ($) =>
+					$.evolve({ query: (query) => TextField.set(query, "example.com") }).run(
+						TesseraCommand.select(Query, { start: 0, end: "example.com".length }, ({ found }) =>
+							Message.Done({ found }),
+						),
+					),
+				Done: ($, { found }) => $.evolve({ found }),
+			},
+			view: (h, model) =>
+				h.stack.children(
+					h.searchField.ref(Query).value(model.query),
+					h.button.label(model.found ? "Selected" : "Open").on("press", () => Message.Opened()),
+				),
+		})
+		const root = document.createElement("main")
+		document.body.append(root)
+		const host = makeWebHost(makeRegistry(primitives))
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Field, {}, root)
+			yield* settle
+			root.querySelector("button")?.click()
+			yield* settle
+			const input = root.querySelector("input")
+			expect(document.activeElement).toBe(input)
+			expect([input?.selectionStart, input?.selectionEnd]).toEqual([0, 11])
+			expect(root.querySelector("button")?.textContent).toContain("Selected")
 		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
