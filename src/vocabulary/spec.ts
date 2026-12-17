@@ -793,8 +793,9 @@ export const tags = {
 			// (moving a list's `current` row, picking it). Text input and the caret keep the rest.
 			keys: value(Schema.Array(O.KeyChord)),
 		},
-		// `trailing`: what stands at the field's end (what Tab would do, "Search YouTube ⇥").
-		slots: ["trailing"],
+		// `leading`: what stands in place of the search glyph (a screen's own, an Archive's box); `trailing`:
+		// what stands at the field's end (what Tab would do, "Search YouTube ⇥").
+		slots: ["leading", "trailing"],
 		events: {
 			change: TextField.ChangePayload,
 			submit: TextField.ChangePayload,

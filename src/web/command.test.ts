@@ -118,6 +118,7 @@ describe("a command palette from the core vocabulary", () => {
 						.token("YouTube")
 						.tokenColor("#6938EF")
 						.keys(["Tab"])
+						.leading(h.text.children("Archive"))
 						.trailing(h.text.tone("muted").children(`Search YouTube ${model.chords.length}`))
 						.on("key", ({ chord }) => Message.Pressed({ chord }))
 						.on("accept", () => Message.Accepted()),
@@ -149,7 +150,9 @@ describe("a command palette from the core vocabulary", () => {
 			const token = field?.querySelector<HTMLElement>('[data-ts-part="token"]')
 			expect(token?.hasAttribute("data-colored")).toBe(true)
 			expect(token?.style.getPropertyValue("--ts-token-ink")).toBe("#ffffff")
-			// The trailing slot stands at the field's end.
+			// A leading slot stands in place of the search glyph; the trailing slot at the field's end.
+			expect(field?.querySelector('[data-ts-slot="leading"]')?.textContent).toBe("Archive")
+
 			expect(field?.lastElementChild?.getAttribute("data-ts")).toBe("slot")
 			expect(field?.lastElementChild?.textContent).toBe("Search YouTube 0")
 

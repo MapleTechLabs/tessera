@@ -106,6 +106,9 @@ const css = `
 [data-ts=searchField] input::-webkit-search-cancel-button { display: none; }
 [data-ts=textField] :is([data-ts-part=reveal], [data-ts-part=copy]),
 [data-ts=searchField] { position: relative; }
+/* A leading slot stands first, in place of the search glyph. */
+[data-ts=searchField] > [data-ts-slot="leading"] { order: -1; display: inline-flex; }
+[data-ts=searchField]:has(> [data-ts-slot="leading"]) > [data-ts-part=icon] { display: none; }
 /* The suggestion's rest, at the end of the typed text (\`--ts-completion-at\`, measured by the renderer). */
 [data-ts=searchField] > [data-ts-part=completion] {
 	position: absolute; inset-inline-start: var(--ts-completion-at, 0px); top: 50%; translate: 0 -50%;
