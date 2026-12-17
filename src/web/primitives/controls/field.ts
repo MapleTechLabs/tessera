@@ -27,8 +27,10 @@ export type Control = HTMLInputElement | HTMLTextAreaElement
  */
 export const revisioned = (control: Control, onChange: (change: Revisions.Change) => void) => {
 	let field = Revisions.initial
-	control.addEventListener("input", () => {
-		const next = Revisions.edit(field, control.value)
+	control.addEventListener("input", (event) => {
+		// A synthetic `input` (an Escape clearing the query) has no `inputType`: it says nothing either way.
+		const kind = event instanceof InputEvent ? event.inputType : ""
+		const next = Revisions.edit(field, control.value, kind === "" ? undefined : kind.startsWith("insert"))
 		field = next.field
 		if (next.change !== undefined) onChange(next.change)
 	})

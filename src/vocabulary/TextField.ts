@@ -11,8 +11,17 @@ export const tag = "ts:textField"
 export const State = Schema.Struct({ text: Schema.String, rev: Schema.Finite, edit: Schema.Finite })
 export type State = typeof State.Type
 
-/** `change` and `submit` payloads: the field's text at revision `rev`, over Model edit `edit`. */
-export const ChangePayload = Schema.Struct({ value: Schema.String, rev: Schema.Finite, edit: Schema.Finite })
+/**
+ * `change` and `submit` payloads: the field's text at revision `rev`, over Model edit `edit`. `inserting`
+ * says a change put text in (typing, pasting, typing over a selection) rather than deleting it, where the
+ * host can tell: an inline completion keeps completing an insertion even when the text got shorter.
+ */
+export const ChangePayload = Schema.Struct({
+	value: Schema.String,
+	rev: Schema.Finite,
+	edit: Schema.Finite,
+	inserting: Schema.optional(Schema.Boolean),
+})
 export type ChangePayload = typeof ChangePayload.Type
 
 export const empty: State = { text: "", rev: 0, edit: 0 }

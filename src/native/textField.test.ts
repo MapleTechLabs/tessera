@@ -182,3 +182,14 @@ describe("ts:textField revisions over the native wire", () => {
 		expect(result.model.field.text).toBe("")
 	})
 })
+
+describe("an edit's kind", () => {
+	it("says an edit put text in where the host can tell, and nothing where it cannot", () => {
+		const typed = Revisions.edit(Revisions.initial, "example.org", true)
+		// Typed over the whole selection: shorter, and still an insertion.
+		const over = Revisions.edit(typed.field, "exam", true)
+		expect(over.change).toEqual({ value: "exam", rev: 2, edit: 0, inserting: true })
+		expect(Revisions.edit(over.field, "exa", false).change?.inserting).toBe(false)
+		expect(Revisions.edit(over.field, "").change).not.toHaveProperty("inserting")
+	})
+})
