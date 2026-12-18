@@ -131,6 +131,7 @@ export const tags = {
 			// A page's gutter inside the stack.
 			inset: option(O.StackInset, "none"),
 		},
+		commands: ["measure"],
 	}),
 	spacer: tag({ group: "layout", web: "A1", ios: "S1", content: "none" }),
 	scroll: tag({
@@ -149,6 +150,7 @@ export const tags = {
 		props: { surface: option(O.FrameSurface, "card") },
 		// A row under a hairline at the frame's end, its parts at either end.
 		slots: ["footer"],
+		commands: ["measure"],
 	}),
 	// `label` (`p4-divider-label`, sign-in's `or`): text between the hairline's two halves.
 	divider: tag({ group: "layout", web: "A1", ios: "S1", content: "none", props: { label: text } }),
@@ -668,7 +670,7 @@ export const tags = {
 			compactIconOnly: flag,
 		},
 		events: { press: none, remove: none },
-		commands: ["focus"],
+		commands: ["focus", "measure"],
 	}),
 	link: tag({
 		group: "controls",
@@ -703,10 +705,12 @@ export const tags = {
 			suffix: text,
 			// The field takes focus when it is first drawn (`p4-field-autofocus`): a form's first field.
 			autofocus: flag,
+			// Maximum character length for inline names and constrained fields (0: no limit).
+			maxLength: count,
 			// The keyboard's return key and what it does (`p5-submit-label`).
 			submitLabel: option(O.SubmitLabel, "default"),
 		},
-		events: { ...textFieldEvents, copy: none },
+		events: { ...textFieldEvents, escape: none, copy: none },
 		commands: ["focus", "blur", "select"],
 	}),
 	textArea: tag({
@@ -1195,6 +1199,7 @@ export const tags = {
 		slots: ["sidebar", "rail", "detail"],
 		events: {
 			resize: Schema.Struct({ width: Schema.Finite }),
+			resetEdge: none,
 			dismissSidebar: none,
 			dismissDetail: none,
 		},
@@ -1260,7 +1265,7 @@ export const tags = {
 		// `hover`: the pointer moved onto the row, never a row moving under a still pointer (a list that
 		// scrolls or changes); a listbox's screen moves `current` there, so pointer and keys share one row.
 		events: { press: none, longPress: none, action: ids, hover: none },
-		commands: ["scrollTo"],
+		commands: ["scrollTo", "measure"],
 	}),
 
 	// A label and its value (`detail/parts.ts` `property`, a `dl` row); the value is the
@@ -1330,6 +1335,7 @@ export const tags = {
 		content: "elements",
 		props: { ext: text, args: value(Schema.Unknown) },
 		slots: ["fallback"],
+		commands: ["focus", "blur", "select", "measure", "scrollTo"],
 	}),
 } as const satisfies Readonly<Record<string, TagSpec>>
 

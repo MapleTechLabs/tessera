@@ -94,3 +94,66 @@ it("replaces equal props under a new name and cancels draws when released", asyn
 	await Promise.resolve()
 	expect(log).toEqual(["Alpha", "dispose Alpha", "Beta", "dispose Beta"])
 })
+
+it("mounts element children into a container extension's content host and preserves dynamic updates", async () => {
+	const FrameExt = UI.extension({
+		name: "ContainerFrame",
+		props: Schema.Struct({ title: Schema.String }),
+		events: { Ping: Schema.Struct({}) },
+		content: "elements",
+		platforms: ["web"],
+	})
+	const Msg = UiSchema.TaggedEnum({ Add: {} })
+	const Screen = UI.core({
+		name: "ContainerScreen",
+		props: Schema.Struct({}),
+		model: Schema.Struct({ count: Schema.Int }),
+		message: Msg,
+	}).make({
+		init: () => ({ count: 1 }),
+		update: { Add: ($) => $.evolve({ count: (n) => n + 1 }) },
+		view: (h, { count }) =>
+			h
+				.extension(FrameExt, { title: `Items: ${count}` })
+				.on("Ping", () => Msg.Add())
+				.children(
+					...Array.from({ length: count }, (_, index) =>
+						h.text.key(`item-${index}`).children(`Row ${index}`),
+					),
+				)
+				.fallback(h.text.children("Fallback")),
+	})
+
+	registerWebExtension(FrameExt, (el, { title }, send) => {
+		const header = el.ownerDocument.createElement("header")
+		header.textContent = title
+		header.addEventListener("click", () => send("Ping", {}))
+		const body = el.ownerDocument.createElement("section")
+		el.append(header, body)
+		return {
+			content: body,
+			update: ({ title }) => {
+				header.textContent = title
+			},
+		}
+	})
+
+	const root = document.createElement("main")
+	const host = makeWebHost(makeRegistry(primitives))
+	await Effect.gen(function* () {
+		yield* Renderer.mount(Screen, {}, root)
+		const settle = Effect.sleep("30 millis")
+		yield* settle
+		const header = root.querySelector("header")
+		const body = root.querySelector("section")
+		expect(header?.textContent).toBe("Items: 1")
+		expect(body?.textContent).toContain("Row 0")
+		const fallback = root.querySelector<HTMLElement>('[data-ts-slot="fallback"]')
+		expect(fallback?.hidden).toBe(true)
+		header?.click()
+		yield* settle
+		expect(header?.textContent).toBe("Items: 2")
+		expect(body?.textContent).toContain("Row 0")
+		expect(body?.textContent).toContain("Row 1")
+	}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+})

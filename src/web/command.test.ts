@@ -220,4 +220,57 @@ describe("a command palette from the core vocabulary", () => {
 		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
+
+	it("supports maxLength and escape on textField and measure on button", async () => {
+		const Btn = Renderer.ref("Inline.btn")
+		const Message = UiSchema.TaggedEnum({
+			Escaped: {},
+			Measure: {},
+			Measured: { found: Schema.Boolean },
+		})
+		const Inline = Tessera.core({
+			name: "InlineField",
+			props: Schema.Struct({}),
+			model: Schema.Struct({ escaped: Schema.Boolean, measured: Schema.Boolean }),
+			message: Message,
+		}).make({
+			init: () => ({ escaped: false, measured: false }),
+			update: {
+				Escaped: ($) => $.evolve({ escaped: () => true }),
+				Measure: ($) =>
+					$.run(
+						TesseraCommand.measure(Btn, (rect) => Message.Measured({ found: rect._tag === "Some" })),
+					),
+				Measured: ($, { found }) => $.evolve({ measured: () => found }),
+			},
+			view: (h, model) =>
+				h.stack.children(
+					h.textField
+						.value({ text: "hello", rev: 0, edit: 0 } satisfies TextField.State)
+						.maxLength(16)
+						.on("escape", () => Message.Escaped()),
+					h.button
+						.ref(Btn)
+						.label(`${model.escaped ? "escaped" : "open"}:${model.measured ? "measured" : "raw"}`)
+						.on("press", () => Message.Measure()),
+				),
+		})
+		const root = document.createElement("main")
+		document.body.append(root)
+		const host = makeWebHost(makeRegistry(primitives))
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Inline, {}, root)
+			yield* settle
+			const input = root.querySelector("input")
+			const btn = root.querySelector<HTMLElement>("[data-ts=button]")
+			expect(input?.maxLength).toBe(16)
+			press(input, "Escape")
+			yield* settle
+			expect(btn?.textContent).toContain("escaped:raw")
+			btn?.click()
+			yield* settle
+			expect(btn?.textContent).toContain("escaped:measured")
+		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		root.remove()
+	})
 })

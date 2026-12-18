@@ -250,6 +250,9 @@ export const primitive = definePrimitive("splitView", ({ document, tag, outer })
 	}
 	handle.addEventListener("pointerup", release)
 	handle.addEventListener("pointercancel", release)
+	handle.addEventListener("dblclick", () => {
+		fire(primitive, "resetEdge", {})
+	})
 	handle.addEventListener("keydown", (event) => {
 		const grow = isRtl() ? "ArrowRight" : "ArrowLeft"
 		const shrink = isRtl() ? "ArrowLeft" : "ArrowRight"
