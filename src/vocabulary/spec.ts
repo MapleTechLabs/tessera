@@ -131,6 +131,7 @@ export const tags = {
 			// A page's gutter inside the stack.
 			inset: option(O.StackInset, "none"),
 		},
+		commands: ["measure"],
 	}),
 	spacer: tag({ group: "layout", web: "A1", ios: "S1", content: "none" }),
 	scroll: tag({
@@ -149,6 +150,7 @@ export const tags = {
 		props: { surface: option(O.FrameSurface, "card") },
 		// A row under a hairline at the frame's end, its parts at either end.
 		slots: ["footer"],
+		commands: ["measure"],
 	}),
 	// `label` (`p4-divider-label`, sign-in's `or`): text between the hairline's two halves.
 	divider: tag({ group: "layout", web: "A1", ios: "S1", content: "none", props: { label: text } }),
@@ -189,6 +191,8 @@ export const tags = {
 		props: {
 			// `listbox`: options a field drives (a command palette's results); focus stays in the field.
 			role: option(O.ListRole, "list"),
+			// Its accessible name (a listbox's "Results").
+			label: text,
 			anchor: option(O.ListAnchor, "start"),
 			stickToBottom: flag,
 			// `loading`: the first load; the renderer draws skeleton rows (renderer-owned, no API).
@@ -666,7 +670,7 @@ export const tags = {
 			compactIconOnly: flag,
 		},
 		events: { press: none, remove: none },
-		commands: ["focus"],
+		commands: ["focus", "measure"],
 	}),
 	link: tag({
 		group: "controls",
@@ -701,10 +705,12 @@ export const tags = {
 			suffix: text,
 			// The field takes focus when it is first drawn (`p4-field-autofocus`): a form's first field.
 			autofocus: flag,
+			// Maximum character length for inline names and constrained fields (0: no limit).
+			maxLength: count,
 			// The keyboard's return key and what it does (`p5-submit-label`).
 			submitLabel: option(O.SubmitLabel, "default"),
 		},
-		events: { ...textFieldEvents, copy: none },
+		events: { ...textFieldEvents, escape: none, copy: none },
 		commands: ["focus", "blur", "select"],
 	}),
 	textArea: tag({
@@ -781,12 +787,19 @@ export const tags = {
 			// value. Typing over it is the screen's to recompute.
 			completion: text,
 			// A pill before the value (a palette's scope, `Tabs`). Backspace in an empty field raises
-			// `clearToken`.
+			// `clearToken`. `tokenColor` is a brand's colour as data (`#FF0000`, a site's scope): the pill
+			// fills with it and the renderer picks a legible ink.
 			token: text,
+			tokenColor: value(Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/))),
+			// Its accessible name, when it is not the placeholder (a placeholder that changes with a scope).
+			label: text,
 			// The keys the screen takes, each raising `key` in place of the field's own handling
 			// (moving a list's `current` row, picking it). Text input and the caret keep the rest.
 			keys: value(Schema.Array(O.KeyChord)),
 		},
+		// `leading`: what stands in place of the search glyph (a screen's own, an Archive's box); `trailing`:
+		// what stands at the field's end (what Tab would do, "Search YouTube ⇥").
+		slots: ["leading", "trailing"],
 		events: {
 			change: TextField.ChangePayload,
 			submit: TextField.ChangePayload,
@@ -1186,6 +1199,7 @@ export const tags = {
 		slots: ["sidebar", "rail", "detail"],
 		events: {
 			resize: Schema.Struct({ width: Schema.Finite }),
+			resetEdge: none,
 			dismissSidebar: none,
 			dismissDetail: none,
 		},
@@ -1248,8 +1262,10 @@ export const tags = {
 		// `actions`: controls shown on hover or focus within (always on touch), after `trailing`; they
 		// never grow the row (`item-hover-trailing`, `item-hover-action`). Prefer `rowActions`.
 		slots: ["leading", "trailing", "actions"],
-		events: { press: none, longPress: none, action: ids },
-		commands: ["scrollTo"],
+		// `hover`: the pointer moved onto the row, never a row moving under a still pointer (a list that
+		// scrolls or changes); a listbox's screen moves `current` there, so pointer and keys share one row.
+		events: { press: none, longPress: none, action: ids, hover: none },
+		commands: ["scrollTo", "measure"],
 	}),
 
 	// A label and its value (`detail/parts.ts` `property`, a `dl` row); the value is the
@@ -1319,6 +1335,7 @@ export const tags = {
 		content: "elements",
 		props: { ext: text, args: value(Schema.Unknown) },
 		slots: ["fallback"],
+		commands: ["focus", "blur", "select", "measure", "scrollTo"],
 	}),
 } as const satisfies Readonly<Record<string, TagSpec>>
 

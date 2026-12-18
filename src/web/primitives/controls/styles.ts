@@ -106,12 +106,17 @@ const css = `
 [data-ts=searchField] input::-webkit-search-cancel-button { display: none; }
 [data-ts=textField] :is([data-ts-part=reveal], [data-ts-part=copy]),
 [data-ts=searchField] { position: relative; }
+/* A leading slot stands first, in place of the search glyph. */
+[data-ts=searchField] > [data-ts-slot="leading"] { order: -1; display: inline-flex; }
+[data-ts=searchField]:has(> [data-ts-slot="leading"]) > [data-ts-part=icon] { display: none; }
 /* The suggestion's rest, at the end of the typed text (\`--ts-completion-at\`, measured by the renderer). */
 [data-ts=searchField] > [data-ts-part=completion] {
 	position: absolute; inset-inline-start: var(--ts-completion-at, 0px); top: 50%; translate: 0 -50%;
 	pointer-events: none; white-space: pre;
 }
 [data-ts=searchField] > [data-ts-part=completion][hidden], [data-ts=searchField] > [data-ts-part=token][hidden] { display: none; }
+/* A brand's colour as data (tokenColor): the pill fills with it, in the ink the renderer chose. */
+[data-ts=searchField] > [data-ts-part=token][data-colored] { background: var(--ts-token-color); color: var(--ts-token-ink); }
 /* A command field takes no focus edge: the surface it heads is its frame. */
 [data-ts=searchField][data-style="bare"]:has(> input:focus) { box-shadow: none; border-color: transparent; }
 [data-ts=searchField] > [data-ts-part=shortcut] {

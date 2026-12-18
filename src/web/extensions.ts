@@ -8,6 +8,8 @@ import type { Tessera } from "../vocabulary/index.ts"
 export interface WebExtensionInstance<P> {
 	readonly update?: (props: P) => void
 	readonly dispose?: () => void
+	/** Optional host element inside the extension where Tessera children are mounted. */
+	readonly content?: HTMLElement
 }
 
 /** Draws an extension into `container`; `send` fires one of its declared events. */
@@ -34,29 +36,30 @@ export const registerWebExtension = <D extends Tessera.AnyExtension>(definition:
 export const missingWebExtensions = (declared: ReadonlyArray<Tessera.AnyExtension>) =>
 	declared.filter((definition) => definition.platforms.includes("web") && !registry.has(definition.name))
 
-/** Draws or updates `name` in `surface`. False when the web does not implement it (fallback shows). */
+/** Draws or updates `name` in `surface`. Returns the live instance when drawn, else `undefined` (fallback shows). */
 export const mountExtension = (
 	surface: HTMLElement,
 	name: string,
 	props: Plain,
 	send: (event: string, payload: Plain) => boolean,
-): boolean => {
+): WebExtensionInstance<any> | undefined => {
 	const current = live.get(surface)
 	const json = JSON.stringify(props ?? null)
 	if (current?.name === name) {
-		if (current.json === json) return true
+		if (current.json === json) return current.instance
 		if (current.instance.update) {
 			current.instance.update(props)
 			live.set(surface, { ...current, json })
-			return true
+			return current.instance
 		}
 	}
 	// A different extension or a draw-only implementation needs a fresh surface.
 	dispose(surface)
 	const draw = registry.get(name)
-	if (draw === undefined) return false
-	live.set(surface, { name, json, instance: draw(surface, props, send as never) ?? {} })
-	return true
+	if (draw === undefined) return undefined
+	const instance = draw(surface, props, send as never) ?? {}
+	live.set(surface, { name, json, instance })
+	return instance
 }
 
 export const dispose = (surface: Element) => {

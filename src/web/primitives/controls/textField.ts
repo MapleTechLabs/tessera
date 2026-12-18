@@ -65,7 +65,12 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 	focusEvents(input, events)
 	let submitLabel = "default"
 	input.addEventListener("keydown", (event) => {
-		if (event.key !== "Enter" || event.isComposing) return
+		if (event.isComposing) return
+		if (event.key === "Escape") {
+			if (fire(events(), "escape", {})) event.preventDefault()
+			return
+		}
+		if (event.key !== "Enter") return
 		event.preventDefault()
 		if (submitLabel === "next" && focusNextField(input)) return
 		fire(events(), "submit", { ...text.current() })
@@ -172,7 +177,10 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 				return
 			}
 			if (name === "value") text.receive(value)
-			else if (name === "submitLabel") submitLabel = enterKeyHint(input, value, "default")
+			else if (name === "maxLength") {
+				if (typeof value === "number" && value > 0) input.maxLength = value
+				else input.removeAttribute("maxlength")
+			} else if (name === "submitLabel") submitLabel = enterKeyHint(input, value, "default")
 			else if (name === "readOnly") {
 				input.readOnly = value === true
 				flag(node, "read-only", value)

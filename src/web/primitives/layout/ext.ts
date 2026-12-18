@@ -21,11 +21,25 @@ export const primitive = definePrimitive("ext", ({ document, tag, outer }) => {
 		if (disposed) return
 		if (ext === undefined) delete node.dataset.ext
 		else node.dataset.ext = ext
-		const drawn = ext !== undefined && args !== undefined && mountExtension(surface, ext, args, send)
+		const instance =
+			ext !== undefined && args !== undefined ? mountExtension(surface, ext, args, send) : undefined
+		const drawn = instance !== undefined
 		if (!drawn) dispose(surface)
 		node.toggleAttribute("data-drawn", drawn)
 		surface.hidden = !drawn
-		content.hidden = drawn
+		if (drawn && instance.content !== undefined) {
+			if (content.parentNode !== instance.content) instance.content.append(content)
+			content.hidden = false
+		} else {
+			if (content.parentNode !== node) node.append(content)
+			const hasElementChildren = Array.from(content.children).some(
+				(child) => child.getAttribute("data-ts-slot") !== "fallback",
+			)
+			content.hidden = drawn && !hasElementChildren
+		}
+		for (const child of Array.from(content.children)) {
+			if (child.getAttribute("data-ts-slot") === "fallback") (child as HTMLElement).hidden = drawn
+		}
 	}
 	const primitive: Primitive = {
 		tag,

@@ -5,12 +5,28 @@
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
 import { MeshBackground } from "../demo/extensions.ts"
-import { actionMenu, core, type H } from "./Tessera.ts"
+import { actionMenu, core, extension, type H } from "./Tessera.ts"
+
+const ContainerExtension = extension({
+	name: "ContainerExtension",
+	props: Schema.Struct({ label: Schema.String }),
+	events: { Clicked: Schema.Struct({}) },
+	content: "elements",
+	platforms: ["web"],
+})
 
 export const closed = (h: H<"m">) => [
 	h.item.title("ok").badge(2).selected().href("#/x").leading(h.icon.name("hashtag")).on("press", "m"),
 	h.text.role("caption").tone("muted").strong().children("text goes here"),
 	h.extension(MeshBackground, { colors: ["brand.500"], speed: 1 }).on("Tapped", "m"),
+	h
+		.extension(ContainerExtension, { label: "box" })
+		.on("Clicked", "m")
+		.children(h.text.children("inside")),
+	// @ts-expect-error leaf extensions take no children
+	h.extension(MeshBackground, { colors: ["brand.500"], speed: 1 }).children(h.text.children("nope")),
+	// @ts-expect-error container extensions take element children, not loose text
+	h.extension(ContainerExtension, { label: "box" }).children("loose text"),
 	// @ts-expect-error raw attributes are closed
 	h.item.attr("class", "p-4"),
 	// @ts-expect-error raw attributes are closed
@@ -71,7 +87,8 @@ export const contract = (h: H<"m">) => [
 	h.emojiPicker.open().on("select", ({ emoji }) => (emoji === "" ? "m" : "m")),
 	h.composer.on("key", ({ key }) => (key === "up" ? "m" : "m")).on("files", () => "m"),
 	h.popover.anchorTo({ key: "m1", run: 2 }),
-	h.textField.required().monospace(),
+	h.textField.required().monospace().maxLength(80).on("escape", "m"),
+	h.splitView.resizable().on("resetEdge", "m"),
 	// @ts-expect-error a leaf takes no children
 	h.button.children(h.text.children("label")),
 	// @ts-expect-error options come from closed sets

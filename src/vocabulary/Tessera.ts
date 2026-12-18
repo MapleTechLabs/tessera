@@ -245,49 +245,59 @@ const builderFor = (key: TagKey): HzBuilder<any, never, TagKey> => {
 // ---------------------------------------------------------------------------
 
 /** A platform extension: declared once, drawn where registered, a fallback elsewhere. */
+export type ExtensionContent = "none" | "elements"
 export interface Extension<
 	out Name extends string = string,
 	in out P = unknown,
 	out Ev extends Readonly<Record<string, Schema.Top>> = Readonly<Record<string, Schema.Top>>,
+	out C extends ExtensionContent = ExtensionContent,
 > {
 	readonly _tag: "TesseraExtension"
 	readonly name: Name
 	readonly props: Schema.Codec<P, any>
 	readonly events: Ev
+	readonly content: C
 	readonly platforms: ReadonlyArray<Platform>
 }
-export type AnyExtension = Extension<string, any, Readonly<Record<string, Schema.Top>>>
-export type PropsOf<D> = D extends Extension<any, infer P, any> ? P : never
+export type AnyExtension = Extension<string, any, Readonly<Record<string, Schema.Top>>, ExtensionContent>
+export type PropsOf<D> = D extends Extension<any, infer P, any, any> ? P : never
 export type ExtensionEvents<D> =
-	D extends Extension<any, any, infer Ev> ? { readonly [K in keyof Ev]: Ev[K]["Type"] } : never
+	D extends Extension<any, any, infer Ev, any> ? { readonly [K in keyof Ev]: Ev[K]["Type"] } : never
+export type ExtensionContentOf<D> =
+	D extends Extension<any, any, any, infer C> ? C : "none"
 
 export const extension = <
 	const Name extends string,
 	P,
 	const Ev extends Readonly<Record<string, Schema.Top>> = {},
+	const C extends ExtensionContent = "none",
 >(options: {
 	readonly name: Name
 	readonly props: Schema.Codec<P, any>
 	readonly events?: Ev
+	readonly content?: C
 	readonly platforms: ReadonlyArray<Platform>
-}): Extension<Name, P, Ev> => ({
+}): Extension<Name, P, Ev, C> => ({
 	_tag: "TesseraExtension",
 	name: options.name,
 	props: options.props,
 	events: options.events ?? ({} as Ev),
+	content: (options.content ?? "none") as C,
 	platforms: options.platforms,
 })
 
-/** `h.extension(def, props)`: an `ts:ext` placeholder with the extension's events and a fallback slot. */
-export class HzExtension<out Msg, out R, in out Ev> extends View.ElementBuilder<
-	Msg,
-	R,
-	Ev,
-	unknown,
-	"ts:ext"
-> {
-	/** Phantom: keeps `fallback` through `View.WithRequirements`. */
-	declare readonly "~With"?: HzExtension<Msg, R | this["~Add"], Ev>
+/** `h.extension(def, props)`: an `ts:ext` placeholder with the extension's events, optional element children (when `content: "elements"`), and a fallback slot. */
+export class HzExtension<
+	out Msg,
+	out R,
+	in out Ev,
+	out C extends ExtensionContent = "none",
+> extends View.ElementBuilder<Msg, R, Ev, unknown, "ts:ext"> {
+	/** Phantom: keeps `fallback` and `children` through `View.WithRequirements`. */
+	declare readonly "~With"?: HzExtension<Msg, R | this["~Add"], Ev, C>
+	protected get allowsChildren(): boolean {
+		return false
+	}
 	override attr(_name: never, _value: never): this {
 		throw banned("attributes")
 	}
@@ -297,19 +307,44 @@ export class HzExtension<out Msg, out R, in out Ev> extends View.ElementBuilder<
 	override prop(_name: never, _value: never): this {
 		throw banned("props")
 	}
-	children(..._inputs: ReadonlyArray<never>): this {
-		throw new Error("ts:ext takes no children: use .fallback(...)")
+	children<
+		This extends HzExtension<Msg, R, Ev, C>,
+		const Inputs extends ReadonlyArray<C extends "elements" ? NoTextInput<Msg, any> : never>,
+	>(
+		this: This,
+		...inputs: Inputs
+	): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
+		if (!this.allowsChildren)
+			throw new Error('ts:ext takes no children: declare content: "elements" or use .fallback(...)')
+		return View.withNoTextContent(this, inputs as ReadonlyArray<View.Input<Msg, any>>, vocabulary) as never
 	}
 	/** What a platform that does not implement it draws, as an `ts:slot` named `fallback`. */
-	fallback(...content: ReadonlyArray<NoTextInput<Msg, any>>): this {
+	fallback<
+		This extends HzExtension<Msg, R, Ev, C>,
+		const Inputs extends ReadonlyArray<NoTextInput<Msg, any>>,
+	>(this: This, ...content: Inputs): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
 		return View.withContent(this, [
 			slot("fallback", content as ReadonlyArray<View.Input<any, any>>),
-		]) as this
+		]) as never
+	}
+}
+
+class HzContainerExtension extends HzExtension<any, any, any, "elements"> {
+	protected override get allowsChildren(): boolean {
+		return true
 	}
 }
 
 const makeExtension = (definition: AnyExtension, props: unknown) =>
-	merge(new HzExtension(Spec.tagName("ext")), { ext: definition.name, args: props })
+	merge(
+		definition.content === "elements"
+			? new HzContainerExtension(Spec.tagName("ext"))
+			: new HzExtension(Spec.tagName("ext")),
+		{
+			ext: definition.name,
+			args: props,
+		},
+	)
 
 // ---------------------------------------------------------------------------
 // governed composites (`h.custom`, `src/custom/`)
@@ -409,7 +444,7 @@ export type TesseraTags<Msg> = { readonly [K in PublicKey]: TagBuilder<Msg, K> }
 	readonly extension: <D extends AnyExtension>(
 		definition: D,
 		props: PropsOf<D>,
-	) => HzExtension<Msg, never, ExtensionEvents<D>>
+	) => HzExtension<Msg, never, ExtensionEvents<D>, ExtensionContentOf<D>>
 	readonly custom: <P, Ev extends string>(
 		definition: Composite<string, P, Ev>,
 		props: NoInfer<P>,
@@ -456,7 +491,8 @@ export const component: Component.Define<Elements> = Component.withElements(voca
 
 /** A product can expose just the builders its host supports. Internal slots remain host-owned. */
 export interface Subset<K extends PublicKey> extends Requires<K> {
-	readonly Tags: Pick<TesseraTags<this["Msg"]>, K | "el">
+	// Extensions and composites stay: a product's own pieces, whatever tags it draws.
+	readonly Tags: Pick<TesseraTags<this["Msg"]>, K | "el" | "extension" | "custom">
 }
 
 export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Define<Subset<K>> =>
@@ -464,7 +500,11 @@ export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Defin
 		name,
 		textParents,
 		// Object.fromEntries loses the relationship between each key and its builder.
-		tags: Object.fromEntries(keys.map((key) => [key, tags[key]])) as View.Vocabulary<Subset<K>>["tags"],
+		tags: Object.fromEntries([
+			...keys.map((key) => [key, tags[key]]),
+			["extension", makeExtension],
+			["custom", makeCustom],
+		]) as View.Vocabulary<Subset<K>>["tags"],
 	})
 
 /** The design system without Hazel's product tags (`Spec.hazelKeys`): what a product outside chat uses. */

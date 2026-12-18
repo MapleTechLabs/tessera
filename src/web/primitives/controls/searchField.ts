@@ -20,6 +20,16 @@ import { ensureStyles } from "./styles.ts"
 export const chordOf = (event: KeyboardEvent): string =>
 	`${event.ctrlKey ? "ctrl+" : ""}${event.altKey ? "alt+" : ""}${event.shiftKey ? "shift+" : ""}${event.metaKey ? "meta+" : ""}${event.key}`
 
+/** Black or white, whichever reads on `hex` (WCAG relative luminance). */
+export const inkOn = (hex: string): string => {
+	const channel = (at: number) => {
+		const c = parseInt(hex.slice(at, at + 2), 16) / 255
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+	}
+	const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+	return luminance > 0.179 ? "#000000" : "#ffffff"
+}
+
 const LISTBOX = '[data-ts="list"][data-role="listbox"]'
 let options = 0
 
@@ -102,9 +112,19 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 	const text = revisioned(input, (change) => fire(events(), "change", { ...change }))
 	let submitLabel = enterKeyHint(input, null, "search")
 	let keys: ReadonlySet<string> = new Set()
+	let label: string | undefined
+	const named = () => input.setAttribute("aria-label", label ?? (input.placeholder || "Search"))
 	input.addEventListener("keydown", (event) => {
 		if (event.isComposing) return
 		watch()
+		// The screen's keys come first: they replace the field's own handling, accepting included
+		// (a palette's Tab narrows to a scope before it takes a completion).
+		const chord = chordOf(event)
+		if (keys.has(chord)) {
+			event.preventDefault()
+			fire(events(), "key", { chord })
+			return
+		}
 		const offered = !completion.hidden
 		if (offered && atEnd() && (event.key === "Tab" || event.key === "ArrowRight") && !event.shiftKey) {
 			event.preventDefault()
@@ -114,12 +134,6 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 		if (event.key === "Backspace" && input.value === "" && !token.hidden) {
 			event.preventDefault()
 			fire(events(), "clearToken", {})
-			return
-		}
-		const chord = chordOf(event)
-		if (keys.has(chord)) {
-			event.preventDefault()
-			fire(events(), "key", { chord })
 			return
 		}
 		if (event.key === "Enter") {
@@ -141,7 +155,19 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 		set: (name, value) => {
 			if (name === "placeholder") {
 				input.placeholder = typeof value === "string" ? value : ""
-				input.setAttribute("aria-label", typeof value === "string" ? value : "Search")
+				named()
+			} else if (name === "label") {
+				label = typeof value === "string" ? value : undefined
+				named()
+			} else if (name === "tokenColor") {
+				if (typeof value === "string") {
+					token.style.setProperty("--ts-token-color", value)
+					token.style.setProperty("--ts-token-ink", inkOn(value))
+				} else {
+					token.style.removeProperty("--ts-token-color")
+					token.style.removeProperty("--ts-token-ink")
+				}
+				flag(token, "colored", typeof value === "string")
 			} else if (name === "value") {
 				text.receive(value)
 				syncShortcut()

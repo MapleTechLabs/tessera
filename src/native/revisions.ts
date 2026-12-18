@@ -28,6 +28,8 @@ export interface Change {
 	readonly value: string
 	readonly rev: number
 	readonly edit: number
+	/** A local edit that put text in rather than deleting it, where the host can tell. */
+	readonly inserting?: boolean
 }
 
 export interface Field {
@@ -43,12 +45,17 @@ export const initial: Field = { text: "", rev: 0, edit: 0, history: new Map([[0,
 
 type Step = { readonly field: Field; readonly change?: Change }
 
-/** A local edit: the next revision, and the change to send. A no-op edit sends nothing. */
-export const edit = (field: Field, text: string): Step => {
+/**
+ * A local edit: the next revision, and the change to send. A no-op edit sends nothing. `inserting` is whether
+ * the edit put text in, where the host can tell (an input event's `inputType`).
+ */
+export const edit = (field: Field, text: string, inserting?: boolean): Step => {
 	if (text === field.text) return { field }
 	const rev = field.rev + 1
 	const history = new Map(field.history).set(rev, text)
-	return { field: { ...field, text, rev, history }, change: { value: text, rev, edit: field.edit } }
+	const change: Change =
+		inserting === undefined ? { value: text, rev, edit: field.edit } : { value: text, rev, edit: field.edit, inserting }
+	return { field: { ...field, text, rev, history }, change }
 }
 
 /** What `submit` sends: the text at the current revision. */
