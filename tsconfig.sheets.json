@@ -1,5 +1,10 @@
 {
 	"extends": "./tsconfig.json",
-	"include": ["src/style/index.ts", "src/sheets.ts"],
-	"compilerOptions": { "noUncheckedIndexedAccess": true }
+	"include": ["src/style/index.ts", "src/sheets.ts", "test/style-consumer.typetest.ts"],
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"outDir": "node_modules/.cache/tessera-types"
+	}
 }

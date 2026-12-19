@@ -5,7 +5,7 @@ import { art } from "./art"
 import { appearance, navigation, themes } from "./settings"
 import { palette } from "./palette"
 import { messages } from "./composer"
-import { box, full, link, rel, style, when, type Color, type Slot } from "./skin"
+import { box, full, link, rel, style, when, type Color, type Slot } from "./styles"
 
 const shortcuts: Slot[] = [
 	{
@@ -87,11 +87,15 @@ const program = link(
 type Palette = Record<Exclude<Color, `#${string}`>, string>
 const palettes: Record<string, Palette> = {}
 for (const [i, name] of themes.entries()) {
-	const [brand, hot, side, night, bright] = [
-		["#6841df", "#5126c9", "#f0eef9", "#252337", "#997aff"],
-		["#007b86", "#006371", "#e7f4f3", "#162e35", "#269fa5"],
-		["#cb4931", "#b73922", "#fcf0ea", "#352324", "#ed7358"],
-	][i]
+	const colors = (
+		[
+			["#6841df", "#5126c9", "#f0eef9", "#252337", "#997aff"],
+			["#007b86", "#006371", "#e7f4f3", "#162e35", "#269fa5"],
+			["#cb4931", "#b73922", "#fcf0ea", "#352324", "#ed7358"],
+		] as const
+	)[i]
+	if (!colors) throw Error("Missing palette for " + name)
+	const [brand, hot, side, night, bright] = colors
 	palettes[name] = {
 		brand,
 		hot,

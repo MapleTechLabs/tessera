@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ProgressStyle } from "../schema.ts"
+import type { ProgressStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:progress` (`progress-bar.styles.ts`): an optional label over a `h-1.5` rounded track in

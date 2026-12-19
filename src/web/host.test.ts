@@ -2,6 +2,7 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
+import { ui } from "../style/hazel/index.ts"
 import { UI } from "../index.ts"
 import { primitives } from "./defaults.ts"
 import { makeWebHost } from "./host.ts"
@@ -79,6 +80,7 @@ describe("web renderers", () => {
 		root.remove()
 	})
 	it("stamps universal styleSurface, styleRole, and hoverGroup attributes on mounted elements", async () => {
+		const primary = ui.styles("button", "primaryAction", { root: { paddingX: "2" } })
 		const Styled = UI.subset(["stack", "button"])({
 			name: "Styled",
 			props: Schema.Struct({}),
@@ -92,7 +94,7 @@ describe("web renderers", () => {
 					.styleSurface("settings")
 					.styleRole("settings.groupFoot")
 					.hoverGroup()
-					.children(h.button.label("Save").styleRole("primaryAction")),
+					.children(h.button.label("Save").styles(primary)),
 		})
 		const root = document.createElement("main")
 		document.body.append(root)

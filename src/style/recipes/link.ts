@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { LinkTone } from "../schema.ts"
+import type { LinkTone } from "../../vocabulary/sets.ts"
 
 /**
  * `link` (`link.styles.ts`): medium weight in the accent ink; the control is an `a` or a `button`.

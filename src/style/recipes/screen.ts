@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ScreenSurface } from "../schema.ts"
+import type { ScreenSurface } from "../../vocabulary/sets.ts"
 
 /**
  * A screen: a title bar over its content (the spike's channel list, `Theme.swift`'s measured look). Also

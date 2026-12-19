@@ -1,18 +1,22 @@
+import {
+	createDerivedRunePalette,
+	evaluateSymbolic,
+	serializeRuneColor,
+	isRuneSerializable,
+	toRuneAttrs,
+} from "./rune.ts"
 import { describe, expect, it } from "vitest"
 import { generateCss } from "../../scripts/css.ts"
-import { generateJson, JSON_VERSION_V2, type ThemeJsonV2 } from "../../scripts/json.ts"
+import { generateJson, JSON_VERSION, type ThemeJson } from "../../scripts/json.ts"
 import { generateSwift } from "../../scripts/swift.ts"
 import { hazelSystem } from "./hazel/index.ts"
 import {
 	alpha,
 	compileTheme,
-	createDerivedRunePalette,
 	createStyleBuilder,
 	defineTokens,
-	evaluateSymbolic,
 	focusRing,
 	hostColor,
-	isRuneSerializable,
 	lessBorder,
 	linearGradient,
 	lit,
@@ -26,14 +30,12 @@ import {
 	px,
 	ref,
 	same,
-	serializeRuneColor,
 	shadowLayer,
 	themed,
 	toHex,
-	toRuneAttrs,
 } from "./index.ts"
 
-describe("Tessera Styling Language v2 — normalization & validation", () => {
+describe("Tessera Styling Language v3 — normalization & validation", () => {
 	it("normalizes shorthands and sugar into canonical longhands with deterministic precedence", () => {
 		const norm = normalizeDeclarations({
 			fill: true,
@@ -80,7 +82,11 @@ describe("Tessera Styling Language v2 — normalization & validation", () => {
 		const tokens = defineTokens({
 			palette: { ink: "#111111", paper: "#ffffff" },
 			color: { fg: same(ref("palette.ink")), bg: same(ref("palette.paper")) },
-			font: { sans: "Inter", mono: "Menlo", weight: { regular: 400, strong: 500, semibold: 600, bold: 700 } },
+			font: {
+				sans: "Inter",
+				mono: "Menlo",
+				weight: { regular: 400, strong: 500, semibold: 600, bold: 700 },
+			},
 			text: { body: { compact: { size: 14, lineHeight: 20 }, regular: { size: 14, lineHeight: 20 } } },
 			space: { sm: 8, md: 16 },
 			radius: { sm: 4, md: 8 },
@@ -241,7 +247,12 @@ describe("Hazel preset — runtime resolver & snapshot caching", () => {
 			radius: { lg: 8 },
 			duration: { fast: 150 },
 			easing: { out: [0.2, 0, 0, 1] },
-			shadow: { card: { light: [shadowLayer(0, 1, 2, lit("#00000014"))], dark: [shadowLayer(0, 1, 2, lit("#00000040"))] } },
+			shadow: {
+				card: {
+					light: [shadowLayer(0, 1, 2, lit("#00000014"))],
+					dark: [shadowLayer(0, 1, 2, lit("#00000040"))],
+				},
+			},
 			keyframes: {},
 			motion: {},
 			reducedMotion: "instant",
@@ -326,7 +337,7 @@ describe("Symbolic Color Algebra & Rune Serialization", () => {
 		// Oklab mix fails loudly on direct serialization so live theme drags never silently break!
 		const oklabSym = theme.resolveColor("oklabTint", { colorScheme: "both" })
 		expect(isRuneSerializable(oklabSym)).toBe(false)
-		expect(() => serializeRuneColor(oklabSym)).toThrow(/internRuneColor/)
+		expect(() => serializeRuneColor(oklabSym)).toThrow(/bindRune/)
 
 		// Derived palette interns complex expressions and recomputes in O(derived_count) on theme drag!
 		const derived = createDerivedRunePalette()
@@ -343,11 +354,13 @@ describe("Symbolic Color Algebra & Rune Serialization", () => {
 			"light",
 		)
 		expect(palette1["ts-derived-0"]).not.toBe(palette2["ts-derived-0"])
-		expect(toHex(evaluateSymbolic(fgSym, { "ink-text": parseColor("#223344") }, "light"))).toBe("#223344ff")
+		expect(toHex(evaluateSymbolic(fgSym, { "ink-text": parseColor("#223344") }, "light"))).toBe(
+			"#223344ff",
+		)
 	})
 })
 
-describe("CSS, SwiftUI, and JSON v2 compilation features", () => {
+describe("CSS, SwiftUI, and JSON v3 compilation features", () => {
 	it("emits composed ring+shadow, composed transform vars, pseudo-elements, overlays, hoverGroups, and @layer", () => {
 		const tokens = defineTokens({
 			palette: { white: "#ffffff", black: "#000000", blue: "#1570ef" },
@@ -424,7 +437,9 @@ describe("CSS, SwiftUI, and JSON v2 compilation features", () => {
 		expect(css).toContain("inset-block-start: 4px;")
 		expect(css).toContain("inset-inline-end: 4px;")
 		expect(css).toContain("box-shadow: var(--ts-ring-shadow), var(--ts-drop-shadow);")
-		expect(css).toContain("transform: translate(var(--ts-tx), var(--ts-ty)) rotate(var(--ts-rot)) scale(var(--ts-scale));")
+		expect(css).toContain(
+			"transform: translate(var(--ts-tx), var(--ts-ty)) rotate(var(--ts-rot)) scale(var(--ts-scale));",
+		)
 		expect(css).toContain("--ts-scale: 0.97;")
 		expect(css).toContain("outline: 2px solid var(--ts-color-accent);")
 		expect(css).toContain("outline-offset: 2px;")
@@ -433,21 +448,27 @@ describe("CSS, SwiftUI, and JSON v2 compilation features", () => {
 		expect(css).toContain("opacity: 1;")
 		expect(css).toContain("::selection")
 		expect(css).toContain("> :not([hidden]) ~ :not([hidden])")
-		expect(css).toContain("@scope ([data-ts-hover-group]:not([data-disabled], [data-loading]):hover) to (:scope [data-ts-hover-group])")
-		expect(css).toContain("@scope ([data-ts-hover-group]:not([data-disabled], [data-loading]):focus-within) to (:scope [data-ts-hover-group])")
+		expect(css).toContain(
+			"@scope ([data-ts-hover-group]:not([data-disabled], [data-loading]):hover) to (:scope [data-ts-hover-group])",
+		)
+		expect(css).toContain(
+			"@scope ([data-ts-hover-group]:not([data-disabled], [data-loading]):focus-within) to (:scope [data-ts-hover-group])",
+		)
 
 		const swiftModern = generateSwift(sys, { appleTarget: "modern" })
 		expect(swiftModern).toContain("public enum DemoTheme")
 		expect(swiftModern).not.toContain("import UIKit")
 		expect(swiftModern).toContain("Color.Resolved")
-		expect(swiftModern).toContain("public func resolve(in environment: EnvironmentValues) -> Color.Resolved")
-		expect(swiftModern).toContain('case `extension`(String)')
-		expect(swiftModern).toContain('public extension View')
+		expect(swiftModern).toContain(
+			"public func resolve(in environment: EnvironmentValues) -> Color.Resolved",
+		)
+		expect(swiftModern).toContain("case `extension`(String)")
+		expect(swiftModern).toContain("public extension View")
 
-		const json = JSON.parse(generateJson(sys, { colorMode: "rgba" })) as ThemeJsonV2<"rgba">
-		expect(json.version).toBe(JSON_VERSION_V2)
+		const json = JSON.parse(generateJson(sys)) as ThemeJson
+		expect(json.version).toBe(JSON_VERSION)
 		expect(json.name).toBe("demo")
-		expect(json.colorMode).toBe("rgba")
+		expect(json.kind).toBe("tessera.styles")
 
 		// Check Rune attribute lowering
 		const compiled = compileTheme(sys, { colorMode: "symbolic" })

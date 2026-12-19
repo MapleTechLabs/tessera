@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { AvatarStackLayout } from "../schema.ts"
+import type { AvatarStackLayout } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:avatarStack`: avatars overlapping in a row (the sidebar's group DM), each cut from the next by

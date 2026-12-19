@@ -1,157 +1,149 @@
-/**
- * Writes `theme.json`: the tokens, surfaces, and recipes for a host that is neither the web nor
- * SwiftUI (a GPU renderer like Rune, or a test harness).
- *
- * - Legacy `(tokens, recipes)` emits `JSON_VERSION = 1` with colours resolved to `#rrggbbaa`.
- * - Generic `StyleSystem` emits `JSON_VERSION_V2 = 2` supporting both `colorMode: "rgba"` (static
- *   `#rrggbbaa`) and `colorMode: "symbolic"` (preserving host-managed `SymbolicColor` ASTs and
- *   surface token remappings for O(1) live theme dragging!).
- */
-import { toHex } from "../src/style/color.ts"
-import { resolveSurfaceGraph } from "../src/style/normalize.ts"
-import { compileTheme, type ColorMode, type SymbolicColor } from "../src/style/resolve.ts"
-import type { AnyRecipe, Recipe, StyleSystem, SurfaceColorScheme, Tokens } from "../src/style/schema.ts"
-import { colorResolver } from "../src/theme.ts"
+/** Host-neutral compiled format. Arrays preserve write order, including explicit null clears. */
+import { assembleSheets, linkSheets, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
+import {
+	indexRecipe,
+	targetKey,
+	targetOf,
+	type CompiledLayer,
+	type CompiledRecipe,
+} from "../src/style/normalize.ts"
+import type { AnyRecipe, RecipeTarget, Surface, Tokens } from "../src/style/schema.ts"
 
-export const JSON_VERSION = 1
-export const JSON_VERSION_V2 = 2
-
+import { JSON_VERSION, decodeArtifact } from "../src/style/artifact.ts"
+export { JSON_VERSION }
+interface Table {
+	readonly target: RecipeTarget
+	readonly control?: string
+	readonly parts: CompiledRecipe["parts"]
+	readonly options: Record<string, { default: string; values: readonly string[] }>
+	readonly flags: readonly string[]
+	readonly inert: CompiledRecipe["inert"]
+	readonly hoverGroupParts: readonly string[]
+	readonly rootTriggersChildHover: boolean
+	readonly layers: readonly CompiledLayer[]
+	readonly motion?: NonNullable<AnyRecipe["motion"]>
+}
 export interface ThemeJson {
-	readonly version: number
-	readonly color: Readonly<Record<string, { readonly light: string; readonly dark: string }>>
-	readonly tokens: Omit<Tokens, "color" | "palette">
-	readonly recipes: ReadonlyArray<Recipe>
-}
-
-export interface SurfaceJson<C> {
+	readonly kind: "tessera.styles"
+	readonly version: typeof JSON_VERSION
 	readonly name: string
-	readonly ancestry: ReadonlyArray<string>
-	readonly colorScheme?: SurfaceColorScheme<string>
-	readonly color: Readonly<Record<string, C>>
-	readonly recipes: ReadonlyArray<AnyRecipe<any, any>>
+	readonly tokens: Tokens
+	readonly recipes: readonly Table[]
+	readonly surfaces: readonly (Omit<Surface, "recipes"> & { recipes: readonly Table[] })[]
 }
 
-export interface ThemeJsonV2<M extends ColorMode = "rgba"> {
-	readonly version: 2
-	readonly name: string
-	readonly colorMode: M
-	readonly color: Readonly<
-		Record<string, M extends "symbolic" ? SymbolicColor : { readonly light: string; readonly dark: string }>
-	>
-	readonly tokens: Omit<Tokens, "color" | "palette">
-	readonly surfaces: ReadonlyArray<
-		SurfaceJson<M extends "symbolic" ? SymbolicColor : { readonly light: string; readonly dark: string }>
-	>
-	readonly recipes: ReadonlyArray<AnyRecipe<any, any>>
-}
-
-export interface JsonGenerateOptions<M extends ColorMode = "rgba"> {
-	readonly colorMode?: M
-}
-
-const isStyleSystem = (value: Tokens | StyleSystem<Tokens, any, any>): value is StyleSystem<Tokens, any, any> =>
-	"tokens" in value && "recipes" in value
-
-export function generateJson<M extends ColorMode = "rgba">(
-	system: StyleSystem<Tokens, any, any>,
-	options?: JsonGenerateOptions<M>,
-): string
-export function generateJson(tokens: Tokens, recipes: ReadonlyArray<AnyRecipe<any, any>>): string
-export function generateJson(
-	first: StyleSystem<Tokens, any, any> | Tokens,
-	second?: ReadonlyArray<AnyRecipe<any, any>> | JsonGenerateOptions<ColorMode>,
-): string {
-	// Backward-compatible v1 output for `(tokens, recipes)`
-	if (!isStyleSystem(first)) {
-		const tokens = first
-		const recipes = (second as ReadonlyArray<AnyRecipe<any, any>>) ?? []
-		const resolve = colorResolver(tokens)
-		const color = Object.fromEntries(
-			Object.entries(tokens.color).map(([name, value]) => [
-				name,
-				{ light: toHex(resolve(value.light, "light")), dark: toHex(resolve(value.dark, "dark")) },
-			]),
-		)
-		const { color: _roles, palette: _steps, ...rest } = tokens
-		const theme: ThemeJson = { version: JSON_VERSION, color, tokens: rest, recipes }
-		return `${JSON.stringify(theme, null, "\t")}\n`
-	}
-
-	const system = first
-	const opts = (second as JsonGenerateOptions<ColorMode> | undefined) ?? {}
-	const colorMode: ColorMode = opts.colorMode ?? "rgba"
-	const graph = resolveSurfaceGraph(system)
-	const { color: _roles, palette: _steps, ...rest } = system.tokens
-
-	if (colorMode === "symbolic") {
-		const compiled = compileTheme(system, { colorMode: "symbolic" })
-		const color = Object.fromEntries(
-			Object.keys(system.tokens.color).map((name) => [
-				name,
-				compiled.resolveColor(name, { colorScheme: "both" }),
-			]),
-		)
-		const surfaces = [...graph.surfaces.values()].map((surf) => ({
-			name: surf.name,
-			ancestry: surf.ancestry,
-			...(surf.colorScheme !== undefined ? { colorScheme: surf.colorScheme } : {}),
-			color: Object.fromEntries(
-				[...surf.affectedColors].map((name) => [
-					name,
-					compiled.resolveColor(name, { surface: surf.name, colorScheme: "both" }),
+export function generateJson(source: SheetSource): string {
+	const program = linkSheets(source)
+	const table = (recipe: AnyRecipe): Table => {
+		const { target, parts, inert, hoverGroupParts, rootTriggersChildHover, layers } =
+			program.sheet(recipe)
+		return {
+			target,
+			...(recipe.control && { control: recipe.control }),
+			parts,
+			options: Object.fromEntries(
+				Object.entries(recipe.options).map(([k, s]) => [
+					k,
+					{ default: s.default, values: Object.keys(s.values) },
 				]),
 			),
-			recipes: [...surf.overriddenRecipeKeys]
-				.map((k) => surf.recipes.get(k))
-				.filter((r): r is AnyRecipe<any, any> => r !== undefined),
-		}))
-		const theme: ThemeJsonV2<"symbolic"> = {
-			version: JSON_VERSION_V2,
-			name: system.name,
-			colorMode: "symbolic",
-			color,
-			tokens: rest,
-			surfaces,
-			recipes: [...graph.rootRecipes.values()],
+			flags: Object.keys(recipe.flags ?? {}),
+			inert,
+			hoverGroupParts: [...hoverGroupParts],
+			rootTriggersChildHover,
+			layers,
+			...(recipe.motion && { motion: recipe.motion }),
 		}
-		return `${JSON.stringify(theme, null, "\t")}\n`
 	}
+	const {
+		name,
+		graph: { rootTokens: tokens },
+	} = program
+	const data: ThemeJson = {
+		kind: "tessera.styles",
+		version: JSON_VERSION,
+		name,
+		tokens,
+		recipes: [...program.graph.rootRecipes.values()].map(table),
+		surfaces: program.surfaces.map(({ overrides, ...surface }) => {
+			const effective = program.graph.surfaces.get(surface.name)!
+			return { ...surface, recipes: overrides.map((k) => table(effective.recipes.get(k)!)) }
+		}),
+	}
+	return JSON.stringify(data) + "\n"
+}
 
-	const resolveRoot = colorResolver(system.tokens)
-	const color = Object.fromEntries(
-		Object.entries(system.tokens.color).map(([name, value]) => [
-			name,
-			{ light: toHex(resolveRoot(value.light, "light")), dark: toHex(resolveRoot(value.dark, "dark")) },
-		]),
-	)
-	const surfaces = [...graph.surfaces.values()].map((surf) => {
-		const resolveSurf = colorResolver(surf.tokens)
-		return {
-			name: surf.name,
-			ancestry: surf.ancestry,
-			...(surf.colorScheme !== undefined ? { colorScheme: surf.colorScheme } : {}),
-			color: Object.fromEntries(
-				[...surf.affectedColors].flatMap((name) => {
-					const c = surf.tokens.color[name]
-					if (c === undefined) return []
-					return [
-						[name, { light: toHex(resolveSurf(c.light, "light")), dark: toHex(resolveSurf(c.dark, "dark")) }],
-					]
-				}),
-			),
-			recipes: [...surf.overriddenRecipeKeys]
-				.map((k) => surf.recipes.get(k))
-				.filter((r): r is AnyRecipe<any, any> => r !== undefined),
-		}
-	})
-	const theme: ThemeJsonV2<"rgba"> = {
-		version: JSON_VERSION_V2,
-		name: system.name,
-		colorMode: "rgba",
-		color,
-		tokens: rest,
-		surfaces,
-		recipes: [...graph.rootRecipes.values()],
+/** Read a build artifact. Reconstruct the indexes without interpreting author declarations. */
+export function readJson(text: string): LinkedSheets {
+	let data: ThemeJson
+	try {
+		data = decodeArtifact(JSON.parse(text))
+	} catch (cause) {
+		throw Error("Invalid Tessera style program: " + String(cause), { cause })
 	}
-	return `${JSON.stringify(theme, null, "\t")}\n`
+	const tables = new Map<string | undefined, Map<string, Table>>()
+	function install(rows: readonly Table[], surface?: string) {
+		const registry = new Map<string, Table>()
+		tables.set(surface, registry)
+		return rows.map((row) => {
+			const key = targetKey(row.target)
+			if (row.control && row.target.kind !== "role")
+				throw Error(key + ": only a role may bind a control")
+			if (row.hoverGroupParts.some((k) => !Object.hasOwn(row.parts, k)))
+				throw Error(key + ": unknown hover group part")
+			for (const keys of [
+				row.flags,
+				row.inert,
+				row.hoverGroupParts,
+				...Object.values(row.options).map((o) => o.values),
+			])
+				if (new Set(keys).size !== keys.length) throw Error(key + ": duplicate entry")
+			if (registry.has(key) || !Array.isArray(row.layers))
+				throw Error("Invalid or duplicate table " + key)
+			registry.set(key, row)
+			return {
+				target: row.target,
+				...(row.control && { control: row.control }),
+				parts: row.parts,
+				base: {},
+				inert: row.inert,
+				...(row.motion && { motion: row.motion }),
+				flags: Object.fromEntries(row.flags.map((k) => [k, {}])),
+				options: Object.fromEntries(
+					Object.entries(row.options).map(([k, v]) => [
+						k,
+						{
+							default: v.default,
+							values: Object.fromEntries(v.values.map((value) => [value, {}])),
+						},
+					]),
+				),
+			}
+		})
+	}
+	const { name, tokens } = data
+	const recipes = install(data.recipes)
+	const surfaces = data.surfaces.map((s) => ({
+		...s,
+		recipes: install(s.recipes, s.name).map((recipe) => ({
+			mode: "replace" as const,
+			target: recipe.target,
+			recipe,
+		})),
+	}))
+	return assembleSheets({ name, tokens, recipes, surfaces }, (recipe, surface) => {
+		const target = targetOf(recipe)
+		const row = tables.get(surface)?.get(targetKey(target))
+		if (!row) throw Error("Missing compiled table " + targetKey(target))
+		return indexRecipe({
+			target,
+			recipe,
+			parts: row.parts,
+			inert: row.inert,
+			layers: row.layers,
+			hoverGroupParts: new Set(row.hoverGroupParts),
+			rootTriggersChildHover: row.rootTriggersChildHover,
+			defaults: Object.fromEntries(Object.entries(row.options).map(([k, v]) => [k, v.default])),
+		})
+	})
 }

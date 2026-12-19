@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { DisclosureTone } from "../schema.ts"
+import type { DisclosureTone } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:disclosure`: a header that shows or hides its body (`customers/ui/disclosure.ts`: a

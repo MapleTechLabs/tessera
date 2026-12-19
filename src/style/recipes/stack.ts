@@ -1,5 +1,6 @@
+import { density } from "../density.ts"
 import { defineRecipe } from "../recipe.ts"
-import type { StackAlign, StackAxis, StackDensity, StackInset } from "../schema.ts"
+import type { StackAlign, StackAxis, StackDensity, StackInset } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:stack`: a column or row whose gap is its `density` (the kit's `gap-2`, `gap-4`, `gap-6`).
@@ -30,19 +31,7 @@ export const stack = defineRecipe<
 				reflow: { root: { layout: "column" }, regular: { root: { layout: "row", align: "center" } } },
 			},
 		},
-		density: {
-			default: "regular",
-			values: {
-				tight: { root: { gap: "0.5", rowGap: "0.5" } },
-				snug: { root: { gap: "1.5", rowGap: "1.5" } },
-				compact: { root: { gap: "2", rowGap: "2" } },
-				cozy: { root: { gap: "3", rowGap: "3" } },
-				regular: { root: { gap: "4", rowGap: "4" } },
-				relaxed: { root: { gap: "6", rowGap: "6" } },
-				none: { root: { gap: "0", rowGap: "0" } },
-				loose: { root: { gap: "5", rowGap: "5" } },
-			},
-		},
+		density,
 		align: {
 			default: "stretch",
 			values: {
@@ -64,21 +53,16 @@ export const stack = defineRecipe<
 	},
 	flags: {
 		wrap: { root: { wrap: true } },
-		regularOnly: { root: { hidden: true } },
+		regularOnly: {},
 		// Hidden again from the regular size class (`p5-adaptive`).
-		compactOnly: { regular: { root: { hidden: true } } },
+		compactOnly: {},
 		// Its sticking is the renderer's; the recipe gives it the page's ground and room above.
 		pinned: { root: { background: "bg", paddingTop: "4", paddingBottom: "2" } },
 	},
-	// `entering` (a flow's step): the renderer marks it once.
-	motion: { enter: [{ motion: "stepIn" }] },
-	compounds: [
-		// Shown again from the regular size class, in its own axis.
-		{ when: { axis: "vertical", regularOnly: true }, style: { regular: { root: { layout: "column" } } } },
-		{ when: { axis: "horizontal", regularOnly: true }, style: { regular: { root: { layout: "row" } } } },
-		{
-			when: { axis: "reflow", regularOnly: true },
-			style: { regular: { root: { layout: "row", align: "center" } } },
-		},
+	rules: [
+		{ when: { flags: ["regularOnly"], sizeClass: "compact" }, root: { hidden: true } },
+		{ when: { flags: ["compactOnly"], sizeClass: "regular" }, root: { hidden: true } },
 	],
+	// The renderer marks a flow step as entering once.
+	motion: { enter: [{ motion: "stepIn" }] },
 })

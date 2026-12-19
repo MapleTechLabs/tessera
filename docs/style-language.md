@@ -1,237 +1,136 @@
-# Tessera Styling Language
+# Styling Tessera controls
 
-Tessera's styling layer is a **typed, data-only, CSS-independent styling language** that compiles cleanly and idiomatically to **CSS (Web)**, **SwiftUI (iOS / macOS)**, and **Rune (Bark's Rust/Metal GPU renderer)** — plus any future native or GPU host.
-
-## Design Principles
-
-1. **Engine vs. Design Pack separation**: The styling engine (`@mapletechlabs/tessera/style`) has zero product-specific tokens, zero Hazel vocabulary enums, and zero closed `TagKey` lock-in. Hazel is a first-class preset (`@mapletechlabs/tessera/hazel`). Any app (such as Bark) can define its own design pack from scratch or extend an existing preset via `extendSystem`.
-2. **One normalized IR, zero cross-backend divergence**: Authoring sugar (`padding`, `paddingX`, `size`, `fill`, `strong`, `mono`, `divider`, `bleedX`, etc.) is expanded by a single normalization pass (`normalizeDeclarations`) into canonical longhands before any backend or runtime resolver sees it. CSS, SwiftUI, and Rune all evaluate the exact same layer order and canonical properties.
-3. **Disciplined, self-contained declarations**: Rich enough to lay out and paint real desktop and mobile UIs without hidden CSS backstops, while deliberately excluding CSS hazards (no arbitrary descendant/sibling combinators, no margin collapse, no `calc()` soup, no arbitrary `position: absolute` outside structural overlays).
-4. **First-class Surfaces (cascading scoped themes)**: Named environments (`Surface`) that remap tokens (with transitive re-evaluation of derived tokens) and extend or cleanly replace recipes for a subtree — compiling to CSS `@scope` donuts + scoped custom properties, SwiftUI `@Environment(\.tesseraSurface)`, and O(1) inherited context in Rune.
-5. **Runtime Resolver + Symbolic Color Mode**: A pure-TS, memoized resolver (`compileTheme`) supporting both static RGBA/hex evaluation and symbolic host-color ASTs so dynamic-theme GPU renderers (Rune) update root palette tables in O(1) without re-resolving the UI tree.
-6. **Uniform targeting for Primitives, Extensions, and Roles**: Built-in `ts:*` primitives, app-defined `UI.extension`s, and named semantic roles share the exact same `Recipe` / `parts` / `states` / `Declarations` mechanism.
-
----
-
-## Module Architecture
-
-```text
-src/
-  vocabulary/
-    sets.ts            # Leaf: Hazel/Tessera closed vocabulary option lists
-    options.ts         # Effect Schema literals derived from sets.ts
-    spec.ts            # Tag specifications
-    Tessera.ts         # Builders + universal .styleSurface(), .styleRole(), .hoverGroup()
-  style/
-    index.ts           # Core engine barrel (zero Hazel dependencies)
-    schema.ts          # Generic IR types
-    color.ts           # Oklab + sRGB color parsing, mixing, alpha, extended sRGB Rgba
-    helpers.ts         # Color, length, shadow, and pin constructors
-    normalize.ts       # Canonical longhand expansion + layer flattening + validation
-    define.ts          # defineTokens, createStyleBuilder, defineSystem, extendSystem
-    resolve.ts         # compileTheme, resolveStyle, resolveInteractive, symbolic color algebra
-    rune.ts            # Rune tint serializer & derived-palette interning helpers
-    hazel/
-      index.ts         # Hazel Design Pack preset (hazelTokens, hazelRecipes, hazelSystem)
-    tokens.ts          # Hazel tokens (re-exported by hazel/index.ts)
-    recipe.ts          # Hazel defineRecipe wrapper (backward compatible)
-    recipes/*.ts       # All 70 Hazel primitive recipes
-  theme.ts             # Hazel runtime theme customization (Untitled UI scales, gray palettes, radius)
-scripts/
-  css.ts               # Generic CSS compiler (tokens, surfaces, @scope, motion, pseudo-elements)
-  swift.ts             # Generic SwiftUI compiler (surfaces, Environment, structured shadows, compat/modern)
-  json.ts              # Generic JSON/Rune IR exporter (rgba + symbolic modes)
-```
-
----
-
-## 1. Tokens & Color Algebra
-
-### Color Expressions
-Tessera separates **token-definition color expressions** (which may reference raw `palette.<step>` entries) from **recipe color expressions** (which only reference semantic color roles and declared host colors):
-
-- `{ literal: string }` — `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`, `oklch(...)`, `oklab(...)`
-- `{ ref: ColorName }` — semantic color token (or `palette.<step>` inside `tokens.color`)
-- `{ host: HostColorName }` — runtime-bound host color channel (e.g. Rune's `"ink-text"`, `"bar-text"`, `"surface"`)
-- `{ mix: [a, percent, b], space?: "oklab" | "srgb" }` — `percent` in `0..100` (weight of `a`), default `"oklab"`
-- `{ alpha: [of, value] }` — `value` in `0..1`
-- Inline `ThemedColor`: `{ light: ColorExpr, dark: ColorExpr }` (allowed in `ColorValue` for one-off light/dark values)
-
-`HostColorSpec` declares a runtime-bound host color channel:
-```ts
-export interface HostColorSpec {
-  readonly fallback: ThemedColor<never, never>
-  readonly cssVar?: string
-}
-```
-- **CSS**: Emits `--ts-host-color-<name>: var(<cssVar>, <fallback>)` on `:root` and `.dark`.
-- **SwiftUI**: Emits dynamic `ThemedColor` lookup with precomputed light/dark fallbacks.
-- **Rune / Symbolic Resolver**: Preserves `{ kind: "host", token, fallback }` leaves for O(1) root palette updates.
-
-### Structured Shadows
-Shadows are structured data (never raw CSS strings):
-```ts
-export interface ShadowLayer<Ref extends string = string, Host extends string = never> {
-  readonly x: number
-  readonly y: number
-  readonly blur: number
-  readonly spread?: number
-  readonly color: ColorValue<Ref, Host>
-  readonly inset?: boolean
-}
-```
-Shadows can reference semantic or host colors and compose cleanly with `ring`.
-
-### Symbolic Color Mode & Rune Serialization
-In `colorMode: "symbolic"`, `resolveColor` evaluates semantic `ref` chains against the active surface's token table and canonicalizes the resulting `SymbolicColor` AST:
-1. Evaluates light and dark branches independently; collapses equal branches (emitting `{ kind: "themed", light, dark }` only when `colorScheme === "both"` and branches differ).
-2. Folds pure-static subtrees (`alpha(rgba, a)`, `mix(rgba1, p, rgba2)`) to `{ kind: "rgba" }`.
-3. Collapses nested alphas (`alpha(alpha(x, a1), a2)` → `alpha(x, a1 * a2)`), `alpha(x, 0)` → `transparent`, `alpha(x, 1)` → `x`, `mix(x, 100, y)` → `x`, `mix(x, 0, y)` → `y`.
-4. Stores `mix.ratio` in `0..1` alongside `space: "oklab" | "srgb"`.
-
-Because Rune's native `Tree::tint` parser supports a flat 1-operation-per-scheme grammar (`light|dark`, `a+b@p`, `a@p`), `src/style/rune.ts` provides:
-- `isRuneSerializable(sym)` — checks whether an expression maps directly to a native Rune tint string.
-- `serializeRuneColor(sym)` — emits a native Rune tint string (throwing explicitly on unsupported nested/oklab forms rather than silently freezing dynamic colors).
-- `internRuneColor(sym, derivedTable)` — lowers direct expressions to native tint strings and interns complex/oklab expressions as named derived entries in `derivedTable`, evaluated once per palette revision (keeping theme drags O(1)!).
-
----
-
-## 2. Canonical Declarations IR & Normalization
-
-### Value Types
-- **`Length<Space>`**: space token key `Space`, `{ px: number }`, `{ step: Space; lessBorder: true }`, or `{ step: Space; offset?: number; negate?: boolean }`.
-  - When `Space` contains numeric-looking keys (e.g. Hazel's `"4"` = 16px), bare `number` is disallowed at the type level to prevent `"4"` vs `4` footguns; use `px(n)`.
-  - When `Space` has purely non-numeric keys (e.g. `"sm"`, `"md"` or `never`), bare `number` is permitted as a shorthand for `{ px: n }`.
-- **`SizeLength<Space>`**: `Length<Space> | { pct: number } | "full" | "auto"`.
-- **`MaxSizeLength<Space>`**: `Length<Space> | { pct: number } | "full" | "none"` (never invalid `"auto"`).
-- **`null` clears**: `undefined` inherits from earlier layers; `null` explicitly clears an inherited property across all three backends (`"none"` is accepted as author sugar on effect/constraint properties and normalizes to `null`).
-
-### Author Sugar → Canonical Longhands
-`normalizeDeclarations` runs once before any backend or resolver evaluates a layer:
-
-| Author Sugar | Canonical IR |
-|---|---|
-| `fill: true` / `fillHeight: true` | `width: "full"` / `height: "full"` |
-| `size: s` | `width: s`, `height: s` (`width`/`height` win over `size` > `fill`) |
-| `padding`, `paddingX`, `paddingY` | `paddingTop`, `paddingBottom`, `paddingStart`, `paddingEnd` |
-| `margin`, `marginX`, `marginY`, `bleedX` | `marginTop`, `marginBottom`, `marginStart`, `marginEnd` |
-| `radius`, `radiusTop`, `radiusBottom`, `radiusCorners` | `radiusTopStart`, `radiusTopEnd`, `radiusBottomEnd`, `radiusBottomStart` |
-| `strong: true \| false` | `weight: "strong" \| "regular"` (`weight` wins over `strong`) |
-| `mono: true` | `font: "mono"` |
-| `nowrap: true` | `whitespace: "nowrap"` |
-| `truncate: true` | `lineClamp: 1`, `minWidth: { px: 0 }` |
-| `divider` / `dividerTop` / `dividerStart` | `ruleBottom` / `ruleTop` / `ruleStart` |
-| `overflow` (`"visible" \| "clip" \| "scrollX" \| "scrollY" \| "scroll"`) | Single canonical overflow property |
-
-### Structural Overlays & Pins
-Instead of arbitrary CSS `position: absolute`, overlay placement is **structural**:
-- `PartSpec`: `PartKind | { kind: PartKind; in?: Part; layer?: "overlay" | "underlay"; hoverGroup?: true }` where `PartKind = "part" | "slot" | "children" | "pseudo"`.
-- Declarative `pin`: `{ at: "fill" | OverlayAnchor; inset?; top?; bottom?; start?; end?; offsetX?; offsetY? }`.
-  - **CSS**: owner gets `position: relative` (unless itself pinned); overlay/underlay part gets `position: absolute` + logical inset/offsets.
-  - **SwiftUI**: owner renders overlay/underlay parts via `.overlay(alignment:)` / `.background(alignment:)`.
-  - **Rune**: maps directly to `pin(left, top, right, bottom)` or `absolute(x, y)`.
-
-### Container Dividers
-Instead of child-level `:not(:first-child)` structural states (which break SwiftUI `LazyVStack`), linear containers declare:
-- `divideColor`, `divideInset`, `divideInsetStart`, `divideInsetEnd`
-- **CSS**: `> :not([hidden]) ~ :not([hidden])` cross-axis hairline border.
-- **SwiftUI**: container draws hairlines between participating children.
-- **Rune**: container emits `ruleTop` on participating children after the first.
-
-### Hover Groups & Interaction States
-- `dataStates`: `"selected" | "emphasized" | "disabled" | "loading" | "destructive" | "linked" | "checked" | "current" | "open" | "invalid"`
-- `interactionStates`: `"hover" | "pressed" | "focus" | "focusVisible" | "focusWithin" | "groupHover"`
-- `inert` states suppress all interaction states **and** suppress `hoverGroup` activation.
-- `selected` styled beside interaction states suppresses only `hover` and `pressed` (never `focus`, `focusVisible`, `focusWithin`, or `groupHover` unless explicitly styled beside it).
-- `hoverGroup` is structural (`.hoverGroup()` on `UI` builders → `data-ts-hover-group`, or static `hoverGroup: true` on `Recipe`/`PartSpec`), never conditional inside `Declarations`.
-- In CSS, `groupHover` matches `:hover` (inside `@media (hover: hover)`) and `:focus-within` (for keyboard accessibility) using `@scope (<H>:not(...)) to (:scope <H>)`.
-
-### Typed Host Escape Hatch
-`Declarations.host` provides typed per-host slots (`web`, `swift`, `rune`, or custom app-defined host types via `createStyleBuilder(tokens).withHost<MyHost>()`). Each backend reads only its own slot and ignores others.
-
----
-
-## 3. Recipes, Surfaces, and Vocabulary Hooks
-
-### Recipe Targets
-Every canonical `Recipe` has a single `target: RecipeTarget`:
-- `{ kind: "primitive", name: string }` → CSS `[data-ts="<name>"]`
-- `{ kind: "extension", name: string }` → CSS `[data-ts="ext"][data-ext="<name>"]`
-- `{ kind: "role", name: string }` → CSS `[data-ts-role="<name>"]`
-
-`defineRecipe` accepts mutually-exclusive `{ primitive } | { extension } | { role } | { target }` and normalizes to `target`. For backward compatibility with existing consumers, primitive recipes also expose `primitive` cleanly.
-
-### Vocabulary Integration
-Every `UI` primitive builder (`HzBuilder`) and extension builder (`HzExtension`) supports:
-- `.styleSurface(surface)` → wire prop `styleSurface` → web `data-ts-surface`
-- `.styleRole(role)` → wire prop `styleRole` → web `data-ts-role`
-- `.hoverGroup(on?)` → wire prop `hoverGroup` → web `data-ts-hover-group`
-
-This avoids all collisions with `frame.surface`, `screen.surface`, `list.role`, and `text.role`.
-
-### Surfaces
-```ts
-export interface Surface<T extends TokenNames = TokenNames, Host = HostDeclarations> {
-  readonly name: string
-  readonly extends?: string
-  readonly colorScheme?: "light" | "dark" | { readonly hostScheme: string; readonly cssVar?: string }
-  readonly tokens?: TokenOverrides<T>
-  readonly recipes?: ReadonlyArray<RecipeOverride<T, Host>>
-}
-```
-- **Token overrides**: Remap any `color`, `hostColor`, `space`, `radius`, `text`, `shadow`, or `duration` token. All derived tokens that transitively reference an overridden token are automatically re-evaluated for that surface across CSS, SwiftUI, and Rune.
-- **Recipe overrides**:
-  - `extendRecipe(base, patch)`: deep-merges `base`, `options.values`, `flags`, `states`, `partStates`; appends `compounds` and `motion`; replaces `inert` when specified.
-  - `replaceRecipe(base, replacement)`: replaces the recipe completely for this surface with zero inherited base declarations (eliminating imperative resets).
-
----
-
-## 4. Backend Compilation Guarantees
-
-1. **CSS (`scripts/css.ts`)**:
-   - Emits `:where([data-ts-surface])` zero-specificity resets for all tokens mutated by any surface, plus transitive dependency closures per surface (and responsive `tokens.text` in `@media`).
-   - Partitions targets overridden by any surface into mutually-exclusive `@scope (...) to (:scope [data-ts-surface])` blocks, emitting both `:where(:scope)<sel>` (self) and `<sel>` (descendant). Unmodified targets emit plain global rules.
-   - Composes `ring` + `shadow` via `--ts-ring-shadow` / `--ts-drop-shadow`, transforms via `--ts-tx` / `--ts-ty` / `--ts-rot` / `--ts-scale` on `transform` (leaving individual `translate`/`scale` free for `@keyframes`), and `backgroundGradient` + `backgroundOverlay` via `--ts-bg-grad` / `--ts-bg-overlay` on `background-image` — all reset on every Tessera box so they never inherit!
-   - Emits `::placeholder` (`opacity: 1`) and `::selection` (`sel::selection, sel ::selection`) pseudo-element rules.
-   - Supports `layers?: boolean` (`@layer ts.reset, ts.base, ts.renderer, ts.role`) with unlayered mode for legacy/happy-dom environments.
-
-2. **SwiftUI (`scripts/swift.ts`)**:
-   - Generic `generateSwift(system, options)` with optional `namespace`, `vocabularyEnums`, `defaultPalette`, and `appleTarget: "compat" | "modern"` (`compat` supports `#if canImport(UIKit)` / `#elseif canImport(AppKit)` for both iOS & macOS; `modern` emits iOS 17+/macOS 14+ `ShapeStyle` + `Color.Resolved`).
-   - Pre-resolves per-surface color tables & surface recipe overrides at codegen time (zero Oklab runtime port needed in Swift!).
-   - Emits `SurfaceID`, `@Environment(\.tesseraSurface)`, `.tesseraSurface(_:)`, `RecipeTarget`, structured `ShadowLayer`, `OverlayPin`, `LinearGradient`, and `FocusRing`.
-   - Uses explicit non-ambiguous clear sentinels (never bare `.none` on optional enums).
-
-3. **Runtime Resolver & JSON/Rune Export (`src/style/resolve.ts`, `scripts/json.ts`)**:
-   - `compileTheme(system, options)` builds an immutable, revisioned snapshot with bounded memoization caches.
-   - `compiled.resolve(query)` is the authoritative single-state evaluator; `compiled.resolveInteractive(query)` returns sparse minimal interaction diffs (`hover`, `pressed`, `hoverPressed`, `focus`, `focusVisible`, `focusWithin`, `groupHover`, `ownerHover`, plus explicit `cleared` sets and `triggersChildHover`).
-   - `ResolvedShadow<C>` preserves `{ token?, light, dark?, colorScheme? }` so TopBar keeps O(1) `shadow` + `shadowScheme`.
-   - `generateJson(system, { colorMode: "rgba" | "symbolic" })` exports versioned IR (`JSON_VERSION = 2` for `StyleSystem`, preserving v1 shape for legacy `(tokens, recipes)` calls).
-
-## Linking an application
-
-Link once at the application boundary. CSS, Swift and runtime bindings consume the same
-ordered slot writes, surface graph and validated keyframe tracks. The generators still
-accept a system directly for builds with one output.
+Define a style with `ui.styles`, include it in the pack used to build your host, and attach it with `.styles()`. The control supplies the valid parts, options and flags. Hazel supplies the token names.
 
 ```ts
-import { linkSheets, compileTheme } from "@mapletechlabs/tessera/style"
+import { controls, ui } from "@mapletechlabs/tessera/hazel"
+import { compileTheme, linkSheets, px } from "@mapletechlabs/tessera/style"
+
+const dense = ui.surface("dense", { space: { "2": 5 }, duration: { fast: 75 } })
+const save = ui.styles(controls.button, "settings.save", {
+  root: { paddingX: "2", transition: "fast" },
+  parts: { icon: { opacity: 0.8 } },
+  rules: [
+    { when: { self: ["hover"], without: ["selected"] }, parts: { icon: { opacity: 1 } } },
+    { when: { self: ["pressed"] }, root: { scale: 0.98 } },
+  ],
+})
+const menu = ui.styles(controls.menu, "settings.menu", {
+  parts: { panel: { material: "floating", radius: px(12), padding: px(5) } },
+})
+
+const pack = ui.pack({ styles: [save, menu], surfaces: [dense] })
+const program = linkSheets(pack)
+const theme = compileTheme(program)
+const icon = theme.resolve(pack.query("button", { styles: save, part: "icon", surface: "dense" }))
+```
+
+In a view with builder `h`, use the same style handle.
+
+```ts
+h.stack.styleSurface(dense).children(
+  h.button.styles(save).variant("primary").label("Save").icon("check"),
+)
+```
+
+Only `settings.save` crosses the UI wire as `styleRole`. Keep that name unique within the pack. `h.text.styles(save)` fails type checking. A control's own `.style("bare")` still selects its semantic variant. Use `.styleRole()` for an unbound role, including an app extension.
+
+## Which declaration wins?
+
+The linker expands shorthands to individual properties. In one declaration, a specific edge overrides an axis and the axis overrides all-edge padding. Across declarations, the last matching write to each property wins. For example, the following style sets both logical edges to five points in the dense surface.
+
+```ts
+const padded = ui.styles("button", "settings.padded",
+  { root: { paddingStart: "4" } },
+  { root: { paddingX: "2" } },
+)
+```
+
+1. The control runs first. Built-in recipes apply base, options in declaration order, flags, compounds, states and explicit rules. Regular-size branches run next to the block they refine.
+2. The attached style applies its base, variants and rules. Additional fragments follow in argument order, each with its own root, parts and rules. Declare variants in the first fragment.
+3. An omitted property leaves the previous write intact. An explicit `null` on a clearable property removes it. For example, `maxWidth: null` removes a cap. `material: null` exposes the independently cascaded background.
+
+Use a token key such as `"2"` for theme spacing, `px(5)` for a literal length and `pct(62)` for a relative size. Percentage constraints remain relative until the host knows the available space. Shape, shadow, fill and material can change independently. See [materials](materials.md) for glass, Reduce Transparency and exit behavior.
+
+## State and part ownership
+
+`self` requires all listed root states. `without` excludes any listed root state. Options, flags and size class further restrict a rule. A part condition applies only to its own box or descendants. Supply states for the actual ancestor instances of the box being rendered.
+
+```ts
+const choice = ui.styles("choiceGroup", "settings.choice", {
+  rules: [{
+    when: { part: "option", all: ["hover"], none: ["selected"] },
+    parts: { mark: { opacity: 1 } },
+  }],
+})
+const choicePack = ui.pack({ styles: [choice] })
+const choices = compileTheme(choicePack)
+const query = choicePack.query("choiceGroup", {
+  styles: choice, part: "mark", partStates: { option: ["hover"] },
+})
+const { matches, writes, style } = choices.inspect(query)
+```
+
+Each trace entry includes the target, layer index, predicate, declarations and match result. `writes` retains clears and token references. `style` holds the evaluated values. The control and attached style share an inert policy. For instance, a disabled button ignores hover on the control and its descendants. A disabled owner also blocks its own interactions.
+
+Prefer `pack.query` when you know the pack. It limits styles and surfaces to the ones supplied to `ui.pack`, checks handle identity at runtime and returns a readonly query. This catches a different pack’s same-named handle. Use `ui.query` to prepare a query before assembly. It checks the control contract but cannot verify installation.
+
+For wire data, `resolveChecked` rejects unknown targets, roles, parts, flags, options, surfaces and states. Plain `resolve` allows absent recipes for partial hosts. `resolveInteractive` provides sparse patches with `set`, `cleared` and separate `ownerHovers` by part name. Use direct evaluation for simultaneous interactions beyond those shortcuts.
+
+## Change a control or its environment
+
+Use `ui.recipe` for a complete replacement of a control's presentation. It keeps the part hierarchy, option domains, defaults, inert states and motion bindings. Supply `motion` to replace the inherited bindings. An omitted variant contributes no presentation. A supplied variant must cover every value.
+
+```ts
+const size = ui.variants("button", "size", {
+  large: 48, regular: 40, small: 32, xsmall: 24, toolbar: 28,
+}, height => ({ root: { height: px(height) } }))
+const button = ui.recipe("button", {
+  root: { layout: "row", align: "center" },
+  variants: { size },
+  rules: [{ when: { flags: ["iconOnly"] }, root: { paddingX: "0" } }],
+})
+const product = ui.pack({ recipes: [button], styles: [save] })
+```
+
+A surface inherits from the root pack or a named parent through `ui.surface("child", overrides, { extends: "dense" })`. A stack of surface names selects the last known surface and its declared ancestry. Use `hazelBuilder.extendRecipe` to append writes under an existing predicate or `replaceRecipe` to change the whole recipe within a surface. The pack verifies that replacements preserve the registered parts, option domains, defaults, flags and inert states. Install a new registry to change a control’s contract.
+
+A surface’s `colorScheme` is a renderer hint. The host chooses the active appearance. Keep the resolver’s `colorScheme`, the web host’s `.dark` scope and SwiftUI’s color scheme environment aligned. This also selects the light or dark fallback paint for materials.
+
+Text roles provide defaults for each facet. An explicit size, weight, tracking or leading wins even if a later rule changes the role. Clearing that explicit facet with `null` restores the active role’s value. Clearing a line clamp restores the underlying layout, overflow and whitespace.
+
+For another design system, use `defineTokens` and `createStyleBuilder(tokens)` from `/style`. Define the controls once with `builder.defineRecipe`, assemble them with `builder.defineSystem`, and pass the system plus its keyed recipe registry to `design(system, registry)`. Use `extendSystem` to add semantic tokens, extensions and explicit overrides to an existing pack.
+
+## Build and inspect hosts
+
+```ts
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateSwift } from "@mapletechlabs/tessera/swift"
+import { generateJson, readJson } from "@mapletechlabs/tessera/json"
+import { inspectHost } from "@mapletechlabs/tessera/style"
+import { bindRune, runePolicy } from "@mapletechlabs/tessera/rune"
 
-const sheets = linkSheets(appSystem)
-const css = generateCss(sheets)
-const swift = generateSwift(sheets, swiftOptions)
-const theme = compileTheme(sheets, { colorMode: "symbolic" })
-const attributes = theme.bind(encodeNativeAttributes)
+const css = generateCss(program, { layers: true })
+const swift = generateSwift(program, { namespace: "SettingsTheme" })
+const restored = readJson(generateJson(program))
+const symbolic = compileTheme(restored, { colorMode: "symbolic" })
+const rune = bindRune(symbolic)
+const panel = pack.query("menu", { styles: menu, part: "panel" })
+const attrs = rune.current(panel)
+const coverage = inspectHost(program, runePolicy(), { target: "menu", role: menu.target.name })
 ```
 
-Use `builder.skin("status", { opacity: 0.6 }, { hover: { opacity: 1 } })` for a named
-single slot. Structured controls retain typed parts, options and flags. A binding's encoder
-must depend only on its argument and stable host resources. Its result is shared across
-equivalent queries and should be treated as immutable. Keep palette references symbolic
-in the result if the palette changes after linking.
+- **CSS** uses low-specificity predicates and separate layout and visibility properties. Surface-specific recipe replacement uses CSS `@scope`. The host supplies the control and structural part attributes. Use `groupHover` as a positive root predicate. The CSS generator rejects negated and part-owned group predicates because it cannot represent them faithfully.
+- **Swift** generates typed writes and a self-contained evaluator. Call `SettingsTheme.Recipes.style(.primitive("menu"), role: "settings.menu", part: "panel", sizeClass: .regular)`. Pass the current surface to the lookup and set `.tesseraSurface(...)` on its subtree. Apply `.tesseraPaint(style, in: shape)` once. Read scoped font, weight, uppercase, numeric and metric defaults through `SettingsTheme.text(step, sizeClass, surface: surface)`. The host lays out the view and draws additional effects.
+- **JSON** uses `kind: "tessera.styles"` and version 3. It preserves predicates, ordered writes, semantic references, surface deltas and motion bindings. `readJson` reconstructs a linked program after validating the artifact’s structure, finite numbers, references and integer fields. Pass the program directly to evaluators and generators. A compiled theme exposes `theme.program`. Keep the authoring pack separately if you plan to extend it. Decoded programs have dynamic token names. Only load trusted builds because host declarations can contain CSS.
+- **Rune** requires an explicit `{ colorMode: "symbolic" }`. Omitting the mode always produces RGBA. Each binding owns one derived palette. Reuse `rune.attributes(query)` for supported interaction shortcuts. For other state combinations, evaluate `rune.current(query)` and replace the old attribute set. Publish `rune.palette.evaluateAll(liveColors, scheme)` after interning new colors and whenever the live palette changes. `inspectHost` with both `target` and `role` checks the combined writes for each part. Inspecting a role target alone returns findings marked `role-only`. The report considers possible writes across variants, so it may recommend snapshots conservatively. Use `strict: true` to reject unsupported operations. Fallbacks require the action described in the report.
 
-The retained player helpers live at `@mapletechlabs/tessera/sheets`. Use `link` to validate
-and serialize measured slots, `time` for a duration in milliseconds, `spring` for unit-mass
-stiffness and damping, or `response` for an undamped period in milliseconds and bounce.
-Hosts own measurement and the frame clock. A host should assign one owner to a given property.
+For a concrete light/dark pair use `theme.resolvePair("fg")`. Symbolic mode can also return both schemes in one expression. `theme.withOverrides(...)` produces a new cache over the same program.
+
+## Motion and verification
+
+`program.motion("sheet", "exit", { part: "panel", options: { placement: "top" }, sizeClass: "regular", surface: "dense" })` selects the most specific matching binding, breaking ties in declaration order with the last match winning. Durations use effective surface tokens. Swift exposes the binding via `Motion.binding` and the regular-size track via `regular`.
+
+The renderer owns event timing, reduced motion, measurement, cancellation and retention through exit. The experimental retained player uses a separate `tessera.slots` format. Its `presence` takes curves. Use `hostPresence` for a host that also consumes edge poses.
+
+Run `bun run check` for strict type checking, public consumer declaration emission and tests. The project enables `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. On macOS run `bun scripts/style-audit.ts --apple` to compile the generated Swift and check computed styles in WebKit. The [original API review](style-api-review.md) records the cases that motivated the rewrite.

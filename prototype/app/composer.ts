@@ -1,6 +1,6 @@
-import { box, fast, full, press, rel, skin, style, when, type Slot } from "./skin"
+import { box, fast, full, press, rel, styles, style, when, type Slot } from "./styles"
 
-const composer = skin("composer", {
+const composer = styles("composer", {
 	card: style(
 		{ box: box(0, 407, full, 116), radius: 16, fill: "card", stroke: "line" },
 		when(["narrow", "!short"], { box: box(0, 420, full, 128) }),

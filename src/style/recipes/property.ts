@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { PropertyStyle } from "../schema.ts"
+import type { PropertyStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:property`: a label and value row (today's `property`: `grid min-h-8 grid-cols-[7rem_1fr]

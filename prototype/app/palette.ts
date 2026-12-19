@@ -1,4 +1,4 @@
-import { box, commandNames, full, rel, style, time, when, type Slot } from "./skin"
+import { box, commandNames, full, rel, style, time, when, type Slot } from "./styles"
 
 export function palette(): Slot[] {
 	const slots: Slot[] = [

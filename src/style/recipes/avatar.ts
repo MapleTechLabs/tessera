@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { AvatarPresence, AvatarCorners, AvatarSize, AvatarTint, ProviderMark } from "../schema.ts"
+import type { AvatarPresence, AvatarCorners, AvatarSize, AvatarTint, ProviderMark } from "../../vocabulary/sets.ts"
 
 /**
  * `avatar`: sized like the icon it stands beside; the `src` image, else today's dither seeded by `name`

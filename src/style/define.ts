@@ -13,7 +13,9 @@ import type {
 	Layer,
 	MixSpace,
 	MotionTrigger,
-	MotionUse,
+	BoundMotion,
+	MaterialToken,
+	StyleRule,
 	Option,
 	OptionMap,
 	PartSpec,
@@ -44,6 +46,7 @@ export type TokenNamesOf<T extends Tokens> = {
 	readonly weight: keyof T["font"]["weight"] & string
 	readonly space: keyof T["space"] & string
 	readonly radius: keyof T["radius"] & string
+	readonly material: OptionalKeys<T, "material">
 	readonly shadow: keyof T["shadow"] & string
 	readonly duration: keyof T["duration"] & string
 	readonly easing: keyof T["easing"] & string
@@ -51,7 +54,12 @@ export type TokenNamesOf<T extends Tokens> = {
 }
 
 /** Identity helper that preserves literal token key types via `const` inference. */
-export const defineTokens = <const T extends Tokens>(tokens: T): T => tokens
+type MaterialDefinitions<N extends TokenNames> = {
+	readonly material?: Readonly<Record<string, MaterialToken<N["color"], HostColorOf<N>>>>
+}
+export const defineTokens = <const T extends Tokens>(
+	tokens: T & MaterialDefinitions<NoInfer<TokenNamesOf<T>>>,
+): T => tokens
 
 export type RecipeTargetInput<Primitive extends string = string> =
 	| {
@@ -73,13 +81,20 @@ export type RecipeTargetInput<Primitive extends string = string> =
 			readonly target?: never
 	  }
 	| {
-			readonly target: RecipeTarget
+			readonly target:
+				| Exclude<RecipeTarget, { kind: "primitive" }>
+				| { readonly kind: "primitive"; readonly name: Primitive }
 			readonly primitive?: never
 			readonly extension?: never
 			readonly role?: never
 	  }
 
-type OptionInput<Value extends string, Part extends string, T extends TokenNames, Host extends HostDeclarations> = {
+type OptionInput<
+	Value extends string,
+	Part extends string,
+	T extends TokenNames,
+	Host extends HostDeclarations,
+> = {
 	readonly default: NoInfer<Value>
 	readonly values: Readonly<Record<Value, Layer<Part, T, Host>>>
 }
@@ -95,6 +110,7 @@ export type RecipeInput<
 	readonly hoverGroup?: true
 	readonly parts?: { readonly [K in P]: PartSpec<Exclude<NoInfer<P>, K>> }
 	readonly base: Layer<NoInfer<P>, T, Host>
+	readonly rules?: readonly StyleRule<NoInfer<P>, T, Host, NoInfer<O>, NoInfer<F>>[]
 	readonly options?: { readonly [K in keyof O]: OptionInput<O[K], NoInfer<P>, T, Host> }
 	readonly flags?: Readonly<Record<F, Layer<NoInfer<P>, T, Host>>>
 	readonly states?: Partial<Record<State, Layer<NoInfer<P>, T, Host>>>
@@ -103,9 +119,7 @@ export type RecipeInput<
 		readonly style: Layer<NoInfer<P>, T, Host>
 	}>
 	readonly inert?: ReadonlyArray<DataState>
-	readonly motion?: Partial<
-		Record<MotionTrigger, ReadonlyArray<MotionUse<NoInfer<P>, T> & { readonly when?: Partial<NoInfer<O>> }>>
-	>
+	readonly motion?: Partial<Record<MotionTrigger, ReadonlyArray<BoundMotion<NoInfer<P>, T, NoInfer<O>>>>>
 }
 
 const resolveTargetInput = (input: RecipeTargetInput<string>): RecipeTarget => {
@@ -136,28 +150,38 @@ export interface StyleBuilder<
 	readonly withPrimitives: <NextPrimitive extends string>() => StyleBuilder<Tok, T, Host, NextPrimitive>
 
 	/** A single named slot. Fragments can share typed declarations across independent sheets. */
-	readonly skin: (
-		name: string,
+	readonly role: <const Name extends string>(
+		name: Name,
 		root: Declarations<T, Host>,
 		states?: Partial<Record<State, Declarations<T, Host>>>,
-	) => Recipe<{}, never, never, T, Host>
+	) => Recipe<{}, never, never, T, Host> & {
+		readonly control?: never
+		readonly target: { readonly kind: "role"; readonly name: Name }
+	}
 
 	/** Define a recipe targeting a primitive, extension, or semantic role with zero manual type args. */
 	readonly defineRecipe: (<
+		const N extends string,
 		const O extends OptionMap = {},
 		const F extends string = never,
 		const P extends string = never,
 	>(
-		input: RecipeInput<O, F, P, T, Host, Primitive>,
-	) => Recipe<O, F, P, T, Host>) & {
-		/** Opt-in closed-option exhaustiveness while still inferring `Flags` and `Parts`. */
-		readonly withOptions: <const O extends OptionMap>() => <
-			const F extends string = never,
-			const P extends string = never,
-		>(
+		input: RecipeInput<O, F, P, T, Host, Primitive> & { role: N },
+	) => Recipe<O, F, P, T, Host> & {
+		readonly control?: never
+		readonly target: { readonly kind: "role"; readonly name: N }
+	}) &
+		(<const O extends OptionMap = {}, const F extends string = never, const P extends string = never>(
 			input: RecipeInput<O, F, P, T, Host, Primitive>,
-		) => Recipe<O, F, P, T, Host>
-	}
+		) => Recipe<O, F, P, T, Host>) & {
+			/** Opt-in closed-option exhaustiveness while still inferring `Flags` and `Parts`. */
+			readonly withOptions: <const O extends OptionMap>() => <
+				const F extends string = never,
+				const P extends string = never,
+			>(
+				input: RecipeInput<O, F, P, T, Host, Primitive>,
+			) => Recipe<O, F, P, T, Host>
+		}
 
 	/** Type-safe `mode: "extend"` override of an existing recipe (autocompletes base Options, Flags, and Parts). */
 	readonly extendRecipe: <
@@ -170,7 +194,7 @@ export interface StyleBuilder<
 		patch: RecipePatch<
 			NoInfer<Options>,
 			NoInfer<Flags>,
-			NoInfer<Part> | (keyof ExtraParts & string),
+			NoInfer<Part | (keyof ExtraParts & string)>,
 			T,
 			Host
 		> & { readonly parts?: ExtraParts },
@@ -183,13 +207,16 @@ export interface StyleBuilder<
 		const P extends string = never,
 	>(
 		base: AnyRecipe<TokenNames, HostDeclarations> | RecipeTarget,
-		replacement: Omit<RecipeInput<O, F, P, T, Host, Primitive>, "primitive" | "extension" | "role" | "target">,
+		replacement: Omit<
+			RecipeInput<O, F, P, T, Host, Primitive>,
+			"primitive" | "extension" | "role" | "target"
+		>,
 	) => RecipeOverride<T, Host>
 
 	/** Define a named cascading Surface (token remappings + extend/replace recipe overrides). */
 	readonly defineSurface: <const Name extends string>(input: {
 		readonly name: Name
-		readonly extends?: string | Surface<any, any>
+		readonly extends?: string | Surface
 		readonly colorScheme?: SurfaceColorScheme<HostSchemeOf<T>>
 		readonly tokens?: TokenOverrides<T>
 		readonly recipes?: ReadonlyArray<RecipeOverride<T, Host>>
@@ -242,15 +269,7 @@ const buildRecipe = <
 	input: RecipeInput<O, F, P, T, Host, string>,
 ): Recipe<O, F, P, T, Host> => {
 	const target = resolveTargetInput(input)
-	const {
-		primitive: _p,
-		extension: _e,
-		role: _r,
-		target: _t,
-		parts,
-		options,
-		...rest
-	} = input
+	const { primitive: _p, extension: _e, role: _r, target: _t, parts, options, ...rest } = input
 	const normalized = normalizeRecipe({
 		...rest,
 		target,
@@ -286,18 +305,21 @@ const makeBuilder = <
 
 	return {
 		tokens,
-		withHost: <NextHost extends HostDeclarations>() =>
-			makeBuilder<Tok, T, NextHost, Primitive>(tokens),
-		withPrimitives: <NextPrimitive extends string>() =>
-			makeBuilder<Tok, T, Host, NextPrimitive>(tokens),
-		skin: (role, root, states) => defineRecipeFn({
-			role,
-			base: {
-				root,
-				...(states && { states: Object.fromEntries(
-					Object.entries(states).map(([state, writes]) => [state, { root: writes }]),
-				) }),
-			},
+		withHost: <NextHost extends HostDeclarations>() => makeBuilder<Tok, T, NextHost, Primitive>(tokens),
+		withPrimitives: <NextPrimitive extends string>() => makeBuilder<Tok, T, Host, NextPrimitive>(tokens),
+		role: (role, root, states) => ({
+			...defineRecipeFn({
+				role,
+				base: {
+					root,
+					...(states && {
+						states: Object.fromEntries(
+							Object.entries(states).map(([state, writes]) => [state, { root: writes }]),
+						),
+					}),
+				},
+			}),
+			target: { kind: "role", name: role },
 		}),
 		defineRecipe: defineRecipeFn,
 		extendRecipe: (base, patch) => ({
@@ -310,7 +332,7 @@ const makeBuilder = <
 			return {
 				mode: "replace",
 				target,
-				recipe: buildRecipe({ ...replacement, target } as unknown as RecipeInput<OptionMap, string, string, T, Host, string>),
+				recipe: buildRecipe({ ...replacement, target }),
 			}
 		},
 		defineSurface: (input) => ({
@@ -343,7 +365,7 @@ const makeBuilder = <
 
 /** Creates a typed recipe/surface/system builder bound to `tokens`. */
 export const createStyleBuilder = <const Tok extends Tokens>(
-	tokens: Tok,
+	tokens: Tok & MaterialDefinitions<NoInfer<TokenNamesOf<Tok>>>,
 ): StyleBuilder<Tok, TokenNamesOf<Tok>, HostDeclarations, string> =>
 	makeBuilder<Tok, TokenNamesOf<Tok>, HostDeclarations, string>(tokens)
 
@@ -372,6 +394,7 @@ export interface TokenExtension {
 	readonly radius?: Tokens["radius"]
 	readonly duration?: Tokens["duration"]
 	readonly easing?: Tokens["easing"]
+	readonly material?: Tokens["material"]
 	readonly shadow?: Tokens["shadow"]
 	readonly keyframes?: Tokens["keyframes"]
 	readonly motion?: Tokens["motion"]
@@ -401,6 +424,7 @@ const mergeTokens = (base: Tokens, ext: TokenExtension | undefined): Tokens => {
 		radius: { ...base.radius, ...(ext.radius ?? {}) },
 		duration: { ...base.duration, ...(ext.duration ?? {}) },
 		easing: { ...base.easing, ...(ext.easing ?? {}) },
+		...(base.material || ext.material ? { material: { ...base.material, ...ext.material } } : {}),
 		shadow: { ...base.shadow, ...(ext.shadow ?? {}) },
 		keyframes: { ...base.keyframes, ...(ext.keyframes ?? {}) },
 		motion: { ...base.motion, ...(ext.motion ?? {}) },
@@ -429,10 +453,17 @@ export type MergedTokenNames<BaseTok extends Tokens, ExtTok extends TokenExtensi
 	readonly weight: KeysOf<BaseTok["font"]["weight"]> | FontWeightKeys<ExtTok>
 	readonly space: KeysOf<BaseTok["space"]> | OptionalKeys<ExtTok, "space">
 	readonly radius: KeysOf<BaseTok["radius"]> | OptionalKeys<ExtTok, "radius">
+	readonly material: OptionalKeys<BaseTok, "material"> | OptionalKeys<ExtTok, "material">
 	readonly shadow: KeysOf<BaseTok["shadow"]> | OptionalKeys<ExtTok, "shadow">
 	readonly duration: KeysOf<BaseTok["duration"]> | OptionalKeys<ExtTok, "duration">
 	readonly easing: KeysOf<BaseTok["easing"]> | OptionalKeys<ExtTok, "easing">
 	readonly motion: KeysOf<BaseTok["motion"]> | OptionalKeys<ExtTok, "motion">
+}
+
+type ExtendedNames<B extends TokenNames, E extends TokenExtension> = {
+	readonly [K in keyof TokenNames]-?:
+		| Exclude<B[K], undefined>
+		| (K extends "weight" ? FontWeightKeys<E> : OptionalKeys<E, K>)
 }
 
 /**
@@ -442,23 +473,24 @@ export type MergedTokenNames<BaseTok extends Tokens, ExtTok extends TokenExtensi
  */
 export const extendSystem = <
 	BaseTok extends Tokens,
+	BaseNames extends TokenNames,
 	const ExtTok extends TokenExtension = {},
 	Host extends HostDeclarations = HostDeclarations,
 >(
-	base: StyleSystem<BaseTok, any, any>,
+	base: StyleSystem<BaseTok, BaseNames, Host>,
 	options: {
 		readonly name?: string
-		readonly tokens?: ExtTok
+		readonly tokens?: ExtTok & MaterialDefinitions<NoInfer<ExtendedNames<BaseNames, ExtTok>>>
 		readonly configure?: (
-			builder: StyleBuilder<Tokens, MergedTokenNames<BaseTok, ExtTok>, Host, string>,
+			builder: StyleBuilder<Tokens, ExtendedNames<BaseNames, ExtTok>, Host, string>,
 		) => {
-			readonly recipes?: ReadonlyArray<AnyRecipe<MergedTokenNames<BaseTok, ExtTok>, Host>>
-			readonly overrides?: ReadonlyArray<RecipeOverride<MergedTokenNames<BaseTok, ExtTok>, Host>>
-			readonly surfaces?: ReadonlyArray<Surface<MergedTokenNames<BaseTok, ExtTok>, Host>>
+			readonly recipes?: ReadonlyArray<AnyRecipe<ExtendedNames<BaseNames, ExtTok>, Host>>
+			readonly overrides?: ReadonlyArray<RecipeOverride<ExtendedNames<BaseNames, ExtTok>, Host>>
+			readonly surfaces?: ReadonlyArray<Surface<ExtendedNames<BaseNames, ExtTok>, Host>>
 		}
 	},
-): StyleSystem<Tokens, MergedTokenNames<BaseTok, ExtTok>, Host> => {
-	type MergedT = MergedTokenNames<BaseTok, ExtTok>
+): StyleSystem<Tokens, ExtendedNames<BaseNames, ExtTok>, Host> => {
+	type MergedT = ExtendedNames<BaseNames, ExtTok>
 	const mergedTokens = mergeTokens(base.tokens, options.tokens)
 	const builder = makeBuilder<Tokens, MergedT, Host, string>(mergedTokens)
 	const extra = options.configure?.(builder)
@@ -466,6 +498,8 @@ export const extendSystem = <
 	const recipeMap = new Map<string, AnyRecipe<MergedT, Host>>()
 	for (const r of base.recipes) {
 		const norm = normalizeRecipe(r) as AnyRecipe<MergedT, Host>
+		if (recipeMap.has(targetKey(targetOf(norm))))
+			throw Error("Duplicate target " + targetKey(targetOf(norm)))
 		recipeMap.set(targetKey(targetOf(norm)), norm)
 	}
 	for (const override of extra?.overrides ?? []) {
@@ -480,12 +514,21 @@ export const extendSystem = <
 	}
 	for (const r of extra?.recipes ?? []) {
 		const norm = normalizeRecipe(r)
+		if (recipeMap.has(targetKey(norm.target))) throw Error("Duplicate target " + targetKey(norm.target))
 		recipeMap.set(targetKey(targetOf(norm)), norm)
 	}
 
 	const surfaceMap = new Map<string, Surface<MergedT, Host>>()
-	for (const s of base.surfaces ?? []) surfaceMap.set(s.name, s as Surface<MergedT, Host>)
-	for (const s of extra?.surfaces ?? []) surfaceMap.set(s.name, s)
+	for (const s of base.surfaces ?? []) {
+		if (surfaceMap.has(s.name)) throw Error("Duplicate surface " + s.name)
+		// Extension only adds names. TypeScript cannot prove containment through the
+		// optional token groups and the conditional types in a surface override.
+		surfaceMap.set(s.name, s as unknown as Surface<MergedT, Host>)
+	}
+	for (const s of extra?.surfaces ?? []) {
+		if (surfaceMap.has(s.name)) throw Error("Duplicate surface " + s.name)
+		surfaceMap.set(s.name, s)
+	}
 
 	return {
 		name: options.name ?? base.name,

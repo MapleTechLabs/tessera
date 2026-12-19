@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { BadgeTone, BannerStyle } from "../schema.ts"
+import type { BadgeTone, BannerStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:banner`. `callout` is the kit's callout (`ui/callout.ts`): `flex gap-3 rounded-lg

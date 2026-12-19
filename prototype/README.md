@@ -62,7 +62,7 @@ For touch testing, set `path` to the **Prepared HazelUI** directory printed by t
 
 ## What crossed the boundary
 
-[skin.ts](app/skin.ts) checks field types and the two component part sets. [build.ts](app/build.ts) links [Settings](app/settings.ts), the [command palette](app/palette.ts), the [composer](app/composer.ts) and six color tables. [art.ts](app/art.ts) supplies the original tiles and landscapes. The linker checks duplicate identities, references, ordering and image names. Some guard and action names remain strings.
+[styles.ts](app/styles.ts) checks field types and the two component part sets. [build.ts](app/build.ts) links [Settings](app/settings.ts), the [command palette](app/palette.ts), the [composer](app/composer.ts) and six color tables. [art.ts](app/art.ts) supplies the original tiles and landscapes. The linker checks duplicate identities, references, ordering and image names. Some guard and action names remain strings.
 
 [app.rs](player/src/app.rs) supplies demo flags, text, palette choice and visibility. The reusable [Scene](player/src/scene.rs) accepts a linked program and a snapshot of those facts. At load it indexes readers of each flag and text key, plus parent and anchor dependencies. A tick visits changed readers, measured targets and active tracks in link order. Only changed bounds or inherited opacity propagate to dependents. Resize, motion policy and modal input gating can still visit the entire scene.
 

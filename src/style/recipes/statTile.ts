@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { StatDeltaTone, StatTrend } from "../schema.ts"
+import type { StatDeltaTone, StatTrend } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:statTile`: the KPI tile (`customers/ui/kpi-tile.ts`) on today's card (`rounded-xl

@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ButtonSize, ButtonVariant } from "../schema.ts"
+import type { ButtonSize, ButtonVariant } from "../../vocabulary/sets.ts"
 
 /**
  * `button` (`apps/web/src/core/components/ui/button.styles.ts`): intent `plain` is `ghost`;

@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ToggleStyle } from "../schema.ts"
+import type { ToggleStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `toggle` (`switch.styles.ts`, `checkbox.styles.ts`): label and description beside the control;

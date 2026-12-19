@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ChoiceStyle } from "../schema.ts"
+import type { ChoiceStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:choiceGroup`: radio rows (`radio.styles.ts`), choice cards (`choice-box.styles.ts`), the
