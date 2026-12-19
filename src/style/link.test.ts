@@ -1,0 +1,56 @@
+import { expect, it, vi } from "vitest"
+import { generateCss } from "../../scripts/css.ts"
+import { generateSwift } from "../../scripts/swift.ts"
+import { link, response, spring, style, time } from "../sheets.ts"
+import { hazelBuilder, hazelSystem } from "./hazel/index.ts"
+import { compileTheme, linkSheets } from "./index.ts"
+
+it("links a whole product once for runtime, CSS, Swift and motion", () => {
+	const sheets = linkSheets(hazelSystem)
+	expect(linkSheets(sheets)).toBe(sheets)
+	const sheet = sheets.sheet(sheets.graph.rootRecipes.get("primitive:sheet")!)
+	const top = sheet.bindings.find((b) => b.trigger === "exit" && b.use.when?.placement === "top")!
+	expect(top.regular).toBe(sheets.tracks.get("dropOut"))
+	expect(top.regular?.frames.map((f) => f.at)).toEqual([0, 1])
+	expect(generateCss(sheets)).toContain("animation: ts-dropAway")
+	expect(generateSwift(sheets)).toContain('regular: dropOut, when: ["placement": "top"]')
+	expect(compileTheme(sheets).resolve({ target: "sheet", part: "panel" })).toHaveProperty("background")
+})
+
+it("shares host records across equivalent lookups without aliasing roles, options or schemes", () => {
+	const b = hazelBuilder
+	const sheets = linkSheets(
+		b.defineSystem({
+			name: "bindings",
+			recipes: [b.skin("status", { opacity: 0.6 }, { hover: { opacity: 1 } })],
+		}),
+	)
+	const lower = vi.fn((value: unknown) => ({ value }))
+	const bind = compileTheme(sheets, { colorMode: "symbolic" }).bind(lower)
+	const a = { target: "button", role: "status", options: { a: "1", b: "2" } }
+	const first = bind(a)
+	expect(bind({ ...a, options: { b: "2", a: "1" } })).toBe(first)
+	expect(bind({ ...a, options: { a: "1,b=2" } })).not.toBe(first)
+	expect(bind({ ...a, role: undefined })).not.toBe(first)
+	expect(bind({ ...a, colorScheme: "dark" })).not.toBe(first)
+	expect(lower).toHaveBeenCalledTimes(4)
+	expect(first.value).toMatchObject({ rest: { opacity: 0.6 }, hover: { set: { opacity: 1 } } })
+})
+
+it("rejects malformed motion programs at link time", () => {
+	const tokens = {
+		...hazelSystem.tokens,
+		keyframes: {
+			...hazelSystem.tokens.keyframes,
+			fade: [
+				{ at: 0.5, pose: {} },
+				{ at: 0.25, pose: {} },
+			],
+		},
+	}
+	expect(() => linkSheets({ ...hazelSystem, tokens })).toThrow("invalid keyframe offset")
+	for (const curve of [spring(-1, 42), time(-1), time(20, [2, 0, 1, 1])]) {
+		expect(() => link([{ id: "tile", rules: style({ motion: { turn: curve } }) }])).toThrow()
+	}
+	expect(response(1000).k).toBeCloseTo(4 * Math.PI ** 2)
+})

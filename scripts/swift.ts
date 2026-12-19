@@ -11,12 +11,9 @@
  *   Hazel's defaults so existing Hazel Swift codegen and tests stay 100% compatible).
  */
 import { parseColor, type Rgba, toHex } from "../src/style/color.ts"
+import { linkSheets, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
 import {
-	isInteractionState,
-	normalizeDeclarations,
-	normalizeRecipe,
 	normalizeShadowToken,
-	resolveSurfaceGraph,
 	targetKey,
 	targetOf,
 } from "../src/style/normalize.ts"
@@ -27,14 +24,8 @@ import type {
 	CanonicalRadius,
 	ColorExpr,
 	ColorValue,
-	Keyframe,
-	Layer,
-	MotionTrigger,
-	MotionUse,
 	Offset,
 	ShadowLayer,
-	StyleSystem,
-	TokenNames,
 	Tokens,
 	TypeMetrics,
 } from "../src/style/schema.ts"
@@ -97,8 +88,8 @@ const pascal = (name: string) => {
 const enumOf = (name: string, values: ReadonlyArray<string>) =>
 	`    public enum ${name}: String, CaseIterable, Sendable {\n${values.map((v) => `        case ${ident(v)} = ${str(v)}`).join("\n")}\n    }`
 
-const isStyleSystem = (value: Tokens | StyleSystem<Tokens, any, any>): value is StyleSystem<Tokens, any, any> =>
-	"tokens" in value && "recipes" in value
+const isStyleSystem = (value: Tokens | SheetSource): value is SheetSource =>
+	"graph" in value || ("tokens" in value && "recipes" in value)
 
 const resolveColorValueRgba = (
 	resolve: (expr: ColorExpr<string, string>, scheme: "light" | "dark") => Rgba,
@@ -202,31 +193,32 @@ const STYLE_FIELD_ORDER: ReadonlyArray<string> = [
 ]
 const STYLE_FIELD_RANK = new Map(STYLE_FIELD_ORDER.map((k, i) => [k, i]))
 
-export function generateSwift(system: StyleSystem<Tokens, any, any>, options?: SwiftGenerateOptions): string
+export function generateSwift(system: SheetSource, options?: SwiftGenerateOptions): string
 export function generateSwift(
 	tokens: Tokens,
 	recipes: ReadonlyArray<AnyRecipe<any, any>>,
 	options?: SwiftGenerateOptions,
 ): string
 export function generateSwift(
-	first: StyleSystem<Tokens, any, any> | Tokens,
+	first: SheetSource | Tokens,
 	second?: ReadonlyArray<AnyRecipe<any, any>> | SwiftGenerateOptions,
 	third?: SwiftGenerateOptions,
 ): string {
 	const legacyCall = !isStyleSystem(first)
-	const system: StyleSystem<Tokens, any, any> = legacyCall
+	const source: SheetSource = legacyCall
 		? { name: "tessera", tokens: first, recipes: (second as ReadonlyArray<AnyRecipe<any, any>>) ?? [] }
 		: first
 	const options: SwiftGenerateOptions = legacyCall
 		? (third ?? {})
 		: ((second as SwiftGenerateOptions | undefined) ?? {})
 
+	const program = linkSheets(source)
+	const { graph, system } = program
 	const namespace =
 		options.namespace ?? (legacyCall ? "TesseraTheme" : `${pascal(system.name)}Theme`)
 	const appleTarget = options.appleTarget ?? "compat"
 	const vocabEnums = options.vocabularyEnums ?? (legacyCall ? hazelVocabularyEnums : {})
 	const tokens = system.tokens
-	const graph = resolveSurfaceGraph(system)
 	const resolve = colorResolver(tokens)
 
 	const spacePx = (step: string) => {
@@ -252,8 +244,7 @@ export function generateSwift(
 		return `ThemedColor(light: ${rgba(light)}, dark: ${rgba(dark)})`
 	}
 
-	const style = (raw: Parameters<typeof normalizeDeclarations>[0]): string => {
-		const d: CanonicalDeclarations = normalizeDeclarations(raw)
+	const style = (d: CanonicalDeclarations): string => {
 		const entries: Array<[string, string]> = []
 		const add = (field: string, value: string) => entries.push([field, value])
 
@@ -424,106 +415,17 @@ export function generateSwift(
 		return `Style(${entries.map(([k, v]) => `${k}: ${v}`).join(", ")})`
 	}
 
-	const layers = (rawRecipe: AnyRecipe<any, any>): string[] => {
-		const recipe = normalizeRecipe(rawRecipe)
-		const out: string[] = []
-		const stops = (state: string, beside: ReadonlyArray<string>): ReadonlyArray<string> =>
-			(state === "hover" || state === "pressed" || state === "groupHover") &&
-			beside.includes("selected") &&
-			!(recipe.inert ?? []).includes("selected")
-				? ["selected"]
-				: []
-		const emit = (
-			when: {
-				options?: Record<string, string>
-				flags?: ReadonlyArray<string>
-				states?: ReadonlyArray<string>
-				unless?: ReadonlyArray<string>
-			},
-			layer: Layer<string, any, any>,
-		) => {
-			const condition = (sizeClass: string | null, states: ReadonlyArray<string>) =>
-				`When(options: [${
-					Object.entries(when.options ?? {})
-						.map(([k, v]) => `${str(k)}: ${str(v)}`)
-						.join(", ") || ":"
-				}], flags: [${(when.flags ?? []).map(str).join(", ")}], states: [${states
-					.map((s) => `.${ident(s)}`)
-					.join(", ")}], sizeClass: ${sizeClass === null ? "nil" : `.${sizeClass}`})`
-			const unless = (states: ReadonlyArray<string>) =>
-				states.length === 0 ? "" : `, unless: [${states.map((s) => `.${ident(s)}`).join(", ")}]`
-			const parts = (
-				styles: Layer<string, any, any>,
-				sizeClass: string | null,
-				states: ReadonlyArray<string>,
-				stopped: ReadonlyArray<string>,
-			) => {
-				if (styles.root !== undefined)
-					out.push(
-						`Layer(when: ${condition(sizeClass, states)}, part: nil, style: ${style(styles.root)}${unless(stopped)})`,
-					)
-				for (const [part, decls] of Object.entries(styles.parts ?? {}))
-					if (decls !== undefined)
-						out.push(
-							`Layer(when: ${condition(sizeClass, states)}, part: ${str(part)}, style: ${style(decls)}${unless(stopped)})`,
-						)
-			}
-			const base = when.states ?? []
-			const outer = when.unless ?? []
-			parts(layer, null, base, outer)
-			if (layer.regular !== undefined) parts(layer.regular, "regular", base, outer)
-			for (const [owner, ownStates] of Object.entries(layer.partStates ?? {}))
-				for (const [state, styles] of Object.entries(ownStates ?? {})) {
-					if (styles === undefined) continue
-					const tag = `partState: PartState(part: ${str(owner)}, state: .${ident(state)})${unless(outer)}`
-					if (styles.root !== undefined)
-						out.push(
-							`Layer(when: ${condition(null, base)}, part: ${str(owner)}, style: ${style(styles.root)}, ${tag})`,
-						)
-					for (const [inner, decls] of Object.entries(styles.parts ?? {}))
-						if (decls !== undefined)
-							out.push(
-								`Layer(when: ${condition(null, base)}, part: ${str(inner)}, style: ${style(decls)}, ${tag})`,
-							)
-				}
-			const beside = Object.keys(layer.states ?? {})
-			for (const [state, styles] of Object.entries(layer.states ?? {})) {
-				if (styles === undefined) continue
-				const stopped = [...new Set([...outer, ...stops(state, beside)])]
-				parts(styles, null, [...base, state], stopped)
-				if (styles.regular !== undefined) parts(styles.regular, "regular", [...base, state], stopped)
-				for (const [nestedSt, nestedStyles] of Object.entries(styles.states ?? {})) {
-					if (nestedStyles === undefined) continue
-					parts(nestedStyles, null, [...base, state, nestedSt], outer)
-					if (nestedStyles.regular !== undefined)
-						parts(nestedStyles.regular, "regular", [...base, state, nestedSt], outer)
-				}
-			}
-		}
-		emit({}, recipe.base)
-		for (const [option, spec] of Object.entries(recipe.options))
-			for (const [value, layer] of Object.entries(spec.values))
-				emit({ options: { [option]: value } }, layer as Layer<string, any, any>)
-		for (const [flag, layer] of Object.entries(recipe.flags ?? {}))
-			emit({ flags: [flag] }, layer as Layer<string, any, any>)
-		for (const compound of recipe.compounds ?? []) {
-			const options: Record<string, string> = {}
-			const flags: string[] = []
-			for (const [key, value] of Object.entries(compound.when))
-				if (value === true) flags.push(key)
-				else if (typeof value === "string") options[key] = value
-			emit({ options, flags }, compound.style as Layer<string, any, any>)
-		}
-		const states = Object.entries(recipe.states ?? {})
-		const beside = states.map(([s]) => s)
-		for (const [state, layer] of [
-			...states.filter(([s]) => !isInteractionState(s as never)),
-			...states.filter(([s]) => isInteractionState(s as never)),
-		])
-			if (layer !== undefined)
-				emit({ states: [state], unless: stops(state, beside) }, layer as Layer<string, any, any>)
-		return out
-	}
+	const layers = (recipe: AnyRecipe<any, any>) =>
+		program.sheet(recipe).layers.map(({ when, part, declarations }) => {
+			const options = Object.entries(when.options).map(([k, v]) => `${str(k)}: ${str(v)}`).join(", ") || ":"
+			const states = (names: readonly string[]) => names.map(s => `.${ident(s)}`).join(", ")
+			const size = when.sizeClass === undefined ? "nil" : `.${when.sizeClass}`
+			const condition = `When(options: [${options}], flags: [${when.flags.map(str).join(", ")}], states: [${states(when.states)}], sizeClass: ${size})`
+			const own = when.partState
+			const tag = own ? `, partState: PartState(part: ${str(own.part)}, state: .${ident(own.state)})` : ""
+			const unless = when.unless.length ? `, unless: [${states(when.unless)}]` : ""
+			return `Layer(when: ${condition}, part: ${part === null ? "nil" : str(part)}, style: ${style(declarations)}${tag}${unless})`
+		})
 
 	const defaultTheme =
 		options.defaultPalette ??
@@ -907,8 +809,9 @@ ${Object.entries(tokens.shadow)
             let active = inert.isDisjoint(with: states) ? states : states.subtracting(interactions)
             let holds = { (owner: PartState) -> Bool in
                 let own = partStates[owner.part] ?? []
-                let still = own.isDisjoint(with: [.selected, .disabled]) ? own : own.subtracting(interactions)
-                return still.contains(owner.state)
+                if own.contains(.disabled) && interactions.contains(owner.state) { return false }
+                if own.contains(.selected) && (owner.state == .hover || owner.state == .pressed) { return false }
+                return own.contains(owner.state)
             }
             return layers.reduce(Style()) { style, layer in
                 let when = layer.when
@@ -955,7 +858,7 @@ ${rootLookupEntries.join("\n")}
         }
     }
 
-${motionBlock(tokens, [...graph.rootRecipes.values()])}
+${motionBlock(program)}
 }
 
 private struct ${namespace}SurfaceKey: EnvironmentKey {
@@ -1001,37 +904,19 @@ const curveOf = (tokens: Tokens, name: string) => {
 	return `Curve(${curve.join(", ")})`
 }
 
-const fullFrames = (frames: ReadonlyArray<Keyframe>): ReadonlyArray<Keyframe> => [
-	...(frames.some((f) => f.at === 0) ? [] : [{ at: 0, pose: {} }]),
-	...frames,
-	...(frames.some((f) => f.at === 1) ? [] : [{ at: 1, pose: {} }]),
-]
-
-const motionBlock = (tokens: Tokens, recipes: ReadonlyArray<AnyRecipe<any, any>>) => {
-	const spec = (name: string) => {
-		const m = tokens.motion[name]
-		if (m === undefined) throw new Error(`Unknown motion ${name}`)
-		const frames = tokens.keyframes[m.keyframes]
-		if (frames === undefined) throw new Error(`Unknown keyframes ${m.keyframes}`)
-		const keyframes = fullFrames(frames).map(
+const motionBlock = (program: LinkedSheets) => {
+	const tokens = program.system.tokens
+	const specLines = [...program.tracks.values()].map((m) => {
+		const keyframes = m.frames.map(
 			(f) =>
 				`Keyframe(at: ${num(f.at)}, pose: Pose(opacity: ${num(f.pose.opacity ?? 1)}, x: ${swiftOffset(f.pose.x)}, y: ${swiftOffset(f.pose.y)}, scale: ${num(f.pose.scale ?? 1)}), curve: ${f.easing === undefined ? "nil" : curveOf(tokens, f.easing)})`,
 		)
-		return `Spec(name: ${str(name)}, keyframes: [${keyframes.join(", ")}], duration: ${num((tokens.duration[m.duration] ?? 0) / 1000)}, curve: ${curveOf(tokens, m.easing)}, delay: ${num(m.delay === undefined ? 0 : (tokens.duration[m.delay] ?? 0) / 1000)}, repeats: ${m.repeat === "forever"})`
-	}
-	const specLines = Object.keys(tokens.motion).map(
-		(name) => `        public static let ${ident(name)} = ${spec(name)}`,
-	)
-	const useLines = recipes.flatMap((recipe) => {
+		return `        public static let ${ident(m.name)} = Spec(name: ${str(m.name)}, keyframes: [${keyframes.join(", ")}], duration: ${num(m.milliseconds / 1000)}, curve: ${curveOf(tokens, m.easing)}, delay: ${num(m.delayMs / 1000)}, repeats: ${m.repeat === "forever"})`
+	})
+	const useLines = [...program.graph.rootRecipes.values()].flatMap((recipe) => {
 		const t = targetOf(recipe)
-		const entries = Object.entries(recipe.motion ?? {}) as ReadonlyArray<
-			[MotionTrigger, ReadonlyArray<MotionUse<string, TokenNames>> | undefined]
-		>
-		const uses = entries.flatMap(([trigger, list]) =>
-			(list ?? []).map(
-				(use) =>
+		const uses = program.sheet(recipe).bindings.map(({ trigger, use }) =>
 					`Use(trigger: .${trigger}, motion: ${ident(use.motion)}, part: ${use.part === undefined ? "nil" : str(use.part)}, backdrop: ${use.backdrop === true}, regular: ${use.regular === undefined ? "nil" : ident(use.regular)}${use.stagger === undefined ? "" : `, stagger: ${num(use.stagger)}, staggerAhead: ${use.staggerAhead === true}`}${use.when === undefined ? "" : `, when: [${Object.entries(use.when).filter((e): e is [string, string] => e[1] !== undefined).map(([name, value]) => `${str(name)}: ${str(value)}`).join(", ")}]`})`,
-			),
 		)
 		return uses.length === 0 ? [] : [`            ${str(t.name)}: [${uses.join(", ")}],`]
 	})
@@ -1072,5 +957,20 @@ ${enumOf("Trigger", motionTriggers).replace(/^    /gm, "        ")}
 ${specLines.join("\n")}
 
         public static let uses: [String: [Use]] = ${useLines.length === 0 ? "[:]" : `[\n${useLines.join("\n")}\n        ]`}
+
+        /// Match bindings in declaration order. A matching option takes priority over a fallback.
+        public static func binding(
+            _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
+            options: [String: String] = [:]
+        ) -> Use? {
+            guard let candidates = uses[tag] else { return nil }
+            let defaults = Recipes.root[.primitive(tag)]?.defaults ?? [:]
+            var winner: Use?
+            for use in candidates where use.trigger == trigger && use.part == part && use.backdrop == backdrop {
+                guard use.when.allSatisfy({ (options[$0.key] ?? defaults[$0.key]) == $0.value }) else { continue }
+                if use.when.count >= (winner?.when.count ?? 0) { winner = use }
+            }
+            return winner
+        }
     }`
 }

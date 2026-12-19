@@ -14,14 +14,15 @@
  * - Pseudo-element rules (`::placeholder`, `::selection`), container dividers (`divideColor`),
  *   structural overlay/underlay pins, hover/focus-within groups, and motion keyframes.
  */
+import { linkSheets, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
 import {
 	isInteractionState,
-	normalizeDeclarations,
 	normalizePartSpec,
-	normalizeRecipe,
 	normalizeShadowToken,
 	type ResolvedSurface,
-	resolveSurfaceGraph,
+	flattenRecipe,
+	type CompiledRecipe,
+	type ResolvedSurfaceGraph,
 	targetKey,
 	targetOf,
 } from "../src/style/normalize.ts"
@@ -36,21 +37,14 @@ import type {
 	CanonicalTransformOffset,
 	ColorExpr,
 	ColorValue,
-	Declarations,
 	InteractionState,
 	Keyframe,
-	Layer,
-	MotionTrigger,
-	MotionUse,
 	Offset,
-	PartStyles,
 	Pose,
 	Recipe,
 	RecipeTarget,
 	ShadowLayer,
 	State,
-	StyleSystem,
-	TokenNames,
 	Tokens,
 } from "../src/style/schema.ts"
 
@@ -294,7 +288,7 @@ const tokenAndResetBlocks = (
 }
 
 const surfaceTokenBlocks = (
-	graph: ReturnType<typeof resolveSurfaceGraph>,
+	graph: ResolvedSurfaceGraph,
 	media: string,
 ): string => {
 	if (graph.surfaces.size === 0) return ""
@@ -440,12 +434,11 @@ const pinCssLines = (pin: CanonicalOverlayPin): ReadonlyArray<string> => {
 }
 
 const declarations = (
-	raw: Declarations<any, any>,
+	d: CanonicalDeclarations,
 	tracked: ReadonlySet<string>,
 	tokens?: Tokens,
 	isOverlayOwner?: boolean,
 ): EmittedDecls => {
-	const d: CanonicalDeclarations = normalizeDeclarations(raw)
 	const main: string[] = []
 	const pseudo: Array<{ readonly suffix: string; readonly lines: ReadonlyArray<string> }> = []
 	const children: Array<{ readonly suffix: string; readonly lines: ReadonlyArray<string> }> = []
@@ -851,17 +844,10 @@ const targetSelector = (target: RecipeTarget): string => {
 	return `[data-ts-role="${target.name}"]`
 }
 
-const stateSelector = (recipe: AnyRecipe<any, any>, state: State, beside: ReadonlyArray<string>): string => {
+const stateSelector = (state: State, stops: ReadonlyArray<string>): string => {
 	if (!isInteractionState(state)) return `[data-${kebab(state)}]`
-	const inert: ReadonlyArray<string> = recipe.inert ?? []
-	const keepsSelected =
-		(state === "hover" || state === "pressed" || state === "groupHover") &&
-		beside.includes("selected") &&
-		!inert.includes("selected")
-	const stops = keepsSelected ? [...inert, "selected"] : inert
 	const not = stops.length === 0 ? "" : `:not(${stops.map((s) => `[data-${kebab(s)}]`).join(", ")})`
-	if (state === "groupHover") return not
-	return `${interactionSelector[state]}${not}`
+	return state === "groupHover" ? not : `${interactionSelector[state]}${not}`
 }
 
 const optionSelector = (recipe: AnyRecipe<any, any>, option: string, value: string): string => {
@@ -936,40 +922,6 @@ const pushEmitted = (
 	}
 }
 
-const partRules = (
-	tracked: ReadonlySet<string>,
-	tokens: Tokens | undefined,
-	recipe: AnyRecipe<any, any>,
-	overlayOwners: ReadonlySet<string>,
-	root: string,
-	styles: PartStyles<string, any, any>,
-	media: ReadonlyArray<string>,
-	scope?: Rule["scope"],
-): ReadonlyArray<Rule> => {
-	const rules: Rule[] = []
-	if (styles.root !== undefined) {
-		pushEmitted(
-			rules,
-			root,
-			declarations(styles.root, tracked, tokens, overlayOwners.has("")),
-			media,
-			scope,
-		)
-	}
-	for (const [part, decls] of Object.entries(styles.parts ?? {})) {
-		if (decls !== undefined) {
-			pushEmitted(
-				rules,
-				`${root}${partPath(recipe, part)}`,
-				declarations(decls, tracked, tokens, overlayOwners.has(part)),
-				media,
-				scope,
-			)
-		}
-	}
-	return rules
-}
-
 const partStateSelector = (state: State): string => {
 	if (!isInteractionState(state)) return `[data-${kebab(state)}]`
 	if (state === "groupHover") return ""
@@ -977,36 +929,6 @@ const partStateSelector = (state: State): string => {
 		state === "hover" || state === "pressed" ? ":not([data-selected], [data-disabled], :disabled)" : ":not([data-disabled], :disabled)"
 	return `${interactionSelector[state]}${blocked}`
 }
-
-const partStateRules = (
-	tracked: ReadonlySet<string>,
-	tokens: Tokens | undefined,
-	recipe: AnyRecipe<any, any>,
-	root: string,
-	partStates: NonNullable<Layer<string, any, any>["partStates"]>,
-): ReadonlyArray<Rule> =>
-	Object.entries(partStates).flatMap(([part, states]) => {
-		const own = partPath(recipe, part)
-		const ordered = Object.entries(states ?? {}).sort(
-			([a], [b]) => Number(isInteractionState(a as State)) - Number(isInteractionState(b as State)),
-		)
-		return ordered.flatMap(([state, styles]) => {
-			if (styles === undefined) return []
-			const at = `${root}${own}${partStateSelector(state as State)}`
-			const media = state === "hover" ? [HOVER_MEDIA] : []
-			const rules: Rule[] = []
-			if (styles.root !== undefined)
-				pushEmitted(rules, at, declarations(styles.root, tracked, tokens), media)
-			for (const [inner, decls] of Object.entries(styles.parts ?? {})) {
-				const path = partPath(recipe, inner)
-				if (decls === undefined) continue
-				if (!path.startsWith(own))
-					throw new Error(`${targetKey(targetOf(recipe))}'s part ${inner} is not inside ${part}`)
-				pushEmitted(rules, `${at}${path.slice(own.length)}`, declarations(decls, tracked, tokens), media)
-			}
-			return rules
-		})
-	})
 
 const GROUP_HOVER_SCOPE_HOVER = {
 	root: "[data-ts-hover-group]:not([data-disabled], [data-loading]):hover",
@@ -1018,156 +940,42 @@ const GROUP_HOVER_SCOPE_FOCUS = {
 	limit: ":scope [data-ts-hover-group]",
 } as const
 
-const layerRules = (
-	tracked: ReadonlySet<string>,
-	tokens: Tokens | undefined,
-	regularMedia: string,
-	recipe: AnyRecipe<any, any>,
-	overlayOwners: ReadonlySet<string>,
-	root: string,
-	layer: Layer<string, any, any>,
-	media: ReadonlyArray<string> = [],
-): ReadonlyArray<Rule> => {
-	const states = Object.entries(layer.states ?? {}) as ReadonlyArray<
-		[State, NonNullable<Layer<string, any, any>["states"]>[State]]
-	>
-	const ordered = [
-		...states.filter(([s]) => !isInteractionState(s)),
-		...states.filter(([s]) => isInteractionState(s)),
-	]
-	const names = states.map(([s]) => s)
-
-	return [
-		...partRules(tracked, tokens, recipe, overlayOwners, root, layer, media),
-		...(layer.regular === undefined
-			? []
-			: partRules(tracked, tokens, recipe, overlayOwners, root, layer.regular, [...media, regularMedia])),
-		...(layer.partStates === undefined ? [] : partStateRules(tracked, tokens, recipe, root, layer.partStates)),
-		...ordered.flatMap(([state, styles]) => {
-			if (styles === undefined) return []
-			const selector = `${root}${stateSelector(recipe, state, names)}`
-			if (state === "groupHover") {
-				const scopedSel = `:scope ${selector}`
-				return [
-					...partRules(tracked, tokens, recipe, overlayOwners, scopedSel, styles, [HOVER_MEDIA], GROUP_HOVER_SCOPE_HOVER),
-					...partRules(tracked, tokens, recipe, overlayOwners, scopedSel, styles, [], GROUP_HOVER_SCOPE_FOCUS),
-					...(styles.regular === undefined
-						? []
-						: [
-								...partRules(tracked, tokens, recipe, overlayOwners, scopedSel, styles.regular, [HOVER_MEDIA, regularMedia], GROUP_HOVER_SCOPE_HOVER),
-								...partRules(tracked, tokens, recipe, overlayOwners, scopedSel, styles.regular, [regularMedia], GROUP_HOVER_SCOPE_FOCUS),
-							]),
-				]
-			}
-			const stMedia = state === "hover" ? [HOVER_MEDIA] : []
-			const nestedRules: Rule[] = []
-			for (const [nestedSt, nestedStyles] of Object.entries(styles.states ?? {})) {
-				if (nestedStyles === undefined) continue
-				const nestedSel = `${selector}${stateSelector(recipe, nestedSt as State, [])}`
-				const nMedia = nestedSt === "hover" ? [HOVER_MEDIA] : []
-				nestedRules.push(
-					...partRules(tracked, tokens, recipe, overlayOwners, nestedSel, nestedStyles, nMedia),
-					...(nestedStyles.regular === undefined
-						? []
-						: partRules(tracked, tokens, recipe, overlayOwners, nestedSel, nestedStyles.regular, [...nMedia, regularMedia])),
-				)
-			}
-			return [
-				...partRules(tracked, tokens, recipe, overlayOwners, selector, styles, stMedia),
-				...(styles.regular === undefined
-					? []
-					: partRules(tracked, tokens, recipe, overlayOwners, selector, styles.regular, [...stMedia, regularMedia])),
-				...nestedRules,
-			]
-		}),
-	]
-}
-
-const isReadonlySet = (value: ReadonlySet<string> | Tokens): value is ReadonlySet<string> =>
-	value instanceof Set
-
 export const recipeRules = (
 	rawRecipe: Recipe<any, any, any, any, any>,
 	trackedOrTokens: ReadonlySet<string> | Tokens,
+): ReadonlyArray<Rule> => sheetRules(flattenRecipe(rawRecipe), trackedOrTokens)
+
+const sheetRules = (
+	sheet: CompiledRecipe,
+	trackedOrTokens: ReadonlySet<string> | Tokens,
 ): ReadonlyArray<Rule> => {
-	const recipe = normalizeRecipe(rawRecipe)
-	const tokens = isReadonlySet(trackedOrTokens) ? undefined : trackedOrTokens
-	const tracked = isReadonlySet(trackedOrTokens) ? trackedOrTokens : trackedRoles(trackedOrTokens)
-	const regularMedia = tokens !== undefined ? regularMediaOf(tokens) : REGULAR_MEDIA
-	const root = targetSelector(recipe.target)
-	const overlayOwners = overlayOwnersOf(recipe)
+	const { recipe, layers, inert, target } = sheet
+	const tokens = trackedOrTokens instanceof Set ? undefined : trackedOrTokens as Tokens
+	const tracked = tokens ? trackedRoles(tokens) : trackedOrTokens as ReadonlySet<string>
+	const owners = overlayOwnersOf(recipe)
+	const rules: Rule[] = []
+	for (const { when, part, declarations: writes } of layers) {
+		let selector = targetSelector(target)
+		for (const [name, value] of Object.entries(when.options)) selector += optionSelector(recipe, name, value)
+		for (const flag of when.flags) selector += `[data-${kebab(flag)}]`
+		const stops = [...inert, ...when.unless]
+		for (const state of when.states) selector += stateSelector(state, stops)
+		const path = part === null ? "" : partPath(recipe, part)
+		if (when.partState) {
+			const own = partPath(recipe, when.partState.part)
+			if (!path.startsWith(own)) throw new Error(`${targetKey(target)}'s part ${part} is not inside ${when.partState.part}`)
+			selector += own + partStateSelector(when.partState.state) + path.slice(own.length)
+		} else selector += path
 
-	const states = (recipe.states ?? {}) as Record<string, Layer<string, any, any> | undefined>
-	const ordered = [
-		...Object.keys(states).filter((s) => !isInteractionState(s as State)),
-		...Object.keys(states).filter((s) => isInteractionState(s as State)),
-	]
-
-	return [
-		...layerRules(tracked, tokens, regularMedia, recipe, overlayOwners, root, recipe.base),
-		...Object.entries(recipe.options).flatMap(([option, spec]) =>
-			Object.entries(spec.values).flatMap(([value, layer]) =>
-				layerRules(
-					tracked,
-					tokens,
-					regularMedia,
-					recipe,
-					overlayOwners,
-					`${root}${optionSelector(recipe, option, value)}`,
-					layer as Layer<string, any, any>,
-				),
-			),
-		),
-		...Object.entries(recipe.flags ?? {}).flatMap(([flag, layer]) =>
-			layerRules(
-				tracked,
-				tokens,
-				regularMedia,
-				recipe,
-				overlayOwners,
-				`${root}[data-${kebab(flag)}]`,
-				layer as Layer<string, any, any>,
-			),
-		),
-		...(recipe.compounds ?? []).flatMap((compound) => {
-			const conditions = Object.entries(compound.when)
-				.map(([key, value]) =>
-					value === true ? `[data-${kebab(key)}]` : optionSelector(recipe, key, String(value)),
-				)
-				.join("")
-			return layerRules(
-				tracked,
-				tokens,
-				regularMedia,
-				recipe,
-				overlayOwners,
-				`${root}${conditions}`,
-				compound.style as Layer<string, any, any>,
-			)
-		}),
-		...ordered.flatMap((state) => {
-			const layer = states[state]
-			if (layer === undefined) return []
-			const selector = `${root}${stateSelector(recipe, state as State, ordered)}`
-			if (state === "groupHover") {
-				const scopedSel = `:scope ${selector}`
-				return [
-					...partRules(tracked, tokens, recipe, overlayOwners, scopedSel, layer, [HOVER_MEDIA], GROUP_HOVER_SCOPE_HOVER),
-					...partRules(tracked, tokens, recipe, overlayOwners, scopedSel, layer, [], GROUP_HOVER_SCOPE_FOCUS),
-				]
-			}
-			return layerRules(
-				tracked,
-				tokens,
-				regularMedia,
-				recipe,
-				overlayOwners,
-				selector,
-				layer,
-				state === "hover" ? [HOVER_MEDIA] : [],
-			)
-		}),
-	]
+		const emitted = declarations(writes, tracked, tokens, !when.partState && owners.has(part ?? ""))
+		const media = when.sizeClass === "regular" ? [tokens ? regularMediaOf(tokens) : REGULAR_MEDIA] : []
+		const state = when.partState?.state ?? when.states.at(-1)
+		if (when.states.includes("groupHover")) {
+			pushEmitted(rules, `:scope ${selector}`, emitted, [HOVER_MEDIA, ...media], GROUP_HOVER_SCOPE_HOVER)
+			pushEmitted(rules, `:scope ${selector}`, emitted, state === "hover" ? [HOVER_MEDIA, ...media] : media, GROUP_HOVER_SCOPE_FOCUS)
+		} else pushEmitted(rules, selector, emitted, state === "hover" ? [HOVER_MEDIA, ...media] : media)
+	}
+	return rules
 }
 
 const printRule = (rule: Rule, baseIndent = ""): string => {
@@ -1255,45 +1063,40 @@ export const motionAnimation = (tokens: Tokens, name: string): string => {
 	].join(" ")
 }
 
-const motionRules = (tokens: Tokens, rawRecipe: AnyRecipe<any, any>): ReadonlyArray<Rule> => {
-	const recipe = normalizeRecipe(rawRecipe)
+const motionRules = (tokens: Tokens, sheet: ReturnType<LinkedSheets["sheet"]>): ReadonlyArray<Rule> => {
 	const regularMedia = regularMediaOf(tokens)
-	const entries = Object.entries(recipe.motion ?? {}) as ReadonlyArray<
-		[MotionTrigger, ReadonlyArray<MotionUse<string, TokenNames>> | undefined]
-	>
-	return entries.flatMap(([trigger, uses]) =>
-		(uses ?? []).flatMap((use) => {
-			const root = `${targetSelector(recipe.target)}${Object.entries(use.when ?? {})
-				.filter((entry): entry is [string, string] => entry[1] !== undefined)
-				.map(([name, value]) => optionSelector(recipe, name, value))
-				.join("")}`
-			const target = `${use.part === undefined ? root : `${root} ${partSelector(recipe, use.part)}`}[data-motion~="${trigger}"]${use.backdrop ? "::backdrop" : ""}`
-			const rule = (media: ReadonlyArray<string>, name: string): Rule => ({
-				media,
-				selector: target,
-				lines: [`animation: ${motionAnimation(tokens, name)};`],
-			})
-			const stagger = use.stagger
-			const staggered =
-				stagger === undefined
-					? []
-					: [2, 3, 4, 5, 6].map((nth): Rule => ({
-							media: [],
-							selector: target.replace(
-								`[data-motion~="${trigger}"]`,
-								`:${use.staggerAhead ? "nth-last-child" : "nth-child"}(${nth})[data-motion~="${trigger}"]`,
-							),
-							lines: [
-								`animation-delay: ${Math.round((use.staggerAhead ? -1 : 1) * (nth - 1) * stagger * 1000) / 1000}s;`,
-							],
-						}))
-			return [
-				rule([], use.motion),
-				...(use.regular === undefined ? [] : [rule([regularMedia], use.regular)]),
-				...staggered,
-			]
-		}),
-	)
+	const { recipe } = sheet
+	return sheet.bindings.flatMap(({ trigger, use, track, regular }) => {
+		const root = `${targetSelector(sheet.target)}${Object.entries(use.when ?? {})
+			.filter((entry): entry is [string, string] => entry[1] !== undefined)
+			.map(([name, value]) => optionSelector(recipe, name, value))
+			.join("")}`
+		const target = `${use.part === undefined ? root : `${root} ${partSelector(recipe, use.part)}`}[data-motion~="${trigger}"]${use.backdrop ? "::backdrop" : ""}`
+		const rule = (media: ReadonlyArray<string>, name: string): Rule => ({
+			media,
+			selector: target,
+			lines: [`animation: ${motionAnimation(tokens, name)};`],
+		})
+		const stagger = use.stagger
+		const staggered =
+			stagger === undefined
+				? []
+				: [2, 3, 4, 5, 6].map((nth): Rule => ({
+						media: [],
+						selector: target.replace(
+							`[data-motion~="${trigger}"]`,
+							`:${use.staggerAhead ? "nth-last-child" : "nth-child"}(${nth})[data-motion~="${trigger}"]`,
+						),
+						lines: [
+							`animation-delay: ${Math.round((use.staggerAhead ? -1 : 1) * (nth - 1) * stagger * 1000) / 1000}s;`,
+						],
+					}))
+		return [
+			rule([], track.name),
+			...(regular === undefined ? [] : [rule([regularMedia], regular.name)]),
+			...staggered,
+		]
+	})
 }
 
 const reducedMotionCss = (tokens: Tokens) => {
@@ -1316,14 +1119,19 @@ export interface CssGenerateOptions {
 	readonly layers?: boolean
 }
 
-const isStyleSystem = (value: Tokens | StyleSystem<Tokens, any, any>): value is StyleSystem<Tokens, any, any> =>
-	"tokens" in value && "recipes" in value
+const isStyleSystem = (value: Tokens | SheetSource): value is SheetSource =>
+	"graph" in value || ("tokens" in value && "recipes" in value)
 
 const emitTargetSection = (
 	key: string,
-	graph: ReturnType<typeof resolveSurfaceGraph>,
+	program: LinkedSheets,
 	tokens: Tokens,
 ): string => {
+	const { graph } = program
+	const rulesFor = (recipe: AnyRecipe<any, any>) => {
+		const sheet = program.sheet(recipe)
+		return [...sheetRules(sheet, tokens), ...motionRules(tokens, sheet)]
+	}
 	const rootRecipe = graph.rootRecipes.get(key)
 	const overridingSurfaces: ResolvedSurface[] = []
 	const nonOverridingSurfaces: string[] = []
@@ -1337,7 +1145,7 @@ const emitTargetSection = (
 	// Fast path: no surface overrides this target -> emit plain global rules (zero @scope overhead!)
 	if (overridingSurfaces.length === 0) {
 		if (rootRecipe === undefined) return ""
-		const all = [...recipeRules(rootRecipe, tokens), ...motionRules(tokens, rootRecipe)].filter(
+		const all = rulesFor(rootRecipe).filter(
 			(rule) => rule.lines.length > 0,
 		)
 		return `/* ${label} */\n${all.map((r) => printRule(r)).join("\n\n")}`
@@ -1348,7 +1156,7 @@ const emitTargetSection = (
 	// Root equivalence class: `:root` plus all non-overriding surfaces so nested non-overriding surfaces match!
 	if (rootRecipe !== undefined) {
 		const scopeRoots = [":root", ...nonOverridingSurfaces.map((s) => `[data-ts-surface="${s}"]`)].join(", ")
-		const rules = [...recipeRules(rootRecipe, tokens), ...motionRules(tokens, rootRecipe)]
+		const rules = rulesFor(rootRecipe)
 			.filter((r) => r.lines.length > 0)
 			.map((r) => ({ ...r, selector: scopeDualSelector(r.selector) }))
 		if (rules.length > 0) {
@@ -1371,7 +1179,7 @@ const emitTargetSection = (
 
 	for (const { surfaces, recipe } of groups.values()) {
 		const scopeRoots = surfaces.map((s) => `[data-ts-surface="${s}"]`).join(", ")
-		const rules = [...recipeRules(recipe, tokens), ...motionRules(tokens, recipe)]
+		const rules = rulesFor(recipe)
 			.filter((r) => r.lines.length > 0)
 			.map((r) => ({ ...r, selector: scopeDualSelector(r.selector) }))
 		if (rules.length > 0) {
@@ -1384,18 +1192,18 @@ const emitTargetSection = (
 	return sections.length === 0 ? "" : `/* ${label} */\n${sections.join("\n\n")}`
 }
 
-export function generateCss(system: StyleSystem<Tokens, any, any>, options?: CssGenerateOptions): string
+export function generateCss(system: SheetSource, options?: CssGenerateOptions): string
 export function generateCss(
 	tokens: Tokens,
 	recipes: ReadonlyArray<AnyRecipe<any, any>>,
 	options?: CssGenerateOptions,
 ): string
 export function generateCss(
-	first: StyleSystem<Tokens, any, any> | Tokens,
+	first: SheetSource | Tokens,
 	second?: ReadonlyArray<AnyRecipe<any, any>> | CssGenerateOptions,
 	third?: CssGenerateOptions,
 ): string {
-	const system: StyleSystem<Tokens, any, any> = isStyleSystem(first)
+	const source: SheetSource = isStyleSystem(first)
 		? first
 		: { name: "tessera", tokens: first, recipes: (second as ReadonlyArray<AnyRecipe<any, any>>) ?? [] }
 	const options: CssGenerateOptions = isStyleSystem(first)
@@ -1403,7 +1211,8 @@ export function generateCss(
 		: (third ?? {})
 	const useLayers = options.layers === true
 
-	const graph = resolveSurfaceGraph(system)
+	const program = linkSheets(source)
+	const { graph, system } = program
 	const { tokens } = system
 	const media = regularMediaOf(tokens)
 	const { tokensCss, resetCss } = tokenAndResetBlocks(tokens, useLayers)
@@ -1429,10 +1238,10 @@ export function generateCss(
 	const roleKeys = allKeys.filter((k) => k.startsWith("role:"))
 
 	const baseBlocks = baseKeys
-		.map((k) => emitTargetSection(k, graph, tokens))
+		.map((k) => emitTargetSection(k, program, tokens))
 		.filter((s) => s.length > 0)
 	const roleBlocks = roleKeys
-		.map((k) => emitTargetSection(k, graph, tokens))
+		.map((k) => emitTargetSection(k, program, tokens))
 		.filter((s) => s.length > 0)
 
 	const motionSection = `/* motion */\n${Object.entries(tokens.keyframes)

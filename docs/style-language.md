@@ -206,3 +206,32 @@ export interface Surface<T extends TokenNames = TokenNames, Host = HostDeclarati
    - `compiled.resolve(query)` is the authoritative single-state evaluator; `compiled.resolveInteractive(query)` returns sparse minimal interaction diffs (`hover`, `pressed`, `hoverPressed`, `focus`, `focusVisible`, `focusWithin`, `groupHover`, `ownerHover`, plus explicit `cleared` sets and `triggersChildHover`).
    - `ResolvedShadow<C>` preserves `{ token?, light, dark?, colorScheme? }` so TopBar keeps O(1) `shadow` + `shadowScheme`.
    - `generateJson(system, { colorMode: "rgba" | "symbolic" })` exports versioned IR (`JSON_VERSION = 2` for `StyleSystem`, preserving v1 shape for legacy `(tokens, recipes)` calls).
+
+## Linking an application
+
+Link once at the application boundary. CSS, Swift and runtime bindings consume the same
+ordered slot writes, surface graph and validated keyframe tracks. The generators still
+accept a system directly for builds with one output.
+
+```ts
+import { linkSheets, compileTheme } from "@mapletechlabs/tessera/style"
+import { generateCss } from "@mapletechlabs/tessera/css"
+import { generateSwift } from "@mapletechlabs/tessera/swift"
+
+const sheets = linkSheets(appSystem)
+const css = generateCss(sheets)
+const swift = generateSwift(sheets, swiftOptions)
+const theme = compileTheme(sheets, { colorMode: "symbolic" })
+const attributes = theme.bind(encodeNativeAttributes)
+```
+
+Use `builder.skin("status", { opacity: 0.6 }, { hover: { opacity: 1 } })` for a named
+single slot. Structured controls retain typed parts, options and flags. A binding's encoder
+must depend only on its argument and stable host resources. Its result is shared across
+equivalent queries and should be treated as immutable. Keep palette references symbolic
+in the result if the palette changes after linking.
+
+The retained player helpers live at `@mapletechlabs/tessera/sheets`. Use `link` to validate
+and serialize measured slots, `time` for a duration in milliseconds, `spring` for unit-mass
+stiffness and damping, or `response` for an undamped period in milliseconds and bounce.
+Hosts own measurement and the frame clock. A host should assign one owner to a given property.
