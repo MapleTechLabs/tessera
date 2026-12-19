@@ -30,6 +30,7 @@ export interface Primitive {
 }
 
 export interface Context {
+	readonly props?: Readonly<Record<string, unknown>>
 	readonly document: Document
 	readonly tag: string
 	/** The primitive's outer node, `data-ts=<key>`. */

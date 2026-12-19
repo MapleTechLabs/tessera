@@ -4,23 +4,34 @@ Tessera UI provides ready-made controls, layout, web renderers, icons, and the H
 
 Install both workspace packages as described in the [repository guide](../../README.md#install). The examples use Effect 4 and `@effect/ui`.
 
-## Shared Button
+## Use a component
 
-Import `Button` from `@mapletechlabs/tessera-ui` and call it in a Tessera `screen` view.
+All 68 controls are TypeScript functions. Use them in a Tessera `screen` or combine them with your own components. The same view runs on the default web host and SwiftUI host. Both receive only `box`, `text`, `image`, `input` and `pressable`.
 
 ```ts
-Button({ label: "Save", disabled: model.saving }, { press: () => Message.Save() })
+import { Button, Stack, Text, Toggle } from "@mapletechlabs/tessera-ui"
+
+const view = Stack({
+	density: "compact",
+	children: [
+		Text({ children: "Notifications", strong: true }),
+		Toggle({ label: "Email", checked: model.email }, {
+			change: ({ checked }) => Message.SetEmail({ checked }),
+		}),
+		Button({ label: "Save", disabled: model.saving }, { press: () => Message.Save() }),
+	],
+})
 ```
 
-This [component](src/Button.ts) uses the five-primitive host on web and iOS. The existing `h.button` builder below retains its advanced options and requires a host that implements `ts:button`.
+Props go in the first argument and message handlers go in the second. Pass named slots as props, for example `Frame({ children: view, footer: Text({ children: "Preferences" }) })`. [Button](src/Button.ts) shows how to define a small control. The [catalog](src/components/index.ts) uses the existing schemas for controls with more options. The [settings test](src/components.test.ts) exercises a shared form on both hosts.
 
-## Host contracts in 0.4
+## Compatibility
 
-Use `TesseraCommand.SetFocusChecked`, `SelectChecked` and `RevealRow` after a render. Inspect the returned `kind` before updating selection, opening a follow-up action or highlighting a row. A host must read back the responder or the measured key and placement. If the ref disappeared, the operation was unsupported, or a reply was invalid, the command refuses. The legacy commands still report ref lookup only.
+Use `UI.component`, `UI.core` or `UI.subset` for the fluent syntax. Pass the result to the standard Tessera hosts. Built-in icons include their own masks. Include the Tabler MIT license in your app’s notices if you bundle those icons.
 
-Import `makeNativeHost`, `profileFrom`, and the conformance helpers from `@mapletechlabs/tessera-ui/native/host`. A native shell supplies `profileFrom(installedNames)` to `makeNativeHost` as its `profile`. Derive the names from the installed views. Never copy all keys from `obligations` into a production profile. The linker checks the features used by the changed nodes before sending wire data. A protected field requires an explicit secure binding even on a legacy host. Use `linkExtensions` before mounting to check the platform's providers and event names.
+The shared implementations have simpler presentation and interaction in several places. Charts use bars, context menus use disclosure controls, popovers use modal panels and list reordering uses move buttons. Rich composer editing, keyboard navigation, sheet motion and control-specific styling differ from the specialized hosts. SwiftUI uses the end of the draft for composer suggestions. Set `TesseraHost.onFiles` to receive file URLs on Apple platforms.
 
-For each required feature, supply the result of its independent host probe to `conformanceGaps`. Missing installations, absent probes, duplicates and skipped or failing observations block coverage. Native adapters must validate the complete batch before mutating live state, keep the last committed sequence on failure, and report event source and observed sequence. Wire version 2 remains in use.
+If you depend on the specialized behavior, old wire tags, system presentation annotations or Hazel control recipes, import `Legacy as UI` from this package. Pair it with `withLegacyWebHost` or your existing product registry and native client. The SwiftUI host in the root package accepts only the shared primitives.
 
 ## Compose a screen
 
@@ -49,18 +60,7 @@ const Counter = UI.subset(["stack", "text", "button"])({
 const app = withWebHost(Renderer.mount(Counter, {}, document.body))
 ```
 
-Launch the returned Layer for the life of the screen. Use `UI.component` for the full vocabulary when your host implements it. The default web host includes the shared renderers. Product views such as the chat composer need app renderers. Before mounting, register your own trusted glyphs with `registerIcons` from `/web/icons`, or use the supplied Tabler set.
-
-```ts
-import { registerIcons } from "@mapletechlabs/tessera-ui/web/icons"
-import { tablerIcons } from "@mapletechlabs/tessera-ui/web/tabler"
-
-registerIcons(tablerIcons)
-```
-
-Include the exported `tablerLicense` in your app’s notices if you bundle those icons. Only the selected SVGs ship with the module. Run `bun run icons` to regenerate the set after changing icon names.
-
-When defining a host mount function, use `UI.Requires<SupportedKeys>` as the vocabulary accepted by `Component.Members`. A component defined with `UI.subset(["button"])` can then run in any host that supports buttons. A component defined with `UI.component` declares the full vocabulary, even if its current view only uses one builder.
+Launch the returned Layer for the life of the screen. `UI.component` exposes the full vocabulary. `UI.subset` restricts the builders available to a screen.
 
 ## Use the shared controls without chat
 
@@ -85,19 +85,22 @@ h.sheet.open().chrome("none").placement("top").width("wide").children(
 )
 ```
 
-- A `listbox` list's items are options. The screen marks one `current`, and the field beside the list names it to assistive tech while keeping focus.
-- `keys` are the chords the screen takes from the field, each raising `key`.
-- `completion` is drawn after the caret. Tab or the right arrow at the end of the text raises `accept`.
-- Backspace in an empty field raises `clearToken`.
+## Legacy host contracts
 
-A sheet's `width` (`narrow`, `regular` or `wide`), `placement` (`center` or `top`) and `chrome` (`none` drops the title row) apply from the regular size class. Sheets play an exit motion before they leave, and a top-placed sheet drops in rather than scaling.
+Use `TesseraCommand.SetFocusChecked`, `SelectChecked` and `RevealRow` after a render. Inspect the returned `kind` before updating selection, opening a follow-up action or highlighting a row. A host must read back the responder or the measured key and placement. If the ref disappeared, the operation was unsupported, or a reply was invalid, the command refuses. The legacy commands still report ref lookup only.
 
-## Choose a native presentation
+Import `makeNativeHost`, `profileFrom`, and the conformance helpers from `@mapletechlabs/tessera-ui/native/host`. A native shell supplies `profileFrom(installedNames)` to `makeNativeHost` as its `profile`. Derive the names from the installed views. Never copy all keys from `obligations` into a production profile. The linker checks the features used by the changed nodes before sending wire data. A protected field requires an explicit secure binding even on a legacy host. Use `linkExtensions` before mounting to check the platform's providers and event names.
+
+For each required feature, supply the result of its independent host probe to `conformanceGaps`. Missing installations, absent probes, duplicates and skipped or failing observations block coverage. Native adapters must validate the complete batch before mutating live state, keep the last committed sequence on failure, and report event source and observed sequence. Wire version 2 remains in use.
+
+Legacy web hosts can register custom SVG icons with `registerIcons` from `@mapletechlabs/tessera-ui/web/icons`. The built-in SVG set and its license are exported by `@mapletechlabs/tessera-ui/web/tabler`.
+
+## Choose a legacy native presentation
 
 In a shared view, annotate a semantic control once. The model still owns its value and handles the same event in each presentation.
 
 ```ts
-import { UI } from "@mapletechlabs/tessera-ui"
+import { Legacy as UI } from "@mapletechlabs/tessera-ui"
 import * as Apple from "@mapletechlabs/tessera-ui/apple"
 
 h.screen.title("Appearance")
@@ -123,7 +126,7 @@ Pass `{ systemControls: ["navigation", "toggle"] }` as the second argument to `m
 
 See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/ios), [HazelUI integration test](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/tests/hazel) and [styling and motion RFC](https://github.com/MapleTechLabs/tessera/blob/v0.3.0/docs/style-v3-rfc.md). The package ships the keys and host handling. The native views and experimental player are repository examples. Existing recipe-based styling continues to work.
 
-## Build a host
+## Build a legacy host
 
 - Use `makeRegistry` from `@mapletechlabs/tessera/web/primitives` with individual renderers or combine `primitives` from `@mapletechlabs/tessera-ui/web/defaults` with app renderers. Pass that registry to `makeWebHost` from `@mapletechlabs/tessera/web/host`. Duplicate keys fail at startup.
 - Generate CSS in a build script and load it with the page. Select the recipes your host implements, including any nested parts. Override the resulting CSS custom properties with the app theme.
@@ -145,6 +148,6 @@ await Bun.write("theme.json", generateJson(tokens, recipes))
 
 ## Develop
 
-From the repository root, run `bun install --frozen-lockfile` and `bun run check`. Add new renderers to the default list and new recipes to the recipe index. Keep wire fixtures compatible with both clients.
+From the repository root, run `bun install --frozen-lockfile` and `bun run check`. Add a shared component to the catalog and its schema to the vocabulary. The compiler checks that every public builder has an implementation. Keep wire fixtures compatible with both clients.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for Hazel's FSL-1.1-ALv2 terms and provenance. The lightbox includes [MIT-licensed gesture code](src/web/primitives/overlays/LICENSE-ramka).

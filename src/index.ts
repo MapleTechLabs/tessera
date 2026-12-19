@@ -3,4 +3,12 @@ export * from "./vocabulary/Tessera.ts"
 export * from "./vocabulary/spec.ts"
 export * from "./vocabulary/options.ts"
 export * as TesseraCommand from "./vocabulary/TesseraCommand.ts"
-export { component, primitives, screen } from "./primitives.ts"
+export {
+	component,
+	compose,
+	InputState,
+	InputChange,
+	primitives,
+	screen,
+	type Builders,
+} from "./primitives.ts"

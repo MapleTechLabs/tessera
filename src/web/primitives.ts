@@ -30,7 +30,11 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 	}
 
 	/** Let the browser host handle tags outside the Tessera namespace. */
-	const create = (document: Document, tag: string): Primitive | undefined => {
+	const create = (
+		document: Document,
+		tag: string,
+		props: Readonly<Record<string, unknown>> = {},
+	): Primitive | undefined => {
 		if (!tag.startsWith("ts:")) return undefined
 		const key = tag.slice(3)
 		const renderer = registry.get(key)
@@ -47,7 +51,7 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 			set,
 			events: undefined,
 		})
-		const primitive = renderer.create({ document, tag, outer, self })
+		const primitive = renderer.create({ document, tag, props, outer, self })
 		live.set(primitive.outer, primitive)
 		return primitive
 	}

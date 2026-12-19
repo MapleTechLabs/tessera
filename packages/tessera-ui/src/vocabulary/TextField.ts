@@ -3,13 +3,12 @@
  * field owns the text while editing and applies `value` by the revision rule in `native/revisions.ts`.
  * The builder is `h.textField` (`spec.ts`); `textArea`, `searchField` and `composer` share this State.
  */
-import { Schema } from "effect"
+import { InputChange, InputState } from "@mapletechlabs/tessera"
 
 export const tag = "ts:textField"
 
 /** What the Model keeps: its text, the highest field revision taken in, and its own edit count. */
-const Revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
-export const State = Schema.Struct({ text: Schema.String, rev: Revision, edit: Revision })
+export const State = InputState
 export type State = typeof State.Type
 
 /**
@@ -17,12 +16,7 @@ export type State = typeof State.Type
  * says a change put text in (typing, pasting, typing over a selection) rather than deleting it, where the
  * host can tell: an inline completion keeps completing an insertion even when the text got shorter.
  */
-export const ChangePayload = Schema.Struct({
-	value: Schema.String,
-	rev: Revision,
-	edit: Revision,
-	inserting: Schema.optional(Schema.Boolean),
-})
+export const ChangePayload = InputChange
 export type ChangePayload = typeof ChangePayload.Type
 
 export const empty: State = { text: "", rev: 0, edit: 0 }

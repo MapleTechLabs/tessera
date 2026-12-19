@@ -110,7 +110,7 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry = makeReg
 				if (tag.startsWith("ts:") && props[Tessera.ANNOTATIONS_PROP]) {
 					Tessera.resolvePresentation(tag, props[Tessera.ANNOTATIONS_PROP], false)
 				}
-				const primitive = tag.startsWith("ts:") ? create(document, tag) : undefined
+				const primitive = tag.startsWith("ts:") ? create(document, tag, props) : undefined
 				if (primitive === undefined) return inner.createElement(tag, props)
 				primitives.set(primitive.outer, primitive)
 				if (primitive.content !== primitive.outer) owners.set(primitive.content, primitive.outer)

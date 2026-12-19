@@ -205,7 +205,7 @@ const slot = (name: string, content: ReadonlyArray<View.Input<any, any>>, contex
 	)
 
 /** One builder per tag, its prototype carrying the tag's setters and slots. */
-const builderFor = (key: string, definition: TagSpec, context: ContentRules) => {
+const builderFor = (key: string, definition: TagSpec, context: ContentRules, forward?: View.Forward) => {
 	const policy = { ...context, content: definition.content }
 	class Tag extends HzBuilder<any, never, string> {
 		override get [rules]() {
@@ -242,8 +242,9 @@ const builderFor = (key: string, definition: TagSpec, context: ContentRules) => 
 	for (const [name, method] of Object.entries(methods ?? {})) {
 		Object.defineProperty(Tag.prototype, name, { value: method.apply })
 	}
-	if (definition.content === "none") return builder
-	const shorthand = View.shorthand(builder as never)
+	const root = forward ? builder.forward(forward) : builder
+	if (definition.content === "none") return root
+	const shorthand = View.shorthand(root as never)
 	// A callable root's own Function fields would shadow these common prop and slot names.
 	for (const field of ["name", "length"]) if (names.has(field)) Reflect.deleteProperty(shorthand, field)
 	return shorthand
@@ -538,7 +539,11 @@ const reserved = new Set([
 ])
 
 /** Bind one set of definitions to Effect UI. No global tag or renderer registration. */
-export function defineVocabulary<const T extends Definitions>(definitions: T) {
+export function defineVocabulary<const T extends Definitions>(
+	definitions: T,
+	/** Expand a fluent element into shared primitives after all props, children and handlers are known. */
+	render?: (key: TagKey<T>, node: View.Element<unknown, unknown>) => View.Element<unknown, unknown>,
+) {
 	const keys = Object.keys(definitions) as TagKey<T>[]
 	const tag = Object.fromEntries(keys.map((key) => [key, tagName(key)])) as {
 		readonly [K in TagKey<T>]: `ts:${K}`
@@ -551,7 +556,12 @@ export function defineVocabulary<const T extends Definitions>(definitions: T) {
 		const definition = definitions[key]
 		if (definition.internal) continue
 		if (!key || key in builders || reserved.has(key)) throw new Error(`Reserved element name: ${key}`)
-		builders[key] = builderFor(key, definition, context)
+		builders[key] = builderFor(
+			key,
+			definition,
+			context,
+			render && ((node) => render(key, View.build(node, []))),
+		)
 	}
 
 	const select = <K extends PublicKey<T>>(keys: readonly K[]): View.Vocabulary<Elements<T, K>> => ({

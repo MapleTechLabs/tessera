@@ -2,7 +2,7 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { UI } from "../index.ts"
+import { Legacy as UI } from "../index.ts"
 import { primitives } from "./defaults.ts"
 import { makeWebHost } from "@mapletechlabs/tessera/web/host"
 import { makeRegistry } from "@mapletechlabs/tessera/web/primitives"

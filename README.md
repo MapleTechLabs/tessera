@@ -40,17 +40,19 @@ const Save = screen({
 })
 ```
 
-You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera-ui`. Both versions render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
+You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera-ui`. All 68 [Tessera UI components](packages/tessera-ui/README.md) run on these same hosts, including the fluent builders in `UI.component`. Both versions of Button render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
 
 ## Shared primitives
 
 | Builder | Web | SwiftUI | Shared API |
 | --- | --- | --- | --- |
-| `h.box` | Flex container | Vertical or horizontal stack | `axis`, `gap`, `padding`, children |
-| `h.text` | Span | Text | `strong`, text children |
-| `h.pressable` | Button | Button | `label`, `disabled`, children, `press` |
-| `h.image` | Image | AsyncImage | `src` URL, `alt`, `width`, `height` |
-| `h.input` | Text input | TextField | `value`, `placeholder`, `label`, `disabled`, `change` and `submit` with `{ value }` |
+| `h.box` | Flex, grid, details, dialog | Stack, grid, disclosure, sheet | Layout, scrolling, visibility, hints and dismissal |
+| `h.text` | Span | Text | Weight, size, monospace, emphasis, strikethrough and truncation |
+| `h.pressable` | Button or link | Button | Label, selection, disabled state, press, long press and hover |
+| `h.image` | Image or mask | AsyncImage or template | URL or inline PNG, alternative text and dimensions |
+| `h.input` | Input or textarea | TextField, SecureField, Slider, DatePicker or file importer | Text, edits, submission, focus, selection of files and numeric ranges |
+
+Use `input.value(string)` with `change` and `submit` for simple inputs. Use `input.state({ text, rev, edit })` with `edit` and `commit` when the model also edits the draft. The hosts keep local keystrokes while the model catches up. The web host picks its DOM element at creation, so change the key when switching between input and textarea, button and link, or different container types.
 
 Use `screen` for stateful Effect UI components. Compose views by calling them inside other views. A component with no events takes just its props. The [editor test](test/primitives.test.ts) shows how to forward payloads to multiple typed handlers.
 
@@ -87,7 +89,7 @@ let host = TesseraHost(send: sendToJS)
 let root = TesseraView(host: host)
 ```
 
-The SwiftUI host implements the five primitives and wire v2 updates. It refuses imperative ref commands and requires a separate renderer for custom tags, including the older Tessera UI catalog. See the [shared button test](packages/tessera-ui/src/Button.test.ts) and [Swift tests](Tests/TesseraTests/HostTests.swift) for both sides of one interaction.
+The SwiftUI host implements the five primitives and wire v2 updates. It refuses imperative ref commands. Custom tags and the optional `Legacy` catalog require their own renderers. The [settings screen](packages/tessera-ui/src/components.test.ts) and [Swift tests](Tests/TesseraTests/HostTests.swift) use the same wire fixture to verify a toggle interaction.
 
 For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers tokens, recipes, and CSS, Swift, and JSON generation.
 
@@ -103,7 +105,7 @@ bun pm pack --destination ./dist
 
 ## Migrating from the combined package
 
-This split changes imports. Existing UI components keep their builder syntax and wire version 2.
+This split changes imports. Existing UI components keep their builder syntax and wire version 2. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags, platform-specific behavior or Hazel CSS recipes.
 
 | API | Import from |
 | --- | --- |
