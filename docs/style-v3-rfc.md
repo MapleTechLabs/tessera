@@ -756,6 +756,6 @@ The Astra critique exposed the need for pre-removal capture, generation-safe com
 | Fidelity | Use adaptive presentation for supported system controls and custom presentation for exact placement and motion. Apply instant reduction to player-owned tracks. | The OS owns system transitions and their accessibility behavior. Native sheet timing can differ. |
 | Scope of approval | Use one instrumented product root to test the adapter and conformance suite next. | No full migration until the adapter, runtime budget and removal tests pass. |
 
-**Prototype evidence.** The [Settings trace and list tests](../prototype/README.md#evidence-and-limits) exercise the incremental path. WebAssembly responses across 108 steps fell from 1,721,679 to 154,097 bytes after load. Editing a fixed palette touched zero slots at 10, 1,000 and 10,000 rows. The larger binary, modal-wide updates and native repaint cost still matter.
+**Prototype evidence.** The [Settings trace and list tests](../prototype/README.md#evidence-and-limits) exercise the incremental path. WebAssembly responses across 108 steps fell from 1,721,679 to 154,098 bytes after load. Editing a fixed palette touched zero slots at 10, 1,000 and 10,000 rows. The larger binary, modal-wide updates and native repaint cost still matter.
 
 **Next gate.** Bind one real product root behind a development flag. Compare v2 and the player for startup, frame time, invalidations, editor focus and cancelled exits. Require measurements on real mobile hardware and a tested rollback before migrating a product.

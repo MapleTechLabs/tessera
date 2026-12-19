@@ -66,7 +66,7 @@ For touch testing, set `path` to the **Prepared HazelUI** directory printed by t
 
 [app.rs](player/src/app.rs) supplies demo flags, text, palette choice and visibility. The reusable [Scene](player/src/scene.rs) accepts a linked program and a snapshot of those facts. At load it indexes readers of each flag and text key, plus parent and anchor dependencies. A tick visits changed readers, measured targets and active tracks in link order. Only changed bounds or inherited opacity propagate to dependents. Resize, motion policy and modal input gating can still visit the entire scene.
 
-[The sampler](player/src/motion.rs) runs on the host. Cubic timing curves and analytic springs drive state changes. Spring reversals retain velocity. Fill transitions interpolate premultiplied sRGB when the role changes. Editing the palette updates role references immediately, including the endpoints of a running blend. A single presence owner keeps exiting parts visible with input disabled until the exit completes or is cancelled.
+[The sampler](player/src/motion.rs) runs on the host. Cubic timing curves and analytic springs drive state changes. Numeric spring reversals retain velocity. Fill transitions interpolate premultiplied sRGB when the role changes. Spring fills retain velocity on the return trip between the same endpoints. A third color starts a new path from the displayed color at zero velocity. Editing the palette updates role references immediately, including the endpoints of a running blend. A single presence owner keeps exiting parts visible with input disabled until the exit completes or is cancelled.
 
 The composer uses the same clip format that can drive a pulse or pop. Offsets must increase from 0 to 1. Turns add degrees, scale and opacity multiply the base value, and a one-shot returns to identity. Reduction snaps changes, finishes one-shots and suppresses loops. This subset supports one linear, single-property clip per binding.
 
@@ -94,7 +94,7 @@ Call `slice_step(timeMs, width, height, event)` in the renderer process. Start w
 
 Rune reads the retained Rust nodes directly. The Web adapter uses CSS variables and stable DOM nodes. SwiftUI observes each part separately. Compose retains state per slot and reads the root palette when resolving a role. No product application receives animation samples.
 
-A host can submit measured rectangles relative to the parent with `measure:[["anchor:appearance",[12,96,164,40]]]`. Use `null` to restore authored layout. Supply unanimated layout targets to avoid a feedback loop. Send live role edits with `colors:["Iris",[["brand",305420031]]]`. Rust callers can use `Scene::measure` and `Scene::update_palette` before advancing. The [Chromium test](tests/web.mjs) measures a button, checks the gliding indicator and verifies a theme change preserves the editor.
+A host can submit measured rectangles relative to the parent with `measure:[["anchor:appearance",[12,96,164,40]]]`. Measurements survive a temporary unmount. Use `null` to restore authored layout. Invalid measurement or color batches are ignored as a whole and the clock still advances. Supply unanimated layout targets to avoid a feedback loop. Send live role edits with `colors:["Iris",[["brand",305420031]]]`. Rust callers can use `Scene::measure` and `Scene::update_palette` before advancing. The [Chromium test](tests/web.mjs) measures a button, checks the gliding indicator and verifies a theme change preserves the editor.
 
 ### Evidence and limits
 
@@ -103,17 +103,17 @@ The [108-step Settings trace](tests/trace.mjs) runs at 30 Hz and 880 × 584. Cou
 | Measurement | Full frames | Retained player |
 | --- | ---: | ---: |
 | Initial load | 15,686 | 16,218 |
-| 108 steps after load | 1,721,679 | 154,097 |
+| 108 steps after load | 1,721,679 | 154,098 |
 | Idle step 1 | 15,686 | 143 |
 | Mid-glide step 12 | 10,874 | 505 |
 | Largest step | 20,072 | 20,147 |
-| Release Wasm module | 339,313 | 468,942 |
-| Release arm64 dylib | 739,616 | 908,656 |
-| Standalone page | 589,627 | 763,426 |
+| Release Wasm module | 339,313 | 473,922 |
+| Release arm64 dylib | 739,616 | 909,888 |
+| Standalone page | 589,627 | 770,066 |
 
 The trace transfers 91% fewer bytes after load. The player binary grew, and opening a modal still updates the input and accessibility state of background controls. The 79 slots and 240 rules take 25,298 bytes of linked JSON, plus 83,937 bytes of image data. A direct comparison with the previous player found identical layout and text. Three fills change immediately on a palette edit where the previous player started short fades.
 
-[The list test](player/tests/retained.rs) publishes 200 live edits to a two-role palette over 10, 1,000 and 10,000 synthetic rows. All three runs emitted 41,494 bytes total and visited zero slots for rule resolution or geometry. One hover then touched one row. Run `cargo test --release --manifest-path player/Cargo.toml --test retained -- --nocapture` for local timing. Cost depends on table size and changing facts. Hosts still invalidate readers and paint visible content. This test excludes real product rendering, startup, native list recycling and dropped frames.
+[The list test](player/tests/retained.rs) publishes 200 live edits to a two-role palette over 10, 1,000 and 10,000 synthetic rows. All three runs emitted 41,494 bytes total and visited zero slots for rule resolution or geometry. One hover then touched one row. From the prototype directory, run `bun run link && cargo test --release --manifest-path player/Cargo.toml --test retained -- --nocapture` for local timing. Cost depends on table size and changing facts. Hosts still invalidate readers and paint visible content. This test excludes real product rendering, startup, native list recycling and dropped frames.
 
 The slice handles parent-relative boxes, caps, measured anchors and a single modal. Intrinsic layout across hosts, nested scrolling, reparenting, matched elements, multi-window lifetimes and general layout remain open. The editor is single-line. Group opacity is approximated per part. Web and SwiftUI listen to system motion preferences, Rune samples during layout, and Compose Desktop uses the explicit switch. SwiftUI's offscreen ImageRenderer uses text for the editor while the live smoke test exercises the real field.
 

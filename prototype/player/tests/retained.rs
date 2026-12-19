@@ -267,3 +267,20 @@ fn palette_edits_repaint_idle_roles_and_retarget_an_active_fade() {
     assert!(!end.more);
     assert!(matches!(&end.sample[0].fill, tessera_slice::Paint::Role(name) if name=="hot"));
 }
+
+#[test]
+fn hiding_a_slot_keeps_its_measurement_until_the_host_clears_it() {
+    let mut player = Player::load(PROGRAM);
+    player.step(0., 880., 584., "");
+    let authored = node(&player, "card").w;
+    assert!(player.scene.measure("card", Some([12., 22., 314., 45.])));
+    player.step(1., 880., 584., "");
+    assert_eq!(node(&player, "card").w, 314.);
+    player.step(2., 880., 584., "click:keyboard");
+    assert!(!player.scene.nodes().any(|n| n.id == "card"));
+    player.step(3., 880., 584., "click:appearance");
+    assert_eq!(node(&player, "card").w, 314.);
+    assert!(player.scene.measure("card", None));
+    player.step(4., 880., 584., "");
+    assert_eq!(node(&player, "card").w, authored);
+}

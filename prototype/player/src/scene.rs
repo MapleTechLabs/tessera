@@ -231,17 +231,24 @@ impl Scene {
     /// The host can replace a linked local rectangle with its measured target.
     /// Never feed the animated presentation back as a target.
     pub fn measure(&mut self, id: &str, rect: Option<[f64; 4]>) -> bool {
-        let Some(&slot) = self.index.ids.get(id) else {
+        self.measure_batch(&[(id, rect)])
+    }
+
+    /// Reject a bad host batch before changing any target.
+    pub(crate) fn measure_batch(&mut self, edits: &[(impl AsRef<str>, Option<[f64; 4]>)]) -> bool {
+        if edits.iter().any(|(id, rect)| {
+            !self.index.ids.contains_key(id.as_ref())
+                || rect.is_some_and(|r| r.iter().any(|n| !n.is_finite()) || r[2] < 0. || r[3] < 0.)
+        }) {
             return false;
-        };
-        if let Some(r) = rect {
-            if !r.iter().all(|n| n.is_finite()) || r[2] < 0. || r[3] < 0. {
-                return false;
-            }
         }
-        if self.measured.get(&slot).copied() != rect {
+        for (id, rect) in edits {
+            let slot = self.index.ids[id.as_ref()];
+            if self.measured.get(&slot) == rect.as_ref() {
+                continue;
+            }
             if let Some(r) = rect {
-                self.measured.insert(slot, r);
+                self.measured.insert(slot, *r);
             } else {
                 self.measured.remove(&slot);
             }
@@ -370,7 +377,7 @@ impl Scene {
                     pending.extend(&self.index.children[i]);
                     patch.remove.push(i);
                     clock.forget(i);
-                    self.measured.remove(&i);
+                    // A host measurement lasts until the host clears it, even while hidden.
                 }
                 continue;
             }

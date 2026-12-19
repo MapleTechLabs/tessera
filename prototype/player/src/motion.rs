@@ -137,23 +137,32 @@ impl Keyframes {
     }
 
     fn sample(&self, elapsed: f64) -> (f64, bool) {
-        let phase = elapsed / self.ms;
         let t = match self.repeat {
-            Repeat::Loop => phase.fract(),
-            Repeat::Once if phase >= 1. => return (self.identity(), false),
-            Repeat::Once => phase,
+            Repeat::Loop => (elapsed % self.ms) / self.ms,
+            Repeat::Once if elapsed >= self.ms => return (self.identity(), false),
+            Repeat::Once => elapsed / self.ms,
         };
         // Offsets span [0,1] and are strictly increasing in linked programs.
-        let i = self.stops.partition_point(|(at, _)| *at <= t);
+        let i = self
+            .stops
+            .partition_point(|(at, _)| *at <= t)
+            .clamp(1, self.stops.len() - 1);
         let (a, x) = self.stops[i - 1];
         let (b, y) = self.stops[i];
-        (x + (y - x) * (t - a) / (b - a), true)
+        let u = (t - a) / (b - a);
+        // Opposite signs can overflow the difference of two finite values.
+        let value = if x.is_sign_positive() == y.is_sign_positive() {
+            x + (y - x) * u
+        } else {
+            x * (1. - u) + y * u
+        };
+        (value, true)
     }
 }
 
 #[derive(Default)]
 pub struct Clock {
-    timelines: HashMap<usize, (Keyframes, f64)>,
+    timelines: HashMap<usize, (Keyframes, Option<f64>)>,
     tracks: HashMap<(usize, usize), Track>,
     fills: HashMap<usize, Blend>,
     pub now: f64,
@@ -177,20 +186,20 @@ impl Clock {
         let (last, start) = self
             .timelines
             .entry(i)
-            .or_insert_with(|| (keys.clone(), self.now));
+            .or_insert_with(|| (keys.clone(), Some(self.now)));
         if last != keys {
             last.clone_from(keys);
-            *start = self.now;
+            *start = Some(self.now);
         }
         if self.reduce {
             // Decorative loops rest. A one-shot completes without replay on restore.
             if keys.repeat == Repeat::Once {
-                *start = self.now - keys.ms;
+                *start = None;
                 return None;
             }
             return None;
         }
-        let (value, active) = keys.sample(self.now - *start);
+        let (value, active) = keys.sample(self.now - (*start)?);
         self.active |= active;
         Some(value)
     }
@@ -225,13 +234,23 @@ impl Clock {
             return target;
         }
         if blend.to != target {
-            blend.from = blend.sample(self.now, palette).0;
+            let (p, v, running) = blend.progress.sample(self.now);
+            let (from, velocity) =
+                if running && matches!(curve, Curve::Spring { .. }) && target == blend.from {
+                    // Swap endpoints and reverse the coordinate, preserving the
+                    // presented color and its derivative along the same path.
+                    blend.from = blend.to.clone();
+                    (1. - p, -v)
+                } else {
+                    blend.from = blend.sample(self.now, palette).0;
+                    (0., 0.)
+                };
             blend.to = target;
             blend.progress = Track {
                 at: self.now,
-                from: 0.,
+                from,
                 to: 1.,
-                velocity: 0.,
+                velocity,
                 curve: Some(curve.clone()),
             };
         }
@@ -266,5 +285,64 @@ impl Clock {
         let (x, _, active) = track.sample(self.now);
         self.active |= active;
         x
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extreme_finite_stops_and_short_loops_stay_sampleable() {
+        let mut keys = Keyframes {
+            property: Property::Turn,
+            ms: 1.,
+            repeat: Repeat::Loop,
+            stops: vec![(0., 1e308), (1., -1e308)],
+        };
+        assert_eq!(keys.sample(0.).0, 1e308);
+        assert_eq!(keys.sample(0.5).0, 0.);
+        keys.ms = 1e-310;
+        assert!(keys.sample(1.).0.is_finite());
+    }
+
+    #[test]
+    fn reduced_one_shot_cannot_restart_on_a_fractional_boundary() {
+        let keys = Keyframes {
+            property: Property::Scale,
+            ms: 16.8,
+            repeat: Repeat::Once,
+            stops: vec![(0., 1.), (1., 2.)],
+        };
+        let mut clock = Clock {
+            now: 1e9,
+            reduce: true,
+            ..Default::default()
+        };
+        assert_eq!(clock.animation(0, Some(&keys)), None);
+        clock.reduce = false;
+        assert_eq!(clock.animation(0, Some(&keys)), None);
+        assert!(!clock.active);
+        clock.forget(0);
+        assert_eq!(clock.animation(0, Some(&keys)), Some(1.));
+    }
+
+    #[test]
+    fn reversing_a_spring_fill_preserves_color_and_velocity() {
+        let mut clock = Clock::default();
+        let curve = Curve::Spring { k: 420., c: 30. };
+        let fill = |clock: &mut Clock, color| {
+            clock.fill(0, Paint::Rgba(color), Some(&curve), &HashMap::new())
+        };
+        fill(&mut clock, 0x000000ff);
+        fill(&mut clock, 0xffffffff);
+        clock.now = 40.;
+        let before = fill(&mut clock, 0xffffffff);
+        let (_, speed, _) = clock.fills[&0].progress.sample(clock.now);
+        assert!(speed > 0.);
+        assert_eq!(fill(&mut clock, 0x000000ff), before);
+        assert_eq!(clock.fills[&0].progress.velocity, -speed);
+        fill(&mut clock, 0x0000ffff);
+        assert_eq!(clock.fills[&0].progress.velocity, 0.);
     }
 }
