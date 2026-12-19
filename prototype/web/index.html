@@ -25,25 +25,37 @@
 <main aria-label="Workspace settings"></main>
 <script>
 /*DATA*/
-const {memory,inbox,slice_frame} = new WebAssembly.Instance(
+const {memory,inbox,slice_step} = new WebAssembly.Instance(
   new WebAssembly.Module(Uint8Array.from(atob(wasm), c=>c.charCodeAt(0)))).exports
 const utf8=new TextEncoder(), decoder=new TextDecoder()
 const root=document.querySelector("main"), nodes=new Map()
 const color=n=>"#"+n.toString(16).padStart(8,"0")
+const paint=value=>typeof value==="string"?"var(--ink-"+value+")":color(value)
+const bindings=new Map()
+function present(e,n){
+  const s=e.style
+  s.left=n.x+"px";s.top=n.y+"px";s.width=n.w+"px";s.height=n.h+"px"
+  s.backgroundColor=paint(n.fill);s.opacity=n.opacity
+  s.transform="scale("+n.scale+") rotate("+n.turn+"deg)"
+}
 let raf=0, modal=false, restore=null
 function draw(event=""){
   const bytes=utf8.encode(event.replaceAll("\0","")+"\0"), ptr=inbox(bytes.length)
   new Uint8Array(memory.buffer).set(bytes,ptr)
-  const p=slice_frame(performance.now(),root.clientWidth,root.clientHeight,ptr)
+  const p=slice_step(performance.now(),root.clientWidth,root.clientHeight,ptr)
   const mem=new Uint8Array(memory.buffer)
   const frame=JSON.parse(decoder.decode(mem.subarray(p,mem.indexOf(0,p))))
   const entering=!modal && frame.modal, leaving=modal && !frame.modal
   if (entering) restore=document.activeElement
   modal=frame.modal
-  const remain=new Set(nodes.keys())
-  let prev=null
-  for(const n of frame.nodes){
-    remain.delete(n.id)
+  if(frame.reset){root.replaceChildren();bindings.clear();nodes.clear()}
+  if(frame.palette) for(const [role,rgba] of Object.entries(frame.palette.colors))
+    root.style.setProperty("--ink-"+role,color(rgba))
+  for(const slot of frame.remove){
+    const e=bindings.get(slot)
+    e.remove();nodes.delete(e.id);bindings.delete(slot)
+  }
+  for(const n of frame.put){
     let e=nodes.get(n.id)
     if(!e){
       e=document.createElement(n.action?"button":n.image?"img":"div")
@@ -67,9 +79,21 @@ function draw(event=""){
         e.append(ghost,field)
       }
       nodes.set(n.id,e)
-      root.insertBefore(e,prev?prev.nextSibling:root.firstChild)
+      bindings.set(n.slot,e)
+      e.dataset.slot=String(n.slot)
+      // Slots arrive in paint order. Only a remount needs to find its successor.
+      let next=null
+      if(root.lastElementChild && Number(root.lastElementChild.dataset.slot)>n.slot){
+        let lo=0,hi=root.children.length
+        while(lo<hi){
+          const mid=(lo+hi)>>1
+          if(Number(root.children[mid].dataset.slot)<n.slot) lo=mid+1
+          else hi=mid
+        }
+        next=root.children[lo]
+      }
+      root.insertBefore(e,next)
     }
-    prev=e
     e.ariaHidden=n.decorative?"true":null
     if(n.input){
       const field=e.lastChild
@@ -84,20 +108,20 @@ function draw(event=""){
       e.ariaLabel=n.label
       if(!n.text) e.title=n.label
     }
+    present(e,n)
     const s=e.style
-    s.left=n.x+"px";s.top=n.y+"px";s.width=n.w+"px";s.height=n.h+"px"
-    s.backgroundColor=color(n.fill);s.color=color(n.ink)
-    s.boxShadow=n.stroke?"inset 0 0 0 1px "+color(n.stroke):"none"
-    s.borderRadius=n.radius+"px";s.opacity=n.opacity
-    s.transform="scale("+n.scale+") rotate("+n.turn+"deg)"
+    s.color=paint(n.ink)
+    s.boxShadow=n.stroke?"inset 0 0 0 1px "+paint(n.stroke):"none"
+    s.borderRadius=n.radius+"px"
     s.fontSize=n.size+"px";s.fontWeight=n.bold?650:450
     s.paddingLeft=n.inset+"px"
     s.textAlign=n.centered?"center":"left";s.justifyContent=n.centered?"center":"start"
   }
-  for(const id of remain){nodes.get(id).remove();nodes.delete(id)}
+  for(const pose of frame.sample) present(bindings.get(pose.slot),pose)
   if(entering) nodes.get("query").lastChild.focus()
   if(leaving) restore?.focus()
   if(frame.more && !raf) raf=requestAnimationFrame(()=>{raf=0;draw()})
+  return frame
 }
 let hover=""
 window.addEventListener("keydown",ev=>{

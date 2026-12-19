@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
@@ -22,10 +23,17 @@ import com.sun.jna.Library
 import com.sun.jna.Native
 import java.io.File
 import java.util.Base64
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
 interface NativePlayer : Library {
-    fun slice_frame(now: Double, w: Double, h: Double, event: String): String
+    fun slice_step(now: Double, w: Double, h: Double, event: String): String
+}
+
+class Cell(part: JSONObject) {
+    val slot = part.getInt("slot")
+    var props by mutableStateOf(part)
+    var pose by mutableStateOf(part)
 }
 
 class Host {
@@ -37,12 +45,41 @@ class Host {
     val art = assets.keys().asSequence().associateWith {
         org.jetbrains.skia.Image.makeFromEncoded(Base64.getDecoder().decode(assets.getString(it))).toComposeImageBitmap()
     }
-    var frame by mutableStateOf(JSONObject())
+    var frame = JSONObject()
+    var more by mutableStateOf(false)
+    private var palette by mutableStateOf(JSONObject())
+    private val slots = sortedMapOf<Int,Cell>()
+    var parts by mutableStateOf(emptyList<Cell>())
+    fun rgba(paint: Any) = if (paint is String) palette.getLong(paint) else (paint as Number).toLong()
     var hover = ""
     var focus = ""
     init { dispatch("load:" + File("out/program.json").readText()) }
     fun dispatch(event: String = "") {
-        frame = JSONObject(player.slice_frame(replayTime ?: System.nanoTime()/1e6, width, height, event))
+        frame = JSONObject(player.slice_step(replayTime ?: System.nanoTime()/1e6, width, height, event))
+        // Publish the topology, colors and props of one tick together. Readers
+        // must never see a new heading with the previous page's bindings.
+        Snapshot.withMutableSnapshot { applyPatch() }
+    }
+    private fun applyPatch() {
+        var structural = frame.getBoolean("reset")
+        if (structural) slots.clear()
+        frame.optJSONObject("palette")?.let { palette = it.getJSONObject("colors") }
+        for (slot in frame.getJSONArray("remove")) {
+            slots.remove((slot as Number).toInt())
+            structural = true
+        }
+        for (item in frame.getJSONArray("put")) {
+            val part = item as JSONObject
+            val cell = slots.getOrPut(part.getInt("slot")) { structural = true; Cell(part) }
+            cell.props = part
+            cell.pose = part
+        }
+        for (item in frame.getJSONArray("sample")) {
+            val pose = item as JSONObject
+            slots.getValue(pose.getInt("slot")).pose = pose
+        }
+        if (structural) parts = slots.values.toList()
+        more = frame.getBoolean("more")
     }
     fun handle(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
@@ -64,12 +101,14 @@ class Host {
     }
 }
 
-fun JSONObject.color(key: String): Color {
-    val n = getLong(key)
+fun Host.color(value: Any): Color {
+    val n = rgba(value)
     return Color((((n and 255) shl 24) or (n shr 8)).toInt())
 }
 
-@Composable fun Part(p: JSONObject, host: Host) {
+@Composable fun Part(cell: Cell, host: Host) {
+    val p = cell.props
+    val pose = cell.pose
     val id = p.getString("id")
     val action = p.getString("action")
     val input = p.getString("input")
@@ -77,7 +116,7 @@ fun JSONObject.color(key: String): Color {
     val value = p.getString("text")
     val enabled = !p.getBoolean("disabled")
     val shape = RoundedCornerShape(p.getDouble("radius").dp)
-    val style = TextStyle(color = p.color("ink"), fontSize = p.getDouble("size").sp,
+    val style = TextStyle(color = host.color(p.get("ink")), fontSize = p.getDouble("size").sp,
         fontWeight = if (p.getBoolean("bold")) FontWeight.SemiBold else FontWeight.Normal)
     val interaction = remember { MutableInteractionSource() }
     val clickable = action.isNotEmpty() && enabled
@@ -97,14 +136,14 @@ fun JSONObject.color(key: String): Color {
         .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
             host.dispatch("click:" + action)
         } else Modifier
-    Box(Modifier.offset(p.getDouble("x").dp, p.getDouble("y").dp)
-        .requiredSize(p.getDouble("w").dp, p.getDouble("h").dp)
+    Box(Modifier.offset(pose.getDouble("x").dp, pose.getDouble("y").dp)
+        .requiredSize(pose.getDouble("w").dp, pose.getDouble("h").dp)
         .graphicsLayer {
-            alpha = p.getFloat("opacity")
-            scaleX = p.getFloat("scale"); scaleY = scaleX
-            rotationZ = p.getFloat("turn")
-        }.clip(shape).background(p.color("fill"))
-        .border(1.dp, p.color("stroke"), shape).then(target).padding(start = p.getDouble("inset").dp),
+            alpha = pose.getFloat("opacity")
+            scaleX = pose.getFloat("scale"); scaleY = scaleX
+            rotationZ = pose.getFloat("turn")
+        }.clip(shape).background(host.color(pose.get("fill")))
+        .border(1.dp, host.color(p.get("stroke")), shape).then(target).padding(start = p.getDouble("inset").dp),
         contentAlignment = if (p.getBoolean("centered")) Alignment.Center else Alignment.CenterStart) {
         val bitmap = host.art[p.getString("image")]
         when {
@@ -130,19 +169,21 @@ fun JSONObject.color(key: String): Color {
 
 @Composable fun Surface(host: Host) {
     val density = LocalDensity.current.density
+    val parts = host.parts
     Box(Modifier.fillMaxSize().onSizeChanged {
         val w = it.width / density.toDouble()
         val h = it.height / density.toDouble()
         if (host.width != w || host.height != h) { host.width = w; host.height = h; host.dispatch() }
     }) {
-        val parts = host.frame.getJSONArray("nodes")
-        for (i in 0 until parts.length()) {
-            val p = parts.getJSONObject(i)
-            key(p.getString("id")) { Part(p, host) }
-        }
+        for (cell in parts) key(cell.slot) { Part(cell, host) }
     }
-    LaunchedEffect(host.frame.getBoolean("more")) {
-        while (host.replayTime == null && host.frame.getBoolean("more")) withFrameNanos { host.dispatch() }
+    // A settled track can restart before Compose observes the idle state.
+    // Re-check the current demand each time we park instead of keying an effect on it.
+    LaunchedEffect(host) {
+        while (host.replayTime == null) {
+            snapshotFlow { host.more }.first { it }
+            while (host.more) withFrameNanos { if (host.more) host.dispatch() }
+        }
     }
 }
 
@@ -168,8 +209,13 @@ fun main(args: Array<String>) {
             window.minimumSize = java.awt.Dimension(420, 508)
             Surface(host)
             if (args.firstOrNull() == "--window-smoke") LaunchedEffect(Unit) {
-                windowSmoke(host)
-                exitApplication()
+                try {
+                    windowSmoke(host)
+                    exitApplication()
+                } catch (failure: Throwable) {
+                    failure.printStackTrace()
+                    kotlin.system.exitProcess(1)
+                }
             }
         }
     }

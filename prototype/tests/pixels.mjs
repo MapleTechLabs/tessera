@@ -19,3 +19,19 @@ for (let frame = 10; frame <= 17; frame++) {
 	if (frame === 17) assert.equal(edges[0], 181)
 	assert.ok(Math.max(...edges) - Math.min(...edges) <= 1, "indicator frames differ")
 }
+
+// A correct title and indicator can still conceal a stale content subtree.
+// Probe the Tide artwork on mount, removal, remount, and the final Messages route.
+for (const name of ["web", "swift", "rune", "compose"]) {
+	function pixel(frame, x, y) {
+		const { data, width } = PNG.sync.read(
+			readFileSync("out/" + name + "/frame_" + String(frame).padStart(4, "0") + ".png"),
+		)
+		return data.readUInt32BE(4 * (width * y + x))
+	}
+	const tile = pixel(0, 505, 182)
+	assert.notEqual(tile, 0xffffffff, name + " missing theme art")
+	assert.equal(pixel(14, 505, 182), 0xffffffff, name + " did not remove the theme picker")
+	assert.equal(pixel(25, 505, 182), tile, name + " did not restore the theme picker")
+	assert.equal(pixel(107, 549, 245), 0x269fa5ff, name + " did not paint the selected chat theme")
+}

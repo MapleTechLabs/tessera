@@ -108,7 +108,19 @@ export const messages: Slot[] = [
 		id: "spinner",
 		parent: "send",
 		rules: style(
-			{ box: box(rel(0.5, -9), rel(0.5, -9), 18, 18), image: "spinner", spin: 850 },
+			{
+				box: box(rel(0.5, -9), rel(0.5, -9), 18, 18),
+				image: "spinner",
+				animation: {
+					property: "turn",
+					ms: 850,
+					repeat: "loop",
+					stops: [
+						[0, 0],
+						[1, 360],
+					],
+				},
+			},
 			when("!busy", { hidden: true }),
 		),
 	},

@@ -64,24 +64,65 @@ For touch testing, set `path` to the **Prepared HazelUI** directory printed by t
 
 [skin.ts](app/skin.ts) checks field types and the two component part sets. [build.ts](app/build.ts) links [Settings](app/settings.ts), the [command palette](app/palette.ts), the [composer](app/composer.ts) and six color tables. [art.ts](app/art.ts) supplies the original tiles and landscapes. The linker checks duplicate identities, references, ordering and image names. Some guard and action names remain strings.
 
-[app.rs](player/src/app.rs) is the example application. It turns input into flags, text, palette choice and visibility. [lib.rs](player/src/lib.rs) folds ordered rules and resolves the local boxes and paints. [motion.rs](player/src/motion.rs) samples cubic timing curves and analytic springs, including velocity on reversal. A single presence owner tracks a cancellable exit generation. The compositor keeps drawing the exiting parts while their inputs are disabled.
+[app.rs](player/src/app.rs) supplies demo flags, text, palette choice and visibility. The reusable [Scene](player/src/scene.rs) accepts a linked program and a snapshot of those facts. At load it indexes readers of each flag and text key, plus parent and anchor dependencies. A tick visits changed readers, measured targets and active tracks in link order. Only changed bounds or inherited opacity propagate to dependents. Resize, motion policy and modal input gating can still visit the entire scene.
 
-The experiment uses a **full frame** in place of the RFC's incremental six-method port. The in-process call is `slice_frame(timeMs, width, height, event)`. Load first with `load:<linked JSON>`, send an input such as `hover:messages` or `click:commands`, and pass an empty event on scheduled frames. Results are ordered nodes with logical rectangles, RGBA8, text, native input or action bindings, opacity and transform values. `more` requests another tick. `hold`, `releases` and `cancels` expose lifetime state. Rune consumes the Rust value directly. The other hosts use [the bridge](player/src/bridge.rs), which returns borrowed UTF-8 JSON until the next call on that UI thread. Only load trusted local fixtures. There is one player per UI thread.
+[The sampler](player/src/motion.rs) runs on the host. Cubic timing curves and analytic springs drive state changes. Spring reversals retain velocity. Fill transitions interpolate premultiplied sRGB when the role changes. Editing the palette updates role references immediately, including the endpoints of a running blend. A single presence owner keeps exiting parts visible with input disabled until the exit completes or is cancelled.
+
+The composer uses the same clip format that can drive a pulse or pop. Offsets must increase from 0 to 1. Turns add degrees, scale and opacity multiply the base value, and a one-shot returns to identity. Reduction snaps changes, finishes one-shots and suppresses loops. This subset supports one linear, single-property clip per binding.
+
+```ts
+animation: {
+    property: "turn",
+    ms: 850,
+    repeat: "loop",
+    stops: [[0, 0], [1, 360]],
+}
+```
+
+### Applying a patch
+
+Call `slice_step(timeMs, width, height, event)` in the renderer process. Start with `load:<linked JSON>`. Pass inputs such as `hover:messages` and `click:commands`, or an empty string on a scheduled tick. The [bridge](player/src/bridge.rs) returns borrowed UTF-8 JSON until the next call on that UI thread. Consume every patch in order. A lost patch requires a reload. This fixture assumes trusted, locally linked data and one player per UI thread.
+
+| Field | Host responsibility |
+| --- | --- |
+| `reset` | Discard all bindings and previous shell state at load or on a presentation change. |
+| `palette?` | Publish one revision of the root color table. A paint is a symbolic role or a literal packed RGBA8 integer. |
+| `remove`, then `put` | Remove by numeric slot, then insert or update complete parts in slot order. Preserve existing controls and focus on update. |
+| `sample` | Update only the rectangle, opacity, scale, turn and fill of existing slots. Keep input, text and accessibility bindings. |
+| `shell?`, `modal`, `dark`, `minHeight` | Retain omitted shell state. Apply the current presentation metadata. |
+| `more`, `hold`, `releases`, `cancels` | Request the next local tick if needed. Observe exit ownership and completion independently of unrelated loops. |
+
+Rune reads the retained Rust nodes directly. The Web adapter uses CSS variables and stable DOM nodes. SwiftUI observes each part separately. Compose retains state per slot and reads the root palette when resolving a role. No product application receives animation samples.
+
+A host can submit measured rectangles relative to the parent with `measure:[["anchor:appearance",[12,96,164,40]]]`. Use `null` to restore authored layout. Supply unanimated layout targets to avoid a feedback loop. Send live role edits with `colors:["Iris",[["brand",305420031]]]`. Rust callers can use `Scene::measure` and `Scene::update_palette` before advancing. The [Chromium test](tests/web.mjs) measures a button, checks the gliding indicator and verifies a theme change preserves the editor.
 
 ### Evidence and limits
 
-- The linked program has 79 slots and 240 rules. It weighs 25,228 bytes, plus 83,937 bytes of base64 image data. The local release build produced a 339,313-byte Wasm module and a 739,616-byte arm64 dylib. The self-contained Web page was 589,627 bytes before transport compression. These sizes exclude the host frameworks.
-- The seven TypeScript files under `app/` include product content, artwork and linking. Rust totals 839 lines including 241 for the demo application and 44 for the bridge. The shared SwiftUI renderer is 177 lines. The three iOS Swift files add 329 lines, excluding build and test support. This sample covers a fraction of the two products. Comparing those totals directly to all of Bark's design pack would overstate the savings.
-- The player computes parent-relative rectangles, caps and named row anchors. This proves the indicator follows a changed destination. It leaves native intrinsic measurement, nested scrolling, arbitrary reparenting, matched elements, multi-window lifetimes and general layout open. The editor is single-line. Group opacity is approximated per part, and there is no production accessibility or IME conformance claim.
-- The switch for reduced motion works everywhere. Web and SwiftUI listen to the system preference. Rune samples it during layout. Compose Desktop currently uses the explicit switch. SwiftUI's offscreen ImageRenderer uses text for the editor while the live smoke test exercises the real field.
-- Frame construction walks the slots and resolves colors again, and the JSON hosts decode a complete frame. Palette choice is a table lookup, but applying it still costs work proportional to the scene. The sample does not demonstrate constant-time publication, large-list throughput, AOT codegen, the v2 importer or a full product migration.
+The [108-step Settings trace](tests/trace.mjs) runs at 30 Hz and 880 × 584. Counts below are uncompressed WebAssembly response bytes. They exclude the terminating NUL, the request and all host rendering work. The baseline uses the full-frame player at `5d05a6b`.
+
+| Measurement | Full frames | Retained player |
+| --- | ---: | ---: |
+| Initial load | 15,686 | 16,218 |
+| 108 steps after load | 1,721,679 | 154,097 |
+| Idle step 1 | 15,686 | 143 |
+| Mid-glide step 12 | 10,874 | 505 |
+| Largest step | 20,072 | 20,147 |
+| Release Wasm module | 339,313 | 468,942 |
+| Release arm64 dylib | 739,616 | 908,656 |
+| Standalone page | 589,627 | 763,426 |
+
+The trace transfers 91% fewer bytes after load. The player binary grew, and opening a modal still updates the input and accessibility state of background controls. The 79 slots and 240 rules take 25,298 bytes of linked JSON, plus 83,937 bytes of image data. A direct comparison with the previous player found identical layout and text. Three fills change immediately on a palette edit where the previous player started short fades.
+
+[The list test](player/tests/retained.rs) publishes 200 live edits to a two-role palette over 10, 1,000 and 10,000 synthetic rows. All three runs emitted 41,494 bytes total and visited zero slots for rule resolution or geometry. One hover then touched one row. Run `cargo test --release --manifest-path player/Cargo.toml --test retained -- --nocapture` for local timing. Cost depends on table size and changing facts. Hosts still invalidate readers and paint visible content. This test excludes real product rendering, startup, native list recycling and dropped frames.
+
+The slice handles parent-relative boxes, caps, measured anchors and a single modal. Intrinsic layout across hosts, nested scrolling, reparenting, matched elements, multi-window lifetimes and general layout remain open. The editor is single-line. Group opacity is approximated per part. Web and SwiftUI listen to system motion preferences, Rune samples during layout, and Compose Desktop uses the explicit switch. SwiftUI's offscreen ImageRenderer uses text for the editor while the live smoke test exercises the real field.
 
 ## Verification
 
-Run `bun run test` for TypeScript checking, shell policy tests and thirteen deterministic player scenarios, including phone geometry, embedded regions, presentation changes, a horizontal glide, resize, filtering and reduced motion. Run `bun run check` for those plus Chromium input automation, a SwiftUI window test, Compose pointer and live-window tests, and a Rune input script. The native window tests briefly open and close their own windows.
+Run `bun run test` for TypeScript checking, shell policy tests and thirteen scenarios and five retained-player tests covering phone geometry, embedded regions, presentation changes, a horizontal glide, resize, filtering and reduced motion. Run `bun run check` for those plus Chromium input automation, a SwiftUI window test, Compose pointer and live-window tests, and a Rune input script. The native window tests briefly open and close their own windows.
 
-The iOS build and simulator checks are separate from `bun run check`. On an iPhone 17e simulator running iOS 26.5 we exercised theme selection, dark mode, the Reduce motion switch, tab navigation, command completion, keyboard submission and sending with the software keyboard visible. The device build compiled unsigned. Physical hardware, iPad, Dynamic Type and VoiceOver still need evaluation.
+The iOS build and simulator checks are separate from `bun run check`. The earlier full-frame build on an iPhone 17e simulator running iOS 26.5 exercised theme selection, dark mode, the Reduce motion switch, tab navigation, command completion, keyboard submission and sending with the software keyboard visible. The retained player also builds for the iOS simulator. Physical hardware, iPad, Dynamic Type and VoiceOver still need evaluation.
 
-[replay.mjs](tests/replay.mjs) supplies one event sequence to the four renderers. [inspect.mjs](tests/inspect.mjs) checks the scrubber and files. [pixels.mjs](tests/pixels.mjs) reads the white indicator edge directly from all four sets of PNGs. The eight sampled positions were 97, 134, 167, 175, 179, 180, 181 and 181 in every host. Fixed-clock replay compares rendering at a common time. It does not measure live smoothness. The exercise caught an sRGB conversion error in Rune and a pending recomposition in the Compose capture path.
+[replay.mjs](tests/replay.mjs) supplies one event sequence to the four renderers. [inspect.mjs](tests/inspect.mjs) checks the scrubber and files. [pixels.mjs](tests/pixels.mjs) reads the white indicator edge directly from all four sets of PNGs. The eight sampled positions were 97, 134, 167, 175, 179, 180, 181 and 181 in every host. Separate pixel checks cover the theme picker leaving and returning, then the active chat color. Those checks caught a stale Compose page even while its heading and indicator were correct. Compose now publishes each patch in one snapshot. Fixed-clock replay compares rendering at a common time. It does not measure live smoothness. The exercise caught an sRGB conversion error in Rune and a pending recomposition in the Compose capture path.
 
-**Recommendation.** Keep the co-located rules and shared motion semantics. Before adopting this runtime, bind a real control with native measurement and replace full-frame serialization with retained targets, sampled deltas and palette revisions. Measure those paths on long lists and Android hardware before committing to distribution.
+**Recommendation.** Keep the player experimental. Compare one real product root with v2 under scrolling, palette edits, interruptions and reduced motion. Measure cold start, host redraws and dropped frames on Android and iOS before choosing a distribution format.

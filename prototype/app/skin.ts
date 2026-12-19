@@ -23,6 +23,12 @@ export type Color =
 	| "wash"
 	| "track"
 	| "tint"
+export type Keyframes = {
+	property: "turn" | "scale" | "opacity"
+	ms: number
+	repeat: "once" | "loop"
+	stops: [offset: number, value: number][]
+}
 export type Style = {
 	box?: Box
 	follow?: string
@@ -44,7 +50,7 @@ export type Style = {
 	inset?: number
 	disabled?: boolean
 	motion?: Partial<Record<"bounds" | "scale" | "turn" | "opacity" | "fill", Curve>>
-	spin?: number
+	animation?: Keyframes
 }
 export type Rule = { all: string[]; set: Style }
 export const when = (test: string | string[], set: Style): Rule => ({
@@ -91,6 +97,19 @@ export function link(slots: Slot[], assets: Record<string, string>) {
 		if (seen.has(id)) throw Error("Duplicate binding " + id)
 		if (parent && !seen.has(parent)) throw Error("Unbound parent " + parent)
 		for (const { set } of rules) {
+			if (set.animation) {
+				const { ms, stops } = set.animation
+				if (
+					!(ms > 0 && Number.isFinite(ms)) ||
+					stops[0]?.[0] !== 0 ||
+					stops.at(-1)?.[0] !== 1 ||
+					stops.some(
+						([t, v], i) =>
+							!Number.isFinite(t) || !Number.isFinite(v) || (i > 0 && t <= stops[i - 1][0]),
+					)
+				)
+					throw Error("Invalid keyframes for " + id)
+			}
 			if (set.follow && !seen.has(set.follow)) throw Error("Unbound reference " + set.follow)
 			if (set.image && !assets[set.image]) throw Error("Unbound asset " + set.image)
 		}

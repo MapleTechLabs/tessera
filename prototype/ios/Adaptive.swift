@@ -90,7 +90,7 @@ struct AdaptiveWindow: View {
 
     // Only the active tab measures and renders its embedded regions.
     @ViewBuilder private func region(_ name: String) -> some View {
-        let height = host.frame.nodes.filter { $0.region == name }.map { $0.y + $0.h }.max() ?? 0
+        let height = host.frame.parts.lazy.map(\.value).filter { $0.region == name }.map { $0.y + $0.h }.max() ?? 0
         if height > 0 {
             Surface(host: host, region: name)
                 .frame(height: height)
