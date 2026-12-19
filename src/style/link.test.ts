@@ -17,6 +17,26 @@ it("links a whole product once for runtime, CSS, Swift and motion", () => {
 	expect(compileTheme(sheets).resolve({ target: "sheet", part: "panel" })).toHaveProperty("background")
 })
 
+it("keeps the bottom radius under square top corners and emits the margin reset on a tag", () => {
+	const swift = generateSwift(linkSheets(hazelSystem))
+	const lines = swift.split("\n")
+	const banner = lines.find((line) => line.includes('options: ["style": "bar"]') && line.includes("marginX: 12"))
+	expect(banner).toContain("baseRadius: 8")
+	expect(banner).toContain("baseRadiusTop: 0")
+	const remove = lines.find(
+		(line) => line.includes('options: ["variant": "tag"]') && line.includes('part: "remove"'),
+	)
+	expect(remove).toContain("marginX: 0")
+})
+
+it("emits independent top and bottom radius writes without an implicit reset of the opposite row", () => {
+	const b = hazelBuilder
+	const row = b.skin("row", { radius: "lg" }, { hover: { radiusBottom: "sm" }, pressed: { radiusTop: "none" } })
+	const swift = generateSwift(b.defineSystem({ name: "corners", recipes: [row] }))
+	expect(swift).toContain("style: Style(baseRadiusBottom: 4)")
+	expect(swift).toContain("style: Style(baseRadiusTop: 0)")
+})
+
 it("shares host records across equivalent lookups without aliasing roles, options or schemes", () => {
 	const b = hazelBuilder
 	const sheets = linkSheets(
