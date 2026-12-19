@@ -179,6 +179,7 @@ const STYLE_FIELD_ORDER: ReadonlyArray<string> = [
 	"tracking",
 	"mono",
 	"baseRadiusTop",
+	"baseRadiusBottom",
 	"scale",
 	"rotate",
 	"focusRing",
@@ -258,15 +259,15 @@ export function generateSwift(
 			add("borderColor", d.borderColor === null ? "Colors.clear" : colorExprSwift(d.borderColor))
 		if (d.borderWidth !== undefined) add("borderWidth", num(d.borderWidth))
 
-		// Swift represents a pair of rows as the bottom radius plus a top override.
-		// Compare resolved values so a token and its equivalent literal agree.
+		// When both rows are written, emit a common radius plus any top override.
+		// A single row must leave the other row available for inheritance.
 		const topStart = d.radiusTopStart === undefined ? undefined : canonicalRadiusPx(d.radiusTopStart)
 		const topEnd = d.radiusTopEnd === undefined ? undefined : canonicalRadiusPx(d.radiusTopEnd)
 		const bottomStart = d.radiusBottomStart === undefined ? undefined : canonicalRadiusPx(d.radiusBottomStart)
 		const bottomEnd = d.radiusBottomEnd === undefined ? undefined : canonicalRadiusPx(d.radiusBottomEnd)
-		if (topStart !== undefined && topStart === topEnd && bottomStart === bottomEnd) {
-			if (bottomStart !== undefined) add("baseRadius", num(bottomStart))
-			if (topStart !== bottomStart) add("baseRadiusTop", num(topStart))
+		if (topStart === topEnd && bottomStart === bottomEnd) {
+			if (bottomStart !== undefined) add(topStart === undefined ? "baseRadiusBottom" : "baseRadius", num(bottomStart))
+			if (topStart !== undefined && topStart !== bottomStart) add("baseRadiusTop", num(topStart))
 		} else if (topStart !== undefined) {
 			// The compatibility host has no independent left/right corner fields.
 			add("baseRadius", num(topStart))
@@ -722,7 +723,7 @@ ${Object.entries(tokens.shadow)
         public var width: CGFloat? = nil, hidden: Bool? = nil
         public var borderStyle: BorderStyle? = nil, tracking: Tracking? = nil
         public var mono: Bool? = nil
-        public var baseRadiusTop: CGFloat? = nil
+        public var baseRadiusTop: CGFloat? = nil, baseRadiusBottom: CGFloat? = nil
         public var scale: CGFloat? = nil, rotate: Double? = nil
         public var focusRing: FocusRingSpec? = nil
         public var backgroundOverlay: ThemedColor? = nil
@@ -732,11 +733,17 @@ ${Object.entries(tokens.shadow)
         public var objectFit: ObjectFit? = nil, objectPosition: ObjectPosition? = nil
 
         public var radius: CGFloat? {
-            get { baseRadius.map(${namespace}.scaledRadius) }
-            set { baseRadius = newValue.map(${namespace}.unscaledRadius) }
+            get { (baseRadiusBottom ?? baseRadius).map(${namespace}.scaledRadius) }
+            set { baseRadius = newValue.map(${namespace}.unscaledRadius); baseRadiusBottom = nil }
         }
         public var radiusTop: CGFloat? {
-            get { baseRadiusTop.map(${namespace}.scaledRadius) }
+            get {
+                // nil tells the host to draw all corners uniformly. A bottom-only layer instead
+                // keeps the inherited top radius, or square top corners on an unstyled box.
+                if let baseRadiusTop { return ${namespace}.scaledRadius(baseRadiusTop) }
+                guard baseRadiusBottom != nil else { return nil }
+                return ${namespace}.scaledRadius(baseRadius ?? 0)
+            }
             set { baseRadiusTop = newValue.map(${namespace}.unscaledRadius) }
         }
 
@@ -751,7 +758,9 @@ ${Object.entries(tokens.shadow)
             // Axis shorthands write both edges. A later one replaces any earlier edge overrides.
             if other.paddingX != nil { out.paddingStart = nil; out.paddingEnd = nil }
             if other.paddingY != nil { out.paddingTop = nil; out.paddingBottom = nil }
-            if other.baseRadius != nil { out.baseRadiusTop = nil }
+            if other.baseRadius != nil { out.baseRadiusTop = nil; out.baseRadiusBottom = nil }
+            out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
+            out.baseRadiusBottom = other.baseRadiusBottom ?? out.baseRadiusBottom
             // A bleed is a negative horizontal margin. A zero or positive margin cancels it.
             if other.marginX != nil || other.bleedX != nil {
                 out.marginX = other.marginX; out.bleedX = other.bleedX
@@ -776,7 +785,7 @@ ${Object.entries(tokens.shadow)
             out.minWidth = other.minWidth ?? minWidth; out.maxWidth = other.maxWidth ?? maxWidth; out.transitionEase = other.transitionEase ?? transitionEase
             out.width = other.width ?? width; out.hidden = other.hidden ?? hidden
             out.borderStyle = other.borderStyle ?? borderStyle; out.tracking = other.tracking ?? tracking
-            out.mono = other.mono ?? mono; out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
+            out.mono = other.mono ?? mono
             out.scale = other.scale ?? scale; out.rotate = other.rotate ?? rotate
             out.focusRing = other.focusRing ?? focusRing
             out.backgroundOverlay = other.backgroundOverlay ?? backgroundOverlay

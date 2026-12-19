@@ -29,6 +29,14 @@ it("keeps the bottom radius under square top corners and emits the margin reset 
 	expect(remove).toContain("marginX: 0")
 })
 
+it("emits independent top and bottom radius writes without an implicit reset of the opposite row", () => {
+	const b = hazelBuilder
+	const row = b.skin("row", { radius: "lg" }, { hover: { radiusBottom: "sm" }, pressed: { radiusTop: "none" } })
+	const swift = generateSwift(b.defineSystem({ name: "corners", recipes: [row] }))
+	expect(swift).toContain("style: Style(baseRadiusBottom: 4)")
+	expect(swift).toContain("style: Style(baseRadiusTop: 0)")
+})
+
 it("shares host records across equivalent lookups without aliasing roles, options or schemes", () => {
 	const b = hazelBuilder
 	const sheets = linkSheets(
