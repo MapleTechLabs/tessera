@@ -38,7 +38,7 @@ Choose Tide and flip Dark mode. Tap the command symbol, enter `mes` and tap Go t
 
 In custom mode at widths up to 520 points with at least 550 points of height, [the shared layout](app/build.ts) moves navigation to the bottom, gives controls larger tap areas and places Commands at the top. Below 720 points of height it compacts the header. The indicator follows the same anchors and spring on either axis. Resizing resets geometry. The keyboard changes the scroll viewport while the document keeps its layout.
 
-The [shell description](app/shell.ts) declares sections, switches and embedded regions. The [Apple policy](ios/annotations.ts) uses the [optional Apple keys](../src/apple.ts) to supply title size, symbols, toolbar background, sheet heights and drag handle. In this demo the comparison changes the entire shell together. A required system presentation disables the comparison, and a custom request selects the complete custom shell. The linker reports conflicting system and custom requests with the names of both controls. The HazelUI example below changes an individual control.
+The [shell description](app/shell.ts) declares sections, switches and embedded regions. The [Apple policy](ios/annotations.ts) uses the [optional Apple keys](../packages/tessera-ui/src/apple.ts) to supply title size, symbols, toolbar background, sheet heights and drag handle. In this demo the comparison changes the entire shell together. A required system presentation disables the comparison, and a custom request selects the complete custom shell. The linker reports conflicting system and custom requests with the names of both controls. The HazelUI example below changes an individual control.
 
 ### Test against HazelUI
 

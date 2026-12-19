@@ -1,146 +1,118 @@
 # Tessera
 
-Build typed Effect UI screens with semantic controls and layout, a DOM renderer, and a native host protocol. Tessera extracts the shared design system from [Hazel](https://github.com/MapleTechLabs/hazel). Its tags are `ts:*`, its CSS hooks `data-ts` and `--ts-*`, and its vocabulary `tessera`.
+Build cross-platform [Effect UI](https://github.com/Effect-TS/ui) apps from one TypeScript codebase. Define the elements your app understands, then share the model, update logic, and views between web and native hosts.
 
-## Install
+- **`@mapletechlabs/tessera`** provides typed element builders, component composition, commands, web and native hosts, and a styling engine. It ships without a control catalog.
+- **[`@mapletechlabs/tessera-ui`](packages/tessera-ui/README.md)** uses those APIs to provide controls, layout, renderers, icons, and themes. Start here for ready-made screens.
 
-For the 0.4 host contracts, resolve main once and pin the resulting commit in your app. The package ships TypeScript sources. Provide your app's own Effect 4 and `@effect/ui` (tested with the Effect-TS/ui build `9a74c82`). The UI peer is optional for build scripts that only generate themes.
+## Define a button once
 
-```sh
-bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#main'
-```
-
-## Host contracts in 0.4
-
-Use `TesseraCommand.SetFocusChecked`, `SelectChecked` and `RevealRow` after a render. Inspect the returned `kind` before updating selection, opening a follow-up action or highlighting a row. A host must read back the responder or the measured key and placement. If the ref disappeared, the operation was unsupported, or a reply was invalid, the command refuses. The legacy commands still report ref lookup only.
-
-A native shell supplies `profileFrom(installedNames)` to `makeNativeHost` as its `profile`. Derive the names from the installed views. Never copy all keys from `obligations` into a production profile. The linker checks the features used by the changed nodes before sending wire data. A protected field requires an explicit secure binding even on a legacy host. Use `linkExtensions` before mounting to check the platform's providers and event names.
-
-For each required feature, supply the result of its independent host probe to `conformanceGaps`. Missing installations, absent probes, duplicates and skipped or failing observations block coverage. Native adapters must validate the complete batch before mutating live state, keep the last committed sequence on failure, and report event source and observed sequence. Wire version 2 remains in use.
-
-## Compose a screen
+`component` builds a reusable view. Its props and events use Effect schemas. Each event handler returns a message for the screen that owns the state.
 
 ```ts
 import { Renderer, UiSchema } from "@effect/ui"
-import { Schema } from "effect"
-import { UI } from "@mapletechlabs/tessera"
-import { withWebHost } from "@mapletechlabs/tessera/web/mount"
+import { Effect, Schema } from "effect"
+import { component, screen } from "@mapletechlabs/tessera"
 
-const Message = UiSchema.TaggedEnum({ Add: {} })
-const Counter = UI.subset(["stack", "text", "button"])({
-	name: "Counter",
-	props: Schema.Struct({}),
-	model: Schema.Struct({ count: Schema.Int }),
-	message: Message,
-}).make({
-	init: () => ({ count: 0 }),
-	update: { Add: ($) => $.evolve({ count: (count) => count + 1 }) },
-	view: (h, model) =>
-		h.stack.density("compact").children(
-			h.text.role("display").numeric().children(String(model.count)),
-			h.button.label("Add").on("press", () => Message.Add()),
-		),
+const Button = component({
+	props: { label: Schema.String, disabled: Schema.optional(Schema.Boolean) },
+	events: { press: Schema.Void },
+	view: (h, props, emit) =>
+		h.pressable
+			.disabled(props.disabled ?? false)
+			.on("press", emit.press)
+			.children(h.text(props.label)),
 })
 
-const app = withWebHost(Renderer.mount(Counter, {}, document.body))
+const Message = UiSchema.TaggedEnum({ Save: {} })
+const Save = screen({
+	name: "Save",
+	props: Schema.Struct({}),
+	model: Schema.Struct({ saved: Schema.Boolean }),
+	message: Message,
+}).make({
+	init: () => ({ saved: false }),
+	update: { Save: ($) => $.evolve({ saved: true }) },
+	view: (_, { saved }) =>
+		Button({ label: saved ? "Saved" : "Save", disabled: saved }, {
+			press: () => Message.Save(),
+		}),
+})
 ```
 
-Launch the returned Layer for the life of the screen. Use `UI.component` for the full vocabulary when your host implements it. The default web host includes the shared renderers. Product views such as the chat composer need app renderers. Before mounting, register your own trusted glyphs with `registerIcons` from `/web/icons`, or use the supplied Tabler set.
+You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera-ui`. Both versions render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
+
+## Shared primitives
+
+| Builder | Web | SwiftUI | Shared API |
+| --- | --- | --- | --- |
+| `h.box` | Flex container | Vertical or horizontal stack | `axis`, `gap`, `padding`, children |
+| `h.text` | Span | Text | `strong`, text children |
+| `h.pressable` | Button | Button | `label`, `disabled`, children, `press` |
+| `h.image` | Image | AsyncImage | `src` URL, `alt`, `width`, `height` |
+| `h.input` | Text input | TextField | `value`, `placeholder`, `label`, `disabled`, `change` and `submit` with `{ value }` |
+
+Use `screen` for stateful Effect UI components. Compose views by calling them inside other views. A component with no events takes just its props. The [editor test](test/primitives.test.ts) shows how to forward payloads to multiple typed handlers.
+
+## Mount on the web
 
 ```ts
-import { registerIcons } from "@mapletechlabs/tessera/web/icons"
-import { tablerIcons } from "@mapletechlabs/tessera/web/tabler"
+import { makeWebHost } from "@mapletechlabs/tessera/web/host"
 
-registerIcons(tablerIcons)
+const web = Renderer.mount(Save, {}, document.body).pipe(Effect.provide(makeWebHost().layer()))
 ```
 
-Include the exported `tablerLicense` in your app’s notices if you bundle those icons. Only the selected SVGs ship with the module. Run `bun run icons` to regenerate the set after changing icon names.
+Run the mount effect in a scope that lives as long as the screen.
 
-When defining a host mount function, use `UI.Requires<SupportedKeys>` as the vocabulary accepted by `Component.Members`. A component defined with `UI.subset(["button"])` can then run in any host that supports buttons. A component defined with `UI.component` declares the full vocabulary, even if its current view only uses one builder.
+## Mount on iOS
 
-## Use the core vocabulary
-
-`UI.component` includes Hazel's product tags: chat, calls and Hazel's own `commandPalette`, whose results are a fixed shape it filters and highlights itself. A product outside chat uses `UI.core`, which has every other tag (`Spec.hazelKeys` lists the ones it leaves out).
-
-Compose a command palette from core tags, so the screen owns the query, the scope, the suggestion and the keyboard's row ([`demo/CommandDemo.ts`](src/demo/CommandDemo.ts)):
+Add the Swift package from this checkout to an iOS 17+ or macOS 14+ app. The app supplies the JavaScript runtime and transports JSON in both directions. Set up this bridge once per mount.
 
 ```ts
-h.sheet.open().chrome("none").placement("top").width("wide").children(
-	h.searchField
-		.style("bare")
-		.value(model.query)
-		.completion(rest)
-		.token(model.scope ?? undefined)
-		.keys(["ArrowDown", "ArrowUp", "Enter"])
-		.on("key", ({ chord }) => Message.Pressed({ chord }))
-		.on("accept", () => Message.Accepted())
-		.on("clearToken", () => Message.LeftScope()),
-	h.list.role("listbox").children(
-		results.map((each, at) => h.item.title(each.title).detail(each.url).current(at === model.current)),
-	),
-)
+import { makeNativeHost } from "@mapletechlabs/tessera/native/host"
+
+function mountNative(sendToSwift: (json: string) => void) {
+	const native = makeNativeHost(batch => sendToSwift(JSON.stringify(batch)))
+	const mount = Renderer.mount(Save, {}, native.container).pipe(Effect.provide(native.layer))
+	return { mount, receive: native.receive }
+}
 ```
 
-- A `listbox` list's items are options. The screen marks one `current`, and the field beside the list names it to assistive tech while keeping focus.
-- `keys` are the chords the screen takes from the field, each raising `key`.
-- `completion` is drawn after the caret. Tab or the right arrow at the end of the text raises `accept`.
-- Backspace in an empty field raises `clearToken`.
+In Swift, retain one host for the mount. Deliver batches in order to `try host.apply(json)` on the main actor. Connect `sendToJS` to the returned `receive` before running the mount effect.
 
-A sheet's `width` (`narrow`, `regular` or `wide`), `placement` (`center` or `top`) and `chrome` (`none` drops the title row) apply from the regular size class. Sheets play an exit motion before they leave, and a top-placed sheet drops in rather than scaling.
+```swift
+import Tessera
 
-## Choose a native presentation
-
-In a shared view, annotate a semantic control once. The model still owns its value and handles the same event in each presentation.
-
-```ts
-import { UI } from "@mapletechlabs/tessera"
-import * as Apple from "@mapletechlabs/tessera/apple"
-
-h.screen.title("Appearance")
-	.annotate(Apple.NavigationTitle, "large")
-	.children(
-		h.toggle.label("Dark mode")
-			.checked(model.dark)
-			.annotate(UI.Presentation, "adaptive")
-			.on("change", ({ checked }) => Message.Changed({ checked })),
-	)
+let host = TesseraHost(send: sendToJS)
+let root = TesseraView(host: host)
 ```
 
-| Request | Web | Native bridge |
-| --- | --- | --- |
-| Omitted | Existing renderer | Existing client behavior |
-| `"adaptive"` | Product control | System if advertised, otherwise custom |
-| `"custom"` | Product control | Product skin |
-| `"system"` | View error | System if advertised, otherwise a view error |
+The SwiftUI host implements the five primitives and wire v2 updates. It refuses imperative ref commands and requires a separate renderer for custom tags, including the older Tessera UI catalog. See the [shared button test](packages/tessera-ui/src/Button.test.ts) and [Swift tests](Tests/TesseraTests/HostTests.swift) for both sides of one interaction.
 
-Pass `{ systemControls: ["navigation", "toggle"] }` as the second argument to `makeNativeHost` only when the installed client implements those controls. The bridge resolves explicit requests and sends `"system"` or `"custom"` in `props.annotations["tessera.presentation"]`. The client applies the chosen presentation. Unsupported required controls throw in the host, which Effect UI can report through its view error boundary. Prefer adaptive for shared screens.
+For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers tokens, recipes, and CSS, Swift, and JSON generation.
 
-`UI.annotation("example.badge", ["button"], Schema.String)` defines a typed Effect key. The builder checks the tag and validates the encoded JSON. Later writes to a key replace that hint on the same node. The `tessera.*` namespace is reserved. The optional Apple module exports keys for title display, toolbar background, switch symbols, sheet detents and drag indicators. Web ignores these hints. Native clients decode only the keys they support.
+## Install
 
-See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/ios), [HazelUI integration test](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/tests/hazel) and [styling and motion RFC](https://github.com/MapleTechLabs/tessera/blob/v0.3.0/docs/style-v3-rfc.md). The package ships the keys and host handling. The native views and experimental player are repository examples. Existing recipe-based styling continues to work.
+The repository root is the core package. Tessera UI is a private Bun workspace under `packages/tessera-ui`. Use Effect 4 and `@effect/ui` (tested with build `9a74c82`). The UI peer is optional for standalone style generation. For an external app, pack the packages from the same checkout and add the resulting local tarballs. Skip the second pack command for a core-only app.
 
-## Build a host
-
-- Use `makeRegistry` from `/web/primitives` with individual renderers or combine `primitives` from `/web/defaults` with app renderers. Pass that registry to `makeWebHost` from `/web/host`. Duplicate keys fail at startup.
-- Generate CSS in a build script and load it with the page. Select the recipes your host implements, including any nested parts. Override the resulting CSS custom properties with the app theme.
-- `/native/host`, `/native/tree`, and `/native/wire` provide the TypeScript side of the native bridge. SwiftUI views and platform integration live in the host app.
-
-```ts
-import { tokens } from "@mapletechlabs/tessera/style/tokens"
-import { recipes } from "@mapletechlabs/tessera/style/recipes/index"
-import { generateCss } from "@mapletechlabs/tessera/css"
-import { generateSwift } from "@mapletechlabs/tessera/swift"
-import { generateJson } from "@mapletechlabs/tessera/json"
-
-await Bun.write("tokens.css", generateCss(tokens, recipes))
-await Bun.write("Theme.swift", generateSwift(tokens, recipes))
-await Bun.write("theme.json", generateJson(tokens, recipes))
+```sh
+bun install --frozen-lockfile
+bun pm pack --destination ./dist
+(cd packages/tessera-ui && bun pm pack --destination ../../dist)
 ```
 
-`generateJson` from `/json` writes the tokens and recipes for a host that is neither the web nor SwiftUI. Colours come resolved to `#rrggbbaa` in both schemes, and `version` changes when the shape does.
+## Migrating from the combined package
+
+This split changes imports. Existing UI components keep their builder syntax and wire version 2.
+
+| API | Import from |
+| --- | --- |
+| `UI`, `Spec`, `Content`, `TextField`, control options | `@mapletechlabs/tessera-ui` |
+| `withWebHost`, default renderers, icons | `@mapletechlabs/tessera-ui/web/mount`, `/web/defaults`, `/web/icons`, `/web/tabler` |
+| Native host with UI capability checks, Apple annotations | `@mapletechlabs/tessera-ui/native/host`, `/apple` |
+| Hazel preset, tokens, recipes, theme customization, Swift defaults | `@mapletechlabs/tessera-ui/hazel`, `/style/tokens`, `/style/recipes/index`, `/theme`, `/swift` |
+| `TesseraCommand`, custom hosts, wire protocol, generic styling and compilers | Keep the corresponding `@mapletechlabs/tessera` imports |
 
 ## Develop
 
-Run `bun install --frozen-lockfile` and `bun run check`. Add new renderers to the default list and new recipes to the recipe index. Keep wire fixtures compatible with both clients.
-
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for Hazel's FSL-1.1-ALv2 terms and provenance. The lightbox includes [MIT-licensed gesture code](src/web/primitives/overlays/LICENSE-ramka).
+Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.

@@ -16,23 +16,20 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./apple": "./src/apple.ts",
 		"./style": "./src/style/index.ts",
-		"./hazel": "./src/style/hazel/index.ts",
 		"./css": "./scripts/css.ts",
 		"./swift": "./scripts/swift.ts",
 		"./json": "./scripts/json.ts",
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
-		"icons": "bun scripts/icons.ts",
+		"icons": "bun packages/tessera-ui/scripts/icons.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.sheets.json",
 		"check": "bun run icons --check && bun run typecheck && bun run test"
 	},
 	"devDependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-		"@tabler/icons": "3.57.0",
 		"@types/node": "24.19.2",
 		"effect": "4.2.0",
 		"happy-dom": "^20.0.0",
@@ -48,5 +45,8 @@
 		"@effect/ui": {
 			"optional": true
 		}
-	}
+	},
+	"workspaces": [
+		"packages/*"
+	]
 }

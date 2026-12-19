@@ -4,7 +4,7 @@ Tessera's styling layer is a **typed, data-only, CSS-independent styling languag
 
 ## Design Principles
 
-1. **Engine vs. Design Pack separation**: The styling engine (`@mapletechlabs/tessera/style`) has zero product-specific tokens, zero Hazel vocabulary enums, and zero closed `TagKey` lock-in. Hazel is a first-class preset (`@mapletechlabs/tessera/hazel`). Any app (such as Bark) can define its own design pack from scratch or extend an existing preset via `extendSystem`.
+1. **Engine vs. Design Pack separation**: The styling engine (`@mapletechlabs/tessera/style`) has zero product-specific tokens, zero Hazel vocabulary enums, and zero closed `TagKey` lock-in. Hazel is a first-class preset (`@mapletechlabs/tessera-ui/hazel`). Any app (such as Bark) can define its own design pack from scratch or extend an existing preset via `extendSystem`.
 2. **One normalized IR, zero cross-backend divergence**: Authoring sugar (`padding`, `paddingX`, `size`, `fill`, `strong`, `mono`, `divider`, `bleedX`, etc.) is expanded by a single normalization pass (`normalizeDeclarations`) into canonical longhands before any backend or runtime resolver sees it. CSS, SwiftUI, and Rune all evaluate the exact same layer order and canonical properties.
 3. **Disciplined, self-contained declarations**: Rich enough to lay out and paint real desktop and mobile UIs without hidden CSS backstops, while deliberately excluding CSS hazards (no arbitrary descendant/sibling combinators, no margin collapse, no `calc()` soup, no arbitrary `position: absolute` outside structural overlays).
 4. **First-class Surfaces (cascading scoped themes)**: Named environments (`Surface`) that remap tokens (with transitive re-evaluation of derived tokens) and extend or cleanly replace recipes for a subtree — compiling to CSS `@scope` donuts + scoped custom properties, SwiftUI `@Environment(\.tesseraSurface)`, and O(1) inherited context in Rune.
@@ -17,11 +17,7 @@ Tessera's styling layer is a **typed, data-only, CSS-independent styling languag
 
 ```text
 src/
-  vocabulary/
-    sets.ts            # Leaf: Hazel/Tessera closed vocabulary option lists
-    options.ts         # Effect Schema literals derived from sets.ts
-    spec.ts            # Tag specifications
-    Tessera.ts         # Builders + universal .styleSurface(), .styleRole(), .hoverGroup()
+  vocabulary/          # Generic element definitions and builders
   style/
     index.ts           # Core engine barrel (zero Hazel dependencies)
     schema.ts          # Generic IR types
@@ -31,6 +27,13 @@ src/
     define.ts          # defineTokens, createStyleBuilder, defineSystem, extendSystem
     resolve.ts         # compileTheme, resolveStyle, resolveInteractive, symbolic color algebra
     rune.ts            # Rune tint serializer & derived-palette interning helpers
+packages/tessera-ui/src/
+  vocabulary/
+    sets.ts            # Leaf: Hazel/Tessera closed vocabulary option lists
+    options.ts         # Effect Schema literals derived from sets.ts
+    spec.ts            # Tag specifications
+    Tessera.ts         # Ready-made UI vocabulary
+  style/
     hazel/
       index.ts         # Hazel Design Pack preset (hazelTokens, hazelRecipes, hazelSystem)
     tokens.ts          # Hazel tokens (re-exported by hazel/index.ts)

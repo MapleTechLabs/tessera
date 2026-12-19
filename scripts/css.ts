@@ -273,11 +273,6 @@ const tokenAndResetBlocks = (
 			"-moz-osx-font-smoothing: grayscale;",
 			"text-rendering: optimizeLegibility;",
 		]),
-		block(':where([data-ts="icon"], [data-ts="icon"] > svg)', [
-			"display: block;",
-			"width: 100%;",
-			"height: 100%;",
-		]),
 	]
 
 	const resetCss = useLayers

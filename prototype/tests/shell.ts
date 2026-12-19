@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { Presentation } from "../../src/vocabulary/annotations"
+import { Presentation } from "../../packages/tessera-ui/src/vocabulary/annotations"
 import { shell } from "../app/shell"
 import { link, style, type Keyframes } from "../app/skin"
 import { preferences } from "../ios/annotations"

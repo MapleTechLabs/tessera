@@ -5,20 +5,18 @@
 import { Renderer, type View } from "@effect/ui"
 import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
 import { Context, Effect, Layer, Scheduler } from "effect"
-import { Tessera } from "../vocabulary/index.ts"
+import * as Tessera from "../vocabulary/Tessera.ts"
 import type { Plain } from "./primitives/define.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
-import { scrollTo, revealRow } from "./primitives/list/scroll.ts"
-import type { Primitive, Registry } from "./primitives.ts"
+import { scrollTo, revealRow } from "./scroll.ts"
+import { makeRegistry, type Primitive, type Registry } from "./primitives.ts"
+import { primitivesWeb } from "./defaults.ts"
 
 type Handlers = Readonly<Record<string, View.Handler<unknown, any>>>
 
 /** Semantic events to the DOM events that raise them. Extension events come through `send`. */
 const domEvent = new Map([["press", "click"]])
-
-/** Tags whose renderer raises `press` itself, with its own payload (`chart`'s `{index}`). */
-const ownPress = new Set(["ts:chart"])
 
 /**
  * The target of the click being delivered, per document: a window capture listener runs before Effect
@@ -98,7 +96,7 @@ const pressDispatch =
 		)
 	}
 
-export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
+export const makeWebHost = ({ create, primitiveOf, release }: Registry = makeRegistry(primitivesWeb)) => {
 	const wrapHost = (inner: Renderer.Host<Node>, document: Document): Renderer.Host<Node> => {
 		const primitives = new WeakMap<Node, Primitive>()
 		// A primitive's content parent, back to its outer node: what `parentOf` reports.
@@ -167,7 +165,7 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 				primitive.events = { handlers, dispatch }
 				const mapped: Record<string, View.Handler<unknown, any>> = {}
 				for (const [name, handler] of Object.entries(handlers)) {
-					const dom = ownPress.has(primitive.tag) ? undefined : domEvent.get(name)
+					const dom = primitive.handlesPress ? undefined : domEvent.get(name)
 					if (dom !== undefined) mapped[dom] = handler
 				}
 				const press: Record<string, View.EventOptions> =
@@ -263,7 +261,7 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 
 	/**
 	 * `BrowserHost.layer()` with its `Renderer` wrapped, plus `Tessera.Host` and the scheduler
-	 * `BrowserHost.mount` would have given (a `hazel` root mounts with `Renderer.mount`).
+	 * `BrowserHost.mount` would have given (a Tessera root mounts with `Renderer.mount`).
 	 */
 	const layer = (options?: {
 		readonly document?: Document | undefined

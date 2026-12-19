@@ -1,6 +1,0 @@
-export * as Content from "./content.ts"
-export * as Tessera from "./Tessera.ts"
-export * from "./options.ts"
-export * as Spec from "./spec.ts"
-export * as TextField from "./TextField.ts"
-export * as TesseraCommand from "./TesseraCommand.ts"

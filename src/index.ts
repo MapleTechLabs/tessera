@@ -1,7 +1,6 @@
-/** Tessera: `ts:*` tags, `data-ts` hooks and `--ts-*` tokens, on the web and over the native wire. */
-export * as UI from "./vocabulary/Tessera.ts"
-export * as Spec from "./vocabulary/spec.ts"
-export * as Content from "./vocabulary/content.ts"
-export * as TextField from "./vocabulary/TextField.ts"
-export * as TesseraCommand from "./vocabulary/TesseraCommand.ts"
+/** Define a platform-independent vocabulary and build Effect UI components with it. */
+export * from "./vocabulary/Tessera.ts"
+export * from "./vocabulary/spec.ts"
 export * from "./vocabulary/options.ts"
+export * as TesseraCommand from "./vocabulary/TesseraCommand.ts"
+export { component, primitives, screen } from "./primitives.ts"

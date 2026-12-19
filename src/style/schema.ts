@@ -3,9 +3,6 @@
  *
  * Pure, product-agnostic, CSS-independent styling types that compile cleanly to CSS (Web),
  * SwiftUI (iOS / macOS), and Rune (Bark's Rust/Metal GPU renderer) — plus any future native/GPU host.
- *
- * Hazel / Tessera vocabulary option lists live in `src/vocabulary/sets.ts` and are re-exported
- * at the bottom of this file solely for backward compatibility with existing Hazel consumers.
  */
 
 // ---------------------------------------------------------------------------
@@ -912,8 +909,3 @@ export interface StyleSystem<
 	readonly recipes: ReadonlyArray<AnyRecipe<T, Host>>
 	readonly surfaces?: ReadonlyArray<Surface<T, Host>>
 }
-
-// ---------------------------------------------------------------------------
-// Backward-compatible re-exports of Hazel/Tessera vocabulary option sets
-// ---------------------------------------------------------------------------
-export * from "../vocabulary/sets.ts"

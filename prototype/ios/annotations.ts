@@ -1,4 +1,4 @@
-import * as Apple from "../../src/apple"
+import * as Apple from "../../packages/tessera-ui/src/apple"
 
 /** These are host defaults for the demo. Product components only know the shared vocabulary. */
 export const preferences: Parameters<typeof import("../app/shell").shell>[0] = {

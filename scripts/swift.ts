@@ -1,14 +1,13 @@
 /**
  * Tessera SwiftUI compiler (`docs/style-language.md`):
- * Compiles any `StyleSystem` (or legacy Hazel `(tokens, recipes)`) into clean, self-contained Swift:
+ * Compiles any `StyleSystem` (or raw `(tokens, recipes)`) into clean, self-contained Swift:
  * - Pre-resolved extended-sRGB colour tables for base + every Surface (transitive closure evaluated in TS).
  * - First-class `SurfaceID` + SwiftUI `@Environment(\.tesseraSurface)` + `.tesseraSurface(_:)` propagation.
  * - Cross-platform Apple colour support (`#if canImport(UIKit)` / `#elseif canImport(AppKit)` in `"compat"`
  *   mode, or zero-UIKit `Color.Resolved` + `ShapeStyle` in `"modern"` mode for iOS 17+/macOS 14+).
  * - Uniform `RecipeTarget` (`primitive`, `extension`, `role`), structured `Shadow`, `LinearGradientSpec`,
  *   `FocusRingSpec`, `OverlayPin`, and non-ambiguous `.cleared` sentinels (no Swift `Optional.none` clash!).
- * - Generic API with optional `namespace`, `vocabularyEnums`, and `defaultPalette` (Hazel overload supplies
- *   Hazel's defaults so existing Hazel Swift codegen and tests stay 100% compatible).
+ * - Generic API with optional `namespace`, `vocabularyEnums`, and `defaultPalette`.
  */
 import { parseColor, type Rgba, toHex } from "../src/style/color.ts"
 import { linkSheets, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
@@ -30,21 +29,15 @@ import type {
 	TypeMetrics,
 } from "../src/style/schema.ts"
 import { dataStates, interactionStates, motionTriggers } from "../src/style/schema.ts"
-import { hazelVocabularyEnums } from "../src/style/hazel/index.ts"
-import {
-	colorResolver,
-	DEFAULT_THEME_CUSTOMIZATION,
-	type ResolvedTheme,
-	resolveTheme,
-} from "../src/theme.ts"
+import { colorResolver, type ResolvedTheme } from "../src/theme.ts"
 import { MONO_ROLE } from "./css.ts"
 
 export interface SwiftGenerateOptions {
-	/** Top-level generated Swift enum namespace (default: `"TesseraTheme"` for Hazel, else `${PascalName}Theme`). */
+	/** Top-level generated Swift enum namespace (default: `"TesseraTheme"` for raw tokens, else `${PascalName}Theme`). */
 	readonly namespace?: string
-	/** Optional vocabulary string enums to emit (e.g. `hazelVocabularyEnums`). */
+	/** Optional vocabulary string enums to emit. */
 	readonly vocabularyEnums?: Readonly<Record<string, ReadonlyArray<string>>>
-	/** Optional pre-resolved default runtime palette customization (Hazel). */
+	/** Optional pre-resolved default runtime palette customization. */
 	readonly defaultPalette?: ResolvedTheme
 	/** `"compat"` compiles on iOS + macOS via UIKit/AppKit conditional import; `"modern"` uses iOS 17+/macOS 14+ `Color.Resolved` + `ShapeStyle`. */
 	readonly appleTarget?: "compat" | "modern"
@@ -218,7 +211,7 @@ export function generateSwift(
 	const namespace =
 		options.namespace ?? (legacyCall ? "TesseraTheme" : `${pascal(system.name)}Theme`)
 	const appleTarget = options.appleTarget ?? "compat"
-	const vocabEnums = options.vocabularyEnums ?? (legacyCall ? hazelVocabularyEnums : {})
+	const vocabEnums = options.vocabularyEnums ?? {}
 	const tokens = system.tokens
 	const resolve = colorResolver(tokens)
 
@@ -425,9 +418,7 @@ export function generateSwift(
 			return `Layer(when: ${condition}, part: ${part === null ? "nil" : str(part)}, style: ${style(declarations)}${tag}${unless})`
 		})
 
-	const defaultTheme =
-		options.defaultPalette ??
-		(legacyCall ? resolveTheme(DEFAULT_THEME_CUSTOMIZATION, tokens) : { colors: {}, radiusScale: 1 })
+	const defaultTheme = options.defaultPalette ?? { colors: {}, radiusScale: 1 }
 	const defaultPaletteEntries = Object.entries(defaultTheme.colors).map(
 		([name, c]) => `        ${str(name)}: Palette.Pair(light: ${rgba(c.light)}, dark: ${rgba(c.dark)}),`,
 	)

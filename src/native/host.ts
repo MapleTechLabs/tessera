@@ -1,21 +1,13 @@
 /**
- * The native host: a DOM-less `Renderer.Host` for the `hazel` vocabulary that keeps plain nodes and
+ * The native host: a DOM-less `Renderer.Host` for a Tessera vocabulary that keeps plain nodes and
  * sends each flush to Swift as one wire batch (`wire.ts`). Inbound `fire` and `reply` messages arrive
  * through `receive` (Swift's `__hazel.receive(json)`); `Tessera.Host` commands resolve on their reply.
  */
 import { Renderer, type View } from "@effect/ui"
 import { Effect, Layer, Option, Schema } from "effect"
-import { Tessera, Spec } from "../vocabulary/index.ts"
-import { link, requirements, type Profile } from "./capabilities.ts"
-export {
-	linkExtensions,
-	profileFrom,
-	obligations,
-	conformanceGaps,
-	type Feature,
-	type Observation,
-	type Profile,
-} from "./capabilities.ts"
+import * as Tessera from "../vocabulary/Tessera.ts"
+import { primitives } from "../primitives.ts"
+import type { Definitions } from "../vocabulary/spec.ts"
 import * as Revisions from "./revisions.ts"
 import {
 	type Batch,
@@ -27,6 +19,8 @@ import {
 	WIRE_VERSION,
 	WireError,
 } from "./wire.ts"
+
+export { linkExtensions } from "./capabilities.ts"
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 
@@ -58,9 +52,13 @@ export class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandF
 }
 
 export interface NativeHostOptions {
-	readonly profile?: Profile
+	/** The same definitions used by defineVocabulary, including any internal elements. */
+	readonly definitions?: Definitions
+	/** Product-specific capability checks before publishing a batch. */
+	readonly validateNode?: (node: NativeNode) => void
+	readonly supportsRevealRow?: boolean
 	/** Controls for which the installed host has a system presentation. */
-	readonly systemControls?: ReadonlyArray<Spec.TagKey>
+	readonly systemControls?: ReadonlyArray<string>
 	/** Extensions whose props are encoded and whose events are decoded with their Schemas. */
 	readonly extensions?: ReadonlyArray<Tessera.AnyExtension>
 }
@@ -118,6 +116,7 @@ const isRect = (value: Json): value is Json & Tessera.Rect =>
 	["x", "y", "width", "height"].every((key) => Number.isFinite((value as Record<string, Json>)[key]))
 
 export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHostOptions = {}): NativeHost => {
+	const definitions: Definitions = options.definitions ?? primitives
 	let nextId = 0
 	let seq = 0
 	let pending: Array<Op> = []
@@ -159,18 +158,15 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 
 	// Inspect the final changed graph, including the owner of a changed slot, before publication.
 	const validate = (ops: readonly Op[]) => {
+		if (!options.validateNode) return
 		const changed = new Set<NativeNode>()
 		for (const op of ops) {
 			const n = nodes.get(op[0] === "insert" || op[0] === "command" ? op[2] : op[1])
 			if (!n) continue
 			if (n.tag === "ts:slot" && n.parent) changed.add(n.parent)
-			if (n.tag === "ts:textField" || options.profile) changed.add(n)
+			changed.add(n)
 		}
-		for (const n of changed) {
-			if (options.profile) link(options.profile, requirements(n))
-			else if (n.sent.get("secret")?.value === true)
-				throw new WireError("Missing host binding: textField.secret")
-		}
+		for (const n of changed) options.validateNode(n)
 	}
 	const validateOrReject = (ops: readonly Op[]) => {
 		try {
@@ -249,14 +245,15 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	// props: deduped by canonical JSON, controlled values never back in revision
 	// ---------------------------------------------------------------------------
 
+	const keyOf = (tag: string) =>
+		tag.startsWith("ts:") && Object.hasOwn(definitions, tag.slice(3)) ? tag.slice(3) : undefined
 	const controlledByTag = new Map<string, ReadonlySet<string>>()
 	const controlledOf = (tag: string): ReadonlySet<string> => {
 		let found = controlledByTag.get(tag)
 		if (found === undefined) {
-			const key = tag.slice(3)
-			found = new Set(
-				tag.startsWith("ts:") && key in Spec.tags ? Spec.controlledProps(key as Spec.TagKey) : [],
-			)
+			const key = keyOf(tag)
+			const props = key === undefined ? {} : definitions[key].props
+			found = new Set(Object.keys(props).filter((name) => props[name].kind === "controlled"))
 			controlledByTag.set(tag, found)
 		}
 		return found
@@ -328,7 +325,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	}
 
 	const presentation = (tag: string, value: unknown) => {
-		const key = Spec.keyOf(tag)
+		const key = keyOf(tag)
 		try {
 			return Tessera.resolvePresentation(
 				tag,
@@ -343,7 +340,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	const setProp = (target: NativeNode, name: string, value: unknown) => {
 		if (name === Tessera.ANNOTATIONS_PROP && value && typeof value === "object") {
 			const mode = presentation(target.tag, value)
-			if (mode) return sendProp(target, name, { ...value, [Tessera.Presentation.key]: mode })
+			if (mode) return sendProp(target, name, { ...value, [Tessera.PRESENTATION_KEY]: mode })
 		}
 		if (target.tag !== "ts:ext") return sendProp(target, name, value)
 		if (name === "args") {
@@ -445,9 +442,13 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		event: string,
 		payload: Json,
 	): { readonly ok: boolean; value: unknown } => {
-		const key = Spec.keyOf(at.tag)
+		const key = keyOf(at.tag)
 		const schemas: Readonly<Record<string, Schema.Top>> | undefined =
-			at.tag === "ts:ext" ? definitionOf(at)?.events : key && Spec.tags[key].events
+			at.tag === "ts:ext"
+				? definitionOf(at)?.events
+				: key === undefined
+					? undefined
+					: definitions[key].events
 		if (!schemas || !Object.hasOwn(schemas, event)) return { ok: false, value: undefined }
 		const schema = schemas[event]
 		try {
@@ -663,7 +664,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			)
 		},
 		scrollToChecked: (node, to) => {
-			if (options.profile && !options.profile["list.scrollTo"])
+			if (options.supportsRevealRow === false)
 				return Effect.succeed({ kind: "refused" as const, reason: "unsupported" })
 			return command(node, "scrollTo", to).pipe(
 				Effect.timeout("2500 millis"),

@@ -4,7 +4,7 @@
 
 | Status | What you can rely on |
 | --- | --- |
-| Package | [Typed annotations](#choosing-native-controls), optional [Apple keys](../src/apple.ts), native presentation negotiation and web fallback. The existing recipe system and v2 native wire stay in place. |
+| Package | [Typed annotations](#choosing-native-controls), optional [Apple keys](../packages/tessera-ui/src/apple.ts), native presentation negotiation and web fallback. The existing recipe system and v2 native wire stay in place. |
 | Repository examples | The [prototype](../prototype/README.md) runs three slices on Web, SwiftUI for macOS and iOS, Rune and Compose Desktop. The [retained player](../prototype/README.md#applying-a-patch) publishes changed parts, motion samples and palette revisions. On [iPhone](../prototype/README.md#run-on-an-iphone) you can swap native navigation and the portable shell while keeping one model. An isolated [HazelUI integration test](../prototype/README.md#test-against-hazelui) swaps one control at runtime. |
 | Proposal | `.skin`, `.theme`, the complete style program, incremental `RenderPort`, importers and production product migrations remain design targets. Code in those sections illustrates the proposed API. Android device testing remains open. |
 
@@ -109,8 +109,8 @@ The pack can ship reusable compositions of boxes, text, images, slots and semant
 The [implemented builder](../src/vocabulary/Tessera.ts) accepts [typed Effect keys](../src/vocabulary/annotations.ts) on individual controls. The app can leave the Apple policy at the composition boundary. Here the two decisions appear together to show the API.
 
 ```ts
-import { UI } from "@mapletechlabs/tessera"
-import { NavigationTitle } from "@mapletechlabs/tessera/apple"
+import { UI } from "@mapletechlabs/tessera-ui"
+import { NavigationTitle } from "@mapletechlabs/tessera-ui/apple"
 
 h.screen.title("Appearance")
   .annotate(UI.Presentation, "adaptive")
@@ -118,7 +118,7 @@ h.screen.title("Appearance")
 ```
 
 - **Adaptive** lets a host use a system control it supports. Otherwise it keeps the portable control. **Custom** requests the product skin. **System** requires the host to declare support through `systemControls` or fail with the tag name. An omitted request leaves the client default intact. The native bridge resolves explicit requests to system or custom before sending them. The receiving adapter must implement the advertised controls. Unsupported requirements fail during rendering and may reach Effect UI's view error boundary. A capability declaration is a promise from the installed client. This experiment supplies it at startup. Version negotiation with independently deployed clients remains open.
-- A key names the tags it applies to and the schema of its value. TypeScript rejects the wrong tag or value. The builder validates again at runtime and writes a new `annotations` map through the existing props operation. A later write to the same key wins on that node. Only names and encoded data cross the wire. Unknown optional keys are ignored. The web adapter consumes the map before it reaches DOM props. The optional [Apple module](../src/apple.ts) provides the keys. The [iOS demo policy](../prototype/ios/annotations.ts) chooses the defaults. They can refine system presentation but cannot create actions, add parts or rewrite a stylesheet.
+- A key names the tags it applies to and the schema of its value. TypeScript rejects the wrong tag or value. The builder validates again at runtime and writes a new `annotations` map through the existing props operation. A later write to the same key wins on that node. Only names and encoded data cross the wire. Unknown optional keys are ignored. The web adapter consumes the map before it reaches DOM props. The optional [Apple module](../packages/tessera-ui/src/apple.ts) provides the keys. The [iOS demo policy](../prototype/ios/annotations.ts) chooses the defaults. They can refine system presentation but cannot create actions, add parts or rewrite a stylesheet.
 - **Exactly one owner draws and animates each control.** In the iPhone demo SwiftUI owns navigation, forms, switches and sheet dismissal. The player supplies state and renders only the named content regions inside that shell. SwiftUI can use the platform's gesture physics, accessibility settings and transition timing. A product needing a particular gliding tab or precisely timed exit chooses custom rendering. Do not mount a second tab indicator or keep a second sheet exit timer.
 - The standalone demo swaps the whole shell and rejects conflicting system and custom requirements at link time. [The Hazel test](../prototype/tests/hazel/AdaptiveTests.swift) goes further. It swaps a checked toggle between Hazel's recipe and a native `UISwitch` in a mounted settings page, checks node identity and the retained value, then pops the navigation controller. The model receives one pop. This uses a small adapter in a disposable copy of HazelUI and a local test model. It leaves the signed-in application and its dependencies unchanged.
 

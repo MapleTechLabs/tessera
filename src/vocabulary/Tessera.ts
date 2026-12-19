@@ -1,26 +1,21 @@
-/**
- * The `tessera` element vocabulary (`docs/hazel-ui.md`): one typed builder per tag in `spec.ts`, runtime
- * tags `ts:*`. Props are plain data from closed sets; slots compile to `ts:slot` children; `attr`,
- * `attrs`, `prop` and `h.el` are closed (types, a throw, and `hazel/no-raw-escape`).
- */
 import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
 import { Context, type Effect, type Schema } from "effect"
 import { ANNOTATIONS_PROP, type Annotation } from "./annotations.ts"
-import type { MenuGroups } from "./content.ts"
 import type { Platform } from "./options.ts"
-import * as Spec from "./spec.ts"
-import type { PropSpec, TagKey, Tags } from "./spec.ts"
+import {
+	tagName,
+	type BuilderMethod,
+	type Definitions,
+	type PropSpec,
+	type TagKey,
+	type TagSpec,
+} from "./spec.ts"
 
 export * from "./annotations.ts"
-export type { TagKey, TagName } from "./spec.ts"
-
-/** Runtime tag names by key: `tag.button` is `"ts:button"`. */
-export const tag: { readonly [K in TagKey]: `ts:${K}` } = Object.fromEntries(
-	Spec.tagKeys.map((key) => [key, Spec.tagName(key)]),
-) as never
-
-export const textParents: ReadonlyArray<string> = Spec.textTags
+export const name = "tessera"
+type ContentRules = Pick<View.Vocabulary, "name" | "textParents">
+const rules = Symbol("content rules")
 
 // ---------------------------------------------------------------------------
 // types derived from the spec
@@ -29,8 +24,8 @@ export const textParents: ReadonlyArray<string> = Spec.textTags
 type SchemaType<S> = S extends Schema.Top ? S["Type"] : never
 
 /** The typed payload of each event a tag raises. */
-export type EventsOf<K extends TagKey> = {
-	readonly [E in keyof Tags[K]["events"]]: SchemaType<Tags[K]["events"][E]>
+export type EventsOf<S extends TagSpec> = {
+	readonly [E in keyof S["events"]]: SchemaType<S["events"][E]>
 }
 
 type Setter<P, Self> = P extends { readonly kind: "flag" }
@@ -46,7 +41,7 @@ type Setter<P, Self> = P extends { readonly kind: "flag" }
  * children is generic in it (`<Msg, R>(..., ...cards: ReadonlyArray<NoTextInput<Msg, R>>)`), so a
  * page's requirements reach its mount. Without it, content needs nothing (`never`).
  */
-type NoTextContent<Msg, R = never> =
+export type NoTextContent<Msg, R = never> =
 	| View.Element<Msg, R>
 	| View.Child<Msg, R>
 	| View.Outlet
@@ -58,54 +53,30 @@ export type NoTextInput<Msg, R = never> =
 	| undefined
 	| ReadonlyArray<NoTextContent<Msg, R> | false | null | undefined>
 
-type ChildInput<Msg, K extends TagKey> = Tags[K]["content"] extends "text"
+type ChildInput<Msg, S extends TagSpec> = S["content"] extends "text"
 	? View.Input<Msg, any>
-	: Tags[K]["content"] extends "elements"
+	: S["content"] extends "elements"
 		? // Any requirement here: `children` infers the inputs' own (`View.Requirements<C>`).
 			NoTextInput<Msg, any>
 		: never
 
-/** A header action that opens a menu: its entries and the message for the chosen entry's id. */
-export interface ActionMenu<Msg> {
-	readonly _tag: "TesseraActionMenu"
-	readonly entries: MenuGroups
-	readonly select: (choice: { readonly id: string }) => Msg
+type Extra<Msg, R, K extends string, S extends TagSpec> = {
+	readonly [M in keyof S["methods"]]: S["methods"][M] extends BuilderMethod<infer A>
+		? (...args: (A & { Msg: Msg })["args"]) => Hz<Msg, R, K, S>
+		: never
 }
 
-/** `section.action(icon, actionMenu(entries, select), label)`: the "+" that opens a menu. */
-export const actionMenu = <Msg>(
-	entries: MenuGroups,
-	select: (choice: { readonly id: string }) => Msg,
-): ActionMenu<Msg> => ({ _tag: "TesseraActionMenu", entries, select })
-
-const isActionMenu = (value: unknown): value is ActionMenu<unknown> =>
-	typeof value === "object" && value !== null && "_tag" in value && value._tag === "TesseraActionMenu"
-
-/**
- * Per-tag methods that are not a prop or a slot: a section's one header `action` (an `ts:action`
- * child), which raises a message on press or, given an `actionMenu`, opens a menu.
- */
-type Extra<Msg, R, K extends TagKey> = K extends "section"
-	? {
-			readonly action: (
-				content: NoTextContent<Msg>,
-				message: Msg | ActionMenu<Msg>,
-				label?: string,
-			) => Hz<Msg, R, K>
-		}
-	: {}
-
-type Chain<Msg, R, K extends TagKey> = Extra<Msg, R, K> & {
-	readonly [P in keyof Tags[K]["props"]]: Setter<Tags[K]["props"][P], Hz<Msg, R, K>>
+type Chain<Msg, R, K extends string, S extends TagSpec> = Extra<Msg, R, K, S> & {
+	readonly [P in keyof S["props"]]: Setter<S["props"][P], Hz<Msg, R, K, S>>
 } & {
 	// A slot's content adds its own requirements to the element's, as `children` does.
-	readonly [S in Tags[K]["slots"][number]]: <const C extends ReadonlyArray<NoTextInput<Msg, any>>>(
+	readonly [Slot in S["slots"][number]]: <const C extends ReadonlyArray<NoTextInput<Msg, any>>>(
 		...content: C
-	) => Hz<Msg, R | View.Requirements<C[number]>, K>
+	) => Hz<Msg, R | View.Requirements<C[number]>, K, S>
 }
 
 /** A `tessera` element of tag `K`: its chain methods are its props and slots from `spec.ts`. */
-export type Hz<Msg, R, K extends TagKey> = HzBuilder<Msg, R, K> & Chain<Msg, R, K>
+export type Hz<Msg, R, K extends string, S extends TagSpec> = HzBuilder<Msg, R, K, S> & Chain<Msg, R, K, S>
 
 // ---------------------------------------------------------------------------
 // builders
@@ -130,7 +101,7 @@ export type StyleSurfaceRef = string | { readonly name: string }
 export type StyleRoleRef = string | { readonly target?: { readonly kind: "role"; readonly name: string } }
 
 const banned = (what: string) =>
-	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props (docs/hazel-ui.md)`)
+	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props`)
 
 const merge = <B extends View.ElementBuilder<any, any, any, any>>(
 	builder: B,
@@ -164,15 +135,15 @@ const stored = (spec: PropSpec, value: unknown): unknown => {
  * Every `ts:*` builder. `children` is typed by the tag's `content`; its chain methods are added per
  * tag from `spec.ts` (`builders` below), and typed by `Hz`.
  */
-export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
+export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> extends View.ElementBuilder<
 	Msg,
 	R,
-	EventsOf<K>,
+	EventsOf<S>,
 	unknown,
 	`ts:${K}`
 > {
 	/** Phantom: keeps the tag's chain methods through `View.WithRequirements`. */
-	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K>
+	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K, S>
 	override attr(_name: never, _value: never): this {
 		throw banned("attributes")
 	}
@@ -188,8 +159,7 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	}
 	/** Refine host presentation without changing this control's props, children or events. */
 	annotate<A>(key: Annotation<K, A>, value: NoInfer<A>): this {
-		const tag = Spec.keyOf(this.tag)
-		if (tag === undefined) throw banned("annotation target")
+		const tag = this.tag.slice(3)
 		const previous = this.elementProps[ANNOTATIONS_PROP]
 		const annotations = {
 			...(previous && typeof previous === "object" ? previous : {}),
@@ -211,72 +181,72 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	hoverGroup(on = true): this {
 		return merge(this, { [HOVER_GROUP_PROP]: on ? true : undefined })
 	}
-	children<This extends HzBuilder<Msg, R, K>, const C extends ReadonlyArray<ChildInput<Msg, K>>>(
+	get [rules](): ContentRules & { content: TagSpec["content"] } {
+		return { name, content: "elements" }
+	}
+	children<This extends HzBuilder<Msg, R, K, S>, const C extends ReadonlyArray<ChildInput<Msg, S>>>(
 		this: This,
 		...inputs: C
 	): View.WithRequirements<This, View.Requirements<C[number]>> {
-		const key = Spec.keyOf(this.tag)
-		const content = key === undefined ? "elements" : Spec.tags[key].content
+		const content = this[rules].content
 		if (content === "none") throw new Error(`${this.tag} is a leaf: its content is props, not children`)
 		const all = inputs as ReadonlyArray<View.Input<Msg, any>>
 		return (
-			content === "text" ? View.withContent(this, all) : View.withNoTextContent(this, all, vocabulary)
+			content === "text" ? View.withContent(this, all) : View.withNoTextContent(this, all, this[rules])
 		) as never
 	}
 }
 
-const slot = (name: string, content: ReadonlyArray<View.Input<any, any>>) =>
+const slot = (name: string, content: ReadonlyArray<View.Input<any, any>>, context: ContentRules) =>
 	View.withNoTextContent(
-		merge(new HzBuilder<any, never, "slot">(Spec.tagName("slot")), { name }),
+		merge(new HzBuilder<any, never, "slot">(tagName("slot")), { name }),
 		content,
-		{
-			name: "tessera",
-			textParents,
-		},
+		context,
 	)
 
 /** One builder per tag, its prototype carrying the tag's setters and slots. */
-const builderFor = (key: TagKey): HzBuilder<any, never, TagKey> => {
-	class Tag extends HzBuilder<any, never, TagKey> {}
-	const props: Readonly<Record<string, PropSpec>> = Spec.tags[key].props
+const builderFor = (key: string, definition: TagSpec, context: ContentRules) => {
+	const policy = { ...context, content: definition.content }
+	class Tag extends HzBuilder<any, never, string> {
+		override get [rules]() {
+			return policy
+		}
+	}
+	const { props, slots, methods } = definition
+	const builder = new Tag(tagName(key))
+	const names = new Set<string>()
+	for (const name of [...Object.keys(props), ...slots, ...Object.keys(methods ?? {})]) {
+		if (name in builder || name === ANNOTATIONS_PROP || names.has(name))
+			throw new Error(`Reserved or duplicate builder method: ${key}.${name}`)
+		names.add(name)
+	}
 	for (const [name, spec] of Object.entries(props)) {
 		Object.defineProperty(Tag.prototype, name, {
-			value: function (this: HzBuilder<any, never, TagKey>, value?: unknown) {
+			value: function (this: HzBuilder<any, never, string>, value?: unknown) {
 				return merge(this, {
 					[name]: stored(spec, spec.kind === "flag" && value === undefined ? true : value),
 				})
 			},
 		})
 	}
-	for (const name of Spec.tags[key].slots) {
+	for (const name of slots) {
 		Object.defineProperty(Tag.prototype, name, {
 			value: function (
-				this: HzBuilder<any, never, TagKey>,
+				this: HzBuilder<any, never, string>,
 				...content: ReadonlyArray<View.Input<any, any>>
 			) {
-				return View.withContent(this, [slot(name, content)])
+				return View.withContent(this, [slot(name, content, context)])
 			},
 		})
 	}
-	if (key === "section") {
-		Object.defineProperty(Tag.prototype, "action", {
-			value: function (
-				this: HzBuilder<any, never, TagKey>,
-				content: View.Input<any, any>,
-				message: unknown,
-				label?: string,
-			) {
-				const base = new HzBuilder<any, never, "action">(Spec.tagName("action"))
-				const action = isActionMenu(message)
-					? merge(base, { label, entries: message.entries }).on("select", message.select as never)
-					: merge(base, { label }).on("press", message as never)
-				return View.withContent(this, [
-					View.withNoTextContent(action, [content], { name, textParents }),
-				])
-			},
-		})
+	for (const [name, method] of Object.entries(methods ?? {})) {
+		Object.defineProperty(Tag.prototype, name, { value: method.apply })
 	}
-	return new Tag(Spec.tagName(key))
+	if (definition.content === "none") return builder
+	const shorthand = View.shorthand(builder as never)
+	// A callable root's own Function fields would shadow these common prop and slot names.
+	for (const field of ["name", "length"]) if (names.has(field)) Reflect.deleteProperty(shorthand, field)
+	return shorthand
 }
 
 // ---------------------------------------------------------------------------
@@ -333,6 +303,12 @@ export class HzExtension<
 > extends View.ElementBuilder<Msg, R, Ev, unknown, "ts:ext"> {
 	/** Phantom: keeps `fallback` and `children` through `View.WithRequirements`. */
 	declare readonly "~With"?: HzExtension<Msg, R | this["~Add"], Ev, C>
+	constructor(
+		tag: "ts:ext",
+		readonly context: ContentRules = { name },
+	) {
+		super(tag)
+	}
 	protected get allowsChildren(): boolean {
 		return false
 	}
@@ -368,7 +344,7 @@ export class HzExtension<
 		return View.withNoTextContent(
 			this,
 			inputs as ReadonlyArray<View.Input<Msg, any>>,
-			vocabulary,
+			this.context,
 		) as never
 	}
 	/** What a platform that does not implement it draws, as an `ts:slot` named `fallback`. */
@@ -377,7 +353,7 @@ export class HzExtension<
 		const Inputs extends ReadonlyArray<NoTextInput<Msg, any>>,
 	>(this: This, ...content: Inputs): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
 		return View.withContent(this, [
-			slot("fallback", content as ReadonlyArray<View.Input<any, any>>),
+			slot("fallback", content as ReadonlyArray<View.Input<any, any>>, this.context),
 		]) as never
 	}
 }
@@ -388,11 +364,11 @@ class HzContainerExtension extends HzExtension<any, any, any, "elements"> {
 	}
 }
 
-const makeExtension = (definition: AnyExtension, props: unknown) =>
+const extensionFor = (context: ContentRules) => (definition: AnyExtension, props: unknown) =>
 	merge(
 		definition.content === "elements"
-			? new HzContainerExtension(Spec.tagName("ext"))
-			: new HzExtension(Spec.tagName("ext")),
+			? new HzContainerExtension(tagName("ext"), context)
+			: new HzExtension(tagName("ext"), context),
 		{
 			ext: definition.name,
 			args: props,
@@ -400,37 +376,35 @@ const makeExtension = (definition: AnyExtension, props: unknown) =>
 	)
 
 // ---------------------------------------------------------------------------
-// governed composites (`h.custom`, `src/custom/`)
+// Reusable views composed from this vocabulary.
 // ---------------------------------------------------------------------------
 
-/**
- * A composite built only from `tessera` primitives (`docs/hazel-ui.md`, "Settled with the user"). Defined
- * in `packages/ui/src/custom/<Name>.ts`, capped by `hazel/custom-cap`; it never takes raw styling.
- */
-export interface Composite<out Name extends string, in out P, out Ev extends string> {
+export interface Composite<T extends Definitions, out Name extends string, in out P, out Ev extends string> {
 	readonly _tag: "TesseraComposite"
 	readonly name: Name
 	readonly props: Schema.Codec<P, any>
 	readonly events: ReadonlyArray<Ev>
-	readonly view: <Msg>(h: H<Msg>, props: P, on: { readonly [K in Ev]?: Msg }) => NoTextContent<Msg>
+	readonly view: <Msg>(h: H<T, Msg>, props: P, on: { readonly [K in Ev]?: Msg }) => NoTextContent<Msg>
 }
-export type AnyComposite = Composite<string, any, string>
+export type AnyComposite = Composite<any, string, any, string>
 
-export const composite = <const Name extends string, P, const Ev extends string = never>(options: {
-	readonly name: Name
-	readonly props: Schema.Codec<P, any>
-	readonly events?: ReadonlyArray<Ev>
-	readonly view: <Msg>(h: H<Msg>, props: P, on: { readonly [K in Ev]?: Msg }) => NoTextContent<Msg>
-}): Composite<Name, P, Ev> => ({
-	_tag: "TesseraComposite",
-	name: options.name,
-	props: options.props,
-	events: options.events ?? [],
-	view: options.view,
-})
+const compositeFor =
+	<T extends Definitions>() =>
+	<const Name extends string, P, const Ev extends string = never>(options: {
+		readonly name: Name
+		readonly props: Schema.Codec<P, any>
+		readonly events?: ReadonlyArray<Ev>
+		readonly view: <Msg>(h: H<T, Msg>, props: P, on: { readonly [K in Ev]?: Msg }) => NoTextContent<Msg>
+	}): Composite<T, Name, P, Ev> => ({
+		_tag: "TesseraComposite",
+		name: options.name,
+		props: options.props,
+		events: options.events ?? [],
+		view: options.view,
+	})
 
 function makeCustom(
-	this: H<unknown>,
+	this: H<any, unknown>,
 	definition: AnyComposite,
 	props: unknown,
 	on?: Readonly<Record<string, unknown>>,
@@ -511,91 +485,92 @@ export class Host extends Context.Service<
 // the vocabulary
 // ---------------------------------------------------------------------------
 
-/** Tags a screen names: all but the internal ones (`slot`, `ext`, `action`). */
-export type PublicKey = Exclude<TagKey, "slot" | "ext" | "action">
+export type PublicKey<T extends Definitions> = {
+	[K in TagKey<T>]: T[K] extends { readonly internal: true } ? never : K
+}[TagKey<T>]
 
-type TagBuilder<Msg, K extends TagKey> = Tags[K]["content"] extends "none"
-	? Hz<Msg, never, K>
-	: View.Shorthand<Hz<Msg, never, K>>
+type TagBuilder<Msg, K extends string, S extends TagSpec> = S["content"] extends "none"
+	? Hz<Msg, never, K, S>
+	: View.Shorthand<Hz<Msg, never, K, S>>
 
-export type TesseraTags<Msg> = { readonly [K in PublicKey]: TagBuilder<Msg, K> } & {
+export type TesseraTags<T extends Definitions, Msg> = {
+	readonly [K in PublicKey<T>]: TagBuilder<Msg, K, T[K]>
+} & {
 	readonly extension: <D extends AnyExtension>(
 		definition: D,
 		props: PropsOf<D>,
 	) => HzExtension<Msg, never, ExtensionEvents<D>, ExtensionContentOf<D>>
 	readonly custom: <P, Ev extends string>(
-		definition: Composite<string, P, Ev>,
+		definition: Composite<T, string, P, Ev>,
 		props: NoInfer<P>,
 		on?: { readonly [K in NoInfer<Ev>]?: Msg },
 	) => NoTextContent<Msg>
-	/** Closed: a shared screen names only `tessera` tags (`hazel/no-raw-escape` covers runtime). */
 	readonly el: never
 }
 
-/** The builders a component may use. A host accepts any subset of its renderers. */
-export interface Requires<K extends PublicKey> extends View.Elements {
+export interface Requires<K extends string> extends View.Elements {
 	readonly "~tessera/keys": K
 	readonly Host: Host
 }
 
-export interface Elements extends Requires<PublicKey> {
-	readonly Tags: TesseraTags<this["Msg"]>
+export interface Elements<T extends Definitions, K extends PublicKey<T> = PublicKey<T>> extends Requires<K> {
+	readonly Tags: Pick<TesseraTags<T, this["Msg"]>, K | "el" | "extension" | "custom">
 }
 
-/** `h` for reusable `tessera` view functions. */
-export type H<Msg> = View.WithTags<Msg, unknown, Elements>
+export type H<T extends Definitions, Msg> = View.WithTags<Msg, unknown, Elements<T>>
 
-export const Elements: Elements | undefined = undefined
-export const name = "tessera"
+// Effect UI owns helper state and methods. Its text helper can be replaced by a vocabulary.
+const reserved = new Set([
+	"el",
+	"extension",
+	"custom",
+	"slot",
+	"ext",
+	"props",
+	"isRunning",
+	"id",
+	"lazy",
+	"keepAlive",
+	"elements",
+	"runningFn",
+	"at",
+	"store",
+])
 
-const tags: Record<string, unknown> = {}
-for (const key of Spec.tagKeys) {
-	if (key === "slot" || key === "ext" || key === "action") continue
-	const builder = builderFor(key)
-	tags[key] = Spec.tags[key].content === "none" ? builder : View.shorthand(builder as never)
-}
-// Installed on the helper's prototype like the builders: `h.extension(def, props)`, `h.custom(def, props)`.
-tags.extension = makeExtension
-tags.custom = makeCustom
+/** Bind one set of definitions to Effect UI. No global tag or renderer registration. */
+export function defineVocabulary<const T extends Definitions>(definitions: T) {
+	const keys = Object.keys(definitions) as TagKey<T>[]
+	const tag = Object.fromEntries(keys.map((key) => [key, tagName(key)])) as {
+		readonly [K in TagKey<T>]: `ts:${K}`
+	}
+	const textParents = keys.filter((key) => definitions[key].content === "text").map(tagName)
+	const context = { name, textParents }
+	const makeExtension = extensionFor(context)
+	const builders: Record<string, unknown> = {}
+	for (const key of keys) {
+		const definition = definitions[key]
+		if (definition.internal) continue
+		if (!key || key in builders || reserved.has(key)) throw new Error(`Reserved element name: ${key}`)
+		builders[key] = builderFor(key, definition, context)
+	}
 
-export const vocabulary: View.Vocabulary<Elements> = {
-	name,
-	tags: tags as never,
-	textParents,
-}
-
-/** `Component.define` with the `tessera` vocabulary. */
-export const component: Component.Define<Elements> = Component.withElements(vocabulary)
-
-/** A product can expose just the builders its host supports. Internal slots remain host-owned. */
-export interface Subset<K extends PublicKey> extends Requires<K> {
-	// Extensions and composites stay: a product's own pieces, whatever tags it draws.
-	readonly Tags: Pick<TesseraTags<this["Msg"]>, K | "el" | "extension" | "custom">
-}
-
-export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Define<Subset<K>> =>
-	Component.withElements<Subset<K>>({
+	const select = <K extends PublicKey<T>>(keys: readonly K[]): View.Vocabulary<Elements<T, K>> => ({
 		name,
 		textParents,
-		// Object.fromEntries loses the relationship between each key and its builder.
 		tags: Object.fromEntries([
-			...keys.map((key) => [key, tags[key]]),
+			...keys.map((key) => [key, builders[key]]),
 			["extension", makeExtension],
 			["custom", makeCustom],
-		]) as View.Vocabulary<Subset<K>>["tags"],
+		]) as View.Vocabulary<Elements<T, K>>["tags"],
 	})
-
-/** The design system without Hazel's product tags (`Spec.hazelKeys`): what a product outside chat uses. */
-export type CoreKey = Exclude<PublicKey, Spec.HazelKey>
-
-const isCoreKey = (key: Spec.TagKey): key is CoreKey =>
-	key !== "slot" &&
-	key !== "ext" &&
-	key !== "action" &&
-	!(Spec.hazelKeys as ReadonlyArray<string>).includes(key)
-
-/** Every core tag, in the vocabulary's order. */
-export const coreKeys: ReadonlyArray<CoreKey> = Spec.tagKeys.filter(isCoreKey)
-
-/** `Component.define` with the core vocabulary: every tag but Hazel's product ones. */
-export const core: Component.Define<Subset<CoreKey>> = subset(coreKeys)
+	const vocabulary = select(Object.keys(builders) as PublicKey<T>[])
+	return {
+		definitions,
+		tag,
+		textParents,
+		vocabulary,
+		component: Component.withElements(vocabulary),
+		composite: compositeFor<T>(),
+		subset: <K extends PublicKey<T>>(keys: readonly K[]) => Component.withElements(select(keys)),
+	}
+}

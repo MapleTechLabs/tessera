@@ -16,3 +16,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run check
+
+  swift:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: xcodebuild -scheme Tessera -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,156 @@
+import Foundation
+
+enum WireError: Error {
+    case invalidBatch, invalidOperation, unknownNode(Int), unsupportedElement(String)
+}
+
+struct Batch: Decodable {
+    let v: Int
+    let seq: Int
+    let reset: Bool?
+    let ops: [Operation]
+}
+
+enum Value: Decodable {
+    case string(String), number(Double), bool(Bool), null
+    case object([String: Value]), array([Value])
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let o = try? c.decode([String: Value].self) { self = .object(o) }
+        else { self = .array(try c.decode([Value].self)) }
+    }
+}
+
+enum Operation: Decodable {
+    case create(Int, String), text(Int, String), props(Int, [String: Value])
+    case events(Int, [String]), insert(Int, Int, Int?), detach(Int), remove(Int), command(Int, Int)
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        let op = try c.decode(String.self)
+        let id = try c.decode(Int.self)
+        switch op {
+        case "create": self = .create(id, try c.decode(String.self))
+        case "text": self = .text(id, try c.decode(String.self))
+        case "props": self = .props(id, try c.decode([String: Value].self))
+        case "events": self = .events(id, try c.decode([String].self))
+        case "insert": self = .insert(id, try c.decode(Int.self), try c.decodeIfPresent(Int.self))
+        case "detach": self = .detach(id)
+        case "remove": self = .remove(id)
+        case "command":
+            self = .command(id, try c.decode(Int.self))
+            _ = try c.decode(String.self)
+            _ = try c.decode(Value.self)
+        default: throw WireError.invalidOperation
+        }
+        guard c.isAtEnd else { throw WireError.invalidOperation }
+    }
+}
+
+enum Tag: String {
+    case root = "#root", literal = "#text", box = "ts:box", text = "ts:text"
+    case pressable = "ts:pressable", image = "ts:image", input = "ts:input"
+}
+
+struct Node: Identifiable {
+    let id: Int
+    let tag: Tag
+    var props: [String: Value] = [:]
+    var events: [String] = []
+    var text = ""
+    var children: [Int] = []
+    var parent: Int?
+
+    func string(_ key: String) -> String {
+        if case .string(let value) = props[key] { return value }
+        return ""
+    }
+
+    func flag(_ key: String) -> Bool {
+        if case .bool(true) = props[key] { return true }
+        return false
+    }
+
+    func length(_ key: String) -> CGFloat? {
+        if case .number(let value) = props[key], value > 0 { return CGFloat(value) }
+        return nil
+    }
+}
+
+/// A value snapshot. Only publish it after the whole batch has been applied successfully.
+struct Tree {
+    var nodes = [0: Node(id: 0, tag: .root)]
+    var sequence = 0
+
+    func lookup(_ id: Int) throws -> Node {
+        guard let node = nodes[id] else { throw WireError.unknownNode(id) }
+        return node
+    }
+
+    private mutating func detach(_ id: Int) throws {
+        guard id != 0 else { throw WireError.invalidOperation }
+        if let parent = try lookup(id).parent {
+            nodes[parent]?.children.removeAll { $0 == id }
+            nodes[id]?.parent = nil
+        }
+    }
+
+    private mutating func remove(_ id: Int) {
+        if let node = nodes.removeValue(forKey: id) {
+            for child in node.children { remove(child) }
+        }
+    }
+
+    mutating func apply(_ batch: Batch) throws -> Set<Int> {
+        var commands = Set<Int>()
+        for op in batch.ops {
+            switch op {
+            case let .create(id, name):
+                guard id > 0, nodes[id] == nil else { throw WireError.invalidOperation }
+                guard let tag = Tag(rawValue: name), tag != .root else { throw WireError.unsupportedElement(name) }
+                nodes[id] = Node(id: id, tag: tag)
+            case let .text(id, text):
+                guard try lookup(id).tag == .literal else { throw WireError.invalidOperation }
+                nodes[id]?.text = text
+            case let .props(id, values):
+                _ = try lookup(id)
+                for (key, value) in values {
+                    if case .null = value { nodes[id]?.props[key] = nil }
+                    else { nodes[id]?.props[key] = value }
+                }
+            case let .events(id, names):
+                _ = try lookup(id)
+                nodes[id]?.events = names
+            case let .insert(parent, id, before):
+                var ancestor: Int? = parent
+                while let current = ancestor {
+                    guard current != id else { throw WireError.invalidOperation }
+                    ancestor = try lookup(current).parent
+                }
+                try detach(id)
+                var children = try lookup(parent).children
+                if let before {
+                    guard let index = children.firstIndex(of: before) else { throw WireError.invalidOperation }
+                    children.insert(id, at: index)
+                } else { children.append(id) }
+                nodes[parent]?.children = children
+                nodes[id]?.parent = parent
+            case .detach(let id): try detach(id)
+            case .remove(let id):
+                guard batch.reset != true else { throw WireError.invalidOperation }
+                try detach(id)
+                remove(id)
+            case let .command(request, id):
+                _ = try lookup(id)
+                guard commands.insert(request).inserted else { throw WireError.invalidOperation }
+            }
+        }
+        sequence = batch.seq
+        return commands
+    }
+}

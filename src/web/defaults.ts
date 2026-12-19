@@ -1,124 +1,76 @@
-/** Standard web renderers. Import individual primitives for a smaller host. */
-import { primitive as avatar } from "./primitives/content/avatar.ts"
-import { primitive as avatarStack } from "./primitives/content/avatarStack.ts"
-import { primitive as badge } from "./primitives/content/badge.ts"
-import { primitive as banner } from "./primitives/content/banner.ts"
-import { primitive as channelIcon } from "./primitives/content/channelIcon.ts"
-import { primitive as chart } from "./primitives/content/chart.ts"
-import { primitive as heading } from "./primitives/content/heading.ts"
-import { primitive as heatmap } from "./primitives/content/heatmap.ts"
-import { primitive as icon } from "./primitives/content/icon.ts"
-import { primitive as iconTile } from "./primitives/content/iconTile.ts"
-import { primitive as image } from "./primitives/content/image.ts"
-import { primitive as peopleStrip } from "./primitives/content/peopleStrip.ts"
-import { primitive as progress } from "./primitives/content/progress.ts"
-import { primitive as statTile } from "./primitives/content/statTile.ts"
-import { primitive as text } from "./primitives/content/text.ts"
-import { primitive as button } from "./primitives/controls/button.ts"
-import { primitive as choiceGroup } from "./primitives/controls/choiceGroup.ts"
-import { primitive as datePicker } from "./primitives/controls/datePicker.ts"
-import { primitive as dropZone } from "./primitives/controls/dropZone.ts"
-import { primitive as link } from "./primitives/controls/link.ts"
-import { primitive as searchField } from "./primitives/controls/searchField.ts"
-import { primitive as select } from "./primitives/controls/select.ts"
-import { primitive as slider } from "./primitives/controls/slider.ts"
-import { primitive as textArea } from "./primitives/controls/textArea.ts"
-import { primitive as textField } from "./primitives/controls/textField.ts"
-import { primitive as toggle } from "./primitives/controls/toggle.ts"
-import { primitive as divider } from "./primitives/layout/divider.ts"
-import { primitive as ext } from "./primitives/layout/ext.ts"
-import { primitive as frame } from "./primitives/layout/frame.ts"
-import { primitive as grid } from "./primitives/layout/grid.ts"
-import { primitive as scroll } from "./primitives/layout/scroll.ts"
-import { primitive as slot } from "./primitives/layout/slot.ts"
-import { primitive as spacer } from "./primitives/layout/spacer.ts"
-import { primitive as stack } from "./primitives/layout/stack.ts"
-import { primitive as list } from "./primitives/list/list.ts"
-import { primitive as listDivider } from "./primitives/list/listDivider.ts"
-import { primitive as table } from "./primitives/list/table.ts"
-import { primitive as tableCell } from "./primitives/list/tableCell.ts"
-import { primitive as tableRow } from "./primitives/list/tableRow.ts"
-import { primitive as commandPalette } from "./primitives/overlays/commandPalette.ts"
-import { primitive as contextMenu } from "./primitives/overlays/contextMenu.ts"
-import { primitive as dialog } from "./primitives/overlays/dialog.ts"
-import { primitive as emojiPicker } from "./primitives/overlays/emojiPicker.ts"
-import { primitive as lightbox } from "./primitives/overlays/lightbox.ts"
-import { primitive as menu } from "./primitives/overlays/menu.ts"
-import { primitive as popover } from "./primitives/overlays/popover.ts"
-import { primitive as sheet } from "./primitives/overlays/sheet.ts"
-import { primitive as toast } from "./primitives/overlays/toast.ts"
-import { primitive as tooltip } from "./primitives/overlays/tooltip.ts"
-import { primitive as action } from "./primitives/structure/action.ts"
-import { primitive as actionBar } from "./primitives/structure/actionBar.ts"
-import { primitive as disclosure } from "./primitives/structure/disclosure.ts"
-import { primitive as item } from "./primitives/structure/item.ts"
-import { primitive as navigation } from "./primitives/structure/navigation.ts"
-import { primitive as property } from "./primitives/structure/property.ts"
-import { primitive as screen } from "./primitives/structure/screen.ts"
-import { primitive as section } from "./primitives/structure/section.ts"
-import { primitive as splitView } from "./primitives/structure/splitView.ts"
-import { primitive as stepper } from "./primitives/structure/stepper.ts"
-import { primitive as tabBar } from "./primitives/structure/tabBar.ts"
+import { definePrimitive, type Plain } from "./primitives/define.ts"
+import type { primitives } from "../primitives.ts"
 
-export const primitives = [
-	avatar,
-	avatarStack,
-	badge,
-	banner,
-	channelIcon,
-	chart,
-	heading,
-	heatmap,
-	icon,
-	iconTile,
-	image,
-	peopleStrip,
-	progress,
-	statTile,
-	text,
-	button,
-	choiceGroup,
-	datePicker,
-	dropZone,
-	link,
-	searchField,
-	select,
-	slider,
-	textArea,
-	textField,
-	toggle,
-	divider,
-	ext,
-	frame,
-	grid,
-	scroll,
-	slot,
-	spacer,
-	stack,
-	list,
-	listDivider,
-	table,
-	tableCell,
-	tableRow,
-	commandPalette,
-	contextMenu,
-	dialog,
-	emojiPicker,
-	lightbox,
-	menu,
-	popover,
-	sheet,
-	toast,
-	tooltip,
-	action,
-	actionBar,
-	disclosure,
-	item,
-	navigation,
-	property,
-	screen,
-	section,
-	splitView,
-	stepper,
-	tabBar,
-] as const
+const attribute = (node: HTMLElement, name: string, value: Plain) => {
+	if (typeof value === "string") node.setAttribute(name, value)
+	else node.removeAttribute(name)
+}
+
+const box = definePrimitive("box", ({ outer, self }) => {
+	const node = outer("div")
+	node.style.display = "flex"
+	node.style.flexDirection = "column"
+	return self(node, (key, value) => {
+		if (key === "axis") node.style.flexDirection = value === "horizontal" ? "row" : "column"
+		if (key === "gap" || key === "padding")
+			node.style[key] = typeof value === "number" ? `${Math.max(0, value)}px` : ""
+	})
+})
+
+const text = definePrimitive("text", ({ outer, self }) => {
+	const node = outer("span")
+	return self(node, (key, value) => {
+		if (key === "strong") node.style.fontWeight = value === true ? "bold" : ""
+	})
+})
+
+const pressable = definePrimitive("pressable", ({ outer, self }) => {
+	const node = outer("button") as HTMLButtonElement
+	node.type = "button"
+	return self(node, (key, value) => {
+		if (key === "disabled") node.disabled = value === true
+		if (key === "label") attribute(node, "aria-label", value)
+	})
+})
+
+const image = definePrimitive("image", ({ outer, self }) => {
+	const node = outer("img") as HTMLImageElement
+	node.alt = ""
+	return self(node, (key, value) => {
+		if (key === "src") attribute(node, key, value)
+		if (key === "alt") node.alt = typeof value === "string" ? value : ""
+		if (key === "width" || key === "height")
+			attribute(node, key, typeof value === "number" && value > 0 ? String(value) : null)
+	})
+})
+
+const input = definePrimitive("input", ({ outer, self }) => {
+	const node = outer("input") as HTMLInputElement
+	const primitive = self(node, (key, value) => {
+		if (key === "value") {
+			const next = typeof value === "string" ? value : ""
+			if (node.value !== next) node.value = next
+		}
+		if (key === "placeholder") attribute(node, key, value)
+		if (key === "label") attribute(node, "aria-label", value)
+		if (key === "disabled") node.disabled = value === true
+	})
+	const send = (name: "change" | "submit") => {
+		const events = primitive.events
+		const handler = events?.handlers[name]
+		if (!node.disabled && events && handler !== undefined)
+			return events.dispatch(name, handler, { value: node.value })
+	}
+	node.oninput = () => {
+		send("change")
+	}
+	node.onkeydown = (event) => {
+		if (event.key === "Enter" && !event.isComposing && send("submit")) event.preventDefault()
+	}
+	return primitive
+})
+
+const renderers = { box, text, pressable, image, input } satisfies {
+	[K in keyof typeof primitives]: { readonly key: K }
+}
+export const primitivesWeb = Object.values(renderers)
