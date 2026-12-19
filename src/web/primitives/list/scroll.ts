@@ -79,7 +79,11 @@ export async function revealRow(node: unknown, target: RowRequest): Promise<Outc
 	if (!row.isConnected || rowFor(scroller.rows(), target.key) !== row)
 		return { kind: "refused", reason: "stale" }
 	const r = row.getBoundingClientRect()
-	const top = viewport.getBoundingClientRect().top + viewport.clientTop
+	const doc = viewport.ownerDocument
+	const top =
+		viewport === (doc.scrollingElement ?? doc.documentElement)
+			? 0
+			: viewport.getBoundingClientRect().top + viewport.clientTop
 	const bottom = top + viewport.clientHeight
 	if (!r.height || !viewport.clientHeight || r.bottom <= top || r.top >= bottom)
 		return { kind: "refused", reason: "not visible" }
@@ -97,4 +101,13 @@ export async function revealRow(node: unknown, target: RowRequest): Promise<Outc
 			placement: !target.center ? "nearest" : Math.abs(delta) <= 2 ? "exact" : "clamped",
 		},
 	}
+}
+/** Tables often own horizontal overflow while their parent or page scrolls vertically. */
+export const tableViewport = (node: Element): Element => {
+	const doc = node.ownerDocument
+	for (let at: Element | null = node; at; at = at.parentElement) {
+		const overflow = doc.defaultView?.getComputedStyle(at).overflowY
+		if (at.scrollHeight > at.clientHeight && (overflow === "auto" || overflow === "scroll")) return at
+	}
+	return doc.scrollingElement ?? doc.documentElement
 }

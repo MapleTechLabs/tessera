@@ -27,14 +27,23 @@ export type Profile = Readonly<Record<Feature, boolean>>
 export function profileFrom(installed: readonly string[]): Profile {
 	return Object.fromEntries(Object.keys(obligations).map((k) => [k, installed.includes(k)])) as Profile
 }
-const ranges = (items: Json | undefined): boolean =>
-	Array.isArray(items) &&
-	items.some(
-		(item) =>
-			item &&
-			typeof item === "object" &&
-			!Array.isArray(item) &&
-			(item.range != null || ranges(item.entries)),
+// A submenu uses the system menu's read-only label and value on iOS.
+const ranges = (groups: Json | undefined): boolean =>
+	Array.isArray(groups) &&
+	groups.some(
+		(group) =>
+			group &&
+			typeof group === "object" &&
+			!Array.isArray(group) &&
+			Array.isArray(group.entries) &&
+			group.entries.some(
+				(item: Json) =>
+					item &&
+					typeof item === "object" &&
+					!Array.isArray(item) &&
+					"range" in item &&
+					item.range != null,
+			),
 	)
 export const requirements = (node: NativeNode): Feature[] => {
 	const prop = (k: string) => node.sent.get(k)?.value

@@ -172,11 +172,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				throw new WireError("Missing host binding: textField.secret")
 		}
 	}
-	const flush = () => {
-		freeRemoved()
-		if (pending.length === 0) return
-		const ops = pending
-		scheduled = false
+	const validateOrReject = (ops: readonly Op[]) => {
 		try {
 			validate(ops)
 		} catch (error) {
@@ -191,8 +187,14 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			requiresReset = true
 			throw error
 		}
+	}
+	const flush = () => {
+		freeRemoved()
+		if (pending.length === 0) return
+		const ops = pending
+		scheduled = false
+		validateOrReject(ops)
 		if (requiresReset) {
-			requiresReset = false
 			resync(seq)
 			return
 		}
@@ -288,6 +290,16 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		const name = extNames.get(target)
 		return name === undefined ? undefined : extensions.get(name)
 	}
+	const reapAbandoned = () => {
+		// Effect creates parents before their children. On a rejected descendant the
+		// renderer can abandon a partially built subtree. Reap only new, unplaced
+		// roots at flush. Any subsequent insert (including a park) cancels removal.
+		for (const op of pending) {
+			if (op[0] !== "create") continue
+			const root = nodes.get(op[1])
+			if (root && !root.parent) removed.add(root)
+		}
+	}
 	const sendArgs = (target: NativeNode) => {
 		const value = extArgs.get(target)
 		const definition = definitionOf(target)
@@ -295,6 +307,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		try {
 			sendProp(target, "args", Schema.encodeUnknownSync(definition.props)(value))
 		} catch (error) {
+			reapAbandoned()
 			throw new WireError(`invalid props for ${definition.name}`)
 		}
 	}
@@ -323,14 +336,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				key !== undefined && options.systemControls?.includes(key) === true,
 			)
 		} catch (error) {
-			// Effect creates parents before their children. On a rejected descendant the
-			// renderer can abandon a partially built subtree. Reap only new, unplaced
-			// roots at flush. Any subsequent insert (including a park) cancels removal.
-			for (const op of pending) {
-				if (op[0] !== "create") continue
-				const root = nodes.get(op[1])
-				if (root && !root.parent) removed.add(root)
-			}
+			reapAbandoned()
 			throw error
 		}
 	}
@@ -342,13 +348,15 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		if (target.tag !== "ts:ext") return sendProp(target, name, value)
 		if (name === "args") {
 			extArgs.set(target, value)
-			return sendArgs(target)
+			// Never serialize the raw value while the provider schema is unknown.
+			if (extNames.has(target)) sendArgs(target)
+			return
 		}
 		sendProp(target, name, value)
 		if (name !== "ext") return
 		if (typeof value === "string") extNames.set(target, value)
 		else extNames.delete(target)
-		// The name arrived after the args: send them again, now encoded.
+		// The name arrived after the args: encode them now.
 		if (extArgs.has(target)) sendArgs(target)
 	}
 
@@ -537,9 +545,10 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				settled(request)
 			}
 		}
-		validate(ops)
+		validateOrReject(ops)
 		for (const request of resent) sentIn.set(request, seq + 1)
 		send({ v: WIRE_VERSION, seq: ++seq, ops, reset: true })
+		requiresReset = false
 	}
 
 	const parse = (json: string): Json =>

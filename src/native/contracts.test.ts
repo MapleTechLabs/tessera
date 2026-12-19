@@ -216,3 +216,66 @@ it.each([
 	expect(result.kind).toBe(expected)
 	expect(native.pendingCommands()).toBe(0)
 })
+
+it("a second failed reset settles the queued command and still requires a full recovery", async () => {
+	const send = vi.fn()
+	const n = makeNativeHost(send)
+	const button = n.host.createElement("ts:button", {})
+	n.host.insertBefore(n.container, button, undefined)
+	n.host.commit?.()
+	const field = n.host.createElement("ts:textField", {})
+	n.host.insertBefore(n.container, field, undefined)
+	n.host.setProp(field, "secret", true)
+	expect(() => n.host.commit?.()).toThrow("textField.secret")
+	const run = Effect.runFork(
+		Tessera.Host.use((h) => h.measure(button)).pipe(Effect.provide(n.layer), Effect.exit),
+	)
+	expect(n.pendingCommands()).toBe(1)
+	expect(() => n.host.commit?.()).toThrow("textField.secret")
+	expect(n.pendingCommands()).toBe(0)
+	expect(send).toHaveBeenCalledTimes(1)
+	n.host.remove(field)
+	n.host.setProp(button, "label", "Recovered")
+	n.host.commit?.()
+	expect(send.mock.calls[1]?.[0]).toMatchObject({ reset: true })
+	expect(JSON.stringify(send.mock.calls)).not.toContain("secret")
+	const { Fiber, Exit } = await import("effect")
+	expect(Exit.isFailure(await Effect.runPromise(Fiber.join(run)))).toBe(true)
+})
+
+it.each([true, false])(
+	"rejects abandoned extension subtrees without retaining their nodes (args first %s)",
+	async (first) => {
+		const { Schema } = await import("effect")
+		const chart = Tessera.extension({
+			name: "Chart",
+			platforms: ["ios"],
+			props: Schema.Struct({ count: Schema.Number }),
+			events: {},
+		})
+		const send = vi.fn()
+		const n = makeNativeHost(send, { extensions: [chart] })
+		const outer = n.host.createElement("ts:stack", {})
+		const child = n.host.createElement("ts:ext", {})
+		n.host.insertBefore(outer, child, undefined)
+		const args = () => n.host.setProp(child, "args", { count: "bad-prop" })
+		const name = () => n.host.setProp(child, "ext", "Chart")
+		if (first) args()
+		else name()
+		expect(first ? name : args).toThrow("invalid props")
+		n.host.commit?.()
+		expect(n.nodes.size).toBe(1)
+		expect(JSON.stringify(send.mock.calls)).not.toContain("bad-prop")
+	},
+)
+
+it("requires a slider binding for top-level menu entries only", () => {
+	const n = makeNativeHost(vi.fn(), { profile: profileFrom([]) })
+	const menu = n.host.createElement("ts:contextMenu", {})
+	const range = { id: "volume", label: "Volume", range: { min: 0, max: 1, value: 0.5 } }
+	n.host.insertBefore(n.container, menu, undefined)
+	n.host.setProp(menu, "entries", [{ entries: [{ id: "sound", label: "Sound", entries: [range] }] }])
+	expect(() => n.host.commit?.()).not.toThrow()
+	n.host.setProp(menu, "entries", [{ entries: [range] }])
+	expect(() => n.host.commit?.()).toThrow("contextMenu.change")
+})
