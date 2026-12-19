@@ -9,7 +9,7 @@ import { Tessera } from "../vocabulary/index.ts"
 import type { Plain } from "./primitives/define.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
-import { scrollTo } from "./primitives/list/scroll.ts"
+import { scrollTo, revealRow } from "./primitives/list/scroll.ts"
 import type { Primitive, Registry } from "./primitives.ts"
 
 type Handlers = Readonly<Record<string, View.Handler<unknown, any>>>
@@ -186,6 +186,66 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 	const commands: Tessera.Host["Service"] = {
 		focus: (node) => Effect.sync(() => target(node).focus()),
 		blur: (node) => Effect.sync(() => target(node).blur()),
+		focusChecked: (node, focused) =>
+			Effect.sync((): Tessera.Outcome<Tessera.FocusReceipt> => {
+				const refused = { kind: "refused", reason: "focus unavailable" } as const
+				const element = target(node)
+				if (
+					!element.isConnected ||
+					(focused && (element.matches(":disabled") || element.closest("[inert]")))
+				)
+					return refused
+				try {
+					if (focused) element.focus()
+					else element.blur()
+					if (!element.isConnected || (element.ownerDocument.activeElement === element) !== focused)
+						return refused
+					return { kind: "applied", observed: { focused } }
+				} catch {
+					return refused
+				}
+			}),
+		selectChecked: (node, range) =>
+			Effect.sync((): Tessera.Outcome<Tessera.SelectionReceipt> => {
+				const refused = { kind: "refused", reason: "selection unavailable" } as const
+				if (!Tessera.validRange(range)) return refused
+				const element = target(node)
+				if (!element.isConnected) return refused
+				const primitive = primitiveOf(node as Node)
+				try {
+					if (primitive?.select) {
+						if (!primitive.readSelection) return refused
+						primitive.select(range.start, range.end)
+						const observed = primitive.readSelection()
+						if (
+							!element.isConnected ||
+							!element.contains(element.ownerDocument.activeElement) ||
+							!observed ||
+							observed.start !== range.start ||
+							observed.end !== range.end
+						)
+							return refused
+						return { kind: "applied", observed: { ...observed, focused: true } }
+					}
+					if (
+						!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) ||
+						element.disabled
+					)
+						return refused
+					element.focus()
+					if (element.ownerDocument.activeElement !== element) return refused
+					element.setSelectionRange(range.start, range.end)
+					if (element.selectionStart !== range.start || element.selectionEnd !== range.end)
+						return refused
+					return {
+						kind: "applied",
+						observed: { focused: true, start: element.selectionStart, end: element.selectionEnd },
+					}
+				} catch {
+					return refused
+				}
+			}),
+		scrollToChecked: (node, to) => Effect.promise(() => revealRow(node, to)),
 		scrollTo: (node, to) => Effect.sync(() => scrollTo(node, to)),
 		measure: (node) => Effect.sync(() => measureNode(node as Node)),
 		// A2: focuses the field and selects `start..end` (clamped by the browser); a primitive that is

@@ -4,11 +4,19 @@ Build typed Effect UI screens with semantic controls and layout, a DOM renderer,
 
 ## Install
 
-Use Bun with a GitHub tag or commit pin. The package ships TypeScript sources. Provide your app's own Effect 4 and `@effect/ui` (tested with the Effect-TS/ui build `9a74c82`). The UI peer is optional for build scripts that only generate themes.
+For the 0.4 host contracts, resolve main once and pin the resulting commit in your app. The package ships TypeScript sources. Provide your app's own Effect 4 and `@effect/ui` (tested with the Effect-TS/ui build `9a74c82`). The UI peer is optional for build scripts that only generate themes.
 
 ```sh
-bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#v0.3.0'
+bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#main'
 ```
+
+## Host contracts in 0.4
+
+Use `TesseraCommand.SetFocusChecked`, `SelectChecked` and `RevealRow` after a render. Inspect the returned `kind` before updating selection, opening a follow-up action or highlighting a row. A host must read back the responder or the measured key and placement. If the ref disappeared, the operation was unsupported, or a reply was invalid, the command refuses. The legacy commands still report ref lookup only.
+
+A native shell supplies `profileFrom(installedNames)` to `makeNativeHost` as its `profile`. Derive the names from the installed views. Never copy all keys from `obligations` into a production profile. The linker checks the features used by the changed nodes before sending wire data. A protected field requires an explicit secure binding even on a legacy host. Use `linkExtensions` before mounting to check the platform's providers and event names.
+
+For each required feature, supply the result of its independent host probe to `conformanceGaps`. Missing installations, absent probes, duplicates and skipped or failing observations block coverage. Native adapters must validate the complete batch before mutating live state, keep the last committed sequence on failure, and report event source and observed sequence. Wire version 2 remains in use.
 
 ## Compose a screen
 

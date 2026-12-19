@@ -840,7 +840,7 @@ export const tags = {
 			// Only while a trigger is open: these keys drive the suggestions, not the text.
 			key: Schema.Struct({ key: O.ComposerKey }),
 			// Files dropped or pasted; the host hands them to `Files` and reports the count.
-			files: Schema.Struct({ count: Schema.Finite }),
+			files: Schema.Struct({ count: Schema.Finite, transfer: Schema.optional(Schema.String) }),
 			// A suggestion pressed; Up in an empty composer (edit the last message); the
 			// context bar's close.
 			pressSuggestion: ids,
@@ -938,7 +938,10 @@ export const tags = {
 			disabled: flag,
 			loading: flag,
 		},
-		events: { press: none, files: Schema.Struct({ count: Schema.Finite }) },
+		events: {
+			press: none,
+			files: Schema.Struct({ count: Schema.Finite, transfer: Schema.optional(Schema.String) }),
+		},
 	}),
 
 	// Overlays

@@ -1,6 +1,6 @@
 // The web's `scrollTo` command (`Tessera.Host`): a list scrolls its viewport, any other node scrolls itself
 // when it scrolls, or else into view (`item.scrollTo`).
-import type { ScrollTarget } from "../../../vocabulary/Tessera.ts"
+import type { ScrollTarget, RowRequest, Outcome, RowReceipt } from "../../../vocabulary/Tessera.ts"
 import { rowId } from "./runtime.ts"
 
 /** What a scrolling primitive does for `scrollTo`; the list registers one per element. */
@@ -65,4 +65,36 @@ export const scrollTo = (node: unknown, target: ScrollTarget): void => {
 	// A row (`item.scrollTo`) or anything else: bring it into view in its nearest scroller.
 	const block = "to" in target ? (target.to === "end" ? "end" : "start") : "nearest"
 	node.scrollIntoView({ block, behavior: reduced(node) ? "auto" : "smooth" })
+}
+
+/** Settle the synchronous keyed jump against the viewport that owns these rows. */
+export async function revealRow(node: unknown, target: RowRequest): Promise<Outcome<RowReceipt>> {
+	if (!(node instanceof Element) || !node.isConnected) return { kind: "refused", reason: "unmounted" }
+	const scroller = scrollers.get(node)
+	const row = scroller && rowFor(scroller.rows(), target.key)
+	if (!scroller || !row) return { kind: "refused", reason: "missing" }
+	const viewport = scroller.viewport()
+	row.scrollIntoView({ block: target.center ? "center" : "nearest", behavior: "instant" })
+	await Promise.resolve()
+	if (!row.isConnected || rowFor(scroller.rows(), target.key) !== row)
+		return { kind: "refused", reason: "stale" }
+	const r = row.getBoundingClientRect()
+	const top = viewport.getBoundingClientRect().top + viewport.clientTop
+	const bottom = top + viewport.clientHeight
+	if (!r.height || !viewport.clientHeight || r.bottom <= top || r.top >= bottom)
+		return { kind: "refused", reason: "not visible" }
+	const delta = (r.top + r.bottom - top - bottom) / 2
+	const clamped =
+		delta < 0
+			? viewport.scrollTop <= 1
+			: viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1
+	if (target.center && Math.abs(delta) > 2 && !clamped) return { kind: "refused", reason: "misaligned" }
+	return {
+		kind: "applied",
+		observed: {
+			key: target.key,
+			delta,
+			placement: !target.center ? "nearest" : Math.abs(delta) <= 2 ? "exact" : "clamped",
+		},
+	}
 }

@@ -32,12 +32,29 @@ export class Tree {
 	}
 
 	apply(batch: Batch): void {
-		if (batch.reset === true) {
-			this.nodes = new Map([[0, this.make(0, "#root")]])
-			this.detached.clear()
-		} else if (batch.seq !== this.lastSeq + 1)
+		// Isolate mutable arrays and prop dictionaries until the entire stream validates.
+		if (!Number.isSafeInteger(batch.seq) || batch.seq <= this.lastSeq)
+			throw new WireError("stale transaction")
+		const requests = new Set<number>()
+		const staged = new Tree()
+		if (!batch.reset) {
+			for (const [id, n] of this.nodes)
+				staged.nodes.set(id, { ...n, props: { ...n.props }, children: [...n.children] })
+			for (const id of this.detached) staged.detached.add(id)
+		}
+		if (!batch.reset && batch.seq !== this.lastSeq + 1)
 			throw new WireError(`out of order: expected ${this.lastSeq + 1}, got ${batch.seq}`)
-		for (const op of batch.ops) this.applyOp(op)
+		for (const op of batch.ops) {
+			if (batch.reset && op[0] === "remove") throw new WireError("remove in reset")
+			if (op[0] === "command") {
+				if (requests.has(op[1])) throw new WireError("duplicate command")
+				requests.add(op[1])
+			}
+			staged.applyOp(op)
+		}
+		this.nodes = staged.nodes
+		this.detached.clear()
+		for (const id of staged.detached) this.detached.add(id)
 		this.lastSeq = batch.seq
 	}
 
@@ -65,9 +82,11 @@ export class Tree {
 	}
 
 	private applyOp(op: Op): void {
+		if ((op[0] === "remove" || op[0] === "detach") && op[1] === 0) throw new WireError("root")
 		switch (op[0]) {
 			case "create":
 				if (this.nodes.has(op[1])) throw new WireError(`duplicate node ${op[1]}`)
+				if (op[1] <= 0) throw new WireError("invalid id")
 				this.nodes.set(op[1], this.make(op[1], op[2]))
 				return
 			case "props": {
@@ -82,9 +101,20 @@ export class Tree {
 				this.lookup(op[1]).text = op[2]
 				return
 			case "insert": {
+				if (op[2] === 0) throw new WireError("root")
 				const parent = this.lookup(op[1])
 				const child = this.lookup(op[2])
+				for (
+					let at: Node | undefined = parent;
+					at;
+					at = at.parent === undefined ? undefined : this.lookup(at.parent)
+				) {
+					if (at === child) throw new WireError("cycle")
+				}
+				if (op[3] != null && (op[3] === child.id || !parent.children.includes(op[3])))
+					throw new WireError("invalid sibling")
 				this.unlink(child)
+				this.detached.delete(child.id)
 				const at = op[3] === null ? -1 : parent.children.indexOf(op[3])
 				parent.children.splice(at < 0 ? parent.children.length : at, 0, child.id)
 				child.parent = parent.id

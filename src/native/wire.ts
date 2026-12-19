@@ -65,7 +65,8 @@ export class WireError extends Error {
 
 export const encode = (message: Batch | Inbound): string => JSON.stringify(message)
 
-const isInt = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value)
+const isInt = (value: unknown): value is number =>
+	typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 const isRecord = (value: unknown): value is { readonly [key: string]: Json } =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
 

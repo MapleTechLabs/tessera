@@ -339,7 +339,17 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		meta.style.top = `${room.top - origin.top}px`
 	}
 	const win = document.defaultView
-	const sizes = win?.ResizeObserver === undefined ? undefined : new win.ResizeObserver(() => place())
+	// Positioning toolbar and meta changes the measured title. Wait until the next
+	// frame to write geometry so the observer's delivery cycle always converges.
+	let frame: number | undefined
+	const resize = () => {
+		if (frame !== undefined || !win) return
+		frame = win.requestAnimationFrame(() => {
+			frame = undefined
+			if (node.isConnected) place()
+		})
+	}
+	const sizes = win?.ResizeObserver === undefined ? undefined : new win.ResizeObserver(resize)
 	sizes?.observe(node)
 	sizes?.observe(title)
 	const follow = (current: HTMLElement | null, next: HTMLElement | null) => {
@@ -349,13 +359,16 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		return next
 	}
 	// Only the content's own children: a list's rows changing never reads layout here.
-	if (win?.MutationObserver !== undefined)
-		new win.MutationObserver(() => {
-			meta = follow(meta, slotOf("meta"))
-			toolbar = follow(toolbar, slotOf("toolbar"))
-			barLeading = follow(barLeading, slotOf("barLeading"))
-			place()
-		}).observe(content, { childList: true })
+	const slots =
+		win?.MutationObserver === undefined
+			? undefined
+			: new win.MutationObserver(() => {
+					meta = follow(meta, slotOf("meta"))
+					toolbar = follow(toolbar, slotOf("toolbar"))
+					barLeading = follow(barLeading, slotOf("barLeading"))
+					place()
+				})
+	slots?.observe(content, { childList: true })
 
 	// The bar's title shows once the large title has gone under the bar.
 	let largeWatch: IntersectionObserver | undefined
@@ -446,6 +459,9 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		events: undefined,
 		// A removed screen lets go of its large title's observer (it would keep the screen alive).
 		dispose: () => {
+			if (frame !== undefined) win?.cancelAnimationFrame(frame)
+			sizes?.disconnect()
+			slots?.disconnect()
 			largeWatch?.disconnect()
 			largeWatch = undefined
 		},

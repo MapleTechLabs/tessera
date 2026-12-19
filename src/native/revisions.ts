@@ -54,7 +54,9 @@ export const edit = (field: Field, text: string, inserting?: boolean): Step => {
 	const rev = field.rev + 1
 	const history = new Map(field.history).set(rev, text)
 	const change: Change =
-		inserting === undefined ? { value: text, rev, edit: field.edit } : { value: text, rev, edit: field.edit, inserting }
+		inserting === undefined
+			? { value: text, rev, edit: field.edit }
+			: { value: text, rev, edit: field.edit, inserting }
 	return { field: { ...field, text, rev, history }, change }
 }
 
@@ -62,6 +64,16 @@ export const edit = (field: Field, text: string, inserting?: boolean): Step => {
 export const current = (field: Field): Change => ({ value: field.text, rev: field.rev, edit: field.edit })
 
 /** A `value` from the Model: the field after it, and a change to send when it rebased. */
+const boundary = (text: string, offset: number) => {
+	if (offset === 0 || offset === text.length) return true
+	// A host without segmentation must preserve the draft on an ambiguous rebase.
+	if (typeof Intl === "undefined" || !Intl.Segmenter) return /^[\x20-\x7e]*$/.test(text)
+	return (
+		new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text).containing(offset)?.index ===
+		offset
+	)
+}
+
 export const receive = (field: Field, incoming: Incoming): Step => {
 	const { text, rev: r, edit: m } = incoming
 	if (m < field.edit || (m === field.edit && r < field.rev)) return { field }
@@ -70,7 +82,9 @@ export const receive = (field: Field, incoming: Incoming): Step => {
 	const history = new Map([...field.history].filter(([rev]) => rev >= r))
 	const base = history.get(r)
 	const merged =
-		base !== undefined && field.text.startsWith(base) ? text + field.text.slice(base.length) : field.text
+		base !== undefined && field.text.startsWith(base) && boundary(field.text, base.length)
+			? text + field.text.slice(base.length)
+			: field.text
 	const next = field.rev + 1
 	history.set(next, merged)
 	return {
@@ -83,7 +97,13 @@ export const receive = (field: Field, incoming: Incoming): Step => {
 export const decode = (value: unknown): Incoming | undefined => {
 	if (typeof value !== "object" || value === null) return undefined
 	const { text, rev, edit } = value as { text?: unknown; rev?: unknown; edit?: unknown }
-	return typeof text === "string" && typeof rev === "number" && typeof edit === "number"
+	return typeof text === "string" &&
+		typeof rev === "number" &&
+		typeof edit === "number" &&
+		Number.isSafeInteger(rev) &&
+		rev >= 0 &&
+		Number.isSafeInteger(edit) &&
+		edit >= 0
 		? { text, rev, edit }
 		: undefined
 }
