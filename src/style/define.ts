@@ -8,6 +8,7 @@ import type {
 	AnyRecipe,
 	ColorExpr,
 	DataState,
+	Declarations,
 	HostDeclarations,
 	Layer,
 	MixSpace,
@@ -133,6 +134,13 @@ export interface StyleBuilder<
 
 	/** Narrow allowed primitive names (e.g. `.withPrimitives<TagKey>()`). */
 	readonly withPrimitives: <NextPrimitive extends string>() => StyleBuilder<Tok, T, Host, NextPrimitive>
+
+	/** A single named slot. Fragments can share typed declarations across independent sheets. */
+	readonly skin: (
+		name: string,
+		root: Declarations<T, Host>,
+		states?: Partial<Record<State, Declarations<T, Host>>>,
+	) => Recipe<{}, never, never, T, Host>
 
 	/** Define a recipe targeting a primitive, extension, or semantic role with zero manual type args. */
 	readonly defineRecipe: (<
@@ -282,6 +290,15 @@ const makeBuilder = <
 			makeBuilder<Tok, T, NextHost, Primitive>(tokens),
 		withPrimitives: <NextPrimitive extends string>() =>
 			makeBuilder<Tok, T, Host, NextPrimitive>(tokens),
+		skin: (role, root, states) => defineRecipeFn({
+			role,
+			base: {
+				root,
+				...(states && { states: Object.fromEntries(
+					Object.entries(states).map(([state, writes]) => [state, { root: writes }]),
+				) }),
+			},
+		}),
 		defineRecipe: defineRecipeFn,
 		extendRecipe: (base, patch) => ({
 			mode: "extend",

@@ -19,7 +19,9 @@ const running = (element: HTMLElement): ReadonlyArray<Animation> => {
 	return element
 		.getAnimations({ subtree: true })
 		.filter(
-			(animation) => animation.effect instanceof KeyframeEffect && animation.effect.target === element,
+			(animation) => animation.effect instanceof KeyframeEffect &&
+				animation.effect.target === element &&
+				animation.effect.getComputedTiming().endTime !== Infinity,
 		)
 }
 
@@ -27,7 +29,7 @@ const plays = new WeakMap<HTMLElement, Map<string, number>>()
 let sequence = 0
 
 /** Marks `element` for `trigger`; the animations' end, or undefined when nothing plays. */
-const start = (element: HTMLElement, trigger: MotionTrigger): Promise<void> | undefined => {
+const start = (element: HTMLElement, trigger: MotionTrigger, done?: () => void): Promise<void> | undefined => {
 	const triggers = triggersOf(element)
 	if (triggers.has(trigger)) {
 		triggers.delete(trigger)
@@ -47,6 +49,8 @@ const start = (element: HTMLElement, trigger: MotionTrigger): Promise<void> | un
 		const now = triggersOf(element)
 		now.delete(trigger)
 		write(element, now)
+		// A cancelled close must never dismiss a reopened panel or finish its next exit.
+		done?.()
 	}
 	const animations = running(element)
 	if (animations.length === 0) {
@@ -65,9 +69,7 @@ export const play = (element: HTMLElement, trigger: MotionTrigger): Promise<void
 
 /** Plays `trigger`, then runs `done`: in the same turn when nothing plays (no exit motion). */
 export const playThen = (element: HTMLElement, trigger: MotionTrigger, done: () => void) => {
-	const ending = start(element, trigger)
-	if (ending === undefined) done()
-	else void ending.then(done)
+	void start(element, trigger, done)
 }
 
 /** Stops `trigger` on `element` (an exit cancelled by a reopen): it snaps to rest. */

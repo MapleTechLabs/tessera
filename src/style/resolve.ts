@@ -11,15 +11,14 @@
  * - Bounded memoization cache per immutable `CompiledTheme` snapshot (`withOverrides`)
  */
 import { mixOklab, mixSrgbRgba, parseColor, type Rgba, sameRgba, toHex, transparent, withAlpha } from "./color.ts"
+import { linkSheets, type SheetSource } from "./link.ts"
 import {
 	type CompiledLayer,
 	type CompiledRecipe,
-	flattenRecipe,
 	isInteractionState,
 	mergeCanonical,
 	normalizeShadowToken,
 	type ResolvedSurface,
-	resolveSurfaceGraph,
 	targetKey,
 } from "./normalize.ts"
 import type {
@@ -481,6 +480,8 @@ export interface CompiledTheme<M extends ColorMode = "rgba"> {
 	readonly radiusScale: number
 	readonly surfaceNames: ReadonlyArray<string>
 	readonly resolve: (query: ResolveQuery) => ResolvedStyle<ResolvedColor<M>>
+	/** One host record per cached interactive result. The host chooses how to encode/publish it. */
+	readonly bind: <A>(lower: (style: ResolvedInteractive<ResolvedColor<M>>) => A) => (query: ResolveQuery) => A
 	readonly resolveInteractive: (query: ResolveQuery) => ResolvedInteractive<ResolvedColor<M>>
 	readonly resolveColor: (
 		value: ColorValue<string, string>,
@@ -576,8 +577,8 @@ const layerMatches = (
 	if (when.partState !== undefined) {
 		const own = partStates[when.partState.part]
 		if (own === undefined) return false
-		const blocked = own.has("selected") || own.has("disabled")
-		if (blocked && (when.partState.state === "hover" || when.partState.state === "pressed"))
+		if (own.has("disabled") && isInteractionState(when.partState.state)) return false
+		if (own.has("selected") && (when.partState.state === "hover" || when.partState.state === "pressed"))
 			return false
 		if (!own.has(when.partState.state)) return false
 	}
@@ -924,21 +925,14 @@ const canonicalCacheKey = (
 	sizeClass: SizeClass,
 	scheme: ColorScheme | "both",
 ): string => {
-	const optStr =
-		options === undefined
-			? ""
-			: Object.keys(options)
-					.sort()
-					.map((k) => `${k}=${options[k]}`)
-					.join(",")
-	const flagStr = flags.size === 0 ? "" : [...flags].sort().join(",")
-	const stateStr = states.size === 0 ? "" : [...states].sort().join(",")
-	const psKeys = Object.keys(partStates).sort()
-	const psStr =
-		psKeys.length === 0
-			? ""
-			: psKeys.map((p) => `${p}:${[...(partStates[p] ?? [])].sort().join(",")}`).join(";")
-	return `${surfaceName}|${target.kind}:${target.name}|${role ?? ""}|${part ?? ""}|${optStr}|${flagStr}|${stateStr}|${psStr}|${sizeClass}|${scheme}`
+	// Preserve boundaries even for host option values containing =, , or |.
+	return JSON.stringify([
+		surfaceName, target.kind, target.name, role, part,
+		options && Object.keys(options).sort().map(k => [k, options[k]]),
+		[...flags].sort(), [...states].sort(),
+		Object.keys(partStates).sort().map(p => [p, [...partStates[p]].sort()]),
+		sizeClass, scheme,
+	])
 }
 
 // ---------------------------------------------------------------------------
@@ -950,7 +944,7 @@ const canonicalCacheKey = (
  * static RGBA resolution (`colorMode: "rgba"`) and symbolic GPU host resolution (`colorMode: "symbolic"`).
  */
 export const compileTheme = <M extends ColorMode = "rgba">(
-	system: StyleSystem<any, any, any>,
+	source: SheetSource,
 	options?: CompileThemeOptions<M>,
 ): CompiledTheme<M> => {
 	const colorMode = (options?.colorMode ?? "rgba") as M
@@ -958,24 +952,8 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 	const radiusScale = options?.radiusScale ?? 1
 	const maxCache = options?.maxCacheEntries ?? 4096
 
-	const graph = resolveSurfaceGraph(system)
-
-	// Pre-flatten all root & per-surface recipes once
-	const rootCompiled = new Map<string, CompiledRecipe>()
-	for (const [k, r] of graph.rootRecipes) rootCompiled.set(k, flattenRecipe(r))
-
-	const surfaceCompiled = new Map<string, Map<string, CompiledRecipe>>()
-	for (const [sName, surf] of graph.surfaces) {
-		const map = new Map<string, CompiledRecipe>()
-		for (const [k, r] of surf.recipes) {
-			if (!surf.overriddenRecipeKeys.has(k) && rootCompiled.has(k)) {
-				map.set(k, rootCompiled.get(k)!)
-			} else {
-				map.set(k, flattenRecipe(r))
-			}
-		}
-		surfaceCompiled.set(sName, map)
-	}
+	const program = linkSheets(source)
+	const { graph, system } = program
 
 	const pickSurface = (surface: string | ReadonlyArray<string> | undefined): ResolvedSurface | undefined => {
 		if (surface === undefined) return undefined
@@ -989,7 +967,8 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 
 	const getRecipe = (surface: ResolvedSurface | undefined, target: RecipeTarget): CompiledRecipe | undefined => {
 		const key = targetKey(target)
-		return surface !== undefined ? surfaceCompiled.get(surface.name)?.get(key) : rootCompiled.get(key)
+		const recipe = (surface?.recipes ?? graph.rootRecipes).get(key)
+		return recipe === undefined ? undefined : program.sheet(recipe)
 	}
 
 	const styleCache = new Map<string, ResolvedStyle<ResolvedColor<M>>>()
@@ -1240,11 +1219,21 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 		surfaceNames: [...graph.surfaces.keys()],
 		resolve,
 		resolveInteractive,
+		bind(lower) {
+			const records = new WeakMap<ResolvedInteractive<ResolvedColor<M>>, ReturnType<typeof lower>>()
+			return (query) => {
+				const resolved = resolveInteractive(query)
+				if (records.has(resolved)) return records.get(resolved)!
+				const record = lower(resolved)
+				records.set(resolved, record)
+				return record
+			}
+		},
 		resolveColor,
 		tokensFor: (surface) => pickSurface(surface)?.tokens ?? graph.rootTokens,
 		surfaceOf: (surface) => pickSurface(surface),
 		withOverrides: (nextOverrides, nextOpts) =>
-			compileTheme(system, {
+			compileTheme(program, {
 				colorMode,
 				overrides: nextOverrides,
 				radiusScale: nextOpts?.radiusScale ?? radiusScale,
