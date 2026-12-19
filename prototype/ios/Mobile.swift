@@ -63,7 +63,7 @@ struct MobileWindow: View {
                 }
             }
         }
-        .background(Color(host.frame.nodes.first?.fill ?? 0).ignoresSafeArea())
+        .background(Color(host.frame.parts.first.map { host.rgba($0.value.fill) } ?? 0).ignoresSafeArea())
         .onKeyPress(keys: [.upArrow, .downArrow, .escape, .tab]) { key in
             guard host.frame.modal else { return .ignored }
             switch key.key {

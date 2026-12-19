@@ -7,14 +7,50 @@ typealias PlatformImage = NSImage
 #endif
 import SwiftUI
 
+enum Paint: Decodable {
+    case literal(UInt32), role(String)
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if let n = try? value.decode(UInt32.self) { self = .literal(n) }
+        else { self = .role(try value.decode(String.self)) }
+    }
+}
+
+struct Pose: Decodable {
+    let slot: Int
+    let x, y, w, h, opacity, scale, turn: Double
+    let fill: Paint
+}
+
 struct Part: Decodable, Identifiable {
+    let slot: Int
     let id, action, input, text, label, completion, image: String
-    let x, y, w, h, radius, opacity, scale, turn, size, inset: Double
+    let radius, size, inset: Double
     let bold, centered, disabled, decorative: Bool
     let selected: Bool?
     let region: String?
-    let ink, stroke, fill: UInt32
+    let ink, stroke: Paint
+    var x, y, w, h, opacity, scale, turn: Double
+    var fill: Paint
+
+    mutating func apply(_ p: Pose) {
+        (x, y, w, h) = (p.x, p.y, p.w, p.h)
+        (opacity, scale, turn, fill) = (p.opacity, p.scale, p.turn, p.fill)
+    }
 }
+
+final class BoundPart: ObservableObject, Identifiable {
+    @Published var value: Part
+    init(_ part: Part) { value = part }
+    var id: String { value.id }
+}
+
+private struct RenderPart<Content: View>: View {
+    @ObservedObject var part: BoundPart
+    let draw: (Part) -> Content
+    var body: some View { draw(part.value) }
+}
+
 struct ShellState: Decodable {
     let page, query, completion: String
     let current: Int
@@ -24,12 +60,24 @@ struct ShellState: Decodable {
     let results: [String]
     let accent: UInt32
 }
-struct Frame: Decodable {
-    var shell: ShellState?
-    let nodes: [Part]
-    let more, modal, dark: Bool
+private struct Patch: Decodable {
+    struct Palette: Decodable { let revision: UInt64; let colors: [String: UInt32] }
+    let palette: Palette?
+    let reset, more, modal, dark: Bool
     let minHeight: Double
+    let shell: ShellState?
+    let put: [Part]
+    let sample: [Pose]
+    let remove: [Int]
 }
+
+struct Frame {
+    var shell: ShellState?
+    var parts: [BoundPart] = []
+    var modal = false, dark = false
+    var minHeight = 0.0
+}
+
 extension Color {
     init(_ rgba: UInt32) {
         func channel(_ shift: Int) -> Double { Double((rgba >> shift) & 255) / 255 }
@@ -47,7 +95,38 @@ extension Color {
     let shell: LinkedShell
     #endif
     let assets: [String: PlatformImage]
-    @Published var frame = Frame(nodes: [], more: false, modal: false, dark: false, minHeight: 0)
+    private var slots: [Int: BoundPart] = [:]
+    @Published private(set) var frame = Frame()
+    @Published private var palette: [String: UInt32] = [:]
+
+    func rgba(_ paint: Paint) -> UInt32 {
+        switch paint {
+        case .literal(let n): return n
+        case .role(let name): return palette[name]!
+        }
+    }
+
+    private func apply(_ patch: Patch) {
+        if patch.reset { slots.removeAll() }
+        if let table = patch.palette { palette = table.colors }
+        var structural = patch.reset || !patch.remove.isEmpty
+        for slot in patch.remove { slots[slot] = nil }
+        for part in patch.put {
+            if let cell = slots[part.slot] { cell.value = part }
+            else { slots[part.slot] = BoundPart(part); structural = true }
+        }
+        for pose in patch.sample { slots[pose.slot]!.value.apply(pose) }
+        if structural || patch.shell != nil || frame.modal != patch.modal ||
+            frame.minHeight != patch.minHeight || frame.dark != patch.dark {
+            var next = frame
+            if structural { next.parts = slots.keys.sorted().map { slots[$0]! } }
+            if patch.reset || patch.shell != nil { next.shell = patch.shell }
+            next.modal = patch.modal
+            next.minHeight = patch.minHeight
+            next.dark = patch.dark
+            frame = next
+        }
+    }
     init(resources: URL = URL(fileURLWithPath: "out", isDirectory: true)) {
         let data = try! Data(contentsOf: resources.appendingPathComponent("assets.json"))
         let table = try! JSONDecoder().decode([String:String].self, from: data)
@@ -64,10 +143,11 @@ extension Color {
     }
     func dispatch(_ event: String = "") {
         let t = replayTime ?? ProcessInfo.processInfo.systemUptime * 1000
-        let result = slice_frame(t, size.width, size.height, event)!
+        let result = slice_step(t, size.width, size.height, event)!
         let bytes = Data(bytes: result, count: strlen(result))
-        frame = try! JSONDecoder().decode(Frame.self, from: bytes)
-        if frame.more && replayTime == nil && !pending {
+        let patch = try! JSONDecoder().decode(Patch.self, from: bytes)
+        apply(patch)
+        if patch.more && replayTime == nil && !pending {
             pending = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0/90) {
                 self.pending = false
@@ -105,7 +185,7 @@ struct Surface: View {
             ZStack(alignment: .leading) {
                 Text(p.completion).opacity(0.32).accessibilityHidden(true).allowsHitTesting(false)
                 TextField("", text: Binding(get: { p.text }, set: { host.dispatch(p.input + ":" + $0) }),
-                          prompt: Text(p.label).foregroundColor(Color(p.ink).opacity(0.5)))
+                          prompt: Text(p.label).foregroundColor(Color(host.rgba(p.ink)).opacity(0.5)))
                     .textFieldStyle(.plain)
                     .focused($focus, equals: p.input)
                     #if os(iOS)
@@ -123,12 +203,12 @@ struct Surface: View {
     }
     func painted(_ p: Part) -> some View {
         label(p)
-            .foregroundStyle(Color(p.ink))
+            .foregroundStyle(Color(host.rgba(p.ink)))
             .font(.system(size: p.size, weight: p.bold ? .semibold : .regular))
             .frame(width: p.w, height: p.h, alignment: p.centered || !p.image.isEmpty ? .center : .leading)
-            .background(Color(p.fill))
+            .background(Color(host.rgba(p.fill)))
             .clipShape(RoundedRectangle(cornerRadius: p.radius))
-            .overlay(RoundedRectangle(cornerRadius: p.radius).strokeBorder(Color(p.stroke)))
+            .overlay(RoundedRectangle(cornerRadius: p.radius).strokeBorder(Color(host.rgba(p.stroke))))
             .contentShape(Rectangle())
     }
     @ViewBuilder func control(_ p: Part) -> some View {
@@ -156,11 +236,13 @@ struct Surface: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                ForEach(host.frame.nodes.filter { $0.region == region }) { p in
-                    control(p).disabled(p.disabled).allowsHitTesting(!p.disabled)
-                        .accessibilityHidden(p.decorative || (p.text.isEmpty && p.input.isEmpty && p.action.isEmpty))
-                        .opacity(p.opacity).scaleEffect(p.scale).rotationEffect(.degrees(p.turn))
-                        .position(x: p.x + p.w/2, y: p.y + p.h/2)
+                ForEach(host.frame.parts.filter { $0.value.region == region }) { cell in
+                    RenderPart(part: cell) { p in
+                        control(p).disabled(p.disabled).allowsHitTesting(!p.disabled)
+                            .accessibilityHidden(p.decorative || (p.text.isEmpty && p.input.isEmpty && p.action.isEmpty))
+                            .opacity(p.opacity).scaleEffect(p.scale).rotationEffect(.degrees(p.turn))
+                            .position(x: p.x + p.w/2, y: p.y + p.h/2)
+                    }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
