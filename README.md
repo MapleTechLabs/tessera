@@ -116,3 +116,6 @@ This split changes imports. Existing UI components keep their builder syntax and
 ## Develop
 
 Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
+
+Run `bun run docs` to build the style reference at `docs/site/out/index.html`. It is one self-contained page that renders every token and every recipe's options, flags, states, compounds and parts with the real web renderers and the generated CSS. Add a preview for a new primitive in [`docs/site/samples.ts`](docs/site/samples.ts).
+
