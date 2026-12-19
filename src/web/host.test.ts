@@ -56,4 +56,35 @@ describe("web renderers", () => {
 		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
+	it("stamps universal styleSurface, styleRole, and hoverGroup attributes on mounted elements", async () => {
+		const Styled = UI.subset(["stack", "button"])({
+			name: "Styled",
+			props: Schema.Struct({}),
+			model: Schema.Struct({}),
+			message: Message,
+		}).make({
+			init: () => ({}),
+			update: { Add: (m) => m },
+			view: (h) =>
+				h.stack
+					.styleSurface("settings")
+					.styleRole("settings.groupFoot")
+					.hoverGroup()
+					.children(h.button.label("Save").styleRole("primaryAction")),
+		})
+		const root = document.createElement("main")
+		document.body.append(root)
+		const host = makeWebHost(makeRegistry([stack, button]))
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Styled, {}, root)
+			yield* Effect.sleep("30 millis")
+			const container = root.querySelector("[data-ts=stack]")
+			expect(container?.getAttribute("data-ts-surface")).toBe("settings")
+			expect(container?.getAttribute("data-ts-role")).toBe("settings.groupFoot")
+			expect(container?.hasAttribute("data-ts-hover-group")).toBe(true)
+			const btn = root.querySelector("[data-ts=button]")
+			expect(btn?.getAttribute("data-ts-role")).toBe("primaryAction")
+		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		root.remove()
+	})
 })

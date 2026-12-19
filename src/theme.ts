@@ -1,4 +1,4 @@
-import { mixOklab, parseColor, type Rgba, transparent } from "./style/color.ts"
+import { mixOklab, mixSrgbRgba, parseColor, type Rgba, transparent } from "./style/color.ts"
 import type { ColorExpr, Tokens } from "./style/schema.ts"
 import { tokens as hazelTokens } from "./style/tokens.ts"
 import { generateRgbShades } from "./shades"
@@ -421,8 +421,13 @@ export type ColorTheme = "light" | "dark"
 
 /** Resolves a token expression to extended sRGB, with a customization's overrides in place. */
 export const colorResolver = (tokens: Tokens, overrides: ColorOverrides = {}) => {
-	const resolve = (expr: ColorExpr, theme: ColorTheme): Rgba => {
+	const resolve = (expr: ColorExpr<string, string>, theme: ColorTheme): Rgba => {
 		if ("literal" in expr) return parseColor(expr.literal)
+		if ("host" in expr) {
+			const spec = tokens.hostColor?.[expr.host]
+			if (spec === undefined) throw new Error(`Unknown host colour ${expr.host}`)
+			return resolve(spec.fallback[theme], theme)
+		}
 		if ("ref" in expr) {
 			if (expr.ref.startsWith("palette.")) {
 				const name = expr.ref.slice(8)
@@ -436,8 +441,13 @@ export const colorResolver = (tokens: Tokens, overrides: ColorOverrides = {}) =>
 			if (role === undefined) throw new Error(`Unknown colour role ${expr.ref}`)
 			return resolve(role[theme], theme)
 		}
-		if ("mix" in expr)
-			return mixOklab(resolve(expr.mix[0], theme), expr.mix[1], resolve(expr.mix[2], theme))
+		if ("mix" in expr) {
+			const first = resolve(expr.mix[0], theme)
+			const second = resolve(expr.mix[2], theme)
+			return expr.space === "srgb"
+				? mixSrgbRgba(first, expr.mix[1], second)
+				: mixOklab(first, expr.mix[1], second)
+		}
 		return mixOklab(resolve(expr.alpha[0], theme), expr.alpha[1] * 100, transparent)
 	}
 	return resolve

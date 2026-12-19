@@ -4,7 +4,7 @@
  * decisions the user reviews (`packages/ui/CONTRACTS.md`).
  */
 import { Schema } from "effect"
-import * as Sets from "../style/schema.ts"
+import * as Sets from "./sets.ts"
 
 export const TextRole = Schema.Literals(Sets.textRoles)
 export type TextRole = typeof TextRole.Type

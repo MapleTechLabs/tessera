@@ -1,4 +1,20 @@
-import type { ColorExpr, ThemedColor, Tokens } from "./schema.ts"
+import type { ColorExpr, ShadowLayer, ThemedColor, Tokens } from "./schema.ts"
+
+const sh = (
+	x: number,
+	y: number,
+	blur: number,
+	spread: number,
+	literal: string,
+	inset = false,
+): ShadowLayer<never, never> => ({
+	x,
+	y,
+	blur,
+	...(spread !== 0 ? { spread } : {}),
+	color: { literal },
+	...(inset ? { inset: true } : {}),
+})
 
 /**
  * Hazel's tokens, seeded from `apps/web/src/core/styles/styles.css` and `theme.css` (roles),
@@ -489,45 +505,98 @@ export const tokens = {
 		morph: [0.44, 0.58, 0, 1],
 		morphRoot: [0.16, 1, 0.3, 1],
 	},
-	/** `--control-shadow` and `--elevation-*`: dark deepens them and lights raised surfaces' top edge. */
+	/** `--control-shadow` and `--elevation-*`: structured shadow layers (dark deepens and lights top edge). */
 	shadow: {
 		control: {
-			light: "inset 0 1px 0 oklch(1 0 0 / 0.16), inset 0 -1px 0 oklch(0 0 0 / 0.12), 0 1px 2px oklch(0 0 0 / 0.08)",
-			dark: "inset 0 1px 0 oklch(1 0 0 / 0.14), inset 0 -1px 0 oklch(0 0 0 / 0.2), 0 1px 2px oklch(0 0 0 / 0.3)",
+			light: [
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.16)", true),
+				sh(0, -1, 0, 0, "oklch(0 0 0 / 0.12)", true),
+				sh(0, 1, 2, 0, "oklch(0 0 0 / 0.08)"),
+			],
+			dark: [
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.14)", true),
+				sh(0, -1, 0, 0, "oklch(0 0 0 / 0.2)", true),
+				sh(0, 1, 2, 0, "oklch(0 0 0 / 0.3)"),
+			],
 		},
-		xs: { light: "0 1px 2px 0 oklch(0 0 0 / 0.04)", dark: "0 1px 2px 0 oklch(0 0 0 / 0.3)" },
+		xs: {
+			light: [sh(0, 1, 2, 0, "oklch(0 0 0 / 0.04)")],
+			dark: [sh(0, 1, 2, 0, "oklch(0 0 0 / 0.3)")],
+		},
 		/** Menus, popovers and dialogs (`overlay-tokens`): today they float with `shadow-xs`. */
-		overlay: { light: "0 1px 2px 0 oklch(0 0 0 / 0.04)", dark: "0 1px 2px 0 oklch(0 0 0 / 0.3)" },
+		overlay: {
+			light: [sh(0, 1, 2, 0, "oklch(0 0 0 / 0.04)")],
+			dark: [sh(0, 1, 2, 0, "oklch(0 0 0 / 0.3)")],
+		},
 		sm: {
-			light: "0 1px 2px -1px oklch(0 0 0 / 0.06), 0 1px 3px 0 oklch(0 0 0 / 0.06)",
-			dark: "0 1px 2px -1px oklch(0 0 0 / 0.3), 0 1px 3px 0 oklch(0 0 0 / 0.35)",
+			light: [sh(0, 1, 2, -1, "oklch(0 0 0 / 0.06)"), sh(0, 1, 3, 0, "oklch(0 0 0 / 0.06)")],
+			dark: [sh(0, 1, 2, -1, "oklch(0 0 0 / 0.3)"), sh(0, 1, 3, 0, "oklch(0 0 0 / 0.35)")],
 		},
 		md: {
-			light: "0 2px 4px -2px oklch(0 0 0 / 0.05), 0 6px 16px -4px oklch(0 0 0 / 0.1)",
-			dark: "inset 0 1px 0 oklch(1 0 0 / 0.04), 0 2px 4px -2px oklch(0 0 0 / 0.3), 0 6px 16px -4px oklch(0 0 0 / 0.45)",
+			light: [sh(0, 2, 4, -2, "oklch(0 0 0 / 0.05)"), sh(0, 6, 16, -4, "oklch(0 0 0 / 0.1)")],
+			dark: [
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.04)", true),
+				sh(0, 2, 4, -2, "oklch(0 0 0 / 0.3)"),
+				sh(0, 6, 16, -4, "oklch(0 0 0 / 0.45)"),
+			],
 		},
 		lg: {
-			light: "0 4px 8px -4px oklch(0 0 0 / 0.06), 0 16px 36px -8px oklch(0 0 0 / 0.14)",
-			dark: "inset 0 1px 0 oklch(1 0 0 / 0.05), 0 4px 8px -4px oklch(0 0 0 / 0.4), 0 16px 36px -8px oklch(0 0 0 / 0.6)",
+			light: [sh(0, 4, 8, -4, "oklch(0 0 0 / 0.06)"), sh(0, 16, 36, -8, "oklch(0 0 0 / 0.14)")],
+			dark: [
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.05)", true),
+				sh(0, 4, 8, -4, "oklch(0 0 0 / 0.4)"),
+				sh(0, 16, 36, -8, "oklch(0 0 0 / 0.6)"),
+			],
 		},
 		xl: {
-			light: "0 8px 16px -8px oklch(0 0 0 / 0.08), 0 28px 64px -12px oklch(0 0 0 / 0.22)",
-			dark: "inset 0 1px 0 oklch(1 0 0 / 0.06), 0 8px 16px -8px oklch(0 0 0 / 0.45), 0 28px 64px -12px oklch(0 0 0 / 0.7)",
+			light: [sh(0, 8, 16, -8, "oklch(0 0 0 / 0.08)"), sh(0, 28, 64, -12, "oklch(0 0 0 / 0.22)")],
+			dark: [
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.06)", true),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.45)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.7)"),
+			],
 		},
 		/** The command palette (`commandMenuModalBase`): `ring-muted-fg/15 dark:ring-border` over the deeper `xl`. */
 		palette: {
-			light: "0 0 0 1px oklch(44.2% 0.017 285.786 / 0.15), 0 8px 16px -8px oklch(0 0 0 / 0.08), 0 28px 64px -12px oklch(0 0 0 / 0.22)",
-			dark: "0 0 0 1px oklch(1 0 0 / 0.085), inset 0 1px 0 oklch(1 0 0 / 0.06), 0 8px 16px -8px oklch(0 0 0 / 0.45), 0 28px 64px -12px oklch(0 0 0 / 0.7)",
+			light: [
+				sh(0, 0, 0, 1, "oklch(44.2% 0.017 285.786 / 0.15)"),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.08)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.22)"),
+			],
+			dark: [
+				sh(0, 0, 0, 1, "oklch(1 0 0 / 0.085)"),
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.06)", true),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.45)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.7)"),
+			],
 		},
 		/** A floating sheet (`sheet.styles.ts` `isFloat`): `shadow-lg` under `ring-fg/5 dark:ring-border`. */
 		"sheet-card": {
-			light: "0 0 0 1px oklch(14.1% 0.005 285.823 / 0.05), 0 4px 8px -4px oklch(0 0 0 / 0.06), 0 16px 36px -8px oklch(0 0 0 / 0.14)",
-			dark: "0 0 0 1px oklch(1 0 0 / 0.085), inset 0 1px 0 oklch(1 0 0 / 0.05), 0 4px 8px -4px oklch(0 0 0 / 0.4), 0 16px 36px -8px oklch(0 0 0 / 0.6)",
+			light: [
+				sh(0, 0, 0, 1, "oklch(14.1% 0.005 285.823 / 0.05)"),
+				sh(0, 4, 8, -4, "oklch(0 0 0 / 0.06)"),
+				sh(0, 16, 36, -8, "oklch(0 0 0 / 0.14)"),
+			],
+			dark: [
+				sh(0, 0, 0, 1, "oklch(1 0 0 / 0.085)"),
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.05)", true),
+				sh(0, 4, 8, -4, "oklch(0 0 0 / 0.4)"),
+				sh(0, 16, 36, -8, "oklch(0 0 0 / 0.6)"),
+			],
 		},
 		/** A modal panel (`modalContentBase`): `shadow-xl` under a 1px ring (`ring-fg/8 dark:ring-fg/10`). */
 		dialog: {
-			light: "0 0 0 1px oklch(14.1% 0.005 285.823 / 0.08), 0 8px 16px -8px oklch(0 0 0 / 0.08), 0 28px 64px -12px oklch(0 0 0 / 0.22)",
-			dark: "0 0 0 1px oklch(98.5% 0 none / 0.1), inset 0 1px 0 oklch(1 0 0 / 0.06), 0 8px 16px -8px oklch(0 0 0 / 0.45), 0 28px 64px -12px oklch(0 0 0 / 0.7)",
+			light: [
+				sh(0, 0, 0, 1, "oklch(14.1% 0.005 285.823 / 0.08)"),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.08)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.22)"),
+			],
+			dark: [
+				sh(0, 0, 0, 1, "oklch(98.5% 0 none / 0.1)"),
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.06)", true),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.45)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.7)"),
+			],
 		},
 	},
 	/** Poses over time (`MOTION.md`, from styles.css `@keyframes`); a pose left out is at rest. */
@@ -623,6 +692,10 @@ export const tokens = {
 
 export interface TesseraTokenNames {
 	readonly color: keyof typeof tokens.color & string
+	readonly hostColor: never
+	readonly hostScheme: never
+	readonly text: keyof typeof tokens.text & string
+	readonly weight: keyof typeof tokens.font.weight & string
 	readonly radius: keyof typeof tokens.radius & string
 	readonly space: keyof typeof tokens.space & string
 	readonly shadow: keyof typeof tokens.shadow & string

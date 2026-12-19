@@ -1,6 +1,7 @@
 /**
- * Resolves CSS colour literals and the schema's `mix` / `alpha` expressions to sRGB for Swift,
- * following CSS Color 4 and 5: `color-mix(in oklab, ...)` interpolates premultiplied in Oklab.
+ * Platform-agnostic colour parsing and interpolation (Oklab & sRGB) following CSS Color 4 and 5:
+ * `color-mix(in oklab, ...)` interpolates premultiplied in Oklab; `mixSrgb` supports sRGB mixing
+ * (premultiplied or straight) for exact parity with CSS `color-mix(in srgb)` and Rune GPU tinting.
  */
 
 /** Extended sRGB, gamma encoded, components unclamped (a wide-gamut colour leaves 0...1). */
@@ -63,9 +64,15 @@ const number = (token: string, percentOf = 1): number =>
 /** `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r g b / a)`, `oklch(l c h / a)`, `oklab(l a b / a)`. */
 export const parseColor = (css: string): Rgba => {
 	const text = css.trim()
+	if (text === "transparent") return transparent
 	if (text.startsWith("#")) {
 		const hex = text.slice(1)
-		const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex
+		const full =
+			hex.length === 3 || hex.length === 4
+				? [...hex].map((c) => c + c).join("")
+				: hex
+		if (full.length !== 6 && full.length !== 8)
+			throw new Error(`Unsupported hex colour literal: ${css}`)
 		const at = (i: number) => Number.parseInt(full.slice(i, i + 2), 16) / 255
 		return { r: at(0), g: at(2), b: at(4), a: full.length === 8 ? at(6) : 1 }
 	}
@@ -95,9 +102,32 @@ export const mixOklab = (first: Rgba, percent: number, second: Rgba): Rgba => {
 	return oklabToRgba({ l: channel(x.l, y.l), a: channel(x.a, y.a), b: channel(x.b, y.b), alpha })
 }
 
+/** `color-mix(in srgb, a p%, b)`: premultiplied interpolation in sRGB, then un-premultiplied. */
+export const mixSrgbRgba = (first: Rgba, percent: number, second: Rgba): Rgba => {
+	const p = percent / 100
+	const alpha = first.a * p + second.a * (1 - p)
+	if (alpha === 0) return { r: 0, g: 0, b: 0, a: 0 }
+	const ch = (u: number, v: number) => (u * first.a * p + v * second.a * (1 - p)) / alpha
+	return { r: ch(first.r, second.r), g: ch(first.g, second.g), b: ch(first.b, second.b), a: alpha }
+}
+
+/** Scales a colour's alpha by `factor` (0..1), preserving its RGB channels. */
+export const withAlpha = (color: Rgba, factor: number): Rgba => ({
+	r: color.r,
+	g: color.g,
+	b: color.b,
+	a: Math.max(0, Math.min(1, color.a * factor)),
+})
+
 export const transparent: Rgba = { r: 0, g: 0, b: 0, a: 0 }
 
-/** `#rrggbbaa` of the colour clamped to sRGB, for comments and tests. */
+export const sameRgba = (a: Rgba, b: Rgba): boolean =>
+	Math.abs(a.r - b.r) < 1e-6 &&
+	Math.abs(a.g - b.g) < 1e-6 &&
+	Math.abs(a.b - b.b) < 1e-6 &&
+	Math.abs(a.a - b.a) < 1e-6
+
+/** `#rrggbbaa` of the colour clamped to sRGB, for comments, JSON, and tests. */
 export const toHex = ({ r, g, b, a }: Rgba): string =>
 	`#${[r, g, b, a]
 		.map((c) =>

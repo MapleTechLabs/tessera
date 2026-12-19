@@ -130,6 +130,18 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 					if (!(node instanceof Element)) return
 					if (typeof value === "string") node.setAttribute("data-ts-key", value)
 					else node.removeAttribute("data-ts-key")
+				} else if (name === Tessera.SURFACE_PROP) {
+					if (!(node instanceof Element)) return
+					if (typeof value === "string") node.setAttribute("data-ts-surface", value)
+					else node.removeAttribute("data-ts-surface")
+				} else if (name === Tessera.ROLE_PROP) {
+					if (!(node instanceof Element)) return
+					if (typeof value === "string") node.setAttribute("data-ts-role", value)
+					else node.removeAttribute("data-ts-role")
+				} else if (name === Tessera.HOVER_GROUP_PROP) {
+					if (!(node instanceof Element)) return
+					if (value === true) node.setAttribute("data-ts-hover-group", "")
+					else node.removeAttribute("data-ts-hover-group")
 				}
 				// SAFETY: `ts:*` props are plain data: `spec.ts` types every prop with a JSON schema.
 				else primitive.set(name, value as Plain)
