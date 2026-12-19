@@ -115,6 +115,20 @@ export type Hz<Msg, R, K extends TagKey> = HzBuilder<Msg, R, K> & Chain<Msg, R, 
  */
 export const KEY_PROP = "key"
 
+/** Universal styling scope prop (`data-ts-surface` on web, `@Environment(\.tesseraSurface)` on SwiftUI). */
+export const SURFACE_PROP = "styleSurface"
+
+/** Universal named semantic role prop (`data-ts-role` on web, role recipe overlay on native/GPU). */
+export const ROLE_PROP = "styleRole"
+
+/** Universal structural hover/focus-within group boundary (`data-ts-hover-group` on web). */
+export const HOVER_GROUP_PROP = "hoverGroup"
+
+export type StyleSurfaceRef = string | { readonly name: string }
+export type StyleRoleRef =
+	| string
+	| { readonly target?: { readonly kind: "role"; readonly name: string } }
+
 const banned = (what: string) =>
 	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props (docs/hazel-ui.md)`)
 
@@ -171,6 +185,20 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	/** Keeps the node on moves (Effect UI) and sends the key as the wire prop `key` (`row-key`). */
 	override key(key: string): this {
 		return merge(super.key(key), { [KEY_PROP]: key })
+	}
+	/** Scopes this subtree to a named Surface (cascading token remappings and recipe overrides). */
+	styleSurface(surface: StyleSurfaceRef | undefined): this {
+		const name = typeof surface === "string" ? surface : surface?.name
+		return merge(this, { [SURFACE_PROP]: name })
+	}
+	/** Attaches a named semantic style Role recipe layered over this element's primitive recipe. */
+	styleRole(role: StyleRoleRef | undefined): this {
+		const name = typeof role === "string" ? role : role?.target?.name
+		return merge(this, { [ROLE_PROP]: name })
+	}
+	/** Marks this element structurally as a hover/focus-within group boundary (`groupHover`). */
+	hoverGroup(on = true): this {
+		return merge(this, { [HOVER_GROUP_PROP]: on ? true : undefined })
 	}
 	children<This extends HzBuilder<Msg, R, K>, const C extends ReadonlyArray<ChildInput<Msg, K>>>(
 		this: This,
@@ -306,6 +334,20 @@ export class HzExtension<
 	}
 	override prop(_name: never, _value: never): this {
 		throw banned("props")
+	}
+	/** Scopes this extension subtree to a named Surface. */
+	styleSurface(surface: StyleSurfaceRef | undefined): this {
+		const name = typeof surface === "string" ? surface : surface?.name
+		return merge(this, { [SURFACE_PROP]: name })
+	}
+	/** Attaches a named semantic style Role recipe layered over this extension's recipe. */
+	styleRole(role: StyleRoleRef | undefined): this {
+		const name = typeof role === "string" ? role : role?.target?.name
+		return merge(this, { [ROLE_PROP]: name })
+	}
+	/** Marks this extension structurally as a hover/focus-within group boundary (`groupHover`). */
+	hoverGroup(on = true): this {
+		return merge(this, { [HOVER_GROUP_PROP]: on ? true : undefined })
 	}
 	children<
 		This extends HzExtension<Msg, R, Ev, C>,

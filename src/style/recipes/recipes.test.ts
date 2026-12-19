@@ -10,6 +10,9 @@ describe("recipe files", () => {
 			(file) => file.endsWith(".ts") && file !== "index.ts" && !file.includes(".test."),
 		)
 		expect(recipes.map((recipe) => `${recipe.primitive}.ts`).sort()).toEqual(files.sort())
-		for (const recipe of recipes) expect(isTagKey(recipe.primitive), recipe.primitive).toBe(true)
+		for (const recipe of recipes) {
+			const name = recipe.target?.name ?? recipe.primitive ?? ""
+			expect(isTagKey(name), name).toBe(true)
+		}
 	})
 })

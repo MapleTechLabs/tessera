@@ -89,6 +89,15 @@ export const contract = (h: H<"m">) => [
 	h.popover.anchorTo({ key: "m1", run: 2 }),
 	h.textField.required().monospace().maxLength(80).on("escape", "m"),
 	h.splitView.resizable().on("resetEdge", "m"),
+	// Universal styling hooks work on primitives & extensions without colliding with `frame.surface`/`screen.surface`/`list.role`/`text.role`
+	h.frame.surface("card").styleSurface("settings").styleRole("cardGroup").hoverGroup(),
+	h.screen.surface("page").styleSurface({ name: "topBar" }),
+	h.list.role("listbox").styleRole("results"),
+	h.extension(ContainerExtension, { label: "box" }).styleSurface("settings").styleRole("preview").hoverGroup(),
+	// @ts-expect-error `frame.surface` remains strictly closed to FrameSurface
+	h.frame.surface("settings"),
+	// @ts-expect-error `screen.surface` remains strictly closed to ScreenSurface
+	h.screen.surface("topBar"),
 	// @ts-expect-error a leaf takes no children
 	h.button.children(h.text.children("label")),
 	// @ts-expect-error options come from closed sets

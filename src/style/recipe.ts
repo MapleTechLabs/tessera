@@ -3,10 +3,9 @@ import type { Recipe } from "./schema.ts"
 import type { TesseraTokenNames } from "./tokens.ts"
 
 /**
- * Types a recipe against Hazel's token names. One file per primitive, `recipes/<tag>.ts`, exporting
- * exactly one recipe whose `primitive` is that tag's key in `vocabulary/spec.ts`; the lane that owns the
- * primitive writes it. A message's own states (`pinned`, `grouped`...) are recipe `flags`, as
- * `data-<flag>` on the web.
+ * Types a Hazel primitive recipe against Hazel's token names and vocabulary `TagKey`,
+ * normalizing `target: { kind: "primitive", name: recipe.primitive }` on the returned recipe
+ * while preserving the exact `<Options, Flags, Part>` signature for all Hazel recipe files.
  */
 export const defineRecipe = <
 	const Options extends Readonly<Record<string, string>>,
@@ -14,4 +13,10 @@ export const defineRecipe = <
 	Part extends string = never,
 >(
 	recipe: Recipe<Options, Flags, Part, TesseraTokenNames> & { readonly primitive: TagKey },
-): Recipe<Options, Flags, Part, TesseraTokenNames> => recipe
+): Recipe<Options, Flags, Part, TesseraTokenNames> & {
+	readonly primitive: TagKey
+	readonly target: { readonly kind: "primitive"; readonly name: TagKey }
+} => ({
+	...recipe,
+	target: { kind: "primitive", name: recipe.primitive },
+})

@@ -16,6 +16,8 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./style": "./src/style/index.ts",
+		"./hazel": "./src/style/hazel/index.ts",
 		"./css": "./scripts/css.ts",
 		"./swift": "./scripts/swift.ts",
 		"./json": "./scripts/json.ts",
