@@ -1,0 +1,5 @@
+{
+	"extends": "./tsconfig.json",
+	"include": ["src/style/index.ts", "src/sheets.ts"],
+	"compilerOptions": { "noUncheckedIndexedAccess": true }
+}

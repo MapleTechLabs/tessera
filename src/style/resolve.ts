@@ -930,7 +930,7 @@ const canonicalCacheKey = (
 		surfaceName, target.kind, target.name, role, part,
 		options && Object.keys(options).sort().map(k => [k, options[k]]),
 		[...flags].sort(), [...states].sort(),
-		Object.keys(partStates).sort().map(p => [p, [...partStates[p]].sort()]),
+		Object.keys(partStates).sort().map(p => [p, [...(partStates[p] ?? [])].sort()]),
 		sizeClass, scheme,
 	])
 }

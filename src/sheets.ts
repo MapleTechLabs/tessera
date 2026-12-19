@@ -76,10 +76,30 @@ function validateCurve(curve: Curve) {
 
 /** Unit mass. The period is the undamped period, bounce = 1 - damping ratio. */
 export function response(ms: number, bounce = 0) {
+	if (!Number.isFinite(ms) || ms <= 0) throw Error("Invalid spring period")
 	const omega = (2000 * Math.PI) / ms
 	const physics = spring(omega * omega, 2 * omega * (1 - bounce))
 	validateCurve(physics)
 	return physics
+}
+
+/** A native compositor can bind this pair directly, without running a second animation clock.
+ * The host supplies the measured anchor. A missing pose means the node stays at rest. */
+export type RestPose = { opacity?: number; scale?: number; x?: number; y?: number; turn?: number }
+export type Edge<C extends Curve> = { curve: C; pose?: RestPose }
+export function presence<Enter extends Curve, Exit extends Curve>(enter: Edge<Enter>, exit: Edge<Exit>) {
+	for (const { curve, pose } of [enter, exit]) {
+		validateCurve(curve)
+		if (
+			pose &&
+			(!Object.values(pose).every(Number.isFinite) ||
+				(pose.scale ?? 1) < 0 ||
+				(pose.opacity ?? 1) < 0 ||
+				(pose.opacity ?? 1) > 1)
+		)
+			throw Error("Invalid presence pose")
+	}
+	return { enter, exit }
 }
 
 export function link(slots: Slot[], assets: Record<string, string> = {}) {
@@ -101,7 +121,7 @@ export function link(slots: Slot[], assets: Record<string, string> = {}) {
 					stops.at(-1)?.[0] !== 1 ||
 					stops.some(
 						([t, v], i) =>
-							!Number.isFinite(t) || !Number.isFinite(v) || (i > 0 && t <= stops[i - 1][0]),
+							!Number.isFinite(t) || !Number.isFinite(v) || (i > 0 && t <= stops[i - 1]![0]),
 					)
 				)
 					throw Error("Invalid keyframes for " + id)

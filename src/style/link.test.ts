@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest"
 import { generateCss } from "../../scripts/css.ts"
 import { generateSwift } from "../../scripts/swift.ts"
-import { link, response, spring, style, time } from "../sheets.ts"
+import { link, presence, response, spring, style, time } from "../sheets.ts"
 import { hazelBuilder, hazelSystem } from "./hazel/index.ts"
 import { compileTheme, linkSheets } from "./index.ts"
 
@@ -52,5 +52,9 @@ it("rejects malformed motion programs at link time", () => {
 	for (const curve of [spring(-1, 42), time(-1), time(20, [2, 0, 1, 1])]) {
 		expect(() => link([{ id: "tile", rules: style({ motion: { turn: curve } }) }])).toThrow()
 	}
+	expect(() => presence({ curve: time(100), pose: { opacity: NaN } }, { curve: response(210) })).toThrow()
+	expect(
+		presence({ curve: response(210), pose: { scale: 0.96 } }, { curve: time(110) }).exit.curve.ms,
+	).toBe(110)
 	expect(response(1000).k).toBeCloseTo(4 * Math.PI ** 2)
 })
