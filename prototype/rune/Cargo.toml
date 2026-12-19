@@ -1,0 +1,28 @@
+[package]
+name = "slice-rune"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+serde_json = "1"
+tessera-slice = { path = "../player" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e", default-features = false, features = [
+	"accessibility",
+	"embedded-fonts",
+	"metal-backend",
+	"svg",
+	"tooling",
+] }
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "c8578e3f16e349cd54a076b5abefe1b01ea81c6e" }
+
+
+[profile.dev]
+debug = 0

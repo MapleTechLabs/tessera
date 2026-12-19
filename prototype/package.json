@@ -1,0 +1,28 @@
+{
+  "name": "tessera-slice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "link": "bun app/build.ts",
+    "test": "tsc --noEmit && bun tests/shell.ts && bun run link && cargo test --manifest-path player/Cargo.toml",
+    "web": "bun run link && RUSTFLAGS=\"$RUSTFLAGS --remap-path-prefix=$HOME=/home/build\" cargo build --locked --manifest-path player/Cargo.toml --release --target wasm32-unknown-unknown && bun web/pack.ts",
+    "rune": "bun run link && cargo run --manifest-path rune/Cargo.toml --",
+    "native": "bun run link && cargo build --manifest-path player/Cargo.toml --release",
+    "ios": "bash ios/build.sh",
+    "check:hazel": "bash tests/hazel/check.sh",
+    "swift": "bun run native && bash swift/build.sh && out/Tessera",
+    "compose": "bun run native && bash compose/run.sh",
+    "build": "bun run web && bun run native && bash swift/build.sh && cargo build --manifest-path rune/Cargo.toml",
+    "check": "bun run test && bun run build && node tests/web.mjs && out/Tessera --smoke && bash compose/run.sh --args=--smoke && bash compose/run.sh --args=--window-smoke && rune/target/debug/slice-rune --scale 1 --snap out/rune.png --script tests/rune.json",
+    "replay": "bun run build && node tests/replay.mjs && node tests/inspect.mjs && node tests/pixels.mjs",
+    "compare": "bun run build && bash compare.sh",
+    "showcase": "bun run replay && node tests/showcase.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@types/node": "24.19.2",
+    "playwright": "1.66.1",
+    "pngjs": "7.0.0",
+    "typescript": "7.0.2"
+  }
+}

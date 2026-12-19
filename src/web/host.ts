@@ -109,6 +109,9 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 		return {
 			...inner,
 			createElement: (tag, props) => {
+				if (tag.startsWith("ts:") && props[Tessera.ANNOTATIONS_PROP]) {
+					Tessera.resolvePresentation(tag, props[Tessera.ANNOTATIONS_PROP], false)
+				}
 				const primitive = tag.startsWith("ts:") ? create(document, tag) : undefined
 				if (primitive === undefined) return inner.createElement(tag, props)
 				primitives.set(primitive.outer, primitive)
@@ -125,8 +128,10 @@ export const makeWebHost = ({ create, primitiveOf, release }: Registry) => {
 			setProp: (node, name, value) => {
 				const primitive = primitives.get(node)
 				if (primitive === undefined) inner.setProp(node, name, value)
-				// `row-key`: every keyed element's key, for rows, anchors and `scrollTo({key})`.
-				else if (name === Tessera.KEY_PROP) {
+				else if (name === Tessera.ANNOTATIONS_PROP) {
+					Tessera.resolvePresentation(primitive.tag, value, false)
+				} else if (name === Tessera.KEY_PROP) {
+					// Keys are used for rows, anchors and `scrollTo({key})`.
 					if (!(node instanceof Element)) return
 					if (typeof value === "string") node.setAttribute("data-ts-key", value)
 					else node.removeAttribute("data-ts-key")

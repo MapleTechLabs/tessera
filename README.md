@@ -4,10 +4,10 @@ Build typed Effect UI screens with semantic controls and layout, a DOM renderer,
 
 ## Install
 
-Use Bun with a GitHub commit pin. The package ships TypeScript sources. Provide your app's own Effect 4 and `@effect/ui` (tested with the Effect-TS/ui build `9a74c82`). The UI peer is optional for build scripts that only generate themes.
+Use Bun with a GitHub tag or commit pin. The package ships TypeScript sources. Provide your app's own Effect 4 and `@effect/ui` (tested with the Effect-TS/ui build `9a74c82`). The UI peer is optional for build scripts that only generate themes.
 
 ```sh
-bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#v0.2.0'
+bun add '@mapletechlabs/tessera@github:MapleTechLabs/tessera#v0.3.0'
 ```
 
 ## Compose a screen
@@ -79,6 +79,37 @@ h.sheet.open().chrome("none").placement("top").width("wide").children(
 - Backspace in an empty field raises `clearToken`.
 
 A sheet's `width` (`narrow`, `regular` or `wide`), `placement` (`center` or `top`) and `chrome` (`none` drops the title row) apply from the regular size class. Sheets play an exit motion before they leave, and a top-placed sheet drops in rather than scaling.
+
+## Choose a native presentation
+
+In a shared view, annotate a semantic control once. The model still owns its value and handles the same event in each presentation.
+
+```ts
+import { UI } from "@mapletechlabs/tessera"
+import * as Apple from "@mapletechlabs/tessera/apple"
+
+h.screen.title("Appearance")
+	.annotate(Apple.NavigationTitle, "large")
+	.children(
+		h.toggle.label("Dark mode")
+			.checked(model.dark)
+			.annotate(UI.Presentation, "adaptive")
+			.on("change", ({ checked }) => Message.Changed({ checked })),
+	)
+```
+
+| Request | Web | Native bridge |
+| --- | --- | --- |
+| Omitted | Existing renderer | Existing client behavior |
+| `"adaptive"` | Product control | System if advertised, otherwise custom |
+| `"custom"` | Product control | Product skin |
+| `"system"` | View error | System if advertised, otherwise a view error |
+
+Pass `{ systemControls: ["navigation", "toggle"] }` as the second argument to `makeNativeHost` only when the installed client implements those controls. The bridge resolves explicit requests and sends `"system"` or `"custom"` in `props.annotations["tessera.presentation"]`. The client applies the chosen presentation. Unsupported required controls throw in the host, which Effect UI can report through its view error boundary. Prefer adaptive for shared screens.
+
+`UI.annotation("example.badge", ["button"], Schema.String)` defines a typed Effect key. The builder checks the tag and validates the encoded JSON. Later writes to a key replace that hint on the same node. The `tessera.*` namespace is reserved. The optional Apple module exports keys for title display, toolbar background, switch symbols, sheet detents and drag indicators. Web ignores these hints. Native clients decode only the keys they support.
+
+See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/ios), [HazelUI integration test](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/tests/hazel) and [styling and motion RFC](https://github.com/MapleTechLabs/tessera/blob/v0.3.0/docs/style-v3-rfc.md). The package ships the keys and host handling. The native views and experimental player are repository examples. Existing recipe-based styling continues to work.
 
 ## Build a host
 
