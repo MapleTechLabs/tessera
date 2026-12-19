@@ -26,6 +26,7 @@
 	},
 	"scripts": {
 		"icons": "bun scripts/icons.ts",
+		"docs": "bun docs/site/build.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.sheets.json",
 		"check": "bun run icons --check && bun run typecheck && bun run test"

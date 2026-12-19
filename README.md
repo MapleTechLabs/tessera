@@ -143,4 +143,6 @@ await Bun.write("theme.json", generateJson(tokens, recipes))
 
 Run `bun install --frozen-lockfile` and `bun run check`. Add new renderers to the default list and new recipes to the recipe index. Keep wire fixtures compatible with both clients.
 
+Run `bun run docs` to build the style reference at `docs/site/out/index.html`. It is one self-contained page that renders every token and every recipe's options, flags, states, compounds and parts with the real web renderers and the generated CSS. Add a preview for a new primitive in [`docs/site/samples.ts`](docs/site/samples.ts).
+
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for Hazel's FSL-1.1-ALv2 terms and provenance. The lightbox includes [MIT-licensed gesture code](src/web/primitives/overlays/LICENSE-ramka).
