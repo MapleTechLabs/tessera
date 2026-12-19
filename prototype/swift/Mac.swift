@@ -56,6 +56,8 @@ extension Host {
         _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { host.key($0) ? nil : $0 }
         _ = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
             object: window, queue: .main) { _ in NSApp.terminate(nil) }
+        // Keep synthetic pointer coordinates stable while the test window opens.
+        if CommandLine.arguments.contains("--smoke") { window.animationBehavior = .none }
         window.makeKeyAndOrderFront(nil)
         app.activate(ignoringOtherApps: true)
         if CommandLine.arguments.contains("--smoke") { Task { await smoke(window, host) } }

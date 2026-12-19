@@ -1,4 +1,39 @@
-use tessera_slice::{Frame, Node, Player};
+use tessera_slice::{Node, Paint, Patch, Player, ShellState};
+
+// Only scenario assertions need a materialized snapshot. All real hosts consume patches.
+struct Frame {
+    nodes: Vec<Node>,
+    shell: Option<ShellState>,
+    patch: Patch,
+}
+impl std::ops::Deref for Frame {
+    type Target = Patch;
+    fn deref(&self) -> &Patch {
+        &self.patch
+    }
+}
+trait Snapshot {
+    fn frame(&mut self, now: f64, w: f64, h: f64, event: &str) -> Frame;
+}
+impl Snapshot for Player {
+    fn frame(&mut self, now: f64, w: f64, h: f64, event: &str) -> Frame {
+        let patch = self.step(now, w, h, event);
+        let nodes = self
+            .scene
+            .nodes()
+            .cloned()
+            .map(|mut n| {
+                n.fill = Paint::Rgba(n.fill.resolve(self.scene.palette()));
+                n
+            })
+            .collect();
+        Frame {
+            nodes,
+            shell: self.shell().cloned(),
+            patch,
+        }
+    }
+}
 
 const PROGRAM: &str = include_str!("../../out/program.json");
 
@@ -136,7 +171,7 @@ fn press_snaps_release_eases_and_theme_reaches_the_card() {
     frame(&mut p, 190., "click:dark");
     let new = frame(&mut p, 340., "");
     assert_ne!(node(&light, "card").fill, node(&new, "card").fill);
-    assert_eq!(node(&new, "send").fill, 0xed7358ff);
+    assert_eq!(node(&new, "send").fill, Paint::Rgba(0xed7358ff));
     assert!(node(&frame(&mut p, 341., "draft: "), "send").disabled);
     assert!(!frame(&mut p, 350., "click:send")
         .nodes

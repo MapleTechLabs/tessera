@@ -2,27 +2,8 @@ import { chromium } from "playwright"
 import { mkdirSync, writeFileSync, readFileSync, statSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { spawnSync } from "node:child_process"
+import { frames } from "./trace.mjs"
 
-const frames = Array(108).fill("")
-const events = {
-	5: "hover:keyboard",
-	10: "click:keyboard",
-	17: "hover:",
-	22: "click:appearance",
-	33: "click:theme:Tide",
-	39: "click:dark",
-	51: "press:send",
-	55: "click:send",
-	61: "click:commands",
-	70: "query:m",
-	73: "query:me",
-	76: "query:mes",
-	82: "key:Escape",
-	84: "click:commands",
-	91: "key:ArrowDown",
-	97: "key:Enter",
-}
-Object.assign(frames, events)
 writeFileSync("out/events.json", JSON.stringify(frames))
 for (const name of ["web", "swift", "rune", "compose"]) mkdirSync("out/" + name, { recursive: true })
 

@@ -1,7 +1,9 @@
 import { chromium } from "playwright"
 import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
+import { checkTraffic } from "./trace.mjs"
 
+checkTraffic()
 const browser = await chromium.launch()
 try {
 	const page = await browser.newPage({
@@ -19,7 +21,41 @@ try {
 	const query = page.locator("#query input")
 	await part("appearance").waitFor()
 	await root.screenshot({ path: "out/web.png" })
+	const field = await page.locator("#draft input").elementHandle()
+	const send = await part("send").elementHandle()
+	const before = await send.evaluate((e) => getComputedStyle(e).backgroundColor)
+	const idle = await page.evaluate(() => draw())
+	assert.deepEqual([idle.put, idle.sample, idle.remove, idle.palette], [[], [], [], undefined])
+	// Take a native button's intrinsic width before giving the slot its target.
+	// Reading the moving indicator as input would create a layout feedback loop.
+	const targetWidth = await page.evaluate(() => {
+		const button = document.createElement("button")
+		button.textContent = "Appearance"
+		document.body.append(button)
+		const width = button.offsetWidth
+		button.remove()
+		draw("measure:" + JSON.stringify([["anchor:appearance", [12, 96, width, 40]]]))
+		return width
+	})
+	// CSS serializes the final width before the curve necessarily settles.
+	// Wait for the host to park its frame loop before the next independent edit.
+	const atRest = (width) =>
+		page.waitForFunction(
+			(w) => raf === 0 && document.querySelector("#indicator").style.width === w + "px",
+			width,
+		)
+	await atRest(targetWidth)
+	await page.evaluate(() => draw('measure:[["anchor:appearance",null]]'))
+	await atRest(180)
+	const tint = await page.evaluate(() =>
+		draw("colors:" + JSON.stringify(["Iris", [["brand", 0x123456ff]]])),
+	)
+	assert.deepEqual([tint.put, tint.remove, tint.sample, tint.palette.revision], [[], [], [], 2])
+	assert.equal(await send.evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(18, 52, 86)")
 	await part("theme:Tide").click()
+	assert.equal(await field.evaluate((e) => e === document.querySelector("#draft input")), true)
+	assert.notEqual(await send.evaluate((e) => getComputedStyle(e).backgroundColor), before)
+	assert.equal(await send.evaluate((e) => e.style.backgroundColor), "var(--ink-brand)")
 	await part("dark").click()
 	await part("commands").click()
 	await query.fill("mes")

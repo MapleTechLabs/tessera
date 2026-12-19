@@ -2,7 +2,7 @@
 use super::{Command, Facts};
 use serde::Serialize;
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone, PartialEq)]
 pub struct ShellState {
     pub page: String,
     pub reduce: bool,

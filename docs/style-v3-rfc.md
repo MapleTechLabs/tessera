@@ -1,11 +1,11 @@
 # Tessera v3 RFC · Write a style once, including its motion
 
-**19 December 2026 · Annotation API in Tessera 0.3.0 · Styling and motion runtime proposed**
+**19 December 2026 · Annotation API in Tessera 0.3.0 · Incremental styling and motion player in prototype**
 
 | Status | What you can rely on |
 | --- | --- |
 | Package | [Typed annotations](#choosing-native-controls), optional [Apple keys](../src/apple.ts), native presentation negotiation and web fallback. The existing recipe system and v2 native wire stay in place. |
-| Repository examples | The [prototype](../prototype/README.md) runs three slices on Web, SwiftUI for macOS and iOS, Rune and Compose Desktop. On [iPhone](../prototype/README.md#run-on-an-iphone) you can swap native navigation and the portable shell while keeping one model. An isolated [HazelUI integration test](../prototype/README.md#test-against-hazelui) swaps one control at runtime. |
+| Repository examples | The [prototype](../prototype/README.md) runs three slices on Web, SwiftUI for macOS and iOS, Rune and Compose Desktop. The [retained player](../prototype/README.md#applying-a-patch) publishes changed parts, motion samples and palette revisions. On [iPhone](../prototype/README.md#run-on-an-iphone) you can swap native navigation and the portable shell while keeping one model. An isolated [HazelUI integration test](../prototype/README.md#test-against-hazelui) swaps one control at runtime. |
 | Proposal | `.skin`, `.theme`, the complete style program, incremental `RenderPort`, importers and production product migrations remain design targets. Code in those sections illustrates the proposed API. Android device testing remains open. |
 
 **Decision requested.** Evaluate the proposed runtime against the acceptance gates in §9 before replacing v2. Keep the existing UI vocabulary, event model and native tree wire through that work.
@@ -327,7 +327,7 @@ const sweep = play.while("sweep", clip(1600, [
 
 **Sampling and composition**
 
-These rules specify the intended player. The [experimental sampler](../prototype/player/src/motion.rs) uses absolute displacement and velocity tolerances with a two-second spring cap. Its [paint path](../prototype/player/src/lib.rs) interpolates straight RGBA8 channels and returns full local frames. The stricter tolerances, premultiplication and incremental patches below still need implementation and conformance tests.
+These rules specify the intended player. The [experimental sampler](../prototype/player/src/motion.rs) uses absolute displacement and velocity tolerances with a two-second spring cap. Its fill track interpolates premultiplied sRGB. The [scene](../prototype/player/src/scene.rs) retains bindings and emits local patches. The stricter spring tolerances, full channel set and remaining lifecycle cases below are design targets.
 
 - Use monotonic time and the same logical commit timestamp for participants. Cubics have x controls in [0,1]. Solve x for normalized elapsed time, sample y, permit overshoot. Zero duration snaps. For springs use unit mass and solve `x'' + c x' + k(x − target) = 0` with k,c positive, in seconds. Use the analytic damped oscillator for under-, critical and overdamping. Stop when every displacement and velocity is within 0.001 of its initial distance scale and 0.001 scale units/s respectively (scale floor 1), or at `maxMs` (default 1,000). Snap exactly on completion. Expose `spring({ stiffness, damping })` first. Perceptual presets must compile to fixed recorded coefficients, never independent platform guesses.
 - Change channels are scalar translation, degrees, scale, opacity, individual corner radii, numeric width/height and solid fill/ink/stroke colors. Interpolate colors componentwise in premultiplied sRGB. Clamp opacity, color progress and nonnegative dimensions at presentation. Rotate by the signed authored angle, so 0→360 is a full turn. Discrete fields snap. A gradient can move as a box. Arbitrary shadow or gradient-list morphing is outside v3.
@@ -754,6 +754,8 @@ The Astra critique exposed the need for pre-removal capture, generation-safe com
 | Authoring and compatibility | Approve `.skin`, `.theme`, typed part descriptors and explicit composition. Quarantine `defineSystem` and deep patching in the importer. | Bind real part identities in each control. Existing role names need a migration map. |
 | Runtime delivery | Prototype a shared native/WebAssembly player and optional AOT projection. Keep the public contract independent of that choice. | Rust tooling, native packaging and web startup may outweigh the reuse. Compare size and build cost before committing to distribution. |
 | Fidelity | Use adaptive presentation for supported system controls and custom presentation for exact placement and motion. Apply instant reduction to player-owned tracks. | The OS owns system transitions and their accessibility behavior. Native sheet timing can differ. |
-| Scope of approval | Use the working slices to test the incremental adapter and conformance suite next. | No full migration until the adapter, runtime budget and removal tests pass. |
+| Scope of approval | Use one instrumented product root to test the adapter and conformance suite next. | No full migration until the adapter, runtime budget and removal tests pass. |
 
-**Next gate.** Keep a single Settings interaction trace green across four renderers while replacing full frames with incremental updates. Require a production-sized measurement before migrating a product.
+**Prototype evidence.** The [Settings trace and list tests](../prototype/README.md#evidence-and-limits) exercise the incremental path. WebAssembly responses across 108 steps fell from 1,721,679 to 154,097 bytes after load. Editing a fixed palette touched zero slots at 10, 1,000 and 10,000 rows. The larger binary, modal-wide updates and native repaint cost still matter.
+
+**Next gate.** Bind one real product root behind a development flag. Compare v2 and the player for startup, frame time, invalidations, editor focus and cancelled exits. Require measurements on real mobile hardware and a tested rollback before migrating a product.

@@ -4,12 +4,12 @@ use rune::{
     row, text, text_input,
 };
 use std::{collections::HashMap, sync::Arc, time::Duration};
-use tessera_slice::{Frame, Player};
+use tessera_slice::{Patch, Player};
 
 const SIZE: (f32, f32) = (880., 584.);
 struct Host {
     player: Player,
-    frame: Frame,
+    frame: Patch,
     size: (f32, f32),
     assets: HashMap<String, Image>,
     fields: HashMap<String, TextEdit>,
@@ -36,7 +36,7 @@ impl Host {
         }
         let mut host = Self {
             player: Player::load(&program),
-            frame: Frame::default(),
+            frame: Patch::default(),
             size: SIZE,
             assets,
             fields: HashMap::new(),
@@ -50,8 +50,8 @@ impl Host {
     fn step(&mut self, event: &str, time: f64) {
         self.frame = self
             .player
-            .frame(time * 1000., self.size.0 as f64, self.size.1 as f64, event);
-        for n in &self.frame.nodes {
+            .step(time * 1000., self.size.0 as f64, self.size.1 as f64, event);
+        for n in &self.frame.put {
             if n.input.is_empty() {
                 continue;
             }
@@ -144,23 +144,25 @@ fn view(s: &Host, cx: &mut Cx<Host>) -> El {
                     tx,
                 );
             });
-    for n in &s.frame.nodes {
+    let palette = s.player.scene.palette();
+    for n in s.player.scene.nodes() {
         let w = n.w as f32;
         let h = n.h as f32;
-        let ink = color(n.ink);
+        let ink = color(n.ink.resolve(palette));
         let font = TextStyle::new(n.size as f32, if n.bold { 650. } else { 400. });
         let mut part = row()
             .key(n.id.clone())
             .size(w, h)
             .absolute(n.x as f32, n.y as f32)
-            .fill(color(n.fill))
+            .fill(color(n.fill.resolve(palette)))
             .radius(n.radius as f32)
             .opacity(n.opacity as f32)
             .scale(n.scale as f32)
             .rotate((n.turn as f32).to_radians())
             .center_y();
-        if n.stroke != 0 {
-            part = part.border(1., color(n.stroke));
+        let stroke = n.stroke.resolve(palette);
+        if stroke != 0 {
+            part = part.border(1., color(stroke));
         }
         if n.centered {
             part = part.center();
