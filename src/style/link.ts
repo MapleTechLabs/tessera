@@ -42,7 +42,13 @@ function linkTracks(tokens: Tokens) {
 		const milliseconds = tokens.duration[motion.duration]
 		const delayMs = motion.delay === undefined ? 0 : tokens.duration[motion.delay]
 		if (!frames?.length) throw new Error(`Motion ${name}: unknown or empty keyframes ${motion.keyframes}`)
-		if (!Number.isFinite(milliseconds) || milliseconds < 0 || !Number.isFinite(delayMs))
+		if (
+			milliseconds === undefined ||
+			delayMs === undefined ||
+			!Number.isFinite(milliseconds) ||
+			milliseconds < 0 ||
+			!Number.isFinite(delayMs)
+		)
 			throw new Error(`Motion ${name}: invalid duration or delay`)
 		if (tokens.easing[motion.easing] === undefined)
 			throw new Error(`Motion ${name}: unknown easing ${motion.easing}`)
@@ -60,7 +66,7 @@ function linkTracks(tokens: Tokens) {
 			milliseconds,
 			delayMs,
 			frames: [
-				...(frames[0].at === 0 ? [] : [{ at: 0, pose: {} }]),
+				...(frames[0]?.at === 0 ? [] : [{ at: 0, pose: {} }]),
 				...frames,
 				...(previous === 1 ? [] : [{ at: 1, pose: {} }]),
 			],
