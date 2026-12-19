@@ -1,5 +1,7 @@
 # Tessera v3 RFC · Write a style once, including its motion
 
+> Historical design notes. The [implemented API](style-language.md) uses `ui.styles` and `.styles()`. See [materials](materials.md) for the renderer contract.
+
 **19 December 2026 · Annotation API in Tessera 0.3.0 · Incremental styling and motion player in prototype**
 
 | Status | What you can rely on |

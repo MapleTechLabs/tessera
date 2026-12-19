@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { CallTileKind } from "../schema.ts"
+import type { CallTileKind } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:callTile`: one tile of a call, a quiet raised block (`secondary`) that a picture covers. The

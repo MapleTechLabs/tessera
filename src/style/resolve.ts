@@ -10,8 +10,18 @@
  * - Authoritative `resolve(query)` + sparse, minimal-diff `resolveInteractive(query)`
  * - Bounded memoization cache per immutable `CompiledTheme` snapshot (`withOverrides`)
  */
-import { mixOklab, mixSrgbRgba, parseColor, type Rgba, sameRgba, toHex, transparent, withAlpha } from "./color.ts"
-import { linkSheets, type SheetSource } from "./link.ts"
+import {
+	mixOklab,
+	mixSrgbRgba,
+	parseColor,
+	type Rgba,
+	sameRgba,
+	toHex,
+	transparent,
+	withAlpha,
+} from "./color.ts"
+import { checkStates } from "./normalize.ts"
+import { linkSheets, type LinkedSheets, type SourceNames, type SheetSource } from "./link.ts"
 import {
 	type CompiledLayer,
 	type CompiledRecipe,
@@ -37,6 +47,7 @@ import type {
 	CursorValue,
 	DataState,
 	HostDeclarations,
+	MaterialToken,
 	InteractionState,
 	MixSpace,
 	OverlayAnchor,
@@ -44,9 +55,9 @@ import type {
 	ShadowLayer,
 	SizeClass,
 	State,
-	StyleSystem,
 	SurfaceColorScheme,
 	Tokens,
+	TokenNames,
 } from "./schema.ts"
 
 // ---------------------------------------------------------------------------
@@ -98,10 +109,7 @@ export const sameSymbolic = (a: SymbolicColor, b: SymbolicColor): boolean => {
 		case "host":
 			return a.token === (b as typeof a).token
 		case "alpha":
-			return (
-				Math.abs(a.alpha - (b as typeof a).alpha) < 1e-6 &&
-				sameSymbolic(a.of, (b as typeof a).of)
-			)
+			return Math.abs(a.alpha - (b as typeof a).alpha) < 1e-6 && sameSymbolic(a.of, (b as typeof a).of)
 		case "mix": {
 			const other = b as typeof a
 			return (
@@ -154,7 +162,8 @@ const simplifyMix = (
 	if (second.kind === "transparent") return simplifyAlpha(first, p / 100)
 	if (first.kind === "transparent") return simplifyAlpha(second, (100 - p) / 100)
 	if (first.kind === "rgba" && second.kind === "rgba") {
-		const mixed = space === "srgb" ? mixSrgbRgba(first.rgba, p, second.rgba) : mixOklab(first.rgba, p, second.rgba)
+		const mixed =
+			space === "srgb" ? mixSrgbRgba(first.rgba, p, second.rgba) : mixOklab(first.rgba, p, second.rgba)
 		return makeRgbaSymbolic(mixed)
 	}
 	return { kind: "mix", a: first, ratio: p / 100, b: second, space }
@@ -266,17 +275,15 @@ const toRgba = (sym: SymbolicColor): Rgba => {
 // Resolved Style Types
 // ---------------------------------------------------------------------------
 
-export type ResolvedSize =
-	| number
-	| { readonly pct: number }
-	| "full"
-	| "auto"
+/** The same RGBA evaluator powers host code generation and live theme customization. */
+export const colorResolver =
+	(tokens: Tokens, overrides: RuntimeColorOverrides = {}) =>
+	(value: ColorValue<string, string>, scheme: ColorScheme) =>
+		toRgba(evalColorValue(tokens, value, scheme, "rgba", overrides))
 
-export type ResolvedMaxSize =
-	| number
-	| { readonly pct: number }
-	| "full"
-	| "none"
+export type ResolvedSize = number | { readonly pct: number } | "full" | "auto"
+
+export type ResolvedMaxSize = number | { readonly pct: number } | "full" | "none"
 
 export type ResolvedTransformOffset = number | { readonly pct: number }
 
@@ -332,6 +339,13 @@ export interface ResolvedFocusRing<C = Rgba> {
 	readonly offset: number
 }
 
+export interface ResolvedMaterial<C = Rgba> {
+	readonly token: string
+	readonly kind: "glass"
+	readonly variant: MaterialToken["variant"]
+	readonly fallback: C
+}
+
 export interface ResolvedStyle<C = Rgba> {
 	readonly layout?: "row" | "column" | "inline-row" | "grid" | "contents"
 	readonly columns?: ResolvedGridColumns
@@ -373,6 +387,7 @@ export interface ResolvedStyle<C = Rgba> {
 	readonly zIndex?: number
 	readonly pointerEvents?: "auto" | "none"
 
+	readonly material?: ResolvedMaterial<C>
 	readonly background?: C
 	readonly backgroundOverlay?: C
 	readonly backgroundGradient?: ResolvedGradient<C>
@@ -447,6 +462,7 @@ export interface ResolvedInteractive<C = Rgba> {
 	readonly groupHover?: StylePatch<C>
 	/** Diff applied to this part when its owning root or parent part is hovered (GPU owner->child hover). */
 	readonly ownerHover?: StylePatch<C>
+	readonly ownerHovers?: Readonly<Record<string, StylePatch<C>>>
 	/** True when this root/part acts as a hover group for its children (suppressed when inert). */
 	readonly triggersChildHover: boolean
 }
@@ -467,32 +483,48 @@ export interface ResolveQuery {
 	readonly colorScheme?: ColorScheme | "both"
 }
 
-export interface CompileThemeOptions<M extends ColorMode = "rgba"> {
-	readonly colorMode?: M
+export type CompileThemeOptions<M extends ColorMode = "rgba"> = ("rgba" extends M
+	? { readonly colorMode?: M }
+	: { readonly colorMode: M }) & {
 	readonly overrides?: RuntimeColorOverrides
 	readonly radiusScale?: number
 	readonly maxCacheEntries?: number
 }
 
-export interface CompiledTheme<M extends ColorMode = "rgba"> {
-	readonly system: StyleSystem<any, any, any>
+type SchemeFor<M extends ColorMode> = ColorScheme | (M extends "symbolic" ? "both" : never)
+type QueryFor<M extends ColorMode> = ResolveQuery & { readonly colorScheme?: SchemeFor<M> }
+type ThemeColor<N extends TokenNames> = ColorValue<N["color"], Exclude<N["hostColor"], undefined>>
+export interface CompiledTheme<M extends ColorMode = "rgba", N extends TokenNames = TokenNames> {
+	readonly resolvePair: (
+		value: ThemeColor<N>,
+		surface?: string,
+	) => { light: ResolvedColor<M>; dark: ResolvedColor<M> }
+	readonly program: LinkedSheets<N>
 	readonly colorMode: M
 	readonly radiusScale: number
 	readonly surfaceNames: ReadonlyArray<string>
-	readonly resolve: (query: ResolveQuery) => ResolvedStyle<ResolvedColor<M>>
+	readonly inspect: (query: QueryFor<M>) => {
+		matches: RuleMatch[]
+		writes: CanonicalDeclarations
+		style: ResolvedStyle<ResolvedColor<M>>
+	}
+	readonly resolveChecked: (query: QueryFor<M>) => ResolvedStyle<ResolvedColor<M>>
+	readonly resolve: (query: QueryFor<M>) => ResolvedStyle<ResolvedColor<M>>
 	/** One host record per cached interactive result. The host chooses how to encode/publish it. */
-	readonly bind: <A>(lower: (style: ResolvedInteractive<ResolvedColor<M>>) => A) => (query: ResolveQuery) => A
-	readonly resolveInteractive: (query: ResolveQuery) => ResolvedInteractive<ResolvedColor<M>>
+	readonly bind: <A>(
+		lower: (style: ResolvedInteractive<ResolvedColor<M>>) => A,
+	) => (query: QueryFor<M>) => A
+	readonly resolveInteractive: (query: QueryFor<M>) => ResolvedInteractive<ResolvedColor<M>>
 	readonly resolveColor: (
-		value: ColorValue<string, string>,
-		options?: { readonly surface?: string; readonly colorScheme?: ColorScheme | "both" },
+		value: ThemeColor<N>,
+		options?: { readonly surface?: string; readonly colorScheme?: SchemeFor<M> },
 	) => ResolvedColor<M>
 	readonly tokensFor: (surface?: string) => Tokens
 	readonly surfaceOf: (surface?: string) => ResolvedSurface | undefined
 	readonly withOverrides: (
 		overrides: RuntimeColorOverrides,
 		options?: { readonly radiusScale?: number },
-	) => CompiledTheme<M>
+	) => CompiledTheme<M, N>
 }
 
 // ---------------------------------------------------------------------------
@@ -574,41 +606,52 @@ const layerMatches = (
 	for (const f of when.flags) if (!flags.has(f)) return false
 	for (const s of when.states) if (!activeStates.has(s)) return false
 	for (const u of when.unless) if (rawStates.has(u)) return false
-	if (when.partState !== undefined) {
-		const own = partStates[when.partState.part]
-		if (own === undefined) return false
-		if (own.has("disabled") && isInteractionState(when.partState.state)) return false
-		if (own.has("selected") && (when.partState.state === "hover" || when.partState.state === "pressed"))
-			return false
-		if (!own.has(when.partState.state)) return false
+	if (when.owner !== undefined) {
+		const own = partStates[when.owner.part] ?? new Set<State>()
+		if (own.has("disabled") && when.owner.all.some(isInteractionState)) return false
+		if (!when.owner.all.every((s) => own.has(s)) || when.owner.none.some((s) => own.has(s))) return false
 	}
 	return true
 }
 
-const evaluateCompiledRecipe = (
-	compiled: CompiledRecipe,
+export interface RuleMatch {
+	readonly target: string
+	readonly index: number
+	readonly matches: boolean
+	readonly layer: CompiledLayer
+}
+
+/** Both tracing and resolution select the same stream, including inherited inert states. */
+export function selectWrites(
+	sheets: readonly CompiledRecipe[],
 	part: string | undefined,
-	options: Readonly<Record<string, string>> | undefined,
+	options: ResolveQuery["options"],
 	flags: ReadonlySet<string>,
-	rawStates: ReadonlySet<State>,
+	states: ReadonlySet<State>,
 	partStates: Readonly<Record<string, ReadonlySet<State>>>,
 	sizeClass: SizeClass,
-): CanonicalDeclarations => {
-	const bucket = compiled.byPart.get(part ?? "")
-	if (bucket === undefined || bucket.length === 0) return {}
-	const chosen = options === undefined ? compiled.defaults : { ...compiled.defaults, ...options }
-	const isInert = compiled.inert.some((s) => rawStates.has(s))
-	const activeStates = isInert
-		? new Set([...rawStates].filter((s) => !isInteractionState(s)))
-		: rawStates
-
-	let acc: CanonicalDeclarations = {}
-	for (const layer of bucket) {
-		if (layerMatches(layer, chosen, flags, rawStates, activeStates, partStates, sizeClass)) {
-			acc = mergeCanonical(acc, layer.declarations)
+	trace?: RuleMatch[],
+) {
+	const inert = sheets.some((s) => s.inert.some((k) => states.has(k)))
+	const active = inert ? new Set([...states].filter((s) => !isInteractionState(s))) : states
+	let result: CanonicalDeclarations = {}
+	for (const sheet of sheets) {
+		const chosen = options ? { ...sheet.defaults, ...options } : sheet.defaults
+		for (const layer of sheet.byPart.get(part ?? "") ?? []) {
+			const matches =
+				!(inert && layer.when.owner?.all.some(isInteractionState)) &&
+				layerMatches(layer, chosen, flags, states, active, partStates, sizeClass)
+			if (trace)
+				trace.push({
+					target: targetKey(sheet.target),
+					index: sheet.layers.indexOf(layer),
+					matches,
+					layer,
+				})
+			if (matches) result = mergeCanonical(result, layer.declarations)
 		}
 	}
-	return acc
+	return result
 }
 
 const materializeStyle = <M extends ColorMode>(
@@ -626,7 +669,8 @@ const materializeStyle = <M extends ColorMode>(
 		return (mode === "symbolic" ? sym : toRgba(sym)) as ResolvedColor<M>
 	}
 
-	const out: Record<string, unknown> = {}
+	type Output = ResolvedStyle<ResolvedColor<M>>
+	const out: { -readonly [K in keyof Output]: Output[K] } = {}
 	if (surfaceScheme !== undefined) out.colorScheme = surfaceScheme
 
 	if (canonical.layout !== undefined) out.layout = canonical.layout
@@ -634,8 +678,7 @@ const materializeStyle = <M extends ColorMode>(
 		out.columns = resolveGridColumns(tokens, canonical.columns)
 	if (canonical.wrap !== undefined) out.wrap = canonical.wrap
 	if (canonical.align !== undefined) out.align = canonical.align
-	if (canonical.alignSelf !== undefined && canonical.alignSelf !== null)
-		out.alignSelf = canonical.alignSelf
+	if (canonical.alignSelf !== undefined && canonical.alignSelf !== null) out.alignSelf = canonical.alignSelf
 	if (canonical.justify !== undefined) out.justify = canonical.justify
 	if (canonical.columnGap !== undefined) out.columnGap = resolveLengthPx(tokens, canonical.columnGap)
 	if (canonical.rowGap !== undefined) out.rowGap = resolveLengthPx(tokens, canonical.rowGap)
@@ -686,7 +729,17 @@ const materializeStyle = <M extends ColorMode>(
 	if (canonical.zIndex !== undefined && canonical.zIndex !== null) out.zIndex = canonical.zIndex
 	if (canonical.pointerEvents !== undefined) out.pointerEvents = canonical.pointerEvents
 
-	if (canonical.background !== undefined && canonical.background !== null)
+	if (canonical.material != null) {
+		const token = canonical.material
+		const material = tokens.material?.[token]
+		if (!material) throw new Error(`Unknown material token "${token}"`)
+		out.material = {
+			token,
+			kind: material.kind,
+			variant: material.variant,
+			fallback: evalColor(material.fallback),
+		}
+	} else if (canonical.background !== undefined && canonical.background !== null)
 		out.background = evalColor(canonical.background)
 	if (canonical.backgroundOverlay !== undefined && canonical.backgroundOverlay !== null)
 		out.backgroundOverlay = evalColor(canonical.backgroundOverlay)
@@ -799,7 +852,6 @@ const materializeStyle = <M extends ColorMode>(
 		out.lineHeight = metrics.lineHeight
 		out.tracking = metrics.tracking ?? 0
 		if (role.font !== undefined) out.font = role.font
-		else if (canonical.text === "code") out.font = "mono"
 		if (role.weight !== undefined) {
 			out.weight =
 				typeof role.weight === "number"
@@ -823,8 +875,7 @@ const materializeStyle = <M extends ColorMode>(
 		}
 	}
 	if (canonical.tracking !== undefined && canonical.tracking !== null) {
-		out.tracking =
-			canonical.tracking === "wider" ? (resolvedFontSize ?? 12) * 0.05 : canonical.tracking
+		out.tracking = canonical.tracking === "wider" ? (resolvedFontSize ?? 12) * 0.05 : canonical.tracking
 	}
 	if (canonical.weight !== undefined && canonical.weight !== null) {
 		out.weight =
@@ -838,8 +889,7 @@ const materializeStyle = <M extends ColorMode>(
 	if (canonical.textWrap !== undefined) out.textWrap = canonical.textWrap
 	if (canonical.whitespace !== undefined) out.whitespace = canonical.whitespace
 	if (canonical.overflowWrap !== undefined) out.overflowWrap = canonical.overflowWrap
-	if (canonical.lineClamp !== undefined && canonical.lineClamp !== null)
-		out.lineClamp = canonical.lineClamp
+	if (canonical.lineClamp !== undefined && canonical.lineClamp !== null) out.lineClamp = canonical.lineClamp
 	if (canonical.numeric !== undefined) out.numeric = canonical.numeric
 	if (canonical.selectable !== undefined) out.selectable = canonical.selectable
 	if (canonical.stroke !== undefined) out.stroke = canonical.stroke
@@ -871,7 +921,7 @@ const materializeStyle = <M extends ColorMode>(
 
 	if (canonical.host !== undefined) out.host = canonical.host
 
-	return out as ResolvedStyle<ResolvedColor<M>>
+	return out
 }
 
 const deepEqual = (a: unknown, b: unknown): boolean => {
@@ -895,10 +945,7 @@ const deepEqual = (a: unknown, b: unknown): boolean => {
 	return false
 }
 
-const diffStyle = <C>(
-	rest: ResolvedStyle<C>,
-	next: ResolvedStyle<C>,
-): StylePatch<C> | undefined => {
+const diffStyle = <C>(rest: ResolvedStyle<C>, next: ResolvedStyle<C>): StylePatch<C> | undefined => {
 	const set: Record<string, unknown> = {}
 	const cleared: Array<keyof ResolvedStyle<C>> = []
 	const keys = new Set([...Object.keys(rest), ...Object.keys(next)]) as Set<keyof ResolvedStyle<C>>
@@ -914,7 +961,7 @@ const diffStyle = <C>(
 }
 
 const canonicalCacheKey = (
-	surfaceName: string,
+	surfaceName: string | undefined,
 	target: RecipeTarget,
 	role: string | undefined,
 	part: string | undefined,
@@ -927,11 +974,22 @@ const canonicalCacheKey = (
 ): string => {
 	// Preserve boundaries even for host option values containing =, , or |.
 	return JSON.stringify([
-		surfaceName, target.kind, target.name, role, part,
-		options && Object.keys(options).sort().map(k => [k, options[k]]),
-		[...flags].sort(), [...states].sort(),
-		Object.keys(partStates).sort().map(p => [p, [...(partStates[p] ?? [])].sort()]),
-		sizeClass, scheme,
+		surfaceName,
+		target.kind,
+		target.name,
+		role,
+		part,
+		options &&
+			Object.keys(options)
+				.sort()
+				.map((k) => [k, options[k]]),
+		[...flags].sort(),
+		[...states].sort(),
+		Object.keys(partStates)
+			.sort()
+			.map((p) => [p, [...(partStates[p] ?? [])].sort()]),
+		sizeClass,
+		scheme,
 	])
 }
 
@@ -943,19 +1001,36 @@ const canonicalCacheKey = (
  * Compiles a `StyleSystem` into an immutable, memoized theme snapshot supporting both
  * static RGBA resolution (`colorMode: "rgba"`) and symbolic GPU host resolution (`colorMode: "symbolic"`).
  */
-export const compileTheme = <M extends ColorMode = "rgba">(
+export function compileTheme<S extends SheetSource>(
+	source: S,
+	options?: CompileThemeOptions<"rgba">,
+): CompiledTheme<"rgba", SourceNames<S>>
+export function compileTheme<M extends ColorMode, S extends SheetSource = SheetSource>(
+	source: S,
+	options: CompileThemeOptions<ColorMode> & { readonly colorMode: M },
+): CompiledTheme<M, SourceNames<S>>
+export function compileTheme(source: SheetSource, options: CompileThemeOptions<ColorMode> = {}) {
+	const mode = options.colorMode ?? "rgba"
+	if (mode !== "rgba" && mode !== "symbolic") throw Error("Invalid color mode")
+	return createTheme(source, mode, options)
+}
+function createTheme<M extends ColorMode>(
 	source: SheetSource,
-	options?: CompileThemeOptions<M>,
-): CompiledTheme<M> => {
-	const colorMode = (options?.colorMode ?? "rgba") as M
+	colorMode: M,
+	options: CompileThemeOptions<ColorMode>,
+): CompiledTheme<M> {
 	const overrides: RuntimeColorOverrides = options?.overrides ?? {}
 	const radiusScale = options?.radiusScale ?? 1
 	const maxCache = options?.maxCacheEntries ?? 4096
+	if (!Number.isFinite(radiusScale) || radiusScale < 0) throw Error("Invalid radius scale")
+	if (!Number.isSafeInteger(maxCache) || maxCache < 0) throw Error("Invalid cache capacity")
 
 	const program = linkSheets(source)
-	const { graph, system } = program
+	const { graph } = program
 
-	const pickSurface = (surface: string | ReadonlyArray<string> | undefined): ResolvedSurface | undefined => {
+	const pickSurface = (
+		surface: string | ReadonlyArray<string> | undefined,
+	): ResolvedSurface | undefined => {
 		if (surface === undefined) return undefined
 		if (typeof surface === "string") return graph.surfaces.get(surface)
 		for (let i = surface.length - 1; i >= 0; i--) {
@@ -965,16 +1040,28 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 		return undefined
 	}
 
-	const getRecipe = (surface: ResolvedSurface | undefined, target: RecipeTarget): CompiledRecipe | undefined => {
+	const getRecipe = (
+		surface: ResolvedSurface | undefined,
+		target: RecipeTarget,
+	): CompiledRecipe | undefined => {
 		const key = targetKey(target)
 		const recipe = (surface?.recipes ?? graph.rootRecipes).get(key)
 		return recipe === undefined ? undefined : program.sheet(recipe)
+	}
+
+	function selectedSheets(surface: ResolvedSurface | undefined, target: RecipeTarget, role?: string) {
+		const base = getRecipe(surface, target)
+		const extra = role === undefined ? undefined : getRecipe(surface, { kind: "role", name: role })
+		if (extra?.recipe.control && (target.kind !== "primitive" || extra.recipe.control !== target.name))
+			throw Error("Role " + role + " cannot style " + target.name)
+		return [base, extra].filter((r): r is CompiledRecipe => r !== undefined)
 	}
 
 	const styleCache = new Map<string, ResolvedStyle<ResolvedColor<M>>>()
 	const interactiveCache = new Map<string, ResolvedInteractive<ResolvedColor<M>>>()
 
 	const setBounded = <V>(map: Map<string, V>, key: string, value: V) => {
+		if (maxCache === 0) return
 		if (map.size >= maxCache) {
 			const first = map.keys().next().value
 			if (first !== undefined) map.delete(first)
@@ -1004,7 +1091,7 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 		scheme: ColorScheme | "both",
 	): ResolvedStyle<ResolvedColor<M>> => {
 		const key = canonicalCacheKey(
-			surface?.name ?? "",
+			surface?.name,
 			target,
 			role,
 			part,
@@ -1019,27 +1106,8 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 		if (cached !== undefined) return cached
 
 		const tokens = surface?.tokens ?? graph.rootTokens
-		const primary = getRecipe(surface, target)
-		let canonical: CanonicalDeclarations =
-			primary === undefined
-				? {}
-				: evaluateCompiledRecipe(primary, part, opts, flags, states, partStates, sizeClass)
-
-		if (role !== undefined) {
-			const roleRecipe = getRecipe(surface, { kind: "role", name: role })
-			if (roleRecipe !== undefined) {
-				const roleDecls = evaluateCompiledRecipe(
-					roleRecipe,
-					part,
-					opts,
-					flags,
-					states,
-					partStates,
-					sizeClass,
-				)
-				canonical = mergeCanonical(canonical, roleDecls)
-			}
-		}
+		const sheets = selectedSheets(surface, target, role)
+		const canonical = selectWrites(sheets, part, opts, flags, states, partStates, sizeClass)
 
 		const result = materializeStyle(
 			canonical,
@@ -1084,7 +1152,7 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 		const partStates = normalizePartStates(query.partStates)
 
 		const key = canonicalCacheKey(
-			surface?.name ?? "",
+			surface?.name,
 			target,
 			query.role,
 			query.part,
@@ -1116,13 +1184,11 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 		const primary = getRecipe(surface, target)
 		const roleRecipe =
 			query.role !== undefined ? getRecipe(surface, { kind: "role", name: query.role }) : undefined
-		const inertStates = new Set<DataState>([
-			...(primary?.inert ?? []),
-			...(roleRecipe?.inert ?? []),
-		])
+		const inertStates = new Set<DataState>([...(primary?.inert ?? []), ...(roleRecipe?.inert ?? [])])
 		const isInert = [...inertStates].some((s) => restStates.has(s))
 
 		const evalWithState = (added: ReadonlyArray<InteractionState>) => {
+			if (!added.some((s) => reads.has(s))) return undefined
 			const nextStates = new Set<State>(restStates)
 			for (const s of added) nextStates.add(s)
 			const next = resolveStyleInner(
@@ -1140,37 +1206,54 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 			return diffStyle(rest, next)
 		}
 
-		// For a part, also compute ownerHover (when root OR ancestor part is hovered via partStates)
-		let ownerHover: StylePatch<ResolvedColor<M>> | undefined
-		if (query.part !== undefined && !isInert) {
-			// Check ancestor part hover (e.g. tabBar's `tab` hovered -> `tile` tilts)
-			const ownerPart = primary?.parts[query.part]?.in
-			const nextPartStates: Record<string, ReadonlySet<State>> = { ...partStates }
-			if (ownerPart !== undefined) {
-				nextPartStates[ownerPart] = new Set<State>([...(partStates[ownerPart] ?? []), "hover"])
+		const reads = new Set<State>()
+		const owners = new Set<string>()
+		for (const sheet of [primary, roleRecipe]) {
+			for (const { when } of sheet?.byPart.get(query.part ?? "") ?? []) {
+				for (const st of [...when.states, ...when.unless]) reads.add(st)
+				if (when.owner && [...when.owner.all, ...when.owner.none].includes("hover"))
+					owners.add(when.owner.part)
 			}
-			const nextStatesWithRootHover = new Set<State>([...restStates, "hover"])
-			const withOwnerHover = resolveStyleInner(
-				surface,
-				target,
-				query.role,
-				query.part,
-				query.options,
-				flags,
-				ownerPart !== undefined ? restStates : nextStatesWithRootHover,
-				nextPartStates,
-				sizeClass,
-				scheme,
-			)
-			ownerHover = diffStyle(rest, withOwnerHover)
 		}
-
+		const ownerHovers: Record<string, StylePatch<ResolvedColor<M>>> = {}
+		if (!isInert)
+			for (const owner of owners) {
+				const next = {
+					...partStates,
+					[owner]: new Set<State>([...(partStates[owner] ?? []), "hover"]),
+				}
+				const patch = diffStyle(
+					rest,
+					resolveStyleInner(
+						surface,
+						target,
+						query.role,
+						query.part,
+						query.options,
+						flags,
+						restStates,
+						next,
+						sizeClass,
+						scheme,
+					),
+				)
+				if (patch) ownerHovers[owner] = patch
+			}
+		const ownerKeys = Object.keys(ownerHovers)
 		const hover = isInert ? undefined : evalWithState(["hover"])
+		const ownerHover =
+			ownerKeys.length === 1
+				? ownerHovers[ownerKeys[0]!]
+				: owners.size === 0 && query.part !== undefined
+					? hover
+					: undefined
 		const pressed = isInert ? undefined : evalWithState(["pressed"])
 		const hoverPressedRaw = isInert ? undefined : evalWithState(["hover", "pressed"])
 		// Only emit `hoverPressed` if it differs from independent `pressed` (e.g. nested hover->pressed rule)
 		const hoverPressed =
-			hoverPressedRaw !== undefined && !deepEqual(hoverPressedRaw, pressed) ? hoverPressedRaw : undefined
+			hoverPressedRaw !== undefined && !deepEqual(hoverPressedRaw, pressed)
+				? hoverPressedRaw
+				: undefined
 		const focus = isInert ? undefined : evalWithState(["focus"])
 		const focusVisible = isInert ? undefined : evalWithState(["focusVisible"])
 		const focusWithin = isInert ? undefined : evalWithState(["focusWithin"])
@@ -1182,7 +1265,7 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 				? Boolean(primary?.rootTriggersChildHover || roleRecipe?.rootTriggersChildHover)
 				: Boolean(
 						primary?.hoverGroupParts.has(query.part) ||
-							roleRecipe?.hoverGroupParts.has(query.part),
+						roleRecipe?.hoverGroupParts.has(query.part),
 					))
 
 		const out: ResolvedInteractive<ResolvedColor<M>> = {
@@ -1194,6 +1277,7 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 			...(focusVisible !== undefined ? { focusVisible } : {}),
 			...(focusWithin !== undefined ? { focusWithin } : {}),
 			...(groupHover !== undefined ? { groupHover } : {}),
+			...(ownerKeys.length ? { ownerHovers } : {}),
 			...(ownerHover !== undefined ? { ownerHover } : {}),
 			triggersChildHover,
 		}
@@ -1213,10 +1297,77 @@ export const compileTheme = <M extends ColorMode = "rgba">(
 	}
 
 	return {
-		system,
+		program,
 		colorMode,
 		radiusScale,
 		surfaceNames: [...graph.surfaces.keys()],
+		resolvePair(value, surface) {
+			return {
+				light: resolveColor(value, {
+					...(surface === undefined ? {} : { surface }),
+					colorScheme: "light",
+				}),
+				dark: resolveColor(value, {
+					...(surface === undefined ? {} : { surface }),
+					colorScheme: "dark",
+				}),
+			}
+		},
+		inspect(query) {
+			const surface = pickSurface(query.surface)
+			const matches: RuleMatch[] = []
+			const writes = selectWrites(
+				selectedSheets(surface, normalizeTarget(query.target), query.role),
+				query.part,
+				query.options,
+				toSet(query.flags),
+				toSet(query.states),
+				normalizePartStates(query.partStates),
+				query.sizeClass ?? "regular",
+				matches,
+			)
+			return { matches, writes, style: resolve(query) }
+		},
+		resolveChecked(query) {
+			if (
+				query.colorScheme !== undefined &&
+				query.colorScheme !== "light" &&
+				query.colorScheme !== "dark" &&
+				!(colorMode === "symbolic" && query.colorScheme === "both")
+			)
+				throw Error("Invalid color scheme " + query.colorScheme)
+			checkStates(query.states ?? [], "Root")
+			for (const [part, states] of Object.entries(query.partStates ?? {})) checkStates(states, part)
+			if (
+				query.sizeClass !== undefined &&
+				query.sizeClass !== "regular" &&
+				query.sizeClass !== "compact"
+			)
+				throw Error("Unknown size class " + query.sizeClass)
+			for (const s of typeof query.surface === "string" ? [query.surface] : (query.surface ?? []))
+				if (!graph.surfaces.has(s)) throw Error("Unknown surface " + s)
+			const surface = pickSurface(query.surface)?.name
+			const base = program.lookup(query.target, surface)
+			const sheets =
+				query.role === undefined
+					? [base]
+					: [base, program.lookup({ kind: "role", name: query.role }, surface)]
+			for (const p of [
+				...Object.keys(query.partStates ?? {}),
+				...(query.part === undefined ? [] : [query.part]),
+			])
+				if (!sheets.some((s) => Object.hasOwn(s.parts, p))) throw Error("Unknown part " + p)
+			for (const [k, v] of Object.entries(query.options ?? {}))
+				if (
+					typeof v !== "string" ||
+					!sheets.some((s) => Object.hasOwn(s.recipe.options[k]?.values ?? {}, v))
+				)
+					throw Error("Unknown option " + k + "=" + v)
+			for (const f of query.flags ?? [])
+				if (!sheets.some((s) => Object.hasOwn(s.recipe.flags ?? {}, f)))
+					throw Error("Unknown flag " + f)
+			return resolve(query)
+		},
 		resolve,
 		resolveInteractive,
 		bind(lower) {

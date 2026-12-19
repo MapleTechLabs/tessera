@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { SheetChrome, SheetPlacement, SheetStyle, SheetWidth } from "../schema.ts"
+import type { SheetChrome, SheetPlacement, SheetStyle, SheetWidth } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:sheet`: a panel with a title row and a close button (the kit's `dialogCloseIconBase`); the

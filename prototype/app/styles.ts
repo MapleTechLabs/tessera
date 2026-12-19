@@ -5,7 +5,7 @@ type Parts = {
 	tabs: "tab" | "tile"
 	composer: "card" | "input" | "send"
 }
-export function skin<K extends keyof Parts>(contract: K, parts: Record<Parts[K], Rule[]>) {
+export function styles<K extends keyof Parts>(contract: K, parts: Record<Parts[K], Rule[]>) {
 	return parts
 }
 

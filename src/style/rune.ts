@@ -4,15 +4,13 @@
  * Bridges Tessera's platform-agnostic `SymbolicColor` AST and `ResolvedInteractive<SymbolicColor>`
  * to Rune's flat tint grammar (`light|dark`, `a+b@p`, `a@p`, `#rrggbbaa`, host palette keys) and
  * attribute maps — with explicit derived-palette interning for nested/oklab expressions so live
- * theme drags stay O(1) without silently degrading dynamic colours to static RGBA.
+ * palette updates depend on the expression table size instead of the view count.
  */
+import type { HostPolicy, StyleWrite } from "./diagnostics.ts"
+import { isInteractionState } from "./normalize.ts"
+
 import { mixOklab, mixSrgbRgba, type Rgba, toHex, transparent, withAlpha } from "./color.ts"
-import type {
-	ResolvedInteractive,
-	ResolvedShadowLayer,
-	ResolvedStyle,
-	SymbolicColor,
-} from "./resolve.ts"
+import type { ResolvedInteractive, ResolvedShadowLayer, ResolvedStyle, SymbolicColor } from "./resolve.ts"
 
 const formatNumber = (n: number): string => String(Math.round(n * 10000) / 10000)
 
@@ -51,7 +49,7 @@ const serializeSingleScheme = (c: SymbolicColor): string => {
 		return `${serializeAtom(c.a)}+${serializeAtom(c.b)}@${formatNumber(c.ratio)}`
 	}
 	throw new Error(
-		`Colour expression (${c.kind}) cannot be serialized directly to Rune's flat tint grammar. Use \`internRuneColor\` with a derived palette table.`,
+		`Colour expression (${c.kind}) cannot be serialized directly to Rune's flat tint grammar. Use \`bindRune\` with a derived palette table.`,
 	)
 }
 
@@ -147,15 +145,22 @@ const formatShadowLayers = (
 		)
 		.join(";")
 
+/** Immutable renderer capabilities. Rebind when accessibility settings change. */
+export interface RuneCapabilities {
+	readonly glass?: boolean
+	readonly reduceTransparency?: boolean
+}
+
 /**
  * Reference conversion of a `ResolvedInteractive<SymbolicColor>` into Rune wire attributes.
- * Demonstrates exact 1:1 fidelity with Rune's `dress.rs`, `layout.rs`, and `paint.rs`.
+ * Material-aware hosts opt in to drawing a single native surface. Others receive the fallback fill.
  */
 export const toRuneAttrs = (
 	resolved: ResolvedInteractive<SymbolicColor>,
-	derived: DerivedRunePalette = createDerivedRunePalette(),
+	derived?: DerivedRunePalette,
+	capabilities: RuneCapabilities = {},
 ): Record<string, string> => {
-	const color = (c: SymbolicColor) => derived.intern(c)
+	const color = (c: SymbolicColor) => (derived ? derived.intern(c) : serializeRuneColor(c))
 	const s: ResolvedStyle<SymbolicColor> = resolved.rest
 	const a: Record<string, string> = {}
 
@@ -217,9 +222,18 @@ export const toRuneAttrs = (
 		}
 	}
 
-	if (s.background !== undefined && s.background.kind !== "transparent") a.fill = color(s.background)
+	if (s.material) {
+		a.materialToken = s.material.token
+		a.materialVariant = s.material.variant
+		a.materialFallback = color(s.material.fallback)
+		if (capabilities.glass && !capabilities.reduceTransparency) a.material = s.material.kind
+		else a.fill = a.materialFallback
+	} else if (s.background !== undefined && s.background.kind !== "transparent") a.fill = color(s.background)
+	if (s.backgroundOverlay !== undefined) a.overlay = color(s.backgroundOverlay)
 	if (s.backgroundGradient !== undefined) {
-		const stops = s.backgroundGradient.stops.map((st) => `${color(st.color)} ${formatNumber(st.at)}`).join(" ")
+		const stops = s.backgroundGradient.stops
+			.map((st) => `${color(st.color)} ${formatNumber(st.at)}`)
+			.join(" ")
 		a.linear = `${formatNumber(s.backgroundGradient.angle)} ${stops}`
 	}
 	if (s.color !== undefined) a.color = color(s.color)
@@ -282,8 +296,12 @@ export const toRuneAttrs = (
 	if (resolved.hover !== undefined) {
 		const h = resolved.hover.set
 		if (h.backgroundOverlay !== undefined) a.hover = color(h.backgroundOverlay)
-		else if (h.background !== undefined) {
-			if (s.background === undefined || s.background.kind === "transparent") a.hover = color(h.background)
+		if (h.background !== undefined) {
+			if (
+				h.backgroundOverlay === undefined &&
+				(s.background === undefined || s.background.kind === "transparent")
+			)
+				a.hover = color(h.background)
 			else a.hoverFill = color(h.background)
 		}
 		if (h.color !== undefined) a.hoverColor = color(h.color)
@@ -293,17 +311,23 @@ export const toRuneAttrs = (
 	if (resolved.pressed !== undefined) {
 		const p = resolved.pressed.set
 		if (p.backgroundOverlay !== undefined) a.press = color(p.backgroundOverlay)
-		else if (p.background !== undefined) {
-			if (s.background === undefined || s.background.kind === "transparent") a.press = color(p.background)
+		if (p.background !== undefined) {
+			if (
+				p.backgroundOverlay === undefined &&
+				(s.background === undefined || s.background.kind === "transparent")
+			)
+				a.press = color(p.background)
 			else a.pressFill = color(p.background)
 		}
 		if (p.scale !== undefined) a.pressScale = formatNumber(p.scale)
 	}
-	const focusRing = resolved.focusVisible?.set.focusRing ?? resolved.focusWithin?.set.focusRing
+	const focusRing =
+		resolved.focusVisible?.set.focusRing ?? resolved.focusWithin?.set.focusRing ?? s.focusRing
 	if (focusRing !== undefined) {
 		a.focusRing = `${formatNumber(focusRing.width)} ${formatNumber(focusRing.offset)} ${color(focusRing.color)}`
 	}
-	const focusShadow = resolved.focusVisible?.set.shadow ?? resolved.focusWithin?.set.shadow ?? resolved.focus?.set.shadow
+	const focusShadow =
+		resolved.focusVisible?.set.shadow ?? resolved.focusWithin?.set.shadow ?? resolved.focus?.set.shadow
 	if (focusShadow !== undefined && focusShadow.light.length > 0) {
 		a.focusShadows = formatShadowLayers(focusShadow.light, color)
 	}
@@ -321,8 +345,204 @@ export const toRuneAttrs = (
 	// Host-specific Rune escape hatch
 	for (const [k, v] of Object.entries(s.host?.rune ?? {})) {
 		if (v === null || v === undefined) continue
+		if (s.material && (k === "fill" || k === "glass" || k.startsWith("material"))) continue
 		a[k] = typeof v === "boolean" ? (v ? "1" : "0") : String(v)
 	}
 
 	return a
 }
+
+/** One palette and memoized encoder per theme. current() handles arbitrary simultaneous owner states. */
+export function bindRune(
+	theme: Pick<
+		import("./resolve.ts").CompiledTheme<"symbolic">,
+		"colorMode" | "bind" | "resolveChecked" | "resolveInteractive"
+	>,
+	prefix?: string,
+	capabilities: RuneCapabilities = {},
+) {
+	if (theme.colorMode !== "symbolic") throw Error("Rune requires a symbolic theme")
+	const palette = createDerivedRunePalette(prefix)
+	const attributes = theme.bind((style) => toRuneAttrs(style, palette, capabilities))
+	return {
+		palette,
+		attributes,
+		current(query: import("./resolve.ts").ResolveQuery) {
+			return toRuneAttrs(
+				{
+					rest: theme.resolveChecked(query),
+					triggersChildHover: theme.resolveInteractive(query).triggersChildHover,
+				},
+				palette,
+				capabilities,
+			)
+		},
+	}
+}
+
+// Conservative coverage for the flat attribute encoder. A fallback requests a
+// new full attribute snapshot on interaction, or the material's fallback paint.
+const fields = {
+	layout: "lowered",
+	columns: "unsupported",
+	wrap: "native",
+	align: "lowered",
+	alignSelf: "unsupported",
+	justify: "native",
+	columnGap: "lowered",
+	rowGap: "lowered",
+	grow: "native",
+	shrink: "native",
+	hidden: "native",
+	divideColor: "unsupported",
+	divideInsetStart: "unsupported",
+	divideInsetEnd: "unsupported",
+	width: "lowered",
+	height: "lowered",
+	minWidth: "lowered",
+	maxWidth: "lowered",
+	minHeight: "lowered",
+	maxHeight: "lowered",
+	aspectRatio: "unsupported",
+	paddingTop: "native",
+	paddingBottom: "native",
+	paddingStart: "lowered",
+	paddingEnd: "lowered",
+	marginTop: "native",
+	marginBottom: "native",
+	marginStart: "lowered",
+	marginEnd: "lowered",
+	overflow: "lowered",
+	scrollPadding: "native",
+	scrollbar: "lowered",
+	pin: "lowered",
+	zIndex: "lowered",
+	pointerEvents: "lowered",
+	material: "native",
+	background: "native",
+	backgroundOverlay: "native",
+	backgroundGradient: "lowered",
+	color: "native",
+	borderColor: "lowered",
+	borderWidth: "lowered",
+	borderStyle: "unsupported",
+	ruleBottom: "native",
+	ruleTop: "native",
+	ruleStart: "unsupported",
+	radiusTopStart: "lowered",
+	radiusTopEnd: "lowered",
+	radiusBottomStart: "lowered",
+	radiusBottomEnd: "lowered",
+	cornerShape: "lowered",
+	ring: "lowered",
+	focusRing: "unsupported",
+	shadow: "lowered",
+	opacity: "native",
+	scale: "native",
+	rotate: "native",
+	translateX: "unsupported",
+	translateY: "unsupported",
+	text: "lowered",
+	font: "lowered",
+	fontSize: "native",
+	leading: "lowered",
+	tracking: "native",
+	weight: "native",
+	italic: "unsupported",
+	uppercase: "native",
+	textAlign: "lowered",
+	textWrap: "unsupported",
+	whitespace: "lowered",
+	overflowWrap: "lowered",
+	lineClamp: "lowered",
+	numeric: "lowered",
+	selectable: "native",
+	stroke: "unsupported",
+	caretColor: "native",
+	placeholderColor: "native",
+	selectionBackground: "native",
+	selectionColor: "native",
+	objectFit: "native",
+	objectPosition: "native",
+	cursor: "unsupported",
+	transition: "unsupported",
+	transitionEase: "unsupported",
+	host: "native",
+} as const satisfies Record<StyleWrite["field"], "native" | "lowered" | "unsupported">
+
+export const runePolicy =
+	(capabilities: RuneCapabilities = {}): HostPolicy =>
+	(write, siblings) => {
+		const { field, when, value } = write
+		const interactions = when.states.filter(isInteractionState)
+		const state = interactions[0]
+		const unsupported = {
+			support: "unsupported",
+			reason: "No equivalent Rune attribute for this value",
+		} as const
+		const snapshot = {
+			support: "fallback",
+			reason: "Use current() and replace the attribute set on state changes",
+		} as const
+		// A single attribute cannot represent two different state-dependent values
+		// with independent activation or cascade order. Evaluate the active set instead.
+		const competing =
+			state &&
+			siblings.some(
+				(other) =>
+					other.field === field &&
+					other.when.states.some((s) => isInteractionState(s) && s !== state),
+			)
+		if (
+			field === "focusRing" &&
+			(competing || when.owner || when.unless.some(isInteractionState) || write.operation === "clear")
+		)
+			return snapshot
+		if (
+			field === "focusRing" &&
+			value !== null &&
+			(state === "focusVisible" || state === "focusWithin") &&
+			!when.owner &&
+			interactions.length === 1
+		)
+			return { support: "lowered" }
+		if (fields[field] === "unsupported") return unsupported
+		if (field === "layout" && (value === "grid" || value === "contents")) return unsupported
+		if (
+			field === "pin" &&
+			value &&
+			!["fill", "topStart", "topEnd", "bottomStart", "bottomEnd"].includes(value.at)
+		)
+			return unsupported
+		if (field === "borderWidth" && Number(value) > 1) return unsupported
+		if (field === "textAlign" && value === "end") return unsupported
+		if (field === "whitespace" && value !== "normal" && value !== "pre") return unsupported
+		if (field === "lineClamp" && value === 1) return unsupported
+		if (field === "font" && value !== "mono" && value !== "sans") return unsupported
+		if (field === "host" && value.rune === undefined) return unsupported
+		if (competing || when.owner || when.unless.some(isInteractionState) || interactions.length > 1)
+			return snapshot
+		if (
+			state &&
+			field === "background" &&
+			siblings.some((w) => w.field === "material" && w.value !== null)
+		)
+			return snapshot
+		if (state) {
+			if (write.operation === "clear") return snapshot
+			const allowed =
+				state === "hover"
+					? ["background", "backgroundOverlay", "scale", "rotate", "color"]
+					: state === "pressed"
+						? ["background", "backgroundOverlay", "scale"]
+						: []
+			return allowed.includes(field) ? { support: "lowered" } : snapshot
+		}
+		if (
+			field === "material" &&
+			value !== null &&
+			(!capabilities.glass || capabilities.reduceTransparency)
+		)
+			return { support: "fallback", reason: "Use the themed fallback fill" }
+		return { support: fields[field] }
+	}

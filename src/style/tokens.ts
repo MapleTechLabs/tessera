@@ -376,7 +376,7 @@ export const tokens = {
 			compact: { size: 24, lineHeight: 32, tracking: -0.48 },
 			regular: { size: 24, lineHeight: 32, tracking: -0.48 },
 		},
-		code: { compact: { size: 13, lineHeight: 20 }, regular: { size: 13, lineHeight: 20 } },
+		code: { font: "mono", compact: { size: 13, lineHeight: 20 }, regular: { size: 13, lineHeight: 20 } },
 		// heading.styles.ts `label` (`text-xs uppercase tracking-wider`) and kbd.styles.ts `md` (`text-2xs`).
 		overline: {
 			compact: { size: 12, lineHeight: 16, tracking: 0.6 },
@@ -504,6 +504,10 @@ export const tokens = {
 		/** The lightbox's morph: the image's box, and the page's crossfade under it (300ms, `slow`). */
 		morph: [0.44, 0.58, 0, 1],
 		morphRoot: [0.16, 1, 0.3, 1],
+	},
+	material: {
+		floating: { kind: "glass", variant: "regular", fallback: "overlay" },
+		elevated: { kind: "glass", variant: "regular", fallback: "surface" },
 	},
 	/** `--control-shadow` and `--elevation-*`: structured shadow layers (dark deepens and lights top edge). */
 	shadow: {
@@ -698,6 +702,7 @@ export interface TesseraTokenNames {
 	readonly weight: keyof typeof tokens.font.weight & string
 	readonly radius: keyof typeof tokens.radius & string
 	readonly space: keyof typeof tokens.space & string
+	readonly material: keyof typeof tokens.material & string
 	readonly shadow: keyof typeof tokens.shadow & string
 	readonly duration: keyof typeof tokens.duration & string
 	readonly easing: keyof typeof tokens.easing & string

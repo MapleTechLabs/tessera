@@ -1,4 +1,4 @@
-import type { BadgeTone } from "../schema.ts"
+import type { BadgeTone } from "../../vocabulary/sets.ts"
 import { defineRecipe } from "../recipe.ts"
 
 /**

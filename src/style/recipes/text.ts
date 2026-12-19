@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { TextRole, TextTone } from "../schema.ts"
+import type { TextRole, TextTone } from "../../vocabulary/sets.ts"
 
 /**
  * `text`: a role's type, a tone's ink, and `strong`, the one weight choice a view has. `numeric` sets

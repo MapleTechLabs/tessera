@@ -127,7 +127,9 @@ export const ROLE_PROP = "styleRole"
 export const HOVER_GROUP_PROP = "hoverGroup"
 
 export type StyleSurfaceRef = string | { readonly name: string }
-export type StyleRoleRef = string | { readonly target?: { readonly kind: "role"; readonly name: string } }
+export type StyleRoleRef =
+	| string
+	| { readonly control?: never; readonly target?: { readonly kind: "role"; readonly name: string } }
 
 const banned = (what: string) =>
 	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props (docs/hazel-ui.md)`)
@@ -201,6 +203,12 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	styleSurface(surface: StyleSurfaceRef | undefined): this {
 		const name = typeof surface === "string" ? surface : surface?.name
 		return merge(this, { [SURFACE_PROP]: name })
+	}
+	/** Attach a control-bound style. Only its stable name crosses the wire. */
+	styles(value: import("../style/design.ts").ControlStyle<K> | undefined): this {
+		if (value && value.control !== Spec.keyOf(this.tag))
+			throw Error("Style target mismatch for " + this.tag)
+		return this.styleRole(value?.target.name)
 	}
 	/** Attaches a named semantic style Role recipe layered over this element's primitive recipe. */
 	styleRole(role: StyleRoleRef | undefined): this {

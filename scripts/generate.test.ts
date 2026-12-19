@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { parseColor, toHex } from "../src/style/color.ts"
+import { compileTheme } from "../src/style/resolve.ts"
+import { hazelSystem } from "../src/style/hazel/index.ts"
+import type { AnyRecipe } from "../src/style/schema.ts"
 import { tokens } from "../src/style/tokens.ts"
-import { generateJson, JSON_VERSION, type ThemeJson } from "./json.ts"
+import { generateJson, readJson, JSON_VERSION, type ThemeJson } from "./json.ts"
 import { generateSwift } from "./swift.ts"
 import { colorCss, generateCss, motionAnimation, recipeRules } from "./css.ts"
 import { recipes } from "../src/style/recipes/index.ts"
@@ -9,31 +12,30 @@ import { recipes } from "../src/style/recipes/index.ts"
 describe("ui:generate", () => {
 	it("resolves colours to the values the hybrid measured on the live page (Theme.swift seed)", () => {
 		// apps/ios/EffectUiSpike/Theme.swift: Row.label is fg-3, Row.selectedFg is sidebar-primary-fg.
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelSystem)
 		expect(swift).toContain("/// `fg-3`: #424245ff / #b1b1b1ff")
 		expect(swift).toContain("/// `sidebar-primary-fg`: #5925dcff / #bdb4feff")
 		expect(toHex(parseColor("oklch(98.5% 0 none)"))).toBe("#fafafaff")
 	})
 
 	it("keeps the seeds' surfaces (styles.css `--overlay`, `--field`) in both themes", () => {
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelSystem)
 		expect(swift).toContain("/// `overlay`: #ffffffff / #1e1e1eff")
 		expect(swift).toContain("/// `accent-fg`: #5925dcff / #bdb4feff")
 	})
 
-	it("writes tracking only for tracked roles, and `code` in the mono family", () => {
-		const css = generateCss(tokens, recipes)
+	it("scopes role metrics, including zero tracking and the mono family", () => {
+		const css = generateCss(hazelSystem)
 		expect(css).toContain("--ts-text-display-tracking: -0.48px;")
 		expect(css).toContain("--ts-text-body-tracking: -0.084px;")
-		expect(css).not.toContain("--ts-text-caption-tracking")
+		expect(css).toContain("--ts-text-caption-tracking: 0px;")
 		const code = recipeRules(
 			{ primitive: "text", parts: {}, base: { root: { text: "code" } }, options: {} },
-			new Set(),
+			tokens,
 		)
-		expect(code[0]?.lines).toContain("font-family: var(--ts-font-mono);")
-		expect(generateSwift(tokens, recipes)).toContain(
-			"TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)",
-		)
+		expect(css).toContain("--ts-text-code-family: var(--ts-font-mono);")
+		expect(code[0]?.lines).toContain("--ts-role-font-family: var(--ts-text-code-family);")
+		expect(generateSwift(hazelSystem)).toContain("TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48,")
 	})
 
 	it("writes an alpha as a short percentage", () => {
@@ -51,13 +53,16 @@ describe("ui:generate", () => {
 				options: {},
 				states: { hover: { root: { background: "wash" } } },
 			},
-			new Set(),
+			tokens,
 		)
 		expect(row).toEqual([
 			{
 				media: ["(hover: hover)"],
-				selector: '[data-ts="tableRow"]:hover',
-				lines: ["background-color: var(--ts-color-wash);"],
+				selector: '[data-ts="tableRow"]:where(:hover)',
+				lines: [
+					"--ts-bg-solid: var(--ts-color-wash);",
+					"background-color: var(--ts-glass-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)));",
+				],
 			},
 		])
 		const chip = recipeRules(
@@ -75,13 +80,13 @@ describe("ui:generate", () => {
 				options: {},
 				inert: ["disabled"],
 			},
-			new Set(),
+			tokens,
 		)
 		expect(chip.map((rule) => rule.selector)).toEqual([
-			'[data-ts="button"][data-selected]',
-			'[data-ts="button"]:hover:not([data-disabled], [data-selected])',
-			'[data-ts="button"]:active:not([data-disabled], [data-selected])',
-			'[data-ts="button"]:focus-visible:not([data-disabled])',
+			'[data-ts="button"]:where([data-selected])',
+			'[data-ts="button"]:where(:hover:not([data-disabled], [data-selected]))',
+			'[data-ts="button"]:where(:active:not([data-disabled], [data-selected]))',
+			'[data-ts="button"]:where(:focus-visible:not([data-disabled]))',
 		])
 	})
 
@@ -100,19 +105,19 @@ describe("ui:generate", () => {
 				},
 				inert: ["selected", "disabled"],
 			},
-			new Set(),
+			tokens,
 		)
 		expect(row.map((rule) => rule.selector)).toEqual([
-			'[data-ts="tableRow"][data-selected]',
-			'[data-ts="tableRow"]:hover:not([data-selected], [data-disabled])',
-			'[data-ts="tableRow"]:active:not([data-selected], [data-disabled])',
-			'[data-ts="tableRow"]:focus-visible:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"]:where([data-selected])',
+			'[data-ts="tableRow"]:where(:hover:not([data-selected], [data-disabled]))',
+			'[data-ts="tableRow"]:where(:active:not([data-selected], [data-disabled]))',
+			'[data-ts="tableRow"]:where(:focus-visible:not([data-selected], [data-disabled]))',
 		])
 	})
 
 	it("stops the Swift layers as the CSS does: hover and pressed off a `selected` styled beside them", () => {
-		const layersOf = (recipe: Parameters<typeof generateSwift>[1][number]) =>
-			generateSwift(tokens, [recipe])
+		const layersOf = (recipe: AnyRecipe<any, any>) =>
+			generateSwift({ ...hazelSystem, recipes: [recipe] })
 				.split("\n")
 				.filter((line) => line.trim().startsWith("Layer("))
 				.map((line) => {
@@ -176,8 +181,8 @@ describe("ui:generate", () => {
 			}),
 		).toEqual([".selected", ".hover", ".hover, .pressed"])
 		// The chip the rule is for: selected and pressed, its tint stays.
-		expect(generateSwift(tokens, recipes)).toContain(
-			'Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg), unless: [.selected]),',
+		expect(generateSwift(hazelSystem)).toContain(
+			'Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.fg)], unless: [.selected]),',
 		)
 	})
 
@@ -199,18 +204,18 @@ describe("ui:generate", () => {
 					},
 				},
 			},
-			new Set(),
+			tokens,
 		)
 		expect(rules.map((rule) => [rule.media.join(" and "), rule.selector])).toEqual([
-			["(hover: hover)", '[data-ts="item"]:hover'],
-			["(hover: hover) and (width >= 48rem)", '[data-ts="item"]:hover'],
-			["", '[data-ts="item"]:hover > [data-ts-part="control"][data-selected]'],
-			["", '[data-ts="item"]:hover:active'],
+			["(hover: hover)", '[data-ts="item"]:where(:hover)'],
+			["(hover: hover) and (width >= 48rem)", '[data-ts="item"]:where(:hover)'],
+			["", '[data-ts="item"]:where(:hover) > [data-ts-part="control"]:where([data-selected])'],
+			["", '[data-ts="item"]:where(:hover:active)'],
 		])
 	})
 
 	it("writes the motion layer: keyframes, uses per trigger, today's reduced-motion rule", () => {
-		const css = generateCss(tokens, recipes)
+		const css = generateCss(hazelSystem)
 		expect(css).toContain("@keyframes ts-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
 		expect(css).toContain(
 			'[data-ts="toast"] [data-ts-part="panel"][data-motion~="exit"] {\n\tanimation: ts-toastOut var(--ts-duration-fast) var(--ts-ease-in) 0s 1 both;',
@@ -220,33 +225,35 @@ describe("ui:generate", () => {
 		expect(css).toContain("--ts-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
 		// A loop has no fill: Reduce Motion's one instant iteration leaves it at its own pose.
 		expect(motionAnimation(tokens, "progressSweep")).toMatch(/ infinite none$/)
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelSystem)
 		expect(swift).toContain('public static let reduceMotion = "instant"')
 		expect(swift).toContain(
-			'"toast": [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],',
+			'.primitive("toast"): [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],',
 		)
 	})
 
 	it("plays a sheet's own motion for its placement, and an exit before it goes", () => {
-		const css = generateCss(tokens, recipes)
+		const css = generateCss(hazelSystem)
 		// The plain use, then the top one, which outranks it by its option.
 		expect(css).toContain('[data-ts="sheet"] [data-ts-part="panel"][data-motion~="enter"]')
 		const top = '[data-ts="sheet"][data-placement="top"] [data-ts-part="panel"][data-motion~="enter"]'
 		expect(css).toContain(`\t${top} {\n\t\tanimation: ts-drop `)
 		expect(css).toContain('[data-ts="sheet"] [data-ts-part="panel"][data-motion~="exit"]')
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelSystem)
 		expect(swift).toContain('when: ["placement": "top"]')
 		expect(swift).toContain("public var when: [String: String] = [:]")
 	})
 
-	it("writes the theme as data, colours resolved, for a host that is neither web nor Swift", () => {
+	it("writes compiled data with semantic colors that resolve after decoding", () => {
 		// SAFETY: the generator writes a `ThemeJson`; the test reads it back.
-		const theme = JSON.parse(generateJson(tokens, recipes)) as ThemeJson
+		const text = generateJson({ name: "hazel", tokens, recipes })
+		const theme = JSON.parse(text) as ThemeJson
 		expect(theme.version).toBe(JSON_VERSION)
-		expect(theme.color["overlay"]).toEqual({ light: "#ffffffff", dark: "#1e1e1eff" })
+		const pair = compileTheme(readJson(text)).resolvePair("overlay")
+		expect([toHex(pair.light), toHex(pair.dark)]).toEqual(["#ffffffff", "#1e1e1eff"])
 		expect(theme.tokens.motion["dropIn"]?.keyframes).toBe("drop")
-		expect(theme.recipes.find((recipe) => recipe.primitive === "sheet")?.options["placement"]?.default).toBe(
-			"center",
-		)
+		expect(
+			theme.recipes.find((recipe) => recipe.target.name === "sheet")?.options["placement"]?.default,
+		).toBe("center")
 	})
 })

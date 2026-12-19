@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { FrameSurface } from "../schema.ts"
+import type { FrameSurface } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:frame` (`card.styles.ts`): a box that spaces its children as a column. `card` is the settings

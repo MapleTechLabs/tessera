@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { CallStageLayout } from "../schema.ts"
+import type { CallStageLayout } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:callStage`: a call's full view on the page's ground. Four boxes in a column: the `header` (who

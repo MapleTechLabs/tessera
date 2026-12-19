@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, copyFileSync } from "node:fs"
 import { join } from "node:path"
 
 const archive = process.argv[2]
+if (!archive) throw Error("Expected a HazelUI archive directory")
 const sources = join(archive, "Sources/HazelUI")
 const tests = join(archive, "Tests/HazelUITests")
 copyFileSync("ios/Presentation.swift", join(sources, "Presentation.swift"))

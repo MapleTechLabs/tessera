@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { TableFrame, TableRowActions } from "../schema.ts"
+import type { TableFrame, TableRowActions } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:table`: today's data table (`ui/data-table.ts`): column heads `h-9` in muted 12px

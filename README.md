@@ -110,14 +110,33 @@ h.screen.title("Appearance")
 | --- | --- | --- |
 | Omitted | Existing renderer | Existing client behavior |
 | `"adaptive"` | Product control | System if advertised, otherwise custom |
-| `"custom"` | Product control | Product skin |
+| `"custom"` | Product control | Product styles |
 | `"system"` | View error | System if advertised, otherwise a view error |
 
 Pass `{ systemControls: ["navigation", "toggle"] }` as the second argument to `makeNativeHost` only when the installed client implements those controls. The bridge resolves explicit requests and sends `"system"` or `"custom"` in `props.annotations["tessera.presentation"]`. The client applies the chosen presentation. Unsupported required controls throw in the host, which Effect UI can report through its view error boundary. Prefer adaptive for shared screens.
 
 `UI.annotation("example.badge", ["button"], Schema.String)` defines a typed Effect key. The builder checks the tag and validates the encoded JSON. Later writes to a key replace that hint on the same node. The `tessera.*` namespace is reserved. The optional Apple module exports keys for title display, toolbar background, switch symbols, sheet detents and drag indicators. Web ignores these hints. Native clients decode only the keys they support.
 
-See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/ios), [HazelUI integration test](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/tests/hazel) and [styling and motion RFC](https://github.com/MapleTechLabs/tessera/blob/v0.3.0/docs/style-v3-rfc.md). The package ships the keys and host handling. The native views and experimental player are repository examples. Existing recipe-based styling continues to work.
+See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/ios), [HazelUI integration test](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/tests/hazel) and [styling and motion RFC](https://github.com/MapleTechLabs/tessera/blob/v0.3.0/docs/style-v3-rfc.md). The package ships the keys and host handling. The native views and experimental player are repository examples.
+
+## Style a control
+
+Use `ui.styles` to define a named style for a specific control. Include it in the pack and attach it in the view with `.styles()`. TypeScript checks the parts, options, flags and tokens.
+
+```ts
+import { controls, ui } from "@mapletechlabs/tessera/hazel"
+import { linkSheets, px } from "@mapletechlabs/tessera/style"
+
+const menu = ui.styles(controls.menu, "workspace.menu", {
+    parts: { panel: { material: "floating", radius: px(12), padding: px(5) } },
+})
+const program = linkSheets(ui.pack({ styles: [menu] }))
+
+// In the view
+h.menu.styles(menu)
+```
+
+See the [style guide](docs/style-language.md) for conditional rules, complete recipe replacements, surfaces and tracing. The [materials guide](docs/materials.md) covers glass, themed fallbacks and renderer responsibilities.
 
 ## Build a host
 
@@ -126,18 +145,17 @@ See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/p
 - `/native/host`, `/native/tree`, and `/native/wire` provide the TypeScript side of the native bridge. SwiftUI views and platform integration live in the host app.
 
 ```ts
-import { tokens } from "@mapletechlabs/tessera/style/tokens"
-import { recipes } from "@mapletechlabs/tessera/style/recipes/index"
+// Use the linked program above for all three outputs.
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateSwift } from "@mapletechlabs/tessera/swift"
 import { generateJson } from "@mapletechlabs/tessera/json"
 
-await Bun.write("tokens.css", generateCss(tokens, recipes))
-await Bun.write("Theme.swift", generateSwift(tokens, recipes))
-await Bun.write("theme.json", generateJson(tokens, recipes))
+await Bun.write("tokens.css", generateCss(program))
+await Bun.write("Theme.swift", generateSwift(program))
+await Bun.write("theme.json", generateJson(program))
 ```
 
-`generateJson` from `/json` writes the tokens and recipes for a host that is neither the web nor SwiftUI. Colours come resolved to `#rrggbbaa` in both schemes, and `version` changes when the shape does.
+The JSON v3 program preserves semantic tokens and ordered writes. Pass `readJson(text)` from `/json` to `compileTheme` or any generator. Import the Rune adapter from `/rune`. Earlier JSON versions and the two-argument token/recipe generator calls are unsupported.
 
 ## Develop
 

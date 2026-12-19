@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { IconTileSize, IconTileTone } from "../schema.ts"
+import type { IconTileSize, IconTileTone } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:iconTile` (`ui/icon-tile.ts`, size `md`): a glyph on a tinted square, `size-10 rounded-lg border`,

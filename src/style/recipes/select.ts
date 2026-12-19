@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { FieldWidth } from "../schema.ts"
+import type { FieldWidth } from "../../vocabulary/sets.ts"
 
 type SelectPart =
 	| "label"

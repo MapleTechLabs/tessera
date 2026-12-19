@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { BadgeSeverity, BadgeSize, BadgeStyle, BadgeTone } from "../schema.ts"
+import type { BadgeSeverity, BadgeSize, BadgeStyle, BadgeTone } from "../../vocabulary/sets.ts"
 
 /**
  * `badge` (`apps/web/src/core/components/ui/badge.styles.ts`): intents `secondary`, `primary`,
