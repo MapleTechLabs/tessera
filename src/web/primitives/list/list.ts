@@ -278,12 +278,21 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 	})
 
 	// The overlay slot's room (`--ts-list-overlay`): its height plus the gap under it, none while empty.
+	// Changing clearance resizes the viewport that delivered the notification.
+	// Keep scroll correction synchronous, but write a changed margin in the
+	// next frame, measured against the latest slot rather than the old entry.
+	let clearanceFrame: number | undefined
 	const resizes =
 		win?.ResizeObserver === undefined
 			? undefined
 			: new win.ResizeObserver(() => {
-					clearance()
 					adjust()
+					if (clearanceFrame !== undefined) return
+					clearanceFrame = win.requestAnimationFrame(() => {
+						if (clearanceFrame === undefined) return
+						clearanceFrame = undefined
+						if (clearance()) adjust()
+					})
 				})
 	let overlay: HTMLElement | null = null
 	let room = ""
@@ -296,17 +305,21 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		}
 		const height = slot === null || slot.childElementCount === 0 ? 0 : slot.getBoundingClientRect().height
 		const next = height > 0 ? `calc(${Math.round(height)}px + var(--ts-space-2))` : "0px"
-		if (next === room) return
+		if (next === room) return false
 		room = next
 		node.style.setProperty("--ts-list-overlay", next)
+		return true
 	}
 
 	viewport.addEventListener("scroll", record, { passive: true })
-	if (win?.MutationObserver !== undefined)
-		new win.MutationObserver(() => {
-			clearance()
-			adjust()
-		}).observe(content, { childList: true })
+	const mutations =
+		win?.MutationObserver === undefined
+			? undefined
+			: new win.MutationObserver(() => {
+					clearance()
+					adjust()
+				})
+	mutations?.observe(content, { childList: true })
 	if (resizes !== undefined) {
 		resizes.observe(content)
 		resizes.observe(viewport)
@@ -381,6 +394,14 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 			} else if (name === "reorderable") reorder.sync()
 		},
 		events: undefined,
+		dispose: () => {
+			mutations?.disconnect()
+			resizes?.disconnect()
+			intersections?.disconnect()
+			if (clearanceFrame !== undefined) win?.cancelAnimationFrame(clearanceFrame)
+			clearanceFrame = undefined
+			viewport.removeEventListener("scroll", record)
+		},
 	}
 	return primitive
 })
