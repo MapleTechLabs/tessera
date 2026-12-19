@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { Content } from "../../../src/vocabulary"
+import { Content } from "../../../packages/tessera-ui/src/vocabulary"
 
 // Read the actual Hazel tab descriptors from the pinned revision without booting its backend.
 // Only the static metadata crosses this boundary. Route factories stay in Hazel.

@@ -1,10 +1,10 @@
 /** The style reference's client: top bar, sidebar, hash routes, token pages and one page per recipe. */
-import { recipes } from "../../src/style/recipes/index.ts"
-import type { Recipe } from "../../src/style/schema.ts"
-import { tokens } from "../../src/style/tokens.ts"
-import { tags } from "../../src/vocabulary/spec.ts"
-import { registerIcons } from "../../src/web/icons.ts"
-import { tablerIcons } from "../../src/web/tabler.ts"
+import { recipes } from "../../packages/tessera-ui/src/style/recipes/index.ts"
+import type { Recipe } from "../../packages/tessera-ui/src/style/schema.ts"
+import { tokens } from "../../packages/tessera-ui/src/style/tokens.ts"
+import { tags } from "../../packages/tessera-ui/src/vocabulary/spec.ts"
+import { registerIcons } from "../../packages/tessera-ui/src/web/icons.ts"
+import { tablerIcons } from "../../packages/tessera-ui/src/web/tabler.ts"
 import { render, samples, snippet, type Props } from "./samples.ts"
 
 registerIcons(tablerIcons)

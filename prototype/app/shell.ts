@@ -1,4 +1,4 @@
-import * as UI from "../../src/vocabulary/Tessera"
+import * as UI from "../../packages/tessera-ui/src/vocabulary/Tessera"
 import { commandNames, type Slot } from "./styles"
 
 export const sections = [

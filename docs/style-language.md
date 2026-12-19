@@ -3,7 +3,7 @@
 Define a style with `ui.styles`, include it in the pack used to build your host, and attach it with `.styles()`. The control supplies the valid parts, options and flags. Hazel supplies the token names.
 
 ```ts
-import { controls, ui } from "@mapletechlabs/tessera/hazel"
+import { controls, ui } from "@mapletechlabs/tessera-ui/hazel"
 import { compileTheme, linkSheets, px } from "@mapletechlabs/tessera/style"
 
 const dense = ui.surface("dense", { space: { "2": 5 }, duration: { fast: 75 } })

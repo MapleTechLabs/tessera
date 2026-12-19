@@ -3,7 +3,7 @@
  * an `ts:ext` placeholder whose extension it implements.
  */
 import type { Plain } from "./primitives/define.ts"
-import type { Tessera } from "../vocabulary/index.ts"
+import type * as Tessera from "../vocabulary/Tessera.ts"
 
 export interface WebExtensionInstance<P> {
 	readonly update?: (props: P) => void

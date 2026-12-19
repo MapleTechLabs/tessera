@@ -1,0 +1,94 @@
+// @vitest-environment happy-dom
+import { Renderer, UiSchema } from "@effect/ui"
+import { component, screen } from "@mapletechlabs/tessera"
+import { makeWebHost } from "@mapletechlabs/tessera/web/host"
+import { Effect, Schema } from "effect"
+import { expect, it } from "vitest"
+
+const Caption = component({
+	props: { value: Schema.String },
+	view: (h, props) => h.text.strong().children(props.value),
+})
+
+const Editor = component({
+	props: { value: Schema.String },
+	events: { change: Schema.String, submit: Schema.String },
+	view: (h, props, emit) =>
+		h.input
+			.label("Name")
+			.placeholder("Name")
+			.value(props.value)
+			.on("change", ({ value }) => emit.change(value))
+			.on("submit", ({ value }) => emit.submit(value)),
+})
+
+function contracts() {
+	// @ts-expect-error The value is a string.
+	Caption({ value: 3 })
+	// @ts-expect-error The submit handler is missing.
+	Editor({ value: "" }, { change: () => "edited" })
+	// @ts-expect-error Change emits a string.
+	Editor({ value: "" }, { change: (n: number) => n, submit: () => 1 })
+}
+void contracts
+
+const Message = UiSchema.TaggedEnum({
+	Changed: { value: Schema.String },
+	Submitted: { value: Schema.String },
+})
+const Form = screen({
+	name: "Form",
+	props: Schema.Struct({}),
+	model: Schema.Struct({ value: Schema.String, submitted: Schema.Boolean }),
+	message: Message,
+}).make({
+	init: () => ({ value: "Ada", submitted: false }),
+	update: {
+		Changed: ($, { value }) => $.evolve({ value }),
+		Submitted: ($, { value }) => $.evolve({ value, submitted: true }),
+	},
+	view: (h, model) =>
+		h.box
+			.axis("horizontal")
+			.gap(6)
+			.padding(10)
+			.children(
+				h.image.src("https://example.invalid/person.png").alt("Portrait").width(44).height(44),
+				Editor(
+					{ value: model.value },
+					{
+						change: (value) => Message.Changed({ value }),
+						submit: (value) => Message.Submitted({ value }),
+					},
+				),
+				Caption({ value: model.submitted ? "Done" : model.value }),
+			),
+})
+
+it("composes typed views and forwards edits and submissions on the default host", async () => {
+	const root = document.createElement("main")
+	document.body.append(root)
+	try {
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Form, {}, root)
+			yield* Effect.sleep("30 millis")
+			const box = root.querySelector<HTMLElement>("[data-ts=box]")!
+			expect(box.style.flexDirection).toBe("row")
+			expect(box.style.gap).toBe("6px")
+			expect(box.style.padding).toBe("10px")
+			expect(box.querySelector("img")?.alt).toBe("Portrait")
+			const input = box.querySelector("input")!
+			expect(input.value).toBe("Ada")
+			expect(input.getAttribute("aria-label")).toBe("Name")
+			input.value = "Ana"
+			input.dispatchEvent(new Event("input", { bubbles: true }))
+			yield* Effect.sleep("30 millis")
+			expect(box.textContent).toBe("Ana")
+			input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+			yield* Effect.sleep("30 millis")
+			expect(box.textContent).toBe("Done")
+		}).pipe(Effect.provide(makeWebHost().layer()), Effect.scoped, Effect.runPromise)
+	} finally {
+		root.remove()
+	}
+})

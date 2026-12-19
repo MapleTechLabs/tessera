@@ -1,10 +1,8 @@
 /**
  * What each `ts:*` tag is in the DOM. Structure is built once at create time with one content parent for
- * the renderer's children; props later only change attributes, text and internal swaps. Each renderer is
- * a file `primitives/<group>/<tag>.ts` exporting `primitive` (the glob registry).
+ * the renderer's children; props later only change attributes, text and internal swaps.
  */
 import type { Json } from "../../native/wire.ts"
-import { tags, type TagKey } from "../../vocabulary/spec.ts"
 
 /** A prop value or event payload: plain data, as the vocabulary's schemas define it. */
 export type Plain = Json
@@ -17,6 +15,8 @@ export interface Events {
 /** One `ts:*` element: its outer node, the node its children go in, and how it applies a prop. */
 export interface Primitive {
 	readonly tag: string
+	/** The renderer dispatches its own press payload instead of translating clicks. */
+	readonly handlesPress?: boolean
 	readonly outer: HTMLElement
 	readonly content: HTMLElement
 	readonly set: (name: string, value: Plain) => void
@@ -30,6 +30,7 @@ export interface Primitive {
 }
 
 export interface Context {
+	readonly props?: Readonly<Record<string, unknown>>
 	readonly document: Document
 	readonly tag: string
 	/** The primitive's outer node, `data-ts=<key>`. */
@@ -39,37 +40,18 @@ export interface Context {
 }
 
 export interface WebPrimitive {
-	readonly key: TagKey
+	readonly key: string
 	readonly create: (context: Context) => Primitive
 	/** A placeholder its lane has not replaced yet: the runner reports it as not implemented. */
 	readonly stub?: true
 }
 
-export const definePrimitive = <K extends TagKey>(
+export const definePrimitive = <K extends string>(
 	key: K,
 	create: (context: Context) => Primitive,
 ): WebPrimitive & { readonly key: K } => ({
 	key,
 	create,
-})
-
-/**
- * What a tag whose renderer its lane has not written draws: a dashed box naming the tag and lane
- * (`data-ts-stub=<lane>`), with a content parent so children still mount. Swift's twin is `NotImplementedView`.
- */
-export const stubPrimitive = (key: TagKey): WebPrimitive => ({
-	key,
-	stub: true,
-	create: ({ document, tag, outer }) => {
-		const lane = tags[key].web
-		const node = outer("div")
-		node.dataset.tsStub = lane
-		const label = part(document, "span", "stub")
-		label.textContent = `${tag}: lane ${lane}`
-		const content = part(document, "div", "content")
-		node.append(label, content)
-		return { tag, outer: node, content, set: () => {}, events: undefined }
-	},
 })
 
 export const part = (document: Document, tagName: string, name: string) => {

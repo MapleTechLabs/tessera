@@ -310,11 +310,6 @@ const tokenAndResetBlocks = (tokens: Tokens, useLayers: boolean): { tokensCss: s
 			"-moz-osx-font-smoothing: grayscale;",
 			"text-rendering: optimizeLegibility;",
 		]),
-		block(':where([data-ts="icon"], [data-ts="icon"] > svg)', [
-			"display: block;",
-			"width: 100%;",
-			"height: 100%;",
-		]),
 	]
 
 	// Keep the opaque fallback on browsers without a transparency preference or backdrop support.

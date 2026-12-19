@@ -1,8 +1,8 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
-import { makeNativeHost } from "../../../src/native/host"
-import { type Content, Tessera as UI } from "../../../src/vocabulary"
-import * as Apple from "../../../src/apple"
+import { makeNativeHost } from "../../../packages/tessera-ui/src/native/host"
+import { type Content, Tessera as UI } from "../../../packages/tessera-ui/src/vocabulary"
+import * as Apple from "../../../packages/tessera-ui/src/apple"
 
 declare const __native: { post: (encoded: string) => void }
 // Inject the pinned Hazel helpers, so the fixture uses their actual layout and controls.

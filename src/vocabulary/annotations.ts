@@ -1,11 +1,10 @@
 import { Context, Schema } from "effect"
-import type { TagKey } from "./spec.ts"
 
 declare const annotationId: unique symbol
 type AnnotationId<Name extends string> = { readonly [annotationId]: Name }
 
 /** Two keys with the same value schema still require distinct services in an Effect context. */
-export interface Annotation<in K extends TagKey, A, Name extends string = string> extends Context.Key<
+export interface Annotation<in K extends string, A, Name extends string = string> extends Context.Key<
 	AnnotationId<Name>,
 	A
 > {
@@ -15,7 +14,7 @@ export interface Annotation<in K extends TagKey, A, Name extends string = string
 type Name = `${string}.${string}`
 const checkJson = Schema.decodeUnknownSync(Schema.Json)
 
-const makeKey = <const N extends Name, const K extends TagKey, A, I extends Schema.Json>(
+const makeKey = <const N extends Name, const K extends string, A, I extends Schema.Json>(
 	name: N,
 	tags: readonly K[],
 	schema: Schema.Codec<A, I>,
@@ -30,7 +29,7 @@ const makeKey = <const N extends Name, const K extends TagKey, A, I extends Sche
 }
 
 /** Only an encoded value and its namespaced name cross the wire. Tessera owns its dispatch keys. */
-export function annotation<const N extends Name, const K extends TagKey, A, I extends Schema.Json>(
+export function annotation<const N extends Name, const K extends string, A, I extends Schema.Json>(
 	name: N,
 	tags: readonly K[],
 	schema: Schema.Codec<A, I>,
@@ -42,18 +41,16 @@ export function annotation<const N extends Name, const K extends TagKey, A, I ex
 }
 
 export const ANNOTATIONS_PROP = "annotations"
-export const Presentation = makeKey(
-	"tessera.presentation",
-	["tabBar", "navigation", "screen", "toggle", "sheet", "dialog", "commandPalette", "splitView"],
-	Schema.Literals(["adaptive", "system", "custom"]),
-)
+export const PRESENTATION_KEY = "tessera.presentation"
+export const presentation = <const K extends string>(tags: readonly K[]) =>
+	makeKey(PRESENTATION_KEY, tags, Schema.Literals(["adaptive", "system", "custom"]))
 
 /** Leave unannotated controls alone. Required system controls fail before host allocation. */
 export function resolvePresentation(tag: string, annotations: unknown, supportsSystem: boolean) {
-	if (!annotations || typeof annotations !== "object" || !Object.hasOwn(annotations, Presentation.key)) {
+	if (!annotations || typeof annotations !== "object" || !Object.hasOwn(annotations, PRESENTATION_KEY)) {
 		return undefined
 	}
-	const mode = Reflect.get(annotations, Presentation.key)
+	const mode = Reflect.get(annotations, PRESENTATION_KEY)
 	if (mode === "system" && !supportsSystem) throw new Error(`System presentation unavailable for ${tag}`)
 	return supportsSystem && mode !== "custom" ? "system" : "custom"
 }

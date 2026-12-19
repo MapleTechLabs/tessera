@@ -139,11 +139,12 @@ const lingering = new WeakMap<Element, () => void>()
  * puts its node back for its exit motion, then takes it away.
  */
 export const onRemoved = (node: Element, linger: () => void) => {
+	node.setAttribute("data-ts-linger", "")
 	lingering.set(node, linger)
 }
 
 /** After the host removed `node`: lets its showing overlays finish their exit. */
 export const afterRemoved = (node: Node) => {
 	if (!(node instanceof Element)) return
-	for (const each of [node, ...node.querySelectorAll("[data-ts=toast]")]) lingering.get(each)?.()
+	for (const each of [node, ...node.querySelectorAll("[data-ts-linger]")]) lingering.get(each)?.()
 }

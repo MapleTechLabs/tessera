@@ -1,0 +1,78 @@
+{
+  "initial": {
+    "v": 2,
+    "seq": 1,
+    "ops": [
+      [
+        "create",
+        1,
+        "ts:pressable"
+      ],
+      [
+        "create",
+        2,
+        "ts:text"
+      ],
+      [
+        "create",
+        3,
+        "#text"
+      ],
+      [
+        "text",
+        3,
+        "Save"
+      ],
+      [
+        "insert",
+        2,
+        3,
+        null
+      ],
+      [
+        "insert",
+        1,
+        2,
+        null
+      ],
+      [
+        "events",
+        1,
+        [
+          "press"
+        ]
+      ],
+      [
+        "insert",
+        0,
+        1,
+        null
+      ]
+    ]
+  },
+  "press": [
+    "fire",
+    1,
+    "press",
+    {},
+    1
+  ],
+  "updated": {
+    "v": 2,
+    "seq": 2,
+    "ops": [
+      [
+        "text",
+        3,
+        "Saved"
+      ],
+      [
+        "props",
+        1,
+        {
+          "disabled": true
+        }
+      ]
+    ]
+  }
+}

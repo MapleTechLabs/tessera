@@ -7,8 +7,8 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { generateCss } from "../../scripts/css.ts"
-import { hazelSystem } from "../../src/style/hazel/index.ts"
-import { tablerLicense } from "../../src/web/tabler.ts"
+import { hazelSystem } from "../../packages/tessera-ui/src/style/hazel/index.ts"
+import { tablerLicense } from "../../packages/tessera-ui/src/web/tabler.ts"
 
 const here = import.meta.dir
 const root = join(here, "../..")
@@ -17,7 +17,7 @@ mkdirSync(out, { recursive: true })
 
 // Each recipe file's leading doc comment is its description on the page.
 const descriptions: Record<string, string> = {}
-const recipeDir = join(root, "src/style/recipes")
+const recipeDir = join(root, "packages/tessera-ui/src/style/recipes")
 for (const file of readdirSync(recipeDir)) {
 	if (!file.endsWith(".ts") || file.endsWith(".test.ts") || file === "index.ts") continue
 	const source = readFileSync(join(recipeDir, file), "utf8")

@@ -5,7 +5,7 @@ A material selects the paint for one box. Hazel provides `floating` (regular gla
 same semantic colors as ordinary surfaces, so they follow the active theme.
 
 ```ts
-import { controls, ui } from "@mapletechlabs/tessera/hazel"
+import { controls, ui } from "@mapletechlabs/tessera-ui/hazel"
 import { bindRune } from "@mapletechlabs/tessera/rune"
 import { compileTheme, px } from "@mapletechlabs/tessera/style"
 

@@ -3,7 +3,7 @@
  * children it holds, and how those read in the builder snippet under the preview. Tags missing here are
  * documented without a preview.
  */
-import { primitives } from "../../src/web/defaults.ts"
+import { primitives } from "../../packages/tessera-ui/src/web/defaults.ts"
 import { makeRegistry } from "../../src/web/primitives.ts"
 
 const registry = makeRegistry(primitives)

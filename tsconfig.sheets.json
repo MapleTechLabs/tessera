@@ -1,6 +1,6 @@
 {
 	"extends": "./tsconfig.json",
-	"include": ["src/style/index.ts", "src/sheets.ts", "test/style-consumer.typetest.ts"],
+	"include": ["src/style/index.ts", "src/sheets.ts", "packages/tessera-ui/src/style-consumer.typetest.ts"],
 	"compilerOptions": {
 		"noEmit": false,
 		"declaration": true,
