@@ -582,7 +582,7 @@ export const samples: Record<string, Sample> = {
 				p,
 				part("line", "Ship it with ", part("strong", "care"), ", ", part("mention", "@grace"), " — see ", part("link", "the guide"), " and run ", part("code", "bun run docs"), "."),
 				part("quote", "Simplicity is prerequisite for reliability."),
-				part("codeFrame", part("codeTools", part("codeLanguage", "ts"), part("codeCopy", part("codeCopyIcon", glyph("copy")))), part("codeBlock", "generateCss(tokens, recipes)")),
+				part("codeFrame", part("codeTools", part("codeLanguage", "ts"), part("codeCopy", part("codeCopyIcon", glyph("copy")))), part("codeBlock", "generateCss(hazelSystem)")),
 			),
 		wide: true,
 	},
