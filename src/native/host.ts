@@ -48,6 +48,8 @@ export class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandF
 }
 
 export interface NativeHostOptions {
+	/** Controls for which the installed host has a system presentation. */
+	readonly systemControls?: ReadonlyArray<Spec.TagKey>
 	/** Extensions whose props are encoded and whose events are decoded with their Schemas. */
 	readonly extensions?: ReadonlyArray<Tessera.AnyExtension>
 }
@@ -264,7 +266,31 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		} else push(["props", target.id, { [name]: parsed }])
 	}
 
+	const presentation = (tag: string, value: unknown) => {
+		const key = Spec.keyOf(tag)
+		try {
+			return Tessera.resolvePresentation(
+				tag,
+				value,
+				key !== undefined && options.systemControls?.includes(key) === true,
+			)
+		} catch (error) {
+			// Effect creates parents before their children. On a rejected descendant the
+			// renderer can abandon a partially built subtree. Reap only new, unplaced
+			// roots at flush. Any subsequent insert (including a park) cancels removal.
+			for (const op of pending) {
+				if (op[0] !== "create") continue
+				const root = nodes.get(op[1])
+				if (root && !root.parent) removed.add(root)
+			}
+			throw error
+		}
+	}
 	const setProp = (target: NativeNode, name: string, value: unknown) => {
+		if (name === Tessera.ANNOTATIONS_PROP && value && typeof value === "object") {
+			const mode = presentation(target.tag, value)
+			if (mode) return sendProp(target, name, { ...value, [Tessera.Presentation.key]: mode })
+		}
 		if (target.tag !== "ts:ext") return sendProp(target, name, value)
 		if (name === "args") {
 			extArgs.set(target, value)
@@ -283,7 +309,8 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	// ---------------------------------------------------------------------------
 
 	const host: Renderer.Host<NativeNode> = {
-		createElement: (tag) => {
+		createElement: (tag, props) => {
+			if (props[Tessera.ANNOTATIONS_PROP]) presentation(tag, props[Tessera.ANNOTATIONS_PROP])
 			const made = node(tag)
 			push(["create", made.id, tag])
 			return made

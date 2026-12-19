@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera · Web</title>
+<style>
+  body { margin: 0 }
+  main { position:relative; margin:auto; overflow:hidden; width:min(100%, 900px); min-width:320px; height:584px; border-radius:16px }
+  main * { position:absolute; box-sizing:border-box; border:0; margin:0; padding:0; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; font-family:system-ui,sans-serif; text-align:left; user-select:none;
+    background:transparent; pointer-events:none; line-height:normal }
+  main button:enabled { pointer-events:auto; cursor:pointer; touch-action:manipulation }
+  main button:focus-visible { outline:2px solid currentColor; outline-offset:-2px }
+  main input { inset:0; width:100%; height:100%; color:inherit; font:inherit; user-select:text; outline:0 }
+  main input:enabled { pointer-events:auto }
+  main input::placeholder { color:inherit; opacity:.5 }
+  main img { object-fit:cover }
+  main span { display:flex; align-items:center; inset:0; opacity:.32; font:inherit }
+  main div { display:flex; align-items:center }
+  main.standalone { margin-top:22px; box-shadow:0 12px 44px #21173914,0 0 0 1px #2117390a }
+</style>
+</head>
+<body>
+<main aria-label="Workspace settings"></main>
+<script>
+/*DATA*/
+const {memory,inbox,slice_frame} = new WebAssembly.Instance(
+  new WebAssembly.Module(Uint8Array.from(atob(wasm), c=>c.charCodeAt(0)))).exports
+const utf8=new TextEncoder(), decoder=new TextDecoder()
+const root=document.querySelector("main"), nodes=new Map()
+const color=n=>"#"+n.toString(16).padStart(8,"0")
+let raf=0, modal=false, restore=null
+function draw(event=""){
+  const bytes=utf8.encode(event.replaceAll("\0","")+"\0"), ptr=inbox(bytes.length)
+  new Uint8Array(memory.buffer).set(bytes,ptr)
+  const p=slice_frame(performance.now(),root.clientWidth,root.clientHeight,ptr)
+  const mem=new Uint8Array(memory.buffer)
+  const frame=JSON.parse(decoder.decode(mem.subarray(p,mem.indexOf(0,p))))
+  const entering=!modal && frame.modal, leaving=modal && !frame.modal
+  if (entering) restore=document.activeElement
+  modal=frame.modal
+  const remain=new Set(nodes.keys())
+  let prev=null
+  for(const n of frame.nodes){
+    remain.delete(n.id)
+    let e=nodes.get(n.id)
+    if(!e){
+      e=document.createElement(n.action?"button":n.image?"img":"div")
+      e.id=n.id
+      if(n.image){e.src="data:image/png;base64,"+assets[n.image];e.alt=""}
+      if(n.action){
+        e.onclick=()=>draw("click:"+n.action)
+        e.onpointermove=()=>{if(hover!==n.id){hover=n.id;draw("hover:"+n.id)}}
+        e.onpointerleave=()=>{if(hover===n.id){hover="";draw("hover:")}}
+        e.onpointerdown=()=>draw("press:"+n.id)
+      }
+      if(n.input){
+        const ghost=document.createElement("span"), field=document.createElement("input")
+        ghost.ariaHidden="true"
+        field.placeholder=n.label
+        field.ariaLabel=n.label
+        field.autocomplete="off"
+        field.oninput=()=>draw(n.input+":"+field.value)
+        field.onfocus=()=>queueMicrotask(()=>draw("focus:"+n.input))
+        field.onblur=()=>queueMicrotask(()=>draw("focus:"+(document.activeElement.parentElement?.id||"")))
+        e.append(ghost,field)
+      }
+      nodes.set(n.id,e)
+      root.insertBefore(e,prev?prev.nextSibling:root.firstChild)
+    }
+    prev=e
+    e.ariaHidden=n.decorative?"true":null
+    if(n.input){
+      const field=e.lastChild
+      if(field.value!==n.text) field.value=n.text
+      field.disabled=n.disabled
+      e.firstChild.textContent=n.completion
+    } else if(!n.image && e.textContent!==n.text) e.textContent=n.text
+    if(n.action){
+      e.disabled=n.disabled
+      e.tabIndex=n.decorative?-1:0
+      e.ariaPressed=n.selected==null?null:String(n.selected)
+      e.ariaLabel=n.label
+      if(!n.text) e.title=n.label
+    }
+    const s=e.style
+    s.left=n.x+"px";s.top=n.y+"px";s.width=n.w+"px";s.height=n.h+"px"
+    s.backgroundColor=color(n.fill);s.color=color(n.ink)
+    s.boxShadow=n.stroke?"inset 0 0 0 1px "+color(n.stroke):"none"
+    s.borderRadius=n.radius+"px";s.opacity=n.opacity
+    s.transform="scale("+n.scale+") rotate("+n.turn+"deg)"
+    s.fontSize=n.size+"px";s.fontWeight=n.bold?650:450
+    s.paddingLeft=n.inset+"px"
+    s.textAlign=n.centered?"center":"left";s.justifyContent=n.centered?"center":"start"
+  }
+  for(const id of remain){nodes.get(id).remove();nodes.delete(id)}
+  if(entering) nodes.get("query").lastChild.focus()
+  if(leaving) restore?.focus()
+  if(frame.more && !raf) raf=requestAnimationFrame(()=>{raf=0;draw()})
+}
+let hover=""
+window.addEventListener("keydown",ev=>{
+  if(ev.isComposing)return
+  let event=""
+  if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==="k") event="click:commands"
+  else if((modal && ["ArrowUp","ArrowDown","Escape","Enter","Tab"].includes(ev.key)) ||
+    (ev.key==="Enter" && ev.target.tagName==="INPUT")) event="key:"+ev.key
+  if(event){ev.preventDefault();draw(event)}
+})
+for(const event of ["pointerup","pointercancel","blur"]) window.addEventListener(event,()=>draw("press:"))
+if (location.protocol==="file:") {
+  const size=()=>{ root.classList.toggle("standalone",innerHeight>=630);root.style.height=Math.max(468,Math.min(innerHeight,584))+"px" }
+  size()
+  window.addEventListener("resize",size)
+}
+draw("load:"+program)
+const pref=matchMedia("(prefers-reduced-motion: reduce)")
+const sync=()=>draw(pref.matches?"system:reduce":"system:full")
+pref.addEventListener("change",sync);sync()
+new ResizeObserver(()=>draw()).observe(root)
+</script>
+</body></html>

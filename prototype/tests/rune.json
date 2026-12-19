@@ -1,0 +1,7 @@
+[
+  {"t":0.1,"type":"tap","key":"theme:Tide"},
+  {"t":0.3,"type":"tap","key":"dark"},
+  {"t":0.7,"type":"tap","key":"commands"},
+  {"t":1.0,"type":"type","text":"mes","every":0.05},
+  {"t":1.5,"type":"mark","name":"end"}
+]

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera · Four host replay</title>
+<style>
+:root {color-scheme:light dark; font:14px system-ui; accent-color:#8164e8}
+body {margin:0 auto; max-width:1600px; padding:16px}
+header,footer {display:flex; align-items:center; gap:14px}
+h1 {font-size:20px; margin:0 auto 0 0; letter-spacing:-.4px}
+button,select{font:inherit; border:1px solid #8886; border-radius:8px; padding:6px 12px}
+button{background:#6543da; color:white; cursor:pointer; min-width:78px}
+main {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 20px; margin:16px auto;
+  max-width:min(100%,calc((100vh - 196px) * 1.50))}
+figure{margin:0}
+figcaption {font-weight:550; margin:0 0 6px}
+img {width:100%; border-radius:11px; display:block; box-shadow:0 0 0 1px #8883; aspect-ratio:880/584}
+input {flex:1; min-width:70px}
+output {font-variant-numeric:tabular-nums; min-width:64px}
+p {color:GrayText; text-align:center; font-size:13px}
+@media (max-width:680px) {main{max-width:100%;grid-template-columns:1fr}h1{font-size:17px} header{gap:6px}}
+</style></head>
+<body>
+<header><h1>Tessera motion replay</h1>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">Real time</option></select>
+<button id="play">Play</button></header>
+<main>
+<figure><figcaption>Web · Chromium</figcaption><img alt="Web" data-host="web"></figure>
+<figure><figcaption>SwiftUI · macOS</figcaption><img alt="SwiftUI" data-host="swift"></figure>
+<figure><figcaption>Rune · Metal</figcaption><img alt="Rune" data-host="rune"></figure>
+<figure><figcaption>Compose · Desktop</figcaption><img alt="Compose" data-host="compose"></figure>
+</main>
+<footer><input type="range" min="0" value="0" id="scrub" aria-label="Time"><output id="time"></output></footer>
+<p>Rendered at 30 fps. Drag to compare frames, or press Space to play and pause.</p>
+<script>
+const count=/*LENGTH*/, $=id=>document.getElementById(id)
+const scrub=$("scrub"), button=$("play")
+const images=[...document.querySelectorAll("img")]
+const path=(host,i)=>host+"/frame_"+String(i).padStart(4,"0")+".png"
+let frame=0, playing=false, last=0, position=0
+scrub.max=count-1
+function show(i){
+  frame=i
+  for(const img of images) img.src=path(img.dataset.host,i)
+  scrub.value=i
+  $("time").textContent=Math.round(i*1000/30)+" ms"
+}
+function tick(t){
+  if(!playing)return
+  position+=(t-last)*.03*Number($("speed").value)
+  last=t
+  const i=Math.min(count-1,Math.floor(position))
+  if(i!==frame)show(i)
+  if(i===count-1)pause()
+  else requestAnimationFrame(tick)
+}
+function pause(){ playing=false;button.textContent="Play" }
+button.onclick=()=>{
+  if(playing)return pause()
+  if(frame===count-1)show(0)
+  playing=true;button.textContent="Pause";last=performance.now();position=frame
+  requestAnimationFrame(tick)
+}
+scrub.oninput=()=>{pause();show(Number(scrub.value))}
+document.onkeydown=e=>{
+  if(e.code==="Space"){e.preventDefault();button.click()}
+}
+show(0)
+for(let i=1;i<count;i++)for(const img of images) (new Image()).src=path(img.dataset.host,i)
+</script></body></html>

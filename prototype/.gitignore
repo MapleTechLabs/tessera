@@ -1,0 +1,6 @@
+out/
+target/
+.gradle/
+.kotlin/
+build/
+ios/*.xcodeproj/

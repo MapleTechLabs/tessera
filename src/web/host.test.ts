@@ -27,6 +27,28 @@ const Counter = UI.subset(["stack", "text", "button"])({
 })
 
 describe("web renderers", () => {
+	it("keeps optional presentation hints out of the DOM and rejects unavailable system controls", async () => {
+		const web = makeWebHost(makeRegistry(primitives))
+		await Effect.gen(function* () {
+			const { host } = yield* Renderer.Renderer
+			expect(() =>
+				host.createElement("ts:toggle", {
+					annotations: { [UI.Presentation.key]: "system" },
+				}),
+			).toThrow(/ts:toggle/)
+			const node = host.createElement("ts:toggle", {})
+			host.setProp(node, "label", "Dark mode")
+			host.setProp(node, UI.ANNOTATIONS_PROP, {
+				[UI.Presentation.key]: "adaptive",
+				"apple.symbol": "moon.fill",
+			})
+			expect((node as Element).textContent).toContain("Dark mode")
+			expect((node as Element).outerHTML).not.toMatch(/annotations|apple\.symbol|moon\.fill/)
+			expect(() =>
+				host.setProp(node, UI.ANNOTATIONS_PROP, { [UI.Presentation.key]: "system" }),
+			).toThrow(/ts:toggle/)
+		}).pipe(Effect.provide(web.layer()), Effect.scoped, Effect.runPromise)
+	})
 	it("keeps product registrations separate and rejects duplicates", () => {
 		const full = makeRegistry(primitives)
 		const minimal = makeRegistry([text])

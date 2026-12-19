@@ -6,11 +6,13 @@
 import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
 import { Context, type Effect, type Schema } from "effect"
+import { ANNOTATIONS_PROP, type Annotation } from "./annotations.ts"
 import type { MenuGroups } from "./content.ts"
 import type { Platform } from "./options.ts"
 import * as Spec from "./spec.ts"
 import type { PropSpec, TagKey, Tags } from "./spec.ts"
 
+export * from "./annotations.ts"
 export type { TagKey, TagName } from "./spec.ts"
 
 /** Runtime tag names by key: `tag.button` is `"ts:button"`. */
@@ -185,6 +187,17 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	/** Keeps the node on moves (Effect UI) and sends the key as the wire prop `key` (`row-key`). */
 	override key(key: string): this {
 		return merge(super.key(key), { [KEY_PROP]: key })
+	}
+	/** Refine host presentation without changing this control's props, children or events. */
+	annotate<A>(key: Annotation<K, A>, value: NoInfer<A>): this {
+		const tag = Spec.keyOf(this.tag)
+		if (tag === undefined) throw banned("annotation target")
+		const previous = this.elementProps[ANNOTATIONS_PROP]
+		const annotations = {
+			...(previous && typeof previous === "object" ? previous : {}),
+			[key.key]: key.encodeFor(tag as K, value),
+		}
+		return merge(this, { [ANNOTATIONS_PROP]: annotations })
 	}
 	/** Scopes this subtree to a named Surface (cascading token remappings and recipe overrides). */
 	styleSurface(surface: StyleSurfaceRef | undefined): this {
