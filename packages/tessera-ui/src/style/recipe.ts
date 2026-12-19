@@ -1,5 +1,5 @@
 import type { TagKey } from "../vocabulary/spec.ts"
-import type { Recipe } from "./schema.ts"
+import type { Recipe } from "@mapletechlabs/tessera/style/schema"
 import type { TesseraTokenNames } from "./tokens.ts"
 
 /**

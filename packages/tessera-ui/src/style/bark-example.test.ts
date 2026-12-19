@@ -3,17 +3,17 @@
  * and `widgets`) expressed cleanly in the reworked Tessera Styling Language — ZERO `parent?.parent`
  * forensics, ZERO `delete a[...]` resets, and O(1) dynamic theme dragging via symbolic host colors.
  *
- * Verified across ALL FOUR targets: CSS, SwiftUI, JSON v2 (symbolic), and Rune (`compileTheme` + `toRuneAttrs`).
+ * Verified across ALL FOUR targets: CSS, SwiftUI, JSON v3 (symbolic), and Rune (`compileTheme` + `toRuneAttrs`).
  */
+import { createDerivedRunePalette, serializeRuneColor, toRuneAttrs } from "@mapletechlabs/tessera/style/rune"
 import { describe, expect, it } from "vitest"
 import { generateCss } from "@mapletechlabs/tessera/css"
-import { generateJson, type ThemeJsonV2 } from "@mapletechlabs/tessera/json"
-import { generateSwift } from "../swift.ts"
+import { generateJson, readJson } from "@mapletechlabs/tessera/json"
+import { generateSwift } from "@mapletechlabs/tessera/swift"
 import { hazelSystem } from "./hazel/index.ts"
 import {
 	alpha,
 	compileTheme,
-	createDerivedRunePalette,
 	createStyleBuilder,
 	defineTokens,
 	extendSystem,
@@ -30,10 +30,8 @@ import {
 	ref,
 	ring,
 	same,
-	serializeRuneColor,
 	shadowLayer,
 	themed,
-	toRuneAttrs,
 	type HostDeclarations,
 } from "@mapletechlabs/tessera/style/index"
 
@@ -96,10 +94,7 @@ const barkTokens = defineTokens({
 			mixSrgb(ref("bg"), 40, ref("palette.white")),
 			mixSrgb(ref("bg"), 95, ref("palette.white")),
 		),
-		"settings-control": themed(
-			mixSrgb(ref("bg"), 20, ref("palette.white")),
-			lit("#ffffff1a"),
-		),
+		"settings-control": themed(mixSrgb(ref("bg"), 20, ref("palette.white")), lit("#ffffff1a")),
 		danger: same(ref("palette.danger")),
 		"danger-hover": same(ref("palette.dangerHover")),
 		white: same(ref("palette.white")),
@@ -112,7 +107,10 @@ const barkTokens = defineTokens({
 	text: {
 		body: { compact: { size: 13.5, lineHeight: 19 }, regular: { size: 13.5, lineHeight: 19 } },
 		caption: { compact: { size: 12, lineHeight: 16 }, regular: { size: 12, lineHeight: 16 } },
-		heading: { compact: { size: 22, lineHeight: 28, tracking: -0.55 }, regular: { size: 22, lineHeight: 28, tracking: -0.55 } },
+		heading: {
+			compact: { size: 22, lineHeight: 28, tracking: -0.55 },
+			regular: { size: 22, lineHeight: 28, tracking: -0.55 },
+		},
 		kbd: { compact: { size: 11, lineHeight: 16 }, regular: { size: 11, lineHeight: 16 }, numeric: true },
 	},
 	// Non-numeric semantic space tokens -> Bark can write bare exact numbers (`16.5`, `180`, `11.5`) directly!
@@ -509,7 +507,9 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 		expect(barBtn.rest.colorScheme).toEqual({ hostScheme: "bar-scheme", cssVar: "--bar-scheme" })
 
 		// Derived token `fg-subtle` (`alpha(ref("fg"), 0.09)`) transitively tracks `bar-text` inside `topBar`!
-		expect(serializeRuneColor(theme.resolveColor("fg-subtle", { surface: "topBar" }))).toBe("bar-text@0.09")
+		expect(serializeRuneColor(theme.resolveColor("fg-subtle", { surface: "topBar" }))).toBe(
+			"bar-text@0.09",
+		)
 		expect(serializeRuneColor(theme.resolveColor("fg-subtle"))).toBe("ink-text@0.09")
 
 		// Rune attributes preserve `bar-*` symbols and `shadowScheme: "bar-scheme"` for O(1) theme drag!
@@ -574,10 +574,14 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 		expect(cardAttrs.fill).toBe("#00000012|#ffffff1c")
 
 		// Switcher thumbnail image fit + pinned overlay favicon
-		const imgAttrs = toRuneAttrs(theme.resolveInteractive({ target: "item", surface: "switcher", part: "img" }))
+		const imgAttrs = toRuneAttrs(
+			theme.resolveInteractive({ target: "item", surface: "switcher", part: "img" }),
+		)
 		expect(imgAttrs.fit).toBe("cover")
 		expect(imgAttrs.fitAt).toBe("top")
-		const favAttrs = toRuneAttrs(theme.resolveInteractive({ target: "item", surface: "switcher", part: "trailing" }))
+		const favAttrs = toRuneAttrs(
+			theme.resolveInteractive({ target: "item", surface: "switcher", part: "trailing" }),
+		)
 		expect(favAttrs.absolute).toBe("1")
 		expect(favAttrs.left).toBe("13.5")
 		expect(favAttrs.top).toBe("129.5")
@@ -589,14 +593,16 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 		expect(kbdAttrs.shadows).toBe("0 1 0 0 ink-line")
 	})
 
-	it("compiles Bark cleanly to CSS (@scope donuts + transitive surface tokens), SwiftUI, and JSON v2 symbolic", () => {
+	it("compiles Bark cleanly to CSS (@scope donuts + transitive surface tokens), SwiftUI, and JSON v3 symbolic", () => {
 		const css = generateCss(barkSystem, { layers: true })
 		// Mutated token zero-specificity reset + transitive re-emission of `fg-subtle` on `topBar`!
 		expect(css).toContain(":where([data-ts-surface])")
 		expect(css).toContain('[data-ts-surface="topBar"]')
 		expect(css).toContain("color-scheme: var(--bar-scheme, light);")
 		expect(css).toContain("--ts-color-fg: var(--ts-host-color-bar-text);")
-		expect(css).toContain("--ts-color-fg-subtle: color-mix(in oklab, var(--ts-color-fg) 9%, transparent);")
+		expect(css).toContain(
+			"--ts-color-fg-subtle: color-mix(in oklab, var(--ts-color-fg) 9%, transparent);",
+		)
 		// Mutually-exclusive `@scope` donut partitioning with self + descendant selectors!
 		expect(css).toContain('@scope ([data-ts-surface="settings"]) to (:scope [data-ts-surface])')
 		expect(css).toContain(':where(:scope)[data-ts="button"], [data-ts="button"]')
@@ -608,21 +614,21 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 		// SwiftUI codegen with SurfaceID, Surfaces.colors, Environment, and Recipes.resolve
 		const swift = generateSwift(barkSystem, { appleTarget: "modern" })
 		expect(swift).toContain("public enum BarkTheme")
-		expect(swift).toContain("case topBar = \"topBar\"")
-		expect(swift).toContain("case settings = \"settings\"")
-		expect(swift).toContain("case switcher = \"switcher\"")
+		expect(swift).toContain('case topBar = "topBar"')
+		expect(swift).toContain('case settings = "settings"')
+		expect(swift).toContain('case switcher = "switcher"')
 		expect(swift).toContain("public enum Surfaces")
 		expect(swift).toContain("var tesseraSurface: BarkTheme.SurfaceID")
 		expect(swift).toContain("func tesseraSurface(_ surface: BarkTheme.SurfaceID)")
 
-		// JSON v2 symbolic export preserves symbolic ASTs and surfaces!
-		const json = JSON.parse(generateJson(barkSystem, { colorMode: "symbolic" })) as ThemeJsonV2<"symbolic">
-		expect(json.version).toBe(2)
-		expect(json.colorMode).toBe("symbolic")
-		expect(json.color["fg"]).toMatchObject({ kind: "host", token: "ink-text" })
-		const topBarJson = json.surfaces.find((s) => s.name === "topBar")
-		expect(topBarJson?.color["fg"]).toMatchObject({ kind: "host", token: "bar-text" })
-		expect(topBarJson?.color["fg-subtle"]).toMatchObject({
+		// Read without retaining the source system or its expression graph.
+		const decoded = compileTheme(readJson(generateJson(barkSystem)), { colorMode: "symbolic" })
+		expect(decoded.resolveColor("fg")).toMatchObject({ kind: "host", token: "ink-text" })
+		expect(decoded.resolveColor("fg", { surface: "topBar" })).toMatchObject({
+			kind: "host",
+			token: "bar-text",
+		})
+		expect(decoded.resolveColor("fg-subtle", { surface: "topBar" })).toMatchObject({
 			kind: "alpha",
 			of: { kind: "host", token: "bar-text" },
 			alpha: 0.09,

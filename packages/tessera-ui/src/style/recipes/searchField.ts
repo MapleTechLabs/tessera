@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { FieldWidth, SearchFieldStyle } from "../schema.ts"
+import type { FieldWidth, SearchFieldStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `searchField` (`search-field.styles.ts`): a leading search icon in the field's fill; while empty,

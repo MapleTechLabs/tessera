@@ -7,8 +7,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { generateCss } from "../../scripts/css.ts"
-import { recipes } from "../../packages/tessera-ui/src/style/recipes/index.ts"
-import { tokens } from "../../packages/tessera-ui/src/style/tokens.ts"
+import { hazelSystem } from "../../packages/tessera-ui/src/style/hazel/index.ts"
 import { tablerLicense } from "../../packages/tessera-ui/src/web/tabler.ts"
 
 const here = import.meta.dir
@@ -43,7 +42,7 @@ if (!built.success) {
 }
 const script = await built.outputs[0]!.text()
 
-const css = generateCss(tokens, recipes)
+const css = generateCss(hazelSystem)
 const chrome = readFileSync(join(here, "docs.css"), "utf8")
 const data = JSON.stringify({ descriptions }).replaceAll("<", "\\u003c")
 const escapeScript = (source: string) => source.replaceAll("</script", "<\\/script")

@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { DialogIconTone, DialogSize } from "../schema.ts"
+import type { DialogIconTone, DialogSize } from "../../vocabulary/sets.ts"
 
 type Part =
 	| "panel"

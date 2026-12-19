@@ -87,7 +87,7 @@ export function response(ms: number, bounce = 0) {
  * The host supplies the measured anchor. A missing pose means the node stays at rest. */
 export type RestPose = { opacity?: number; scale?: number; x?: number; y?: number; turn?: number }
 export type Edge<C extends Curve> = { curve: C; pose?: RestPose }
-export function presence<Enter extends Curve, Exit extends Curve>(enter: Edge<Enter>, exit: Edge<Exit>) {
+export function hostPresence<Enter extends Curve, Exit extends Curve>(enter: Edge<Enter>, exit: Edge<Exit>) {
 	for (const { curve, pose } of [enter, exit]) {
 		validateCurve(curve)
 		if (
@@ -99,6 +99,13 @@ export function presence<Enter extends Curve, Exit extends Curve>(enter: Edge<En
 		)
 			throw Error("Invalid presence pose")
 	}
+	return { enter, exit }
+}
+
+/** Retained slots encode curves directly. Presentation-only edge poses belong to hostPresence. */
+export function presence(enter: Curve, exit: Curve) {
+	validateCurve(enter)
+	validateCurve(exit)
 	return { enter, exit }
 }
 
@@ -131,5 +138,5 @@ export function link(slots: Slot[], assets: Record<string, string> = {}) {
 		}
 		seen.add(id)
 	}
-	return { version: 3 as const, slots }
+	return { kind: "tessera.slots" as const, version: 3 as const, slots }
 }

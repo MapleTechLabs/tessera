@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { EmptyIllustration } from "../schema.ts"
+import type { EmptyIllustration } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:emptyState` (`empty-state.styles.ts`): a centred column, the icon on the kit's neutral `lg`

@@ -63,7 +63,7 @@ export const TabBar = control("tabBar", (h, p, on) =>
 							i > 0 &&
 							h.pressable
 								.label("Move " + tab.label + " earlier")
-								.on("press", () => on.move?.({ id: tab.id, before: p.tabs![i - 1].id }))
+								.on("press", () => on.move?.({ id: tab.id, before: p.tabs![i - 1]!.id }))
 								.children(h.text("←")),
 					),
 				),

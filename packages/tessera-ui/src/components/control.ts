@@ -5,7 +5,7 @@ import type { Tags, TagKey } from "../vocabulary/spec.ts"
 export type Child<M> = NoTextInput<M>
 export type Props<K extends TagKey, M = never> = {
 	readonly [P in keyof Tags[K]["props"]]?: Tags[K]["props"][P] extends { schema: { Type: infer T } }
-		? T
+		? T | undefined
 		: never
 } & {
 	readonly [P in Tags[K]["slots"][number]]?: Child<M>
@@ -16,7 +16,7 @@ export type Props<K extends TagKey, M = never> = {
 			: {})
 
 export type Listeners<K extends TagKey, M> = {
-	readonly [E in keyof EventsOf<Tags[K]>]?: (payload: EventsOf<Tags[K]>[E]) => M
+	readonly [E in keyof EventsOf<Tags[K]>]?: ((payload: EventsOf<Tags[K]>[E]) => M) | undefined
 }
 type Result<H> = H[keyof H] extends infer F
 	? F extends (...args: never[]) => infer M

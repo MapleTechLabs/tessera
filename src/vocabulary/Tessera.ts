@@ -98,7 +98,9 @@ export const ROLE_PROP = "styleRole"
 export const HOVER_GROUP_PROP = "hoverGroup"
 
 export type StyleSurfaceRef = string | { readonly name: string }
-export type StyleRoleRef = string | { readonly target?: { readonly kind: "role"; readonly name: string } }
+export type StyleRoleRef =
+	| string
+	| { readonly control?: never; readonly target?: { readonly kind: "role"; readonly name: string } }
 
 const banned = (what: string) =>
 	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props`)
@@ -171,6 +173,12 @@ export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> ex
 	styleSurface(surface: StyleSurfaceRef | undefined): this {
 		const name = typeof surface === "string" ? surface : surface?.name
 		return merge(this, { [SURFACE_PROP]: name })
+	}
+	/** Attach a control-bound style. Only its stable name crosses the wire. */
+	styles(value: import("../style/design.ts").ControlStyle<K> | undefined): this {
+		if (value && tagName(value.control) !== this.tag)
+			throw Error("Style target mismatch for " + this.tag)
+		return this.styleRole(value?.target.name)
 	}
 	/** Attaches a named semantic style Role recipe layered over this element's primitive recipe. */
 	styleRole(role: StyleRoleRef | undefined): this {
@@ -548,12 +556,12 @@ export function defineVocabulary<const T extends Definitions>(
 	const tag = Object.fromEntries(keys.map((key) => [key, tagName(key)])) as {
 		readonly [K in TagKey<T>]: `ts:${K}`
 	}
-	const textParents = keys.filter((key) => definitions[key].content === "text").map(tagName)
+	const textParents = keys.filter((key) => definitions[key]!.content === "text").map(tagName)
 	const context = { name, textParents }
 	const makeExtension = extensionFor(context)
 	const builders: Record<string, unknown> = {}
 	for (const key of keys) {
-		const definition = definitions[key]
+		const definition = definitions[key]!
 		if (definition.internal) continue
 		if (!key || key in builders || reserved.has(key)) throw new Error(`Reserved element name: ${key}`)
 		builders[key] = builderFor(

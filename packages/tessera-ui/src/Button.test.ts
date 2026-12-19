@@ -56,7 +56,7 @@ it("runs the same Button through the native host without a button renderer", asy
 	await Effect.gen(function* () {
 		yield* Renderer.mount(Save, {}, native.container)
 		yield* Effect.sleep("10 millis")
-		const button = native.container.children[0]
+		const button = native.container.children[0]!
 		expect(button.tag).toBe("ts:pressable")
 		expect(batches).toEqual([fixture.initial])
 		native.receive(JSON.stringify(fixture.press))

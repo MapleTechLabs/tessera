@@ -170,7 +170,7 @@ export const CommandPalette = control("commandPalette", (h, p, on) => {
 				{ value: p.query, placeholder: p.placeholder },
 				{
 					change: on.change,
-					submit: () => (groups?.length ? on.select?.({ id: groups[0].items[0].id }) : undefined),
+					submit: () => (groups?.length ? on.select?.({ id: groups[0]!.items[0]!.id }) : undefined),
 				},
 			),
 			p.children,

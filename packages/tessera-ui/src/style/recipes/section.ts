@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { SectionStyle } from "../schema.ts"
+import type { SectionStyle } from "../../vocabulary/sets.ts"
 
 /**
  * A sidebar section: `sidebarSection` with a label (`apps/web/src/ui/sidebar.ts`). The rows

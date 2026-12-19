@@ -128,7 +128,7 @@ function trigger(before: string) {
 	const match = /(?:^|\s)([@#/:])([^\s]*)$/.exec(before)
 	const kind = match?.[1]
 	if (kind === "@" || kind === "#" || kind === "/" || kind === ":")
-		return { kind, query: match![2] } as const
+		return { kind, query: match![2]! } as const
 }
 export const Composer = control("composer", (h, p, on) => {
 	const state = p.value ?? Field.empty

@@ -17,6 +17,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./style": "./src/style/index.ts",
+		"./rune": "./src/style/rune.ts",
 		"./css": "./scripts/css.ts",
 		"./swift": "./scripts/swift.ts",
 		"./json": "./scripts/json.ts",

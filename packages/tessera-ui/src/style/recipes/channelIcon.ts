@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ProviderMark } from "../schema.ts"
+import type { ProviderMark } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:channelIcon` (`ui/channel-icon.ts`, size `sm`): the glyph (`#`, a lock, the emoji or the

@@ -91,7 +91,7 @@ let root = TesseraView(host: host)
 
 The SwiftUI host implements the five primitives and wire v2 updates. It refuses imperative ref commands. Custom tags and the optional `Legacy` catalog require their own renderers. The [settings screen](packages/tessera-ui/src/components.test.ts) and [Swift tests](Tests/TesseraTests/HostTests.swift) use the same wire fixture to verify a toggle interaction.
 
-For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers tokens, recipes, and CSS, Swift, and JSON generation.
+For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers typed styles, tokens, recipes, and CSS, Swift, and JSON generation. The [materials guide](docs/materials.md) explains host fallbacks. Import the Rune adapter from `@mapletechlabs/tessera/rune`.
 
 ## Install
 
@@ -120,4 +120,3 @@ This split changes imports. Existing UI components keep their builder syntax and
 Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
 
 Run `bun run docs` to build the style reference at `docs/site/out/index.html`. It is one self-contained page that renders every token and every recipe's options, flags, states, compounds and parts with the real web renderers and the generated CSS. Add a preview for a new primitive in [`docs/site/samples.ts`](docs/site/samples.ts).
-

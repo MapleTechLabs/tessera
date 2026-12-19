@@ -36,9 +36,9 @@ it("expands every public builder and function into the shared vocabulary", () =>
 	const keys = Spec.tagKeys.filter((k) => Spec.tags[k].group !== "internal")
 	expect(Object.keys(controls)).toHaveLength(keys.length)
 	for (const key of keys) {
-		const builder = h[key as UI.PublicKey]
+		const builder = h[key as UI.PublicKey]!
 		check(View.toNode(builder))
-		const name = key[0].toUpperCase() + key.slice(1)
+		const name = key.charAt(0).toUpperCase() + key.slice(1)
 		const control = controls[name as keyof typeof controls]
 		if (!("key" in control)) continue // Button.test.ts exercises its required arguments.
 		const render: (props: {}) => View.Content<unknown> = control
@@ -136,13 +136,13 @@ it("runs the same settings view and toggle interaction through the SwiftUI fixtu
 	await Effect.gen(function* () {
 		yield* Renderer.mount(Settings, {}, native.container)
 		yield* pause
-		const toggle = batches[0].ops.find((op) => op[0] === "props" && op[2].label === "Email")!
-		const press = ["fire", toggle[1], "press", {}, batches[0].seq]
+		const toggle = batches[0]!.ops.find((op) => op[0] === "props" && op[2].label === "Email")!
+		const press = ["fire", toggle[1], "press", {}, batches[0]!.seq]
 		native.receive(JSON.stringify(press))
 		yield* pause
 		const fixture = { initial: batches[0], press, updated: batches[1] }
 		expect(fixture).toEqual(JSON.parse(readFileSync(path, "utf8")))
-		expect(batches[1].ops).toContainEqual(["props", toggle[1], { selected: true }])
+		expect(batches[1]!.ops).toContainEqual(["props", toggle[1], { selected: true }])
 	}).pipe(Effect.provide(native.layer), Effect.scoped, Effect.runPromise)
 })
 

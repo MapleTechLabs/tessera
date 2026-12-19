@@ -83,7 +83,10 @@ export type ColorExpr<Ref extends string = string, Host extends string = never> 
 	| { readonly literal: string }
 	| { readonly ref: Ref }
 	| { readonly host: Host }
-	| { readonly mix: readonly [ColorExpr<Ref, Host>, number, ColorExpr<Ref, Host>]; readonly space?: MixSpace }
+	| {
+			readonly mix: readonly [ColorExpr<Ref, Host>, number, ColorExpr<Ref, Host>]
+			readonly space?: MixSpace
+	  }
 	| { readonly alpha: readonly [ColorExpr<Ref, Host>, number] }
 
 /** Token definitions may additionally reference `palette.<step>`; recipes never do. */
@@ -224,6 +227,13 @@ export interface MotionUse<Part extends string = string, T extends TokenNames = 
 // Tokens & TokenNames
 // ---------------------------------------------------------------------------
 
+/** A semantic surface with an ordinary themed paint for hosts without glass. */
+export interface MaterialToken<C extends string = string, H extends string = string> {
+	readonly kind: "glass"
+	readonly variant: "regular" | "clear"
+	readonly fallback: ColorValue<C, H>
+}
+
 export interface Tokens {
 	readonly palette: Readonly<Record<string, string>>
 	readonly hostColor?: Readonly<Record<string, HostColorSpec>>
@@ -235,6 +245,7 @@ export interface Tokens {
 	readonly radius: Readonly<Record<string, number>>
 	readonly duration: Readonly<Record<string, number>>
 	readonly easing: Readonly<Record<string, readonly [number, number, number, number]>>
+	readonly material?: Readonly<Record<string, MaterialToken>>
 	readonly shadow: Readonly<Record<string, ShadowToken<string, string>>>
 	readonly keyframes: Readonly<Record<string, ReadonlyArray<Keyframe>>>
 	readonly motion: Readonly<Record<string, Motion>>
@@ -253,6 +264,7 @@ export interface TokenNames {
 	readonly weight?: string
 	readonly space: string
 	readonly radius: string
+	readonly material?: string
 	readonly shadow: string
 	readonly duration: string
 	readonly easing: string
@@ -288,8 +300,7 @@ export interface HostDeclarations {
 // ---------------------------------------------------------------------------
 
 /** True if `Space` contains numeric-looking string keys like `"4"` (e.g. Hazel's Tailwind steps). */
-type HasNumericSpaceKey<Space extends string> =
-	[Extract<Space, `${number}`>] extends [never] ? false : true
+type HasNumericSpaceKey<Space extends string> = [Extract<Space, `${number}`>] extends [never] ? false : true
 
 /**
  * A length value:
@@ -319,13 +330,9 @@ export type MaxSizeLength<Space extends string = string> =
 	| "full"
 	| "none"
 
-export type TransformOffset<Space extends string = string> =
-	| Length<Space>
-	| { readonly pct: number }
+export type TransformOffset<Space extends string = string> = Length<Space> | { readonly pct: number }
 
-export type RadiusValue<Radius extends string = string> =
-	| Radius
-	| { readonly px: number }
+export type RadiusValue<Radius extends string = string> = Radius | { readonly px: number }
 
 export interface GradientStop<C extends string = string, H extends string = never> {
 	readonly color: ColorValue<C, H>
@@ -382,10 +389,7 @@ export type GridColumnSpec<Space extends string = string> =
 	| "equal"
 	| { readonly minWidth: Length<Space>; readonly fit?: "fill" | "fit" }
 
-export type BorderStyleValue =
-	| "solid"
-	| "dashed"
-	| { readonly dash: readonly [number, number] }
+export type BorderStyleValue = "solid" | "dashed" | { readonly dash: readonly [number, number] }
 
 export type CursorValue =
 	| "default"
@@ -469,6 +473,8 @@ export interface Declarations<
 	readonly pointerEvents?: "auto" | "none"
 
 	// --- Surface, Fill, Borders, Rules, Radii, Elevation ---
+	/** Replaces the solid fill. Clear with null to reveal the cascaded background. */
+	readonly material?: Exclude<T["material"], undefined> | null
 	readonly background?: ColorValue<T["color"], HostColorOf<T>> | null
 	/** Translucent wash composited over `background` (e.g. subtle hover/press tint). */
 	readonly backgroundOverlay?: ColorValue<T["color"], HostColorOf<T>> | "none" | null
@@ -580,9 +586,7 @@ export type CanonicalRadius =
 	| { readonly kind: "token"; readonly token: string }
 	| { readonly kind: "px"; readonly px: number }
 
-export type CanonicalTransformOffset =
-	| CanonicalLength
-	| { readonly kind: "pct"; readonly pct: number }
+export type CanonicalTransformOffset = CanonicalLength | { readonly kind: "pct"; readonly pct: number }
 
 export type CanonicalOverlayPin =
 	| {
@@ -649,6 +653,7 @@ export interface CanonicalDeclarations {
 	readonly zIndex?: number | null
 	readonly pointerEvents?: "auto" | "none"
 
+	readonly material?: string | null
 	readonly background?: ColorValue<string, string> | null
 	readonly backgroundOverlay?: ColorValue<string, string> | null
 	readonly backgroundGradient?: LinearGradient<string, string> | null
@@ -734,8 +739,10 @@ export interface PartStyles<
 	T extends TokenNames = TokenNames,
 	Host extends HostDeclarations = HostDeclarations,
 > {
+	/** Writes preceding this block under the same predicate, including surface edits. */
+	readonly before?: readonly Pick<PartStyles<Part, T, Host>, "root" | "parts">[]
 	readonly root?: Declarations<T, Host>
-	readonly parts?: Partial<Record<Part, Declarations<T, Host>>>
+	readonly parts?: [Part] extends [never] ? never : Partial<Record<Part, Declarations<T, Host>>>
 }
 
 /** One state's declarations, with optional `regular` size class and 1-level nested interaction states. */
@@ -763,7 +770,7 @@ export interface Layer<
 > extends PartStyles<Part, T, Host> {
 	readonly regular?: PartStyles<Part, T, Host>
 	readonly states?: Partial<Record<State, StateLayer<Part, T, Host>>>
-	readonly partStates?: PartStates<Part, T, Host>
+	readonly partStates?: [Part] extends [never] ? never : PartStates<Part, T, Host>
 }
 
 export interface Option<
@@ -783,6 +790,32 @@ export type RecipeTarget =
 
 export type OptionMap = Readonly<Record<string, string>>
 
+export type OptionCondition<O extends OptionMap> = [keyof O] extends [never] ? never : Readonly<Partial<O>>
+export type BoundMotion<P extends string, T extends TokenNames, O extends OptionMap> = Omit<
+	MotionUse<P, T>,
+	"when"
+> & { readonly when?: [keyof O] extends [never] ? Readonly<Record<string, never>> : OptionCondition<O> }
+
+/** An ordered conditional write. The state owner must contain every destination. */
+export type StyleRule<
+	P extends string,
+	T extends TokenNames,
+	H extends HostDeclarations,
+	O extends OptionMap = OptionMap,
+	F extends string = string,
+> = PartStyles<P, T, H> & {
+	readonly when?: {
+		readonly options?: OptionCondition<O>
+		readonly flags?: readonly F[]
+		readonly self?: readonly State[]
+		readonly without?: readonly State[]
+		readonly sizeClass?: SizeClass
+	} & (
+		| { readonly part: P; readonly all?: readonly State[]; readonly none?: readonly State[] }
+		| { readonly part?: never; readonly all?: never; readonly none?: never }
+	)
+}
+
 export interface Recipe<
 	Options extends OptionMap = OptionMap,
 	Flags extends string = string,
@@ -790,6 +823,8 @@ export interface Recipe<
 	T extends TokenNames = TokenNames,
 	Host extends HostDeclarations = HostDeclarations,
 > {
+	readonly rules?: readonly StyleRule<Part, T, Host, Options, Flags>[]
+	readonly control?: string
 	/** Canonical target: built-in primitive, app UI.extension, or semantic style role. */
 	readonly target?: RecipeTarget
 	/**
@@ -811,7 +846,7 @@ export interface Recipe<
 		readonly style: Layer<Part, T, Host>
 	}>
 	readonly inert?: ReadonlyArray<DataState>
-	readonly motion?: Partial<Record<MotionTrigger, ReadonlyArray<MotionUse<Part, T>>>>
+	readonly motion?: Partial<Record<MotionTrigger, ReadonlyArray<BoundMotion<Part, T, Options>>>>
 }
 
 /** Existential/widened recipe type — zero `any`. */
@@ -829,15 +864,18 @@ export interface RecipePatch<
 	Host extends HostDeclarations = HostDeclarations,
 > {
 	readonly hoverGroup?: true
+	readonly rules?: readonly StyleRule<Part, T, Host, Options, Flags>[]
 	readonly parts?: Readonly<Record<string, PartSpec<Part>>>
 	readonly base?: Layer<Part, T, Host>
-	readonly options?: {
-		readonly [K in keyof Options]?: {
-			readonly default?: Options[K]
-			readonly values?: Partial<Record<Options[K], Layer<Part, T, Host>>>
-		}
-	}
-	readonly flags?: Partial<Record<Flags, Layer<Part, T, Host>>>
+	readonly options?: [keyof Options] extends [never]
+		? never
+		: {
+				readonly [K in keyof Options]?: {
+					readonly default?: Options[K]
+					readonly values?: Partial<Record<Options[K], Layer<Part, T, Host>>>
+				}
+			}
+	readonly flags?: [Flags] extends [never] ? never : Partial<Record<Flags, Layer<Part, T, Host>>>
 	readonly states?: Partial<Record<State, Layer<Part, T, Host>>>
 	readonly compounds?: ReadonlyArray<{
 		readonly when: string extends keyof Options
@@ -846,7 +884,7 @@ export interface RecipePatch<
 		readonly style: Layer<Part, T, Host>
 	}>
 	readonly inert?: ReadonlyArray<DataState>
-	readonly motion?: Partial<Record<MotionTrigger, ReadonlyArray<MotionUse<Part, T>>>>
+	readonly motion?: Partial<Record<MotionTrigger, ReadonlyArray<BoundMotion<Part, T, Options>>>>
 }
 
 export type RecipeOverride<
@@ -880,6 +918,9 @@ export interface TokenOverrides<T extends TokenNames = TokenNames> {
 	readonly space?: Partial<Record<T["space"], number>>
 	readonly radius?: Partial<Record<T["radius"], number>>
 	readonly text?: Partial<Record<TextStepOf<T>, TypeRole>>
+	readonly material?: Partial<
+		Record<Exclude<T["material"], undefined>, MaterialToken<T["color"], HostColorOf<T>>>
+	>
 	readonly shadow?: Partial<Record<T["shadow"], ShadowToken<T["color"], HostColorOf<T>>>>
 	readonly duration?: Partial<Record<T["duration"], number>>
 }
@@ -891,9 +932,7 @@ export interface Surface<
 > {
 	readonly name: string
 	readonly extends?: string
-	readonly colorScheme?: SurfaceColorScheme<
-		T["hostScheme"] extends string ? T["hostScheme"] : string
-	>
+	readonly colorScheme?: SurfaceColorScheme<T["hostScheme"] extends string ? T["hostScheme"] : string>
 	readonly tokens?: TokenOverrides<T>
 	readonly recipes?: ReadonlyArray<RecipeOverride<T, Host>>
 }

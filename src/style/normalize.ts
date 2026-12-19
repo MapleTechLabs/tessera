@@ -2,10 +2,8 @@
  * Single normalization, patch-merge, layer-flattening, and surface-graph resolution pass
  * shared by CSS, SwiftUI, JSON, and the runtime style resolver (`docs/style-language.md`).
  *
- * Because every backend consumes the output of this pass, cross-layer precedence (e.g. `weight`
- * vs `strong`, `padding` vs `paddingTop`, `width` vs `size` vs `fill`, `inert` and sibling
- * `selected` suppression, transitive surface token dependencies) is guaranteed 100% identical
- * across Web, Apple, and Rune.
+ * Each backend consumes the same ordered writes. Host-specific lowering and
+ * limitations are covered separately in the host audit.
  */
 import { parseCssShadow } from "./helpers.ts"
 import type {
@@ -25,12 +23,13 @@ import type {
 	GridColumnSpec,
 	HostColorSpec,
 	HostDeclarations,
+	MaterialToken,
 	InteractionState,
 	Layer,
 	Length,
 	MaxSizeLength,
 	MotionTrigger,
-	MotionUse,
+	BoundMotion,
 	OptionMap,
 	OverlayPin,
 	PartDescriptor,
@@ -38,8 +37,6 @@ import type {
 	PartStates,
 	PartStyles,
 	RadiusValue,
-	Recipe,
-	RecipeOverride,
 	RecipePatch,
 	RecipeTarget,
 	RingStyle,
@@ -58,13 +55,16 @@ import type {
 	TransformOffset,
 	TypeRole,
 } from "./schema.ts"
-import { interactionStates } from "./schema.ts"
+import { dataStates, interactionStates, sizeClasses } from "./schema.ts"
 
 // ---------------------------------------------------------------------------
 // Target helpers
 // ---------------------------------------------------------------------------
 
-export const targetOf = (recipe: { readonly target?: RecipeTarget; readonly primitive?: string }): RecipeTarget => {
+export const targetOf = (recipe: {
+	readonly target?: RecipeTarget
+	readonly primitive?: string
+}): RecipeTarget => {
 	if (recipe.target !== undefined) return recipe.target
 	if (recipe.primitive !== undefined) return { kind: "primitive", name: recipe.primitive }
 	throw new Error("Recipe must declare `target` or `primitive`")
@@ -72,6 +72,10 @@ export const targetOf = (recipe: { readonly target?: RecipeTarget; readonly prim
 
 export const targetKey = (target: RecipeTarget): string => `${target.kind}:${target.name}`
 
+const states = new Set<string>([...dataStates, ...interactionStates])
+export function checkStates(values: Iterable<State>, context: string) {
+	for (const state of values) if (!states.has(state)) throw Error(context + ": unknown state " + state)
+}
 export const isInteractionState = (state: State): state is InteractionState =>
 	(interactionStates as ReadonlyArray<string>).includes(state)
 
@@ -174,27 +178,18 @@ const normalizeClearableColor = (
  * Expands author-facing `Declarations` into canonical longhand `CanonicalDeclarations`.
  * Enforces deterministic intra-declaration precedence so every backend sees the exact same model.
  */
-export const normalizeDeclarations = (d: Declarations<any, any>): CanonicalDeclarations => {
-	const out: Record<string, unknown> = {}
+export const normalizeDeclarations = (d: Declarations): CanonicalDeclarations => {
+	const out: { -readonly [K in keyof CanonicalDeclarations]: CanonicalDeclarations[K] } = {}
 
 	// Layout
 	if (d.layout !== undefined) out.layout = d.layout
-	if (d.columns !== undefined)
-		out.columns = d.columns === null ? null : normalizeGridColumns(d.columns)
+	if (d.columns !== undefined) out.columns = d.columns === null ? null : normalizeGridColumns(d.columns)
 	if (d.wrap !== undefined) out.wrap = d.wrap
 	if (d.align !== undefined) out.align = d.align
 	if (d.alignSelf !== undefined) out.alignSelf = d.alignSelf
 	if (d.justify !== undefined) out.justify = d.justify
 
-	// Gap: `gap` sets horizontal (`columnGap`) unless `layout` is explicitly `"column"`?
-	// Consistent cross-target rule:
-	// - `gap` sets `columnGap` AND `rowGap` when `layout === "column"` or `"grid"`, OR sets `columnGap`
-	//   for legacy Hazel row recipes while `rowGap` overrides vertical spacing.
-	// Wait: let's preserve 100% Hazel parity:
-	// In Hazel, `gap` set `column-gap` and `rowGap` set `row-gap` (e.g. `stack` sets BOTH `gap` & `rowGap`;
-	// `banner.actions` with `wrap: true` sets `gap: "2"` only). Setting `columnGap` from `gap` AND
-	// `rowGap` from `gap` when `d.layout === "column" || d.layout === "grid"` (unless `d.rowGap` is set)
-	// gives BOTH 100% Hazel row/wrap parity AND intuitive `gap` on columns/grids!
+	// With an explicit column or grid, gap also supplies the row gap.
 	if (d.gap !== undefined) {
 		const g = normalizeLength(d.gap)
 		out.columnGap = g
@@ -298,6 +293,7 @@ export const normalizeDeclarations = (d: Declarations<any, any>): CanonicalDecla
 	if (d.pointerEvents !== undefined) out.pointerEvents = d.pointerEvents
 
 	// Surface, fill, borders, rules, radii, elevation
+	if (d.material !== undefined) out.material = d.material
 	if (d.background !== undefined) out.background = d.background
 	if (d.backgroundOverlay !== undefined)
 		out.backgroundOverlay = normalizeClearableColor(d.backgroundOverlay)
@@ -362,8 +358,7 @@ export const normalizeDeclarations = (d: Declarations<any, any>): CanonicalDecla
 				offset: d.focusRing.offset ?? 2,
 			}
 	}
-	if (d.shadow !== undefined)
-		out.shadow = d.shadow === "none" || d.shadow === null ? null : d.shadow
+	if (d.shadow !== undefined) out.shadow = d.shadow === "none" || d.shadow === null ? null : d.shadow
 	if (d.opacity !== undefined) out.opacity = d.opacity
 
 	// Transforms
@@ -426,7 +421,7 @@ export const normalizeDeclarations = (d: Declarations<any, any>): CanonicalDecla
 
 	if (d.host !== undefined) out.host = d.host
 
-	return out as CanonicalDeclarations
+	return out
 }
 
 /** Merge two `CanonicalDeclarations` objects (`next` wins per key, `null` clears). */
@@ -460,7 +455,10 @@ export const mergeCanonical = (
 
 export const normalizeShadowToken = (
 	token: ShadowToken<string, string>,
-): { readonly light: ReadonlyArray<ShadowLayer<string, string>>; readonly dark: ReadonlyArray<ShadowLayer<string, string>> } => ({
+): {
+	readonly light: ReadonlyArray<ShadowLayer<string, string>>
+	readonly dark: ReadonlyArray<ShadowLayer<string, string>>
+} => ({
 	light: typeof token.light === "string" ? parseCssShadow(token.light) : token.light,
 	dark: typeof token.dark === "string" ? parseCssShadow(token.dark) : token.dark,
 })
@@ -469,24 +467,26 @@ export const normalizeShadowToken = (
 // Recipe validation & normalization
 // ---------------------------------------------------------------------------
 
-const validatePartTree = (recipe: AnyRecipe<any, any>, name: string) => {
+const validatePartTree = (recipe: AnyRecipe, name: string) => {
 	const parts = recipe.parts ?? {}
 	for (const [partName, rawSpec] of Object.entries(parts)) {
+		if (!partName.trim()) throw Error(name + ": empty part name")
 		const seen = new Set<string>([partName])
 		let cur = normalizePartSpec(rawSpec)
 		while (cur.in !== undefined) {
 			if (seen.has(cur.in)) throw new Error(`${name}'s part ${partName} is inside itself`)
 			const parent = parts[cur.in]
-			if (parent === undefined) throw new Error(`${name}'s part ${partName} references unknown parent ${cur.in}`)
+			if (parent === undefined)
+				throw new Error(`${name}'s part ${partName} references unknown parent ${cur.in}`)
 			seen.add(cur.in)
 			cur = normalizePartSpec(parent)
 		}
 	}
 }
 
-const validatePinUsage = (recipe: AnyRecipe<any, any>, name: string) => {
+const validatePinUsage = (recipe: AnyRecipe, name: string) => {
 	const parts = recipe.parts ?? {}
-	const checkDecls = (d: Declarations<any, any> | undefined, partName: string | undefined) => {
+	const checkDecls = (d: Declarations | undefined, partName: string | undefined) => {
 		if (d === undefined || d.pin === undefined || d.pin === null) return
 		if (partName !== undefined) {
 			const spec = parts[partName]
@@ -499,12 +499,13 @@ const validatePinUsage = (recipe: AnyRecipe<any, any>, name: string) => {
 			}
 		}
 	}
-	const checkPartStyles = (ps: PartStyles<string, any, any> | undefined) => {
+	const checkPartStyles = (ps: PartStyles<string> | undefined) => {
 		if (ps === undefined) return
+		for (const fragment of ps.before ?? []) checkPartStyles(fragment)
 		checkDecls(ps.root, undefined)
 		for (const [p, d] of Object.entries(ps.parts ?? {})) checkDecls(d, p)
 	}
-	const checkLayer = (layer: Layer<string, any, any> | undefined) => {
+	const checkLayer = (layer: Layer<string> | undefined) => {
 		if (layer === undefined) return
 		checkPartStyles(layer)
 		checkPartStyles(layer.regular)
@@ -520,6 +521,7 @@ const validatePinUsage = (recipe: AnyRecipe<any, any>, name: string) => {
 		for (const ownStates of Object.values(layer.partStates ?? {}))
 			for (const st of Object.values(ownStates ?? {})) checkPartStyles(st)
 	}
+	for (const rule of recipe.rules ?? []) checkPartStyles(rule)
 	checkLayer(recipe.base)
 	for (const opt of Object.values(recipe.options ?? {}))
 		for (const layer of Object.values(opt.values)) checkLayer(layer)
@@ -528,9 +530,10 @@ const validatePinUsage = (recipe: AnyRecipe<any, any>, name: string) => {
 	for (const c of recipe.compounds ?? []) checkLayer(c.style)
 }
 
-export const normalizeRecipe = <R extends AnyRecipe<any, any>>(recipe: R): R & { readonly target: RecipeTarget } => {
+export const normalizeRecipe = <R extends AnyRecipe>(recipe: R): R & { readonly target: RecipeTarget } => {
 	const target = targetOf(recipe)
-	const normalized: AnyRecipe<any, any> & { readonly target: RecipeTarget } = {
+	if (!target.name.trim()) throw Error("Empty recipe name")
+	const normalized: AnyRecipe & { readonly target: RecipeTarget } = {
 		...recipe,
 		target,
 		...(target.kind === "primitive" ? { primitive: target.name } : {}),
@@ -541,7 +544,9 @@ export const normalizeRecipe = <R extends AnyRecipe<any, any>>(recipe: R): R & {
 	validatePartTree(normalized, label)
 	validatePinUsage(normalized, label)
 	for (const [optName, spec] of Object.entries(normalized.options)) {
-		if (!(spec.default in spec.values))
+		if (!optName.trim() || Object.keys(spec.values).some((k) => !k.trim()))
+			throw Error(label + ": empty option identifier")
+		if (!Object.hasOwn(spec.values, spec.default))
 			throw new Error(`${label}'s option ${optName} has unknown default "${spec.default}"`)
 	}
 	return normalized as R & { readonly target: RecipeTarget }
@@ -551,54 +556,37 @@ export const normalizeRecipe = <R extends AnyRecipe<any, any>>(recipe: R): R & {
 // Recipe Patch Merge Algebra (`extendRecipe`)
 // ---------------------------------------------------------------------------
 
-const mergeDeclarationsRaw = (
-	a: Declarations<any, any> | undefined,
-	b: Declarations<any, any> | undefined,
-): Declarations<any, any> | undefined => {
-	if (a === undefined) return b
-	if (b === undefined) return a
-	const out: Record<string, unknown> = { ...a, ...b }
-	if (a.host !== undefined && b.host !== undefined) {
-		const mergedHost: Record<string, unknown> = { ...a.host }
-		for (const [k, v] of Object.entries(b.host)) {
-			if (v === undefined) continue
-			mergedHost[k] = { ...((mergedHost[k] as Record<string, unknown> | undefined) ?? {}), ...v }
-		}
-		out.host = mergedHost
-	}
-	return out as Declarations<any, any>
-}
-
-const mergePartStyles = (
-	a: PartStyles<string, any, any> | undefined,
-	b: PartStyles<string, any, any> | undefined,
-): PartStyles<string, any, any> | undefined => {
-	if (a === undefined) return b
-	if (b === undefined) return a
-	const parts: Record<string, Declarations<any, any>> = {}
-	for (const [k, v] of Object.entries(a.parts ?? {})) if (v !== undefined) parts[k] = v
-	for (const [k, v] of Object.entries(b.parts ?? {})) {
-		if (v === undefined) continue
-		const merged = mergeDeclarationsRaw(parts[k], v)
-		if (merged !== undefined) parts[k] = merged
-	}
+// A patch edits an existing predicate. Keep its writes in order so that
+// expanding an earlier longhand cannot override a later shorthand.
+const mergePartStyles = <T extends TokenNames, H extends HostDeclarations>(
+	a: PartStyles<string, T, H> | undefined,
+	b: PartStyles<string, T, H> | undefined,
+): PartStyles<string, T, H> | undefined => {
+	if (!a) return b
+	if (!b) return a
 	return {
-		...(a.root !== undefined || b.root !== undefined ? { root: mergeDeclarationsRaw(a.root, b.root) } : {}),
-		...(Object.keys(parts).length > 0 ? { parts } : {}),
+		before: [
+			...(a.before ?? []),
+			{ ...(a.root && { root: a.root }), ...(a.parts && { parts: a.parts }) },
+			...(b.before ?? []),
+		],
+		...(b.root && { root: b.root }),
+		...(b.parts && { parts: b.parts }),
 	}
 }
 
-const mergeStateLayer = (
-	a: StateLayer<string, any, any> | undefined,
-	b: StateLayer<string, any, any> | undefined,
-): StateLayer<string, any, any> | undefined => {
+const mergeStateLayer = <T extends TokenNames, H extends HostDeclarations>(
+	a: StateLayer<string, T, H> | undefined,
+	b: StateLayer<string, T, H> | undefined,
+): StateLayer<string, T, H> | undefined => {
 	if (a === undefined) return b
 	if (b === undefined) return a
 	const base = mergePartStyles(a, b) ?? {}
 	const regular = mergePartStyles(a.regular, b.regular)
-	const states: Record<string, PartStyles<string, any, any> & { readonly regular?: PartStyles<string, any, any> }> = {
-		...(a.states ?? {}),
-	}
+	const states: Record<string, PartStyles<string, T, H> & { readonly regular?: PartStyles<string, T, H> }> =
+		{
+			...(a.states ?? {}),
+		}
 	for (const [k, v] of Object.entries(b.states ?? {})) {
 		if (v === undefined) continue
 		const prev = states[k]
@@ -613,13 +601,13 @@ const mergeStateLayer = (
 	}
 }
 
-const mergePartStates = (
-	a: PartStates<string, any, any> | undefined,
-	b: PartStates<string, any, any> | undefined,
-): PartStates<string, any, any> | undefined => {
+const mergePartStates = <T extends TokenNames, H extends HostDeclarations>(
+	a: PartStates<string, T, H> | undefined,
+	b: PartStates<string, T, H> | undefined,
+): PartStates<string, T, H> | undefined => {
 	if (a === undefined) return b
 	if (b === undefined) return a
-	const out: Record<string, Partial<Record<State, PartStyles<string, any, any>>>> = {}
+	const out: Record<string, Partial<Record<State, PartStyles<string, T, H>>>> = {}
 	for (const [part, states] of Object.entries(a)) out[part] = { ...states }
 	for (const [part, states] of Object.entries(b)) {
 		if (states === undefined) continue
@@ -634,15 +622,15 @@ const mergePartStates = (
 	return out
 }
 
-const mergeLayers = (
-	a: Layer<string, any, any> | undefined,
-	b: Layer<string, any, any> | undefined,
-): Layer<string, any, any> => {
+const mergeLayers = <T extends TokenNames, H extends HostDeclarations>(
+	a: Layer<string, T, H> | undefined,
+	b: Layer<string, T, H> | undefined,
+): Layer<string, T, H> => {
 	if (a === undefined) return b ?? {}
 	if (b === undefined) return a
 	const base = mergePartStyles(a, b) ?? {}
 	const regular = mergePartStyles(a.regular, b.regular)
-	const states: Partial<Record<State, StateLayer<string, any, any>>> = { ...(a.states ?? {}) }
+	const states: Partial<Record<State, StateLayer<string, T, H>>> = { ...(a.states ?? {}) }
 	for (const [st, layer] of Object.entries(b.states ?? {})) {
 		if (layer === undefined) continue
 		const merged = mergeStateLayer(states[st as State], layer)
@@ -664,15 +652,18 @@ const mergeLayers = (
  * - `compounds` and `motion` triggers: append
  * - `inert`: replace when specified
  */
-export const mergeRecipePatch = (
-	base: AnyRecipe<any, any>,
-	patch: RecipePatch<OptionMap, string, string, any, any>,
-): AnyRecipe<any, any> => {
+export const mergeRecipePatch = <T extends TokenNames, H extends HostDeclarations>(
+	base: AnyRecipe<T, H>,
+	patch: RecipePatch<OptionMap, string, string, T, H>,
+): AnyRecipe<T, H> => {
 	const normBase = normalizeRecipe(base)
-	const options: Record<string, { readonly default: string; readonly values: Record<string, Layer<string, any, any>> }> = {}
+	const options: Record<
+		string,
+		{ readonly default: string; readonly values: Record<string, Layer<string, T, H>> }
+	> = {}
 	for (const [optName, spec] of Object.entries(normBase.options)) {
 		const patchOpt = patch.options?.[optName]
-		const values: Record<string, Layer<string, any, any>> = { ...spec.values }
+		const values: Record<string, Layer<string, T, H>> = { ...spec.values }
 		for (const [valName, layer] of Object.entries(patchOpt?.values ?? {})) {
 			if (layer === undefined) continue
 			values[valName] = mergeLayers(values[valName], layer)
@@ -681,25 +672,25 @@ export const mergeRecipePatch = (
 	}
 	for (const [optName, patchOpt] of Object.entries(patch.options ?? {})) {
 		if (optName in options || patchOpt === undefined) continue
-		const values: Record<string, Layer<string, any, any>> = {}
+		const values: Record<string, Layer<string, T, H>> = {}
 		for (const [valName, layer] of Object.entries(patchOpt.values ?? {})) {
 			if (layer !== undefined) values[valName] = layer
 		}
 		options[optName] = { default: patchOpt.default ?? Object.keys(values)[0] ?? "", values }
 	}
 
-	const flags: Record<string, Layer<string, any, any>> = { ...(normBase.flags ?? {}) }
+	const flags: Record<string, Layer<string, T, H>> = { ...(normBase.flags ?? {}) }
 	for (const [flagName, layer] of Object.entries(patch.flags ?? {})) {
 		if (layer !== undefined) flags[flagName] = mergeLayers(flags[flagName], layer)
 	}
 
-	const states: Partial<Record<State, Layer<string, any, any>>> = { ...(normBase.states ?? {}) }
+	const states: Partial<Record<State, Layer<string, T, H>>> = { ...(normBase.states ?? {}) }
 	for (const [stateName, layer] of Object.entries(patch.states ?? {})) {
 		if (layer !== undefined) states[stateName as State] = mergeLayers(states[stateName as State], layer)
 	}
 
 	const compounds = [...(normBase.compounds ?? []), ...(patch.compounds ?? [])]
-	const motion: Partial<Record<MotionTrigger, ReadonlyArray<MotionUse<string, TokenNames>>>> = {
+	const motion: Partial<Record<MotionTrigger, ReadonlyArray<BoundMotion<string, T, OptionMap>>>> = {
 		...(normBase.motion ?? {}),
 	}
 	for (const [trigger, uses] of Object.entries(patch.motion ?? {})) {
@@ -710,6 +701,7 @@ export const mergeRecipePatch = (
 
 	return normalizeRecipe({
 		...normBase,
+		rules: [...(normBase.rules ?? []), ...(patch.rules ?? [])],
 		...(patch.hoverGroup !== undefined ? { hoverGroup: patch.hoverGroup } : {}),
 		parts: { ...normBase.parts, ...(patch.parts ?? {}) },
 		base: mergeLayers(normBase.base, patch.base),
@@ -717,7 +709,7 @@ export const mergeRecipePatch = (
 		...(Object.keys(flags).length > 0 ? { flags } : {}),
 		...(Object.keys(states).length > 0 ? { states } : {}),
 		...(compounds.length > 0 ? { compounds } : {}),
-		inert: patch.inert ?? normBase.inert,
+		...(patch.inert && { inert: patch.inert }),
 		...(Object.keys(motion).length > 0 ? { motion } : {}),
 	})
 }
@@ -730,9 +722,13 @@ export interface CompiledWhen {
 	readonly options: Readonly<Record<string, string>>
 	readonly flags: ReadonlyArray<string>
 	readonly states: ReadonlyArray<State>
-	readonly unless: ReadonlyArray<DataState>
+	readonly unless: ReadonlyArray<State>
 	readonly sizeClass?: SizeClass
-	readonly partState?: { readonly part: string; readonly state: State }
+	readonly owner?: {
+		readonly part: string
+		readonly all: readonly State[]
+		readonly none: readonly State[]
+	}
 }
 
 export interface CompiledLayer {
@@ -744,7 +740,7 @@ export interface CompiledLayer {
 
 export interface CompiledRecipe {
 	readonly target: RecipeTarget
-	readonly recipe: AnyRecipe<any, any>
+	readonly recipe: AnyRecipe
 	readonly defaults: Readonly<Record<string, string>>
 	readonly inert: ReadonlyArray<DataState>
 	readonly parts: Readonly<Record<string, PartDescriptor<string>>>
@@ -770,7 +766,7 @@ const suppressesSelected = (
 		: []
 
 /** Flattens a `Recipe` into canonical ordered layers shared by all backends. */
-export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
+export const flattenRecipe = (raw: AnyRecipe): CompiledRecipe => {
 	const recipe = normalizeRecipe(raw)
 	const target = targetOf(recipe)
 	const inert = recipe.inert ?? []
@@ -788,10 +784,8 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 	let rootTriggersChildHover = recipe.hoverGroup === true
 	const layers: CompiledLayer[] = []
 
-	const pushPartStyles = (
-		when: CompiledWhen,
-		ps: PartStyles<string, any, any>,
-	) => {
+	const pushPartStyles = (when: CompiledWhen, ps: PartStyles<string>) => {
+		for (const fragment of ps.before ?? []) pushPartStyles(when, fragment)
 		if (ps.root !== undefined) {
 			const decls = normalizeDeclarations(ps.root)
 			if (Object.keys(decls).length > 0) layers.push({ when, part: null, declarations: decls })
@@ -800,7 +794,7 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 			if (rawDecls === undefined) continue
 			const decls = normalizeDeclarations(rawDecls)
 			if (Object.keys(decls).length > 0) {
-				if (when.states.includes("hover") && when.partState === undefined)
+				if (when.states.includes("hover") || when.unless.includes("hover"))
 					rootTriggersChildHover = true
 				layers.push({ when, part: partName, declarations: decls })
 			}
@@ -814,7 +808,7 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 			readonly states?: ReadonlyArray<State>
 			readonly unless?: ReadonlyArray<DataState>
 		},
-		layer: Layer<string, any, any>,
+		layer: Layer<string>,
 	) => {
 		const opts = baseWhen.options ?? {}
 		const flgs = baseWhen.flags ?? []
@@ -832,7 +826,9 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 		// Part states (data states before interaction states)
 		for (const [ownerPart, ownStates] of Object.entries(layer.partStates ?? {})) {
 			if (ownStates === undefined) continue
-			const entries = Object.entries(ownStates) as ReadonlyArray<[State, PartStyles<string, any, any> | undefined]>
+			const entries = Object.entries(ownStates) as ReadonlyArray<
+				[State, PartStyles<string> | undefined]
+			>
 			const ordered = [
 				...entries.filter(([s]) => !isInteractionState(s)),
 				...entries.filter(([s]) => isInteractionState(s)),
@@ -844,7 +840,11 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 					flags: flgs,
 					states: baseStates,
 					unless: baseUnless,
-					partState: { part: ownerPart, state: st },
+					owner: {
+						part: ownerPart,
+						all: [st],
+						none: st === "hover" || st === "pressed" ? ["selected"] : [],
+					},
 				}
 				if (styles.root !== undefined) {
 					const decls = normalizeDeclarations(styles.root)
@@ -863,7 +863,7 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 
 		// Layer states (data states before interaction states)
 		const stateEntries = Object.entries(layer.states ?? {}) as ReadonlyArray<
-			[State, StateLayer<string, any, any> | undefined]
+			[State, StateLayer<string> | undefined]
 		>
 		const beside = stateEntries.map(([s]) => s)
 		const orderedStates = [
@@ -922,7 +922,7 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 		emitLayer({ options, flags }, compound.style)
 	}
 	const recipeStates = Object.entries(recipe.states ?? {}) as ReadonlyArray<
-		[State, Layer<string, any, any> | undefined]
+		[State, Layer<string> | undefined]
 	>
 	const recipeBeside = recipeStates.map(([s]) => s)
 	const orderedRecipeStates = [
@@ -931,14 +931,74 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 	]
 	for (const [st, layer] of orderedRecipeStates) {
 		if (layer === undefined) continue
-		emitLayer(
-			{ states: [st], unless: suppressesSelected(st, recipeBeside, inert) },
-			layer,
-		)
+		emitLayer({ states: [st], unless: suppressesSelected(st, recipeBeside, inert) }, layer)
 	}
 
+	for (const rule of recipe.rules ?? []) {
+		const {
+			options = {},
+			flags = [],
+			self = [],
+			without = [],
+			sizeClass,
+			part,
+			all = [],
+			none = [],
+		} = rule.when ?? {}
+		if (!part && (all.length || none.length))
+			throw Error(targetKey(target) + ": part states need an owner")
+		if (part && (all.includes("hover") || none.includes("hover"))) hoverGroupParts.add(part)
+		pushPartStyles(
+			{
+				options: Object.fromEntries(
+					Object.entries(options).filter((e): e is [string, string] => e[1] !== undefined),
+				),
+				flags,
+				states: self,
+				unless: without,
+				...(sizeClass && { sizeClass }),
+				...(part && { owner: { part, all, none } }),
+			},
+			rule,
+		)
+	}
+	return indexRecipe({
+		target,
+		recipe,
+		defaults,
+		inert,
+		parts,
+		layers,
+		rootTriggersChildHover,
+		hoverGroupParts,
+	})
+}
+
+export function indexRecipe(input: Omit<CompiledRecipe, "byPart">): CompiledRecipe {
+	const { target, recipe, parts, layers } = input
 	const byPart = new Map<string, CompiledLayer[]>()
 	for (const layer of layers) {
+		if (layer.part !== null && !Object.hasOwn(parts, layer.part))
+			throw Error(targetKey(target) + ": unknown part " + layer.part)
+		const { when } = layer
+		checkStates(
+			[...when.states, ...when.unless, ...(when.owner?.all ?? []), ...(when.owner?.none ?? [])],
+			targetKey(target),
+		)
+		if (when.sizeClass !== undefined && !sizeClasses.includes(when.sizeClass))
+			throw Error(targetKey(target) + ": invalid size class")
+		const owner = layer.when.owner?.part
+		if (owner) {
+			let p: string | undefined = layer.part ?? undefined
+			while (p && p !== owner) p = parts[p]?.in
+			if (!p) throw Error(targetKey(target) + ": " + layer.part + " is outside " + owner)
+		}
+		for (const [k, v] of Object.entries(layer.when.options))
+			if (!Object.hasOwn(recipe.options[k]?.values ?? {}, v))
+				throw Error(targetKey(target) + ": unknown option " + k + "=" + v)
+		for (const flag of layer.when.flags)
+			if (!Object.hasOwn(recipe.flags ?? {}, flag))
+				throw Error(targetKey(target) + ": unknown flag " + flag)
 		const key = layer.part ?? ""
 		let bucket = byPart.get(key)
 		if (bucket === undefined) {
@@ -948,17 +1008,7 @@ export const flattenRecipe = (raw: AnyRecipe<any, any>): CompiledRecipe => {
 		bucket.push(layer)
 	}
 
-	return {
-		target,
-		recipe,
-		defaults,
-		inert,
-		parts,
-		layers,
-		byPart,
-		rootTriggersChildHover,
-		hoverGroupParts,
-	}
+	return { ...input, byPart }
 }
 
 // ---------------------------------------------------------------------------
@@ -1001,7 +1051,8 @@ export interface ResolvedSurface {
 	readonly tokens: Tokens
 	/** Color token names directly overridden or transitively dependent on overridden colors/hostColors. */
 	readonly affectedColors: ReadonlySet<string>
-	/** Shadow token names directly overridden or transitively dependent on affected colors. */
+	/** Material and shadow tokens overridden directly or through fallback colors. */
+	readonly affectedMaterials: ReadonlySet<string>
 	readonly affectedShadows: ReadonlySet<string>
 	readonly overriddenHostColors: ReadonlySet<string>
 	readonly overriddenSpace: ReadonlySet<string>
@@ -1009,17 +1060,18 @@ export interface ResolvedSurface {
 	readonly overriddenText: ReadonlySet<string>
 	readonly overriddenDuration: ReadonlySet<string>
 	/** Effective recipes keyed by `targetKey(target)` (only targets defined in base or surface). */
-	readonly recipes: ReadonlyMap<string, AnyRecipe<any, any>>
+	readonly recipes: ReadonlyMap<string, AnyRecipe>
 	/** Target keys whose effective recipe differs from the root system's recipe. */
 	readonly overriddenRecipeKeys: ReadonlySet<string>
 }
 
 export interface ResolvedSurfaceGraph {
 	readonly rootTokens: Tokens
-	readonly rootRecipes: ReadonlyMap<string, AnyRecipe<any, any>>
+	readonly rootRecipes: ReadonlyMap<string, AnyRecipe>
 	readonly surfaces: ReadonlyMap<string, ResolvedSurface>
 	/** Union of all color tokens affected across any surface (for CSS reset block). */
 	readonly allAffectedColors: ReadonlySet<string>
+	readonly allAffectedMaterials: ReadonlySet<string>
 	readonly allAffectedShadows: ReadonlySet<string>
 	readonly allAffectedHostColors: ReadonlySet<string>
 	readonly allAffectedSpace: ReadonlySet<string>
@@ -1029,14 +1081,15 @@ export interface ResolvedSurfaceGraph {
 }
 
 /**
- * Computes reverse dependency closure of color & shadow tokens from a set of changed keys.
+ * Computes reverse dependency closure of color, material and shadow tokens from a set of changed keys.
  */
 export const computeAffectedTokens = (
 	tokens: Tokens,
 	directColors: ReadonlySet<string>,
 	directHostColors: ReadonlySet<string>,
 	directShadows: ReadonlySet<string>,
-): { readonly colors: Set<string>; readonly shadows: Set<string> } => {
+	directMaterials: ReadonlySet<string> = new Set(),
+): { readonly colors: Set<string>; readonly shadows: Set<string>; readonly materials: Set<string> } => {
 	// Reverse adjacency: dep -> dependents
 	const colorDependents = new Map<string, Set<string>>()
 	for (const [name, themed] of Object.entries(tokens.color)) {
@@ -1054,10 +1107,7 @@ export const computeAffectedTokens = (
 	}
 
 	const affectedColors = new Set<string>(directColors)
-	const queue: string[] = [
-		...directColors,
-		...[...directHostColors].map((h) => `host:${h}`),
-	]
+	const queue: string[] = [...directColors, ...[...directHostColors].map((h) => `host:${h}`)]
 	const visited = new Set<string>(queue)
 	while (queue.length > 0) {
 		const cur = queue.shift()!
@@ -1080,32 +1130,40 @@ export const computeAffectedTokens = (
 		for (const layer of norm.light) collectColorValueRefs(layer.color, deps)
 		for (const layer of norm.dark) collectColorValueRefs(layer.color, deps)
 		for (const dep of deps) {
-			if (
-				affectedColors.has(dep) ||
-				(dep.startsWith("host:") && directHostColors.has(dep.slice(5)))
-			) {
+			if (affectedColors.has(dep) || (dep.startsWith("host:") && directHostColors.has(dep.slice(5)))) {
 				affectedShadows.add(name)
 				break
 			}
 		}
 	}
 
-	return { colors: affectedColors, shadows: affectedShadows }
+	const materials = new Set(directMaterials)
+	for (const [name, material] of Object.entries(tokens.material ?? {})) {
+		const deps = new Set<string>()
+		collectColorValueRefs(material.fallback, deps)
+		for (const dep of deps)
+			if (affectedColors.has(dep) || (dep.startsWith("host:") && directHostColors.has(dep.slice(5))))
+				materials.add(name)
+	}
+	return { colors: affectedColors, shadows: affectedShadows, materials }
 }
 
 /**
  * Resolves the entire surface inheritance graph of a `StyleSystem`:
  * validates no cycles, computes transitive token closures, and applies `extend`/`replace` recipe overrides.
  */
-export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): ResolvedSurfaceGraph => {
-	const rootRecipes = new Map<string, AnyRecipe<any, any>>()
+export const resolveSurfaceGraph = (system: StyleSystem): ResolvedSurfaceGraph => {
+	if (!system.name.trim()) throw Error("Empty system name")
+	const rootRecipes = new Map<string, AnyRecipe>()
 	for (const raw of system.recipes) {
 		const norm = normalizeRecipe(raw)
+		if (rootRecipes.has(targetKey(norm.target))) throw Error("Duplicate target " + targetKey(norm.target))
 		rootRecipes.set(targetKey(norm.target), norm)
 	}
 
-	const surfaceDefs = new Map<string, Surface<any, any>>()
+	const surfaceDefs = new Map<string, Surface>()
 	for (const s of system.surfaces ?? []) {
+		if (!s.name.trim()) throw Error("Empty surface name")
 		if (surfaceDefs.has(s.name)) throw new Error(`Duplicate surface name: "${s.name}"`)
 		surfaceDefs.set(s.name, s)
 	}
@@ -1114,6 +1172,7 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 	const resolving = new Set<string>()
 
 	const allAffectedColors = new Set<string>()
+	const allAffectedMaterials = new Set<string>()
 	const allAffectedShadows = new Set<string>()
 	const allAffectedHostColors = new Set<string>()
 	const allAffectedSpace = new Set<string>()
@@ -1138,11 +1197,13 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 		const nextSpace: Record<string, number> = { ...baseTokens.space }
 		const nextRadius: Record<string, number> = { ...baseTokens.radius }
 		const nextText: Record<string, TypeRole> = { ...baseTokens.text }
+		const nextMaterial: Record<string, MaterialToken> = { ...baseTokens.material }
 		const nextShadow: Record<string, ShadowToken<string, string>> = { ...baseTokens.shadow }
 		const nextDuration: Record<string, number> = { ...baseTokens.duration }
 
 		const directColors = new Set<string>(parent?.affectedColors ?? [])
 		const directHostColors = new Set<string>(parent?.overriddenHostColors ?? [])
+		const directMaterials = new Set<string>(parent?.affectedMaterials ?? [])
 		const directShadows = new Set<string>(parent?.affectedShadows ?? [])
 		const overriddenSpace = new Set<string>(parent?.overriddenSpace ?? [])
 		const overriddenRadius = new Set<string>(parent?.overriddenRadius ?? [])
@@ -1174,6 +1235,11 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 			nextText[k] = v
 			overriddenText.add(k)
 		}
+		for (const [k, v] of Object.entries(def.tokens?.material ?? {})) {
+			if (v === undefined) continue
+			nextMaterial[k] = v
+			directMaterials.add(k)
+		}
 		for (const [k, v] of Object.entries(def.tokens?.shadow ?? {})) {
 			if (v === undefined) continue
 			nextShadow[k] = v
@@ -1192,13 +1258,20 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 			space: nextSpace,
 			radius: nextRadius,
 			text: nextText,
+			...(Object.keys(nextMaterial).length ? { material: nextMaterial } : {}),
 			shadow: nextShadow,
 			duration: nextDuration,
 		}
 
-		const affected = computeAffectedTokens(tokens, directColors, directHostColors, directShadows)
+		const affected = computeAffectedTokens(
+			tokens,
+			directColors,
+			directHostColors,
+			directShadows,
+			directMaterials,
+		)
 
-		const recipes = new Map<string, AnyRecipe<any, any>>(parent?.recipes ?? rootRecipes)
+		const recipes = new Map<string, AnyRecipe>(parent?.recipes ?? rootRecipes)
 		const overriddenRecipeKeys = new Set<string>(parent?.overriddenRecipeKeys ?? [])
 
 		for (const override of def.recipes ?? []) {
@@ -1219,6 +1292,7 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 		}
 
 		for (const c of affected.colors) allAffectedColors.add(c)
+		for (const m of affected.materials) allAffectedMaterials.add(m)
 		for (const s of affected.shadows) allAffectedShadows.add(s)
 		for (const h of directHostColors) allAffectedHostColors.add(h)
 		for (const sp of overriddenSpace) allAffectedSpace.add(sp)
@@ -1226,12 +1300,14 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 		for (const t of overriddenText) allAffectedText.add(t)
 		for (const d of overriddenDuration) allAffectedDuration.add(d)
 
+		const colorScheme = def.colorScheme ?? parent?.colorScheme
 		const entry: ResolvedSurface = {
 			name,
 			ancestry: [...(parent?.ancestry ?? []), name],
-			colorScheme: def.colorScheme ?? parent?.colorScheme,
+			...(colorScheme !== undefined && { colorScheme }),
 			tokens,
 			affectedColors: affected.colors,
+			affectedMaterials: affected.materials,
 			affectedShadows: affected.shadows,
 			overriddenHostColors: directHostColors,
 			overriddenSpace,
@@ -1252,6 +1328,7 @@ export const resolveSurfaceGraph = (system: StyleSystem<any, any, any>): Resolve
 		rootRecipes,
 		surfaces: resolved,
 		allAffectedColors,
+		allAffectedMaterials,
 		allAffectedShadows,
 		allAffectedHostColors,
 		allAffectedSpace,

@@ -252,8 +252,8 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		let found = controlledByTag.get(tag)
 		if (found === undefined) {
 			const key = keyOf(tag)
-			const props = key === undefined ? {} : definitions[key].props
-			found = new Set(Object.keys(props).filter((name) => props[name].kind === "controlled"))
+			const props = key === undefined ? {} : definitions[key]!.props
+			found = new Set(Object.keys(props).filter((name) => props[name]!.kind === "controlled"))
 			controlledByTag.set(tag, found)
 		}
 		return found
@@ -448,7 +448,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				? definitionOf(at)?.events
 				: key === undefined
 					? undefined
-					: definitions[key].events
+					: definitions[key]!.events
 		if (!schemas || !Object.hasOwn(schemas, event)) return { ok: false, value: undefined }
 		const schema = schemas[event]
 		try {

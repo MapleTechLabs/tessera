@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { HeadingLevel, HeadingSize } from "../schema.ts"
+import type { HeadingLevel, HeadingSize } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:heading` (`heading.styles.ts`): `1` is the kit's `display` (a page title), `2` its `title`

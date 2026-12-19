@@ -1,5 +1,18 @@
 import { sections, preferences } from "./shell"
-import { box, destinations, fast, full, press, rel, skin, spring, style, time, when, type Slot } from "./skin"
+import {
+	box,
+	destinations,
+	fast,
+	full,
+	press,
+	rel,
+	styles,
+	spring,
+	style,
+	time,
+	when,
+	type Slot,
+} from "./styles"
 
 const compact = "compact"
 const narrow = "narrow"
@@ -7,7 +20,7 @@ const small = [narrow, "short"]
 const tilt = spring(420, 30)
 const glide = time(230, [0.32, 0.72, 0, 1])
 const tabs = (id: string, title: string) =>
-	skin("tabs", {
+	styles("tabs", {
 		tab: style(
 			{ box: box(0, 0, full, full), text: title, inset: 44, radius: 11 },
 			when("hover:" + id, { fill: "wash" }),
@@ -81,8 +94,9 @@ export function navigation(): Slot[] {
 		),
 	})
 	for (const [i, { label: title }] of sections.entries()) {
-		const id = destinations[i],
-			parts = tabs(id, title)
+		const id = destinations[i]
+		if (id === undefined) throw Error("Missing destination for " + title)
+		const parts = tabs(id, title)
 		slots.push(
 			{
 				id,

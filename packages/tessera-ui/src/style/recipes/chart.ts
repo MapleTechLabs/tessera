@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { ChartKind, ChartSize } from "../schema.ts"
+import type { ChartKind, ChartSize } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:chart`: today's SVG charts (`customers/charts`): plot, axes, legend, crosshair and

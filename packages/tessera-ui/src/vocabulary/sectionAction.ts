@@ -18,7 +18,7 @@ export const actionMenu = <Msg>(
 const isActionMenu = (value: unknown): value is ActionMenu<unknown> =>
 	typeof value === "object" && value !== null && "_tag" in value && value._tag === "TesseraActionMenu"
 
-interface ActionArgs extends MethodArgs {
+export interface ActionArgs extends MethodArgs {
 	readonly args: [
 		content: NoTextContent<this["Msg"]>,
 		message: this["Msg"] | ActionMenu<this["Msg"]>,

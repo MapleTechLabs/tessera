@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest"
 import { generateCss } from "@mapletechlabs/tessera/css"
-import { generateSwift } from "../swift.ts"
-import { link, presence, response, spring, style, time } from "@mapletechlabs/tessera/sheets"
+import { generateSwift } from "@mapletechlabs/tessera/swift"
+import { link, hostPresence, response, spring, style, time } from "@mapletechlabs/tessera/sheets"
 import { hazelBuilder, hazelSystem } from "./hazel/index.ts"
 import { compileTheme, linkSheets } from "@mapletechlabs/tessera/style/index"
 
@@ -20,21 +20,27 @@ it("links a whole product once for runtime, CSS, Swift and motion", () => {
 it("keeps the bottom radius under square top corners and emits the margin reset on a tag", () => {
 	const swift = generateSwift(linkSheets(hazelSystem))
 	const lines = swift.split("\n")
-	const banner = lines.find((line) => line.includes('options: ["style": "bar"]') && line.includes("marginX: 12"))
-	expect(banner).toContain("baseRadius: 8")
-	expect(banner).toContain("baseRadiusTop: 0")
+	const banner = lines.find(
+		(line) => line.includes('options: ["style": "bar"]') && line.includes(".marginStart(12)"),
+	)
+	expect(banner).toContain(".radiusBottomStart(8)")
+	expect(banner).toContain(".radiusTopStart(0)")
 	const remove = lines.find(
 		(line) => line.includes('options: ["variant": "tag"]') && line.includes('part: "remove"'),
 	)
-	expect(remove).toContain("marginX: 0")
+	expect(remove).toContain(".marginStart(0)")
 })
 
 it("emits independent top and bottom radius writes without an implicit reset of the opposite row", () => {
 	const b = hazelBuilder
-	const row = b.skin("row", { radius: "lg" }, { hover: { radiusBottom: "sm" }, pressed: { radiusTop: "none" } })
+	const row = b.role(
+		"row",
+		{ radius: "lg" },
+		{ hover: { radiusBottom: "sm" }, pressed: { radiusTop: "none" } },
+	)
 	const swift = generateSwift(b.defineSystem({ name: "corners", recipes: [row] }))
-	expect(swift).toContain("style: Style(baseRadiusBottom: 4)")
-	expect(swift).toContain("style: Style(baseRadiusTop: 0)")
+	expect(swift).toContain("writes: [.radiusBottomStart(4), .radiusBottomEnd(4)]")
+	expect(swift).toContain("writes: [.radiusTopStart(0), .radiusTopEnd(0)]")
 })
 
 it("shares host records across equivalent lookups without aliasing roles, options or schemes", () => {
@@ -42,7 +48,7 @@ it("shares host records across equivalent lookups without aliasing roles, option
 	const sheets = linkSheets(
 		b.defineSystem({
 			name: "bindings",
-			recipes: [b.skin("status", { opacity: 0.6 }, { hover: { opacity: 1 } })],
+			recipes: [b.role("status", { opacity: 0.6 }, { hover: { opacity: 1 } })],
 		}),
 	)
 	const lower = vi.fn((value: unknown) => ({ value }))
@@ -51,7 +57,7 @@ it("shares host records across equivalent lookups without aliasing roles, option
 	const first = bind(a)
 	expect(bind({ ...a, options: { b: "2", a: "1" } })).toBe(first)
 	expect(bind({ ...a, options: { a: "1,b=2" } })).not.toBe(first)
-	expect(bind({ ...a, role: undefined })).not.toBe(first)
+	expect(bind({ target: a.target, options: a.options })).not.toBe(first)
 	expect(bind({ ...a, colorScheme: "dark" })).not.toBe(first)
 	expect(lower).toHaveBeenCalledTimes(4)
 	expect(first.value).toMatchObject({ rest: { opacity: 0.6 }, hover: { set: { opacity: 1 } } })
@@ -72,9 +78,11 @@ it("rejects malformed motion programs at link time", () => {
 	for (const curve of [spring(-1, 42), time(-1), time(20, [2, 0, 1, 1])]) {
 		expect(() => link([{ id: "tile", rules: style({ motion: { turn: curve } }) }])).toThrow()
 	}
-	expect(() => presence({ curve: time(100), pose: { opacity: NaN } }, { curve: response(210) })).toThrow()
+	expect(() =>
+		hostPresence({ curve: time(100), pose: { opacity: NaN } }, { curve: response(210) }),
+	).toThrow()
 	expect(
-		presence({ curve: response(210), pose: { scale: 0.96 } }, { curve: time(110) }).exit.curve.ms,
+		hostPresence({ curve: response(210), pose: { scale: 0.96 } }, { curve: time(110) }).exit.curve.ms,
 	).toBe(110)
 	expect(response(1000).k).toBeCloseTo(4 * Math.PI ** 2)
 })

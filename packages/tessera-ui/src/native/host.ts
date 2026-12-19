@@ -17,9 +17,9 @@ export interface NativeHostOptions {
 export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHostOptions = {}): NativeHost =>
 	makeHost(send, {
 		definitions: { ...primitives, ...tags },
-		systemControls: options.systemControls,
-		extensions: options.extensions,
-		supportsRevealRow: options.profile?.["list.scrollTo"],
+		systemControls: options.systemControls ?? [],
+		extensions: options.extensions ?? [],
+		...(options.profile ? { supportsRevealRow: options.profile["list.scrollTo"] } : {}),
 		validateNode(node) {
 			if (options.profile) link(options.profile, requirements(node))
 			else if (node.tag === "ts:textField" && node.sent.get("secret")?.value === true)

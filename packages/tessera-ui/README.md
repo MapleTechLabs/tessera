@@ -133,18 +133,22 @@ See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/p
 - The UI native host binds the core bridge to the control schemas and checks capabilities. The reference tree and wire protocol live in `@mapletechlabs/tessera/native/tree` and `@mapletechlabs/tessera/native/wire`. SwiftUI views and platform integration live in the host app.
 
 ```ts
-import { tokens } from "@mapletechlabs/tessera-ui/style/tokens"
-import { recipes } from "@mapletechlabs/tessera-ui/style/recipes/index"
+import { controls, ui } from "@mapletechlabs/tessera-ui/hazel"
+import { linkSheets, px } from "@mapletechlabs/tessera/style"
 import { generateCss } from "@mapletechlabs/tessera/css"
-import { generateSwift } from "@mapletechlabs/tessera-ui/swift"
+import { generateSwift } from "@mapletechlabs/tessera/swift"
 import { generateJson } from "@mapletechlabs/tessera/json"
 
-await Bun.write("tokens.css", generateCss(tokens, recipes))
-await Bun.write("Theme.swift", generateSwift(tokens, recipes))
-await Bun.write("theme.json", generateJson(tokens, recipes))
+const menu = ui.styles(controls.menu, "workspace.menu", {
+	parts: { panel: { material: "floating", radius: px(12), padding: px(5) } },
+})
+const program = linkSheets(ui.pack({ styles: [menu] }))
+await Bun.write("tokens.css", generateCss(program))
+await Bun.write("Theme.swift", generateSwift(program))
+await Bun.write("theme.json", generateJson(program))
 ```
 
-`generateJson` from `/json` writes the tokens and recipes for a host that is neither the web nor SwiftUI. Colours come resolved to `#rrggbbaa` in both schemes, and `version` changes when the shape does.
+Attach the style to a legacy control with `h.menu.styles(menu)`. The JSON v3 program preserves semantic tokens and ordered writes. Pass `readJson(text)` from `@mapletechlabs/tessera/json` to `compileTheme` or any generator. See the [style guide](../../docs/style-language.md) and [materials guide](../../docs/materials.md).
 
 ## Develop
 

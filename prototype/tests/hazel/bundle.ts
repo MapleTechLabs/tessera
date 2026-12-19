@@ -7,12 +7,15 @@ import { Content } from "../../../packages/tessera-ui/src/vocabulary"
 
 // Read the actual Hazel tab descriptors from the pinned revision without booting its backend.
 // Only the static metadata crosses this boundary. Route factories stay in Hazel.
+const [repo, revision, tmp] = process.argv.slice(2)
+assert(repo && revision && tmp, "Expected a Hazel checkout, revision and output directory")
 const source = execFileSync(
 	"git",
-	["-C", process.argv[2], "show", `${process.argv[3]}:apps/shared-screens/src/app/screens.ts`],
+	["-C", repo, "show", `${revision}:apps/shared-screens/src/app/screens.ts`],
 	{ encoding: "utf8" },
 )
-const table = source.split("export const TABS = [")[1].split("] as const")[0]
+const table = source.split("export const TABS = [")[1]?.split("] as const")[0]
+assert(table, "Missing Hazel tab descriptors")
 const tabs = Array.from(
 	table.matchAll(/id: "([^"]+)",\s*label: "([^"]+)",\s*icon: "([^"]+)"/g),
 	([, id, label, icon]) => Schema.decodeUnknownSync(Content.Tab)({ id, label, icon }),
@@ -22,9 +25,8 @@ assert.deepEqual(
 	["home", "dms", "activity", "more"],
 )
 
-const tmp = process.argv[4]
 const read = (file: string) =>
-	execFileSync("git", ["-C", process.argv[2], "show", `${process.argv[3]}:${file}`], { encoding: "utf8" })
+	execFileSync("git", ["-C", repo, "show", `${revision}:${file}`], { encoding: "utf8" })
 writeFileSync(
 	join(tmp, "globals.ts"),
 	read("packages/client-data/src/platform/jsc/runtime-shims.ts") + "\ninstallRuntimeShims()\n",

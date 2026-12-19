@@ -1,5 +1,5 @@
 import { defineRecipe } from "../recipe.ts"
-import type { TabBarStyle } from "../schema.ts"
+import type { TabBarStyle } from "../../vocabulary/sets.ts"
 
 /**
  * `ts:tabBar`: the selected tab's panel over a bar of tabs, icon above label as on iOS. The bar's top

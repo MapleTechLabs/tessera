@@ -38,7 +38,7 @@ export interface TagSpec {
 	readonly commands: ReadonlyArray<CommandName>
 }
 
-interface Defaults {
+export interface Defaults {
 	readonly content: "none"
 	readonly props: {}
 	readonly slots: readonly []

@@ -1,6 +1,6 @@
 /**
  * Tessera CSS compiler (`docs/style-language.md`):
- * Compiles any `StyleSystem` (or legacy `(tokens, recipes)`) into clean, self-contained CSS:
+ * Compiles a style system or linked program into clean, self-contained CSS:
  * - Custom properties for palette, host colour channels, semantic colour roles, typography, spacing,
  *   radii, durations, easings, and structured shadows.
  * - First-class Surface scoping with zero-specificity mutated-token resets (`:where([data-ts-surface])`),
@@ -41,7 +41,6 @@ import type {
 	Keyframe,
 	Offset,
 	Pose,
-	Recipe,
 	RecipeTarget,
 	ShadowLayer,
 	State,
@@ -56,11 +55,9 @@ const regularMediaOf = (tokens: Tokens): string =>
 		? REGULAR_MEDIA
 		: `(width >= ${tokens.regularBreakpoint}px)`
 
-/** Legacy constant kept for backward compatibility; roles may also set `font: "mono"` in `tokens.text`. */
-export const MONO_ROLE = "code"
-
 const safe = (name: string) => name.replaceAll(".", "_")
-const kebab = (name: string) => (name.startsWith("--") ? name : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))
+const kebab = (name: string) =>
+	name.startsWith("--") ? name : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 const roundPct = (fraction: number) => Math.round(fraction * 1_000_000) / 10_000
 
 export const colorVar = (name: string) =>
@@ -105,10 +102,7 @@ const shadowLayersCss = (layers: ReadonlyArray<ShadowLayer<string, string>>): st
 				})
 				.join(", ")
 
-const shadowTokenCss = (
-	shadow: Tokens["shadow"][string],
-	scheme: "light" | "dark",
-): string => {
+const shadowTokenCss = (shadow: Tokens["shadow"][string], scheme: "light" | "dark"): string => {
 	const side = shadow[scheme]
 	return typeof side === "string" ? side : shadowLayersCss(side)
 }
@@ -122,12 +116,26 @@ const paletteValue = (tokens: Tokens, name: string, value: string) => {
 const sameExpr = (a: ColorExpr<string, string>, b: ColorExpr<string, string>) =>
 	JSON.stringify(a) === JSON.stringify(b)
 
-const trackedRoles = (tokens: Tokens): ReadonlySet<string> =>
-	new Set(
-		Object.entries(tokens.text)
-			.filter(([, m]) => m.compact.tracking !== undefined || m.regular.tracking !== undefined)
-			.map(([role]) => role),
-	)
+const typeFacets = [
+	"font-size",
+	"line-height",
+	"letter-spacing",
+	"font-weight",
+	"font-family",
+	"font-feature-settings",
+	"font-variant-numeric",
+	"text-transform",
+] as const
+const family = (font: string) => (font === "mono" || font === "sans" ? `var(--ts-font-${font})` : font)
+const features = (font: string) =>
+	font === "mono"
+		? 'var(--ts-font-mono-features, "zero")'
+		: font === "sans"
+			? "var(--ts-font-sans-features, normal)"
+			: "normal"
+const fontWeight = (weight: string | number) =>
+	typeof weight === "number" ? String(weight) : `var(--ts-weight-${safe(weight)})`
+const displayRule = "display: var(--ts-visibility, var(--ts-clamp-display, var(--ts-layout, revert)));"
 
 const block = (selector: string, lines: ReadonlyArray<string>, indent = "") =>
 	`${indent}${selector} {\n${lines.map((line) => `${indent}\t${line}`).join("\n")}\n${indent}}`
@@ -141,6 +149,7 @@ const emitTokenLines = (
 		readonly radius?: ReadonlySet<string>
 		readonly text?: ReadonlySet<string>
 		readonly duration?: ReadonlySet<string>
+		readonly materials?: ReadonlySet<string>
 		readonly shadows?: ReadonlySet<string>
 		readonly includeBase?: boolean
 	},
@@ -149,7 +158,6 @@ const emitTokenLines = (
 	const dark: string[] = []
 	const regular: string[] = []
 	const includeBase = filter?.includeBase ?? true
-	const tracked = trackedRoles(tokens)
 
 	if (includeBase) {
 		for (const [name, value] of Object.entries(tokens.palette))
@@ -193,10 +201,15 @@ const emitTokenLines = (
 			`--ts-text-${role}-size: ${metrics.regular.size}px;`,
 			`--ts-text-${role}-leading: ${metrics.regular.lineHeight}px;`,
 		)
-		if (tracked.has(role)) {
-			light.push(`--ts-text-${role}-tracking: ${metrics.compact.tracking ?? 0}px;`)
-			regular.push(`--ts-text-${role}-tracking: ${metrics.regular.tracking ?? 0}px;`)
-		}
+		light.push(
+			`--ts-text-${role}-tracking: ${metrics.compact.tracking ?? 0}px;`,
+			`--ts-text-${role}-family: ${metrics.font ? family(metrics.font) : "initial"};`,
+			`--ts-text-${role}-features: ${metrics.font ? features(metrics.font) : "initial"};`,
+			`--ts-text-${role}-weight: ${metrics.weight === undefined ? "initial" : fontWeight(metrics.weight)};`,
+			`--ts-text-${role}-numeric: ${metrics.numeric ? "tabular-nums" : "initial"};`,
+			`--ts-text-${role}-case: ${metrics.uppercase ? "uppercase" : "initial"};`,
+		)
+		regular.push(`--ts-text-${role}-tracking: ${metrics.regular.tracking ?? 0}px;`)
 	}
 
 	for (const [step, px] of Object.entries(tokens.space)) {
@@ -215,6 +228,17 @@ const emitTokenLines = (
 		for (const [name, curve] of Object.entries(tokens.easing))
 			light.push(`--ts-ease-${safe(name)}: cubic-bezier(${curve.join(", ")});`)
 	}
+	for (const [name, material] of Object.entries(tokens.material ?? {})) {
+		if (filter?.materials && !filter.materials.has(name)) continue
+		const key = safe(name)
+		const fallback = colorValueCss(material.fallback)
+		light.push(
+			`--ts-material-color-${key}: ${fallback};`,
+			`--ts-material-tint-${key}: ${material.variant === "regular" ? "68%" : "28%"};`,
+		)
+		// Re-resolve references at the theme boundary, including inherited semantic colors.
+		dark.push(`--ts-material-color-${key}: ${fallback};`)
+	}
 	for (const [name, shadow] of Object.entries(tokens.shadow)) {
 		if (filter?.shadows !== undefined && !filter.shadows.has(name)) continue
 		const l = shadowTokenCss(shadow, "light")
@@ -226,10 +250,7 @@ const emitTokenLines = (
 	return { light, dark, regular }
 }
 
-const tokenAndResetBlocks = (
-	tokens: Tokens,
-	useLayers: boolean,
-): { tokensCss: string; resetCss: string } => {
+const tokenAndResetBlocks = (tokens: Tokens, useLayers: boolean): { tokensCss: string; resetCss: string } => {
 	const { light, dark, regular } = emitTokenLines(tokens)
 	const media = regularMediaOf(tokens)
 	const tokensParts = [
@@ -238,8 +259,10 @@ const tokenAndResetBlocks = (
 		...(regular.length > 0 ? [`@media ${media} {\n${block(":root", regular, "\t")}\n}`] : []),
 	]
 
+	const box = ":where([data-ts], [data-ts-part], [data-ts-slot], [data-ts-role])"
+	const hasMaterials = Object.keys(tokens.material ?? {}).length > 0
 	const resetParts = [
-		block(":where([data-ts], [data-ts-part], [data-ts-slot], [data-ts-role])", [
+		block(box, [
 			"box-sizing: border-box;",
 			"margin: 0;",
 			"padding: 0;",
@@ -251,6 +274,17 @@ const tokenAndResetBlocks = (
 			"text-align: inherit;",
 			"text-decoration: none;",
 			"appearance: none;",
+			"--ts-visibility: initial;",
+			"--ts-layout: initial;",
+			"--ts-clamp-display: initial;",
+			"--ts-clamp-overflow: initial;",
+			"--ts-clamp-whitespace: initial;",
+			"--ts-overflow: initial;",
+			"--ts-whitespace: initial;",
+			...typeFacets.flatMap((property) => [
+				`--ts-role-${property}: initial;`,
+				`--ts-explicit-${property}: initial;`,
+			]),
 			"--ts-ring-shadow: 0 0 #0000;",
 			"--ts-drop-shadow: 0 0 #0000;",
 			"--ts-tx: 0px;",
@@ -258,6 +292,9 @@ const tokenAndResetBlocks = (
 			"--ts-rot: 0deg;",
 			"--ts-scale: 1;",
 			"--ts-bg-overlay: linear-gradient(transparent, transparent);",
+			...(hasMaterials
+				? ["--ts-bg-solid: initial;", "--ts-material-fill: initial;", "--ts-material-tint: initial;"]
+				: []),
 			"--ts-bg-grad: none;",
 		]),
 		block(":where([data-ts], [data-ts-part], [data-ts-slot], [data-ts-role])[hidden]", [
@@ -275,17 +312,20 @@ const tokenAndResetBlocks = (
 		]),
 	]
 
-	const resetCss = useLayers
-		? `@layer ts.reset {\n${resetParts.join("\n\n")}\n}`
-		: resetParts.join("\n\n")
+	// Keep the opaque fallback on browsers without a transparency preference or backdrop support.
+	if (hasMaterials)
+		resetParts.push(`@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, white, transparent)) {
+ @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+${block(box, ["--ts-glass-filter: blur(20px) saturate(150%);", "--ts-glass-tint: color-mix(in srgb, var(--ts-material-fill) var(--ts-material-tint), transparent);"], "\t\t")}
+ }
+}`)
+
+	const resetCss = useLayers ? `@layer ts.reset {\n${resetParts.join("\n\n")}\n}` : resetParts.join("\n\n")
 
 	return { tokensCss: tokensParts.join("\n\n"), resetCss }
 }
 
-const surfaceTokenBlocks = (
-	graph: ResolvedSurfaceGraph,
-	media: string,
-): string => {
+const surfaceTokenBlocks = (graph: ResolvedSurfaceGraph, media: string): string => {
 	if (graph.surfaces.size === 0) return ""
 	const out: string[] = []
 
@@ -293,6 +333,7 @@ const surfaceTokenBlocks = (
 	// revert cleanly to root values instead of inheriting an outer surface's tokens.
 	const hasAnyMutated =
 		graph.allAffectedColors.size > 0 ||
+		graph.allAffectedMaterials.size > 0 ||
 		graph.allAffectedShadows.size > 0 ||
 		graph.allAffectedHostColors.size > 0 ||
 		graph.allAffectedSpace.size > 0 ||
@@ -309,6 +350,7 @@ const surfaceTokenBlocks = (
 			radius: graph.allAffectedRadius,
 			text: graph.allAffectedText,
 			duration: graph.allAffectedDuration,
+			materials: graph.allAffectedMaterials,
 			shadows: graph.allAffectedShadows,
 		})
 		if (reset.light.length > 0) out.push(block(":where([data-ts-surface])", reset.light))
@@ -327,6 +369,7 @@ const surfaceTokenBlocks = (
 			radius: surf.overriddenRadius,
 			text: surf.overriddenText,
 			duration: surf.overriddenDuration,
+			materials: surf.affectedMaterials,
 			shadows: surf.affectedShadows,
 		})
 		const lightLines = [...lines.light]
@@ -334,16 +377,15 @@ const surfaceTokenBlocks = (
 			if (typeof surf.colorScheme === "string") {
 				lightLines.unshift(`color-scheme: ${surf.colorScheme};`)
 			} else if (surf.colorScheme.cssVar !== undefined) {
-				const fallback = graph.rootTokens.hostScheme?.[surf.colorScheme.hostScheme]?.fallback ?? "light"
+				const fallback =
+					graph.rootTokens.hostScheme?.[surf.colorScheme.hostScheme]?.fallback ?? "light"
 				lightLines.unshift(`color-scheme: var(${surf.colorScheme.cssVar}, ${fallback});`)
 			}
 		}
 		const sel = `[data-ts-surface="${surf.name}"]`
 		if (lightLines.length > 0) out.push(block(sel, lightLines))
-		if (lines.dark.length > 0)
-			out.push(block(`:is(.dark ${sel}, .dark${sel})`, lines.dark))
-		if (lines.regular.length > 0)
-			out.push(`@media ${media} {\n${block(sel, lines.regular, "\t")}\n}`)
+		if (lines.dark.length > 0) out.push(block(`:is(.dark ${sel}, .dark${sel})`, lines.dark))
+		if (lines.regular.length > 0) out.push(`@media ${media} {\n${block(sel, lines.regular, "\t")}\n}`)
 	}
 
 	return out.join("\n\n")
@@ -407,11 +449,12 @@ const pinCssLines = (pin: CanonicalOverlayPin): ReadonlyArray<string> => {
 	const ox = pin.offsetX !== undefined ? lengthCss(pin.offsetX) : "0"
 	const oy = pin.offsetY !== undefined ? lengthCss(pin.offsetY) : "0"
 	const v = pin.at.startsWith("top") ? "top" : pin.at.startsWith("bottom") ? "bottom" : "center"
-	const h = pin.at.endsWith("Start") || pin.at === "start"
-		? "start"
-		: pin.at.endsWith("End") || pin.at === "end"
-			? "end"
-			: "center"
+	const h =
+		pin.at.endsWith("Start") || pin.at === "start"
+			? "start"
+			: pin.at.endsWith("End") || pin.at === "end"
+				? "end"
+				: "center"
 	if (v === "top") out.push(`inset-block-start: ${oy};`)
 	else if (v === "bottom") out.push(`inset-block-end: ${oy};`)
 	else out.push(`inset-block-start: 50%;`)
@@ -430,14 +473,18 @@ const pinCssLines = (pin: CanonicalOverlayPin): ReadonlyArray<string> => {
 
 const declarations = (
 	d: CanonicalDeclarations,
-	tracked: ReadonlySet<string>,
+
 	tokens?: Tokens,
 	isOverlayOwner?: boolean,
 ): EmittedDecls => {
 	const main: string[] = []
 	const pseudo: Array<{ readonly suffix: string; readonly lines: ReadonlyArray<string> }> = []
 	const children: Array<{ readonly suffix: string; readonly lines: ReadonlyArray<string> }> = []
-	const add = (property: string, value: string) => main.push(`${property}: ${value};`)
+	const add = (property: string, value: string) => {
+		if (property === "display") {
+			main.push("--ts-layout: " + value + ";", displayRule)
+		} else main.push(`${property}: ${value};`)
+	}
 
 	if (isOverlayOwner && d.pin === undefined) add("position", "relative")
 
@@ -456,10 +503,16 @@ const declarations = (
 			add("grid-auto-columns", "1fr")
 		} else {
 			const mode = d.columns.fit === "fit" ? "auto-fit" : "auto-fill"
-			add("grid-template-columns", `repeat(${mode}, minmax(min(100%, ${lengthCss(d.columns.minWidth)}), 1fr))`)
+			add(
+				"grid-template-columns",
+				`repeat(${mode}, minmax(min(100%, ${lengthCss(d.columns.minWidth)}), 1fr))`,
+			)
 		}
 	}
-	if (d.hidden === true) add("display", "none")
+	if (d.hidden !== undefined) {
+		add("--ts-visibility", d.hidden ? "none" : "initial")
+		main.push(displayRule)
+	}
 	if (d.wrap !== undefined) add("flex-wrap", d.wrap ? "wrap" : "nowrap")
 
 	if (d.width !== undefined) add("width", d.width === null ? "auto" : sizeLengthCss(d.width))
@@ -471,10 +524,17 @@ const declarations = (
 		add("min-height", d.minHeight === null ? "auto" : sizeLengthCss(d.minHeight))
 	if (d.maxHeight !== undefined)
 		add("max-height", d.maxHeight === null ? "none" : maxSizeLengthCss(d.maxHeight))
-	if (d.aspectRatio !== undefined) add("aspect-ratio", d.aspectRatio === null ? "auto" : String(d.aspectRatio))
+	if (d.aspectRatio !== undefined)
+		add("aspect-ratio", d.aspectRatio === null ? "auto" : String(d.aspectRatio))
 
 	if (d.align !== undefined) {
-		const map = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch", baseline: "baseline" } as const
+		const map = {
+			start: "flex-start",
+			center: "center",
+			end: "flex-end",
+			stretch: "stretch",
+			baseline: "baseline",
+		} as const
 		add("align-items", map[d.align])
 	}
 	if (d.alignSelf !== undefined) {
@@ -482,12 +542,33 @@ const declarations = (
 		add("align-self", d.alignSelf === null ? "auto" : map[d.alignSelf])
 	}
 	if (d.justify !== undefined) {
-		const map = { start: "flex-start", center: "center", end: "flex-end", between: "space-between" } as const
+		const map = {
+			start: "flex-start",
+			center: "center",
+			end: "flex-end",
+			between: "space-between",
+		} as const
 		add("justify-content", map[d.justify])
 	}
 
-	if (d.background !== undefined)
-		add("background-color", d.background === null ? "transparent" : colorValueCss(d.background))
+	if (d.background !== undefined || d.material !== undefined) {
+		const solid = d.background == null ? "transparent" : colorValueCss(d.background)
+		if (tokens?.material || d.material !== undefined) {
+			if (d.background !== undefined) add("--ts-bg-solid", solid)
+			if (d.material !== undefined) {
+				const name = d.material === null ? null : safe(d.material)
+				add("--ts-material-fill", name === null ? "initial" : `var(--ts-material-color-${name})`)
+				add("--ts-material-tint", name === null ? "initial" : `var(--ts-material-tint-${name})`)
+				const filter = name === null ? "none" : "var(--ts-glass-filter, none)"
+				add("-webkit-backdrop-filter", filter)
+				add("backdrop-filter", filter)
+			}
+			add(
+				"background-color",
+				"var(--ts-glass-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)))",
+			)
+		} else add("background-color", solid)
+	}
 
 	const hasBgStack = d.backgroundGradient !== undefined || d.backgroundOverlay !== undefined
 	if (d.backgroundOverlay !== undefined) {
@@ -510,9 +591,17 @@ const declarations = (
 	}
 	if (hasBgStack) {
 		if (d.backgroundGradient === null && d.backgroundOverlay === null) add("background-image", "none")
-		else if (d.backgroundGradient !== undefined && d.backgroundGradient !== null && d.backgroundOverlay === undefined)
+		else if (
+			d.backgroundGradient !== undefined &&
+			d.backgroundGradient !== null &&
+			d.backgroundOverlay === undefined
+		)
 			add("background-image", "var(--ts-bg-overlay), var(--ts-bg-grad)")
-		else if (d.backgroundOverlay !== undefined && d.backgroundOverlay !== null && d.backgroundGradient === undefined)
+		else if (
+			d.backgroundOverlay !== undefined &&
+			d.backgroundOverlay !== null &&
+			d.backgroundGradient === undefined
+		)
 			add("background-image", "var(--ts-bg-overlay)")
 		else add("background-image", "var(--ts-bg-overlay), var(--ts-bg-grad)")
 	}
@@ -558,12 +647,16 @@ const declarations = (
 				add("--ts-ring-shadow", "0 0 #0000")
 			} else {
 				const inset = d.ring.inset === false ? "" : "inset "
-				add("--ts-ring-shadow", `${inset}0 0 0 ${pxCss(d.ring.width ?? 1)} ${colorValueCss(d.ring.color)}`)
+				add(
+					"--ts-ring-shadow",
+					`${inset}0 0 0 ${pxCss(d.ring.width ?? 1)} ${colorValueCss(d.ring.color)}`,
+				)
 			}
 		}
 		if (d.shadow !== undefined) {
 			if (d.shadow === null) add("--ts-drop-shadow", "0 0 #0000")
-			else if (typeof d.shadow === "string") add("--ts-drop-shadow", `var(--ts-shadow-${safe(d.shadow)})`)
+			else if (typeof d.shadow === "string")
+				add("--ts-drop-shadow", `var(--ts-shadow-${safe(d.shadow)})`)
 			else add("--ts-drop-shadow", shadowLayersCss(d.shadow))
 		}
 		add("box-shadow", "var(--ts-ring-shadow), var(--ts-drop-shadow)")
@@ -633,17 +726,17 @@ const declarations = (
 
 	// Overflow, scroll, overlay pin, layering
 	if (d.overflow !== undefined) {
-		if (d.overflow === "visible") add("overflow", "visible")
-		else if (d.overflow === "clip") add("overflow", "hidden")
-		else if (d.overflow === "scroll") add("overflow", "auto")
-		else if (d.overflow === "scrollX") {
-			add("overflow-x", "auto")
-			add("overflow-y", "hidden")
-		} else {
-			add("overflow-y", "auto")
-			add("overflow-x", "hidden")
+		const values = {
+			visible: "visible",
+			clip: "hidden",
+			scroll: "auto",
+			scrollX: "auto hidden",
+			scrollY: "hidden auto",
 		}
+		add("--ts-overflow", values[d.overflow])
 	}
+	if (d.overflow !== undefined || d.lineClamp !== undefined)
+		add("overflow", "var(--ts-clamp-overflow, var(--ts-overflow, visible))")
 	if (d.scrollPadding !== undefined)
 		add("scroll-padding", d.scrollPadding === null ? "auto" : lengthCss(d.scrollPadding))
 	if (d.scrollbar === "hidden") add("scrollbar-width", "none")
@@ -682,60 +775,51 @@ const declarations = (
 		add("transform", "translate(var(--ts-tx), var(--ts-ty)) rotate(var(--ts-rot)) scale(var(--ts-scale))")
 	}
 
-	// Typography (with role facet closure)
-	if (d.text !== undefined) {
-		const roleSpec = tokens?.text[d.text]
-		add("font-size", `var(--ts-text-${d.text}-size)`)
-		add("line-height", `var(--ts-text-${d.text}-leading)`)
-		if (tracked.has(d.text)) add("letter-spacing", `var(--ts-text-${d.text}-tracking)`)
-		const isMonoRole = roleSpec?.font === "mono" || (roleSpec?.font === undefined && d.text === MONO_ROLE)
-		if (isMonoRole) {
-			add("font-family", "var(--ts-font-mono)")
-			add("font-feature-settings", tokens?.font.monoFeatures ?? '"zero"')
-		} else if (roleSpec?.font !== undefined && roleSpec.font !== "sans") {
-			add("font-family", roleSpec.font)
-		}
-		if (roleSpec?.weight !== undefined) {
-			add(
-				"font-weight",
-				typeof roleSpec.weight === "number" ? String(roleSpec.weight) : `var(--ts-weight-${safe(roleSpec.weight)})`,
-			)
-		}
-		if (roleSpec?.uppercase) add("text-transform", "uppercase")
-		if (roleSpec?.numeric) add("font-variant-numeric", "tabular-nums")
+	// A role supplies defaults independently of explicit facets, even across rules.
+	function facet(
+		property: (typeof typeFacets)[number],
+		suffix: string,
+		explicit: string | null | undefined,
+	) {
+		if (d.text === undefined && explicit === undefined) return
+		if (d.text !== undefined) add("--ts-role-" + property, `var(--ts-text-${d.text}-${suffix})`)
+		if (explicit !== undefined) add("--ts-explicit-" + property, explicit ?? "initial")
+		add(property, `var(--ts-explicit-${property}, var(--ts-role-${property}, inherit))`)
 	}
-	if (d.font !== undefined) {
-		if (d.font === "mono") {
-			add("font-family", "var(--ts-font-mono)")
-			add("font-feature-settings", tokens?.font.monoFeatures ?? '"zero"')
-		} else if (d.font === "sans") {
-			add("font-family", "var(--ts-font-sans)")
-			if (tokens?.font.sansFeatures !== undefined)
-				add("font-feature-settings", "var(--ts-font-sans-features)")
-		} else {
-			add("font-family", d.font)
-		}
-	}
-	if (d.fontSize !== undefined) add("font-size", d.fontSize === null ? "inherit" : pxCss(d.fontSize))
-	if (d.leading !== undefined) {
-		if (d.leading === null) add("line-height", "normal")
-		else if (d.leading.kind === "multiple") add("line-height", String(d.leading.multiple))
-		else add("line-height", lengthCss(d.leading))
-	}
-	if (d.tracking !== undefined) {
-		if (d.tracking === null) add("letter-spacing", "normal")
-		else if (d.tracking === "wider") add("letter-spacing", "0.05em")
-		else add("letter-spacing", pxCss(d.tracking))
-	}
-	if (d.weight !== undefined) {
-		if (d.weight === null) add("font-weight", "inherit")
-		else if (typeof d.weight === "number") add("font-weight", String(d.weight))
-		else add("font-weight", `var(--ts-weight-${safe(d.weight)})`)
-	}
+	facet("font-size", "size", d.fontSize == null ? d.fontSize : pxCss(d.fontSize))
+	facet(
+		"line-height",
+		"leading",
+		d.leading == null
+			? d.leading
+			: d.leading.kind === "multiple"
+				? String(d.leading.multiple)
+				: lengthCss(d.leading),
+	)
+	facet(
+		"letter-spacing",
+		"tracking",
+		d.tracking == null ? d.tracking : d.tracking === "wider" ? "0.05em" : pxCss(d.tracking),
+	)
+	facet("font-weight", "weight", d.weight == null ? d.weight : fontWeight(d.weight))
+	facet("font-family", "family", d.font === undefined ? undefined : family(d.font))
+	facet("font-feature-settings", "features", d.font === undefined ? undefined : features(d.font))
+	facet(
+		"font-variant-numeric",
+		"numeric",
+		d.numeric === undefined ? undefined : d.numeric ? "tabular-nums" : "normal",
+	)
+	facet(
+		"text-transform",
+		"case",
+		d.uppercase === undefined ? undefined : d.uppercase ? "uppercase" : "none",
+	)
 	if (d.italic !== undefined) add("font-style", d.italic ? "italic" : "normal")
-	if (d.uppercase !== undefined) add("text-transform", d.uppercase ? "uppercase" : "none")
+
 	if (d.textAlign !== undefined) add("text-align", d.textAlign)
-	if (d.whitespace !== undefined) add("white-space", d.whitespace)
+	if (d.whitespace !== undefined) add("--ts-whitespace", d.whitespace)
+	if (d.whitespace !== undefined || d.lineClamp !== undefined)
+		add("white-space", "var(--ts-clamp-whitespace, var(--ts-whitespace, inherit))")
 	if (d.textWrap !== undefined) {
 		// Emit `text-wrap-style` so it stays orthogonal to `white-space` across layers
 		add("text-wrap-style", d.textWrap === "wrap" ? "auto" : d.textWrap)
@@ -743,26 +827,20 @@ const declarations = (
 	if (d.overflowWrap !== undefined) add("overflow-wrap", d.overflowWrap)
 
 	if (d.lineClamp !== undefined) {
-		if (d.lineClamp === null) {
-			add("-webkit-line-clamp", "unset")
-			add("overflow", "visible")
-			add("text-overflow", "clip")
-			add("white-space", "normal")
-		} else if (d.lineClamp === 1) {
-			add("overflow", "hidden")
-			add("text-overflow", "ellipsis")
-			add("white-space", "nowrap")
-		} else {
-			if (d.whitespace === undefined) add("white-space", "normal")
-			add("display", "-webkit-box")
-			add("-webkit-box-orient", "vertical")
-			add("-webkit-line-clamp", String(d.lineClamp))
-			add("overflow", "hidden")
-		}
+		const multi = d.lineClamp !== null && d.lineClamp > 1
+		add("--ts-clamp-display", multi ? "-webkit-box" : "initial")
+		main.push(displayRule)
+		add("-webkit-box-orient", multi ? "vertical" : "initial")
+		add("-webkit-line-clamp", multi ? String(d.lineClamp) : "unset")
+		add("--ts-clamp-overflow", d.lineClamp === null ? "initial" : "hidden")
+		add(
+			"--ts-clamp-whitespace",
+			d.lineClamp === 1 ? "nowrap" : multi ? "var(--ts-whitespace, normal)" : "initial",
+		)
+		add("text-overflow", d.lineClamp === 1 ? "ellipsis" : "clip")
 	}
-
 	if (d.stroke) add("-webkit-text-stroke", "0.011em currentColor")
-	if (d.numeric !== undefined) add("font-variant-numeric", d.numeric ? "tabular-nums" : "normal")
+
 	if (d.selectable !== undefined) {
 		add("-webkit-user-select", d.selectable ? "text" : "none")
 		add("user-select", d.selectable ? "text" : "none")
@@ -804,7 +882,10 @@ const declarations = (
 		if (d.transition === null) {
 			add("transition-property", "none")
 		} else {
-			add("transition-property", "color, background-color, border-color, box-shadow, opacity, transform")
+			add(
+				"transition-property",
+				"color, background-color, border-color, box-shadow, opacity, transform",
+			)
 			add("transition-duration", `var(--ts-duration-${safe(d.transition)})`)
 			add("transition-timing-function", `var(--ts-ease-${safe(d.transitionEase ?? "out")})`)
 		}
@@ -836,7 +917,7 @@ const HOVER_MEDIA = "(hover: hover)"
 const targetSelector = (target: RecipeTarget): string => {
 	if (target.kind === "primitive") return `[data-ts="${target.name}"]`
 	if (target.kind === "extension") return `[data-ts="ext"][data-ext="${target.name}"]`
-	return `[data-ts-role="${target.name}"]`
+	return `[data-ts-role="${target.name}"][data-ts-role]`
 }
 
 const stateSelector = (state: State, stops: ReadonlyArray<string>): string => {
@@ -845,17 +926,13 @@ const stateSelector = (state: State, stops: ReadonlyArray<string>): string => {
 	return state === "groupHover" ? not : `${interactionSelector[state]}${not}`
 }
 
-const optionSelector = (recipe: AnyRecipe<any, any>, option: string, value: string): string => {
+const optionSelector = (recipe: AnyRecipe, option: string, value: string): string => {
 	const attribute = `data-${kebab(option)}`
 	const isDefault = recipe.options[option]?.default === value
 	return isDefault ? `:is([${attribute}="${value}"], :not([${attribute}]))` : `[${attribute}="${value}"]`
 }
 
-const partPath = (
-	recipe: AnyRecipe<any, any>,
-	part: string,
-	seen: ReadonlySet<string> = new Set(),
-): string => {
+const partPath = (recipe: AnyRecipe, part: string, seen: ReadonlySet<string> = new Set()): string => {
 	const raw = recipe.parts[part]
 	if (raw === undefined) throw new Error(`${targetKey(targetOf(recipe))} has no part ${part}`)
 	if (seen.has(part)) throw new Error(`${targetKey(targetOf(recipe))}'s part ${part} is inside itself`)
@@ -870,7 +947,7 @@ const partPath = (
 	return `${parent} > ${self}`
 }
 
-const partSelector = (recipe: AnyRecipe<any, any>, part: string): string => {
+const partSelector = (recipe: AnyRecipe, part: string): string => {
 	const raw = recipe.parts[part]
 	if (raw === undefined) throw new Error(`${targetKey(targetOf(recipe))} has no part ${part}`)
 	const spec = normalizePartSpec(raw)
@@ -886,7 +963,7 @@ export interface Rule {
 	readonly lines: ReadonlyArray<string>
 }
 
-const overlayOwnersOf = (recipe: AnyRecipe<any, any>): ReadonlySet<string> => {
+const overlayOwnersOf = (recipe: AnyRecipe): ReadonlySet<string> => {
 	const owners = new Set<string>()
 	for (const raw of Object.values(recipe.parts)) {
 		const spec = normalizePartSpec(raw)
@@ -904,25 +981,25 @@ const pushEmitted = (
 	media: ReadonlyArray<string>,
 	scope?: Rule["scope"],
 ) => {
-	if (emitted.main.length > 0) rules.push({ media, ...(scope ? { scope } : {}), selector, lines: emitted.main })
+	if (emitted.main.length > 0)
+		rules.push({ media, ...(scope ? { scope } : {}), selector, lines: emitted.main })
 	for (const p of emitted.pseudo) {
-		const sel =
-			p.suffix === "::selection"
-				? `${selector}::selection, ${selector} ::selection`
-				: `${selector}${p.suffix}`
-		rules.push({ media, ...(scope ? { scope } : {}), selector: sel, lines: p.lines })
+		for (const suffix of p.suffix === "::selection" ? ["::selection", " ::selection"] : [p.suffix]) {
+			rules.push({ media, ...(scope ? { scope } : {}), selector: selector + suffix, lines: p.lines })
+		}
 	}
 	for (const c of emitted.children) {
 		rules.push({ media, ...(scope ? { scope } : {}), selector: `${selector}${c.suffix}`, lines: c.lines })
 	}
 }
 
-const partStateSelector = (state: State): string => {
-	if (!isInteractionState(state)) return `[data-${kebab(state)}]`
-	if (state === "groupHover") return ""
-	const blocked =
-		state === "hover" || state === "pressed" ? ":not([data-selected], [data-disabled], :disabled)" : ":not([data-disabled], :disabled)"
-	return `${interactionSelector[state]}${blocked}`
+const testSelector = (required: readonly State[], excluded: readonly State[], inert: readonly State[]) => {
+	const stops = required.some(isInteractionState) ? [...inert, ...excluded] : excluded
+	const negative = [...new Set(stops)].map((s) => stateSelector(s, [])).filter(Boolean)
+	const test =
+		required.map((s) => stateSelector(s, [])).join("") +
+		(negative.length ? `:not(${negative.join(", ")})` : "")
+	return test ? `:where(${test})` : ""
 }
 
 const GROUP_HOVER_SCOPE_HOVER = {
@@ -935,39 +1012,58 @@ const GROUP_HOVER_SCOPE_FOCUS = {
 	limit: ":scope [data-ts-hover-group]",
 } as const
 
-export const recipeRules = (
-	rawRecipe: Recipe<any, any, any, any, any>,
-	trackedOrTokens: ReadonlySet<string> | Tokens,
-): ReadonlyArray<Rule> => sheetRules(flattenRecipe(rawRecipe), trackedOrTokens)
+export const recipeRules = (rawRecipe: AnyRecipe, tokens: Tokens): ReadonlyArray<Rule> =>
+	sheetRules(flattenRecipe(rawRecipe), tokens)
 
-const sheetRules = (
-	sheet: CompiledRecipe,
-	trackedOrTokens: ReadonlySet<string> | Tokens,
-): ReadonlyArray<Rule> => {
+const sheetRules = (sheet: CompiledRecipe, tokens: Tokens): ReadonlyArray<Rule> => {
 	const { recipe, layers, inert, target } = sheet
-	const tokens = trackedOrTokens instanceof Set ? undefined : trackedOrTokens as Tokens
-	const tracked = tokens ? trackedRoles(tokens) : trackedOrTokens as ReadonlySet<string>
+
 	const owners = overlayOwnersOf(recipe)
 	const rules: Rule[] = []
 	for (const { when, part, declarations: writes } of layers) {
 		let selector = targetSelector(target)
-		for (const [name, value] of Object.entries(when.options)) selector += optionSelector(recipe, name, value)
-		for (const flag of when.flags) selector += `[data-${kebab(flag)}]`
-		const stops = [...inert, ...when.unless]
-		for (const state of when.states) selector += stateSelector(state, stops)
+		const filters =
+			Object.entries(when.options)
+				.map(([k, v]) => optionSelector(recipe, k, v))
+				.join("") + when.flags.map((f) => `[data-${kebab(f)}]`).join("")
+		if (filters) selector += ":where(" + filters + ")"
+		if (recipe.control) selector += `:where([data-ts="${recipe.control}"])`
+		const own = when.owner
+		if (
+			when.unless.includes("groupHover") ||
+			own?.all.includes("groupHover") ||
+			own?.none.includes("groupHover")
+		)
+			throw Error(target.name + ": CSS supports groupHover only as a positive root predicate")
+		const interacting = own?.all.some(isInteractionState)
+		selector += testSelector(when.states, interacting ? [...when.unless, ...inert] : when.unless, inert)
 		const path = part === null ? "" : partPath(recipe, part)
-		if (when.partState) {
-			const own = partPath(recipe, when.partState.part)
-			if (!path.startsWith(own)) throw new Error(`${targetKey(target)}'s part ${part} is not inside ${when.partState.part}`)
-			selector += own + partStateSelector(when.partState.state) + path.slice(own.length)
+		if (own) {
+			const ancestor = partPath(recipe, own.part)
+			selector += ancestor + testSelector(own.all, own.none, ["disabled"]) + path.slice(ancestor.length)
 		} else selector += path
-
-		const emitted = declarations(writes, tracked, tokens, !when.partState && owners.has(part ?? ""))
-		const media = when.sizeClass === "regular" ? [tokens ? regularMediaOf(tokens) : REGULAR_MEDIA] : []
-		const state = when.partState?.state ?? when.states.at(-1)
+		const emitted = declarations(writes, tokens, !own && owners.has(part ?? ""))
+		const regular = tokens ? regularMediaOf(tokens) : REGULAR_MEDIA
+		const media =
+			when.sizeClass === undefined
+				? []
+				: [when.sizeClass === "regular" ? regular : regular.replace(">=", "<")]
+		const state = own?.all.at(-1) ?? when.states.at(-1)
 		if (when.states.includes("groupHover")) {
-			pushEmitted(rules, `:scope ${selector}`, emitted, [HOVER_MEDIA, ...media], GROUP_HOVER_SCOPE_HOVER)
-			pushEmitted(rules, `:scope ${selector}`, emitted, state === "hover" ? [HOVER_MEDIA, ...media] : media, GROUP_HOVER_SCOPE_FOCUS)
+			pushEmitted(
+				rules,
+				`:scope ${selector}`,
+				emitted,
+				[HOVER_MEDIA, ...media],
+				GROUP_HOVER_SCOPE_HOVER,
+			)
+			pushEmitted(
+				rules,
+				`:scope ${selector}`,
+				emitted,
+				state === "hover" ? [HOVER_MEDIA, ...media] : media,
+				GROUP_HOVER_SCOPE_FOCUS,
+			)
 		} else pushEmitted(rules, selector, emitted, state === "hover" ? [HOVER_MEDIA, ...media] : media)
 	}
 	return rules
@@ -994,10 +1090,7 @@ const printRule = (rule: Rule, baseIndent = ""): string => {
 
 /** Qualifies a selector inside a surface `@scope` so it matches BOTH the scope root itself and descendants. */
 const scopeDualSelector = (selector: string): string =>
-	selector
-		.split(", ")
-		.map((part) => (part.startsWith(":scope ") ? part : `:where(:scope)${part}, ${part}`))
-		.join(", ")
+	selector.startsWith(":scope ") ? selector : `:where(:scope)${selector}, ${selector}`
 
 // ---------------------------------------------------------------------------
 // Motion
@@ -1106,24 +1199,17 @@ const reducedMotionCss = (tokens: Tokens) => {
 }
 
 // ---------------------------------------------------------------------------
-// Public `generateCss` Entry Point (Generic StyleSystem + Legacy Overload)
+// Public `generateCss` entry point
 // ---------------------------------------------------------------------------
 
 export interface CssGenerateOptions {
-	/** Wrap output in `@layer ts.reset, ts.base, ts.renderer, ts.role;` (default: `false` for happy-dom/legacy compat). */
+	/** Wrap output in `@layer ts.reset, ts.base, ts.renderer, ts.role;` (default: `false`). */
 	readonly layers?: boolean
 }
 
-const isStyleSystem = (value: Tokens | SheetSource): value is SheetSource =>
-	"graph" in value || ("tokens" in value && "recipes" in value)
-
-const emitTargetSection = (
-	key: string,
-	program: LinkedSheets,
-	tokens: Tokens,
-): string => {
+const emitTargetSection = (key: string, program: LinkedSheets, tokens: Tokens): string => {
 	const { graph } = program
-	const rulesFor = (recipe: AnyRecipe<any, any>) => {
+	const rulesFor = (recipe: AnyRecipe) => {
 		const sheet = program.sheet(recipe)
 		return [...sheetRules(sheet, tokens), ...motionRules(tokens, sheet)]
 	}
@@ -1140,9 +1226,7 @@ const emitTargetSection = (
 	// Fast path: no surface overrides this target -> emit plain global rules (zero @scope overhead!)
 	if (overridingSurfaces.length === 0) {
 		if (rootRecipe === undefined) return ""
-		const all = rulesFor(rootRecipe).filter(
-			(rule) => rule.lines.length > 0,
-		)
+		const all = rulesFor(rootRecipe).filter((rule) => rule.lines.length > 0)
 		return `/* ${label} */\n${all.map((r) => printRule(r)).join("\n\n")}`
 	}
 
@@ -1150,7 +1234,9 @@ const emitTargetSection = (
 
 	// Root equivalence class: `:root` plus all non-overriding surfaces so nested non-overriding surfaces match!
 	if (rootRecipe !== undefined) {
-		const scopeRoots = [":root", ...nonOverridingSurfaces.map((s) => `[data-ts-surface="${s}"]`)].join(", ")
+		const scopeRoots = [":root", ...nonOverridingSurfaces.map((s) => `[data-ts-surface="${s}"]`)].join(
+			", ",
+		)
 		const rules = rulesFor(rootRecipe)
 			.filter((r) => r.lines.length > 0)
 			.map((r) => ({ ...r, selector: scopeDualSelector(r.selector) }))
@@ -1161,20 +1247,21 @@ const emitTargetSection = (
 		}
 	}
 
-	// Group overriding surfaces by identical effective recipe serialization (equivalence classes!)
-	const groups = new Map<string, { readonly surfaces: string[]; readonly recipe: AnyRecipe<any, any> }>()
+	// Group surfaces by generated rules. Decoded recipes only retain the compiled writes.
+	const groups = new Map<string, { readonly surfaces: string[]; readonly compiled: readonly Rule[] }>()
 	for (const surf of overridingSurfaces) {
 		const rec = surf.recipes.get(key)
 		if (rec === undefined) continue
-		const sig = JSON.stringify(rec)
+		const compiled = rulesFor(rec)
+		const sig = JSON.stringify(compiled)
 		const existing = groups.get(sig)
 		if (existing !== undefined) existing.surfaces.push(surf.name)
-		else groups.set(sig, { surfaces: [surf.name], recipe: rec })
+		else groups.set(sig, { surfaces: [surf.name], compiled })
 	}
 
-	for (const { surfaces, recipe } of groups.values()) {
+	for (const { surfaces, compiled } of groups.values()) {
 		const scopeRoots = surfaces.map((s) => `[data-ts-surface="${s}"]`).join(", ")
-		const rules = rulesFor(recipe)
+		const rules = compiled
 			.filter((r) => r.lines.length > 0)
 			.map((r) => ({ ...r, selector: scopeDualSelector(r.selector) }))
 		if (rules.length > 0) {
@@ -1187,28 +1274,34 @@ const emitTargetSection = (
 	return sections.length === 0 ? "" : `/* ${label} */\n${sections.join("\n\n")}`
 }
 
-export function generateCss(system: SheetSource, options?: CssGenerateOptions): string
-export function generateCss(
-	tokens: Tokens,
-	recipes: ReadonlyArray<AnyRecipe<any, any>>,
-	options?: CssGenerateOptions,
-): string
-export function generateCss(
-	first: SheetSource | Tokens,
-	second?: ReadonlyArray<AnyRecipe<any, any>> | CssGenerateOptions,
-	third?: CssGenerateOptions,
-): string {
-	const source: SheetSource = isStyleSystem(first)
-		? first
-		: { name: "tessera", tokens: first, recipes: (second as ReadonlyArray<AnyRecipe<any, any>>) ?? [] }
-	const options: CssGenerateOptions = isStyleSystem(first)
-		? ((second as CssGenerateOptions | undefined) ?? {})
-		: (third ?? {})
+export function generateCss(source: SheetSource, options: CssGenerateOptions = {}): string {
 	const useLayers = options.layers === true
 
 	const program = linkSheets(source)
-	const { graph, system } = program
-	const { tokens } = system
+	const { graph } = program
+	const tokens = graph.rootTokens
+	for (const group of [
+		"palette",
+		"color",
+		"hostColor",
+		"material",
+		"space",
+		"radius",
+		"text",
+		"duration",
+		"easing",
+		"shadow",
+	] as const) {
+		const names = new Map<string, string>()
+		for (const name of Object.keys(tokens[group] ?? {})) {
+			const key = safe(name)
+			if (names.has(key))
+				throw Error(
+					"CSS " + group + " collision: " + names.get(key) + " and " + name + " map to " + key,
+				)
+			names.set(key, name)
+		}
+	}
 	const media = regularMediaOf(tokens)
 	const { tokensCss, resetCss } = tokenAndResetBlocks(tokens, useLayers)
 	const surfacesCss = surfaceTokenBlocks(graph, media)
@@ -1232,19 +1325,15 @@ export function generateCss(
 	const baseKeys = allKeys.filter((k) => !k.startsWith("role:"))
 	const roleKeys = allKeys.filter((k) => k.startsWith("role:"))
 
-	const baseBlocks = baseKeys
-		.map((k) => emitTargetSection(k, program, tokens))
-		.filter((s) => s.length > 0)
-	const roleBlocks = roleKeys
-		.map((k) => emitTargetSection(k, program, tokens))
-		.filter((s) => s.length > 0)
+	const baseBlocks = baseKeys.map((k) => emitTargetSection(k, program, tokens)).filter((s) => s.length > 0)
+	const roleBlocks = roleKeys.map((k) => emitTargetSection(k, program, tokens)).filter((s) => s.length > 0)
 
 	const motionSection = `/* motion */\n${Object.entries(tokens.keyframes)
 		.map(([name, frames]) => keyframesCss(name, frames))
 		.join("\n\n")}\n\n${reducedMotionCss(tokens)}`
 
 	const parts: string[] = [
-		`/* Generated by Tessera CSS compiler (${system.name}). Do not edit. */`,
+		`/* Generated by Tessera CSS compiler (${program.name}). Do not edit. */`,
 		...(useLayers ? ["@layer ts.reset, ts.base, ts.renderer, ts.role;"] : []),
 		tokensCss,
 		...(surfacesCss.length > 0 ? [`/* surfaces */\n${surfacesCss}`] : []),

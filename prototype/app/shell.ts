@@ -1,5 +1,5 @@
 import * as UI from "../../packages/tessera-ui/src/vocabulary/Tessera"
-import { commandNames, type Slot } from "./skin"
+import { commandNames, type Slot } from "./styles"
 
 export const sections = [
 	{ id: "appearance", label: "Appearance", icon: "paintbrush" },
@@ -21,7 +21,7 @@ export const bindings = [
 const region = (name: NonNullable<Slot["region"]>, title?: string) =>
 	({ kind: "region", name, title }) as const
 
-// The native container owns these controls. Embedded content still uses the shared skins.
+// The native container owns these controls. Embedded content still uses the shared styles.
 export function shell(policy: {
 	screen: (screen: UI.Hz<never, never, "screen">) => UI.Hz<never, never, "screen">
 	toggle: (toggle: UI.Hz<never, never, "toggle">, id: string) => UI.Hz<never, never, "toggle">

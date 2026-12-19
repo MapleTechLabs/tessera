@@ -1,4 +1,5 @@
-import type { Recipe } from "../schema.ts"
+import type { AnyRecipe } from "@mapletechlabs/tessera/style/schema"
+import type { TesseraTokenNames } from "../tokens.ts"
 import { action } from "./action.ts"
 import { actionBar } from "./actionBar.ts"
 import { attachmentGrid } from "./attachmentGrid.ts"
@@ -70,7 +71,7 @@ import { tooltip } from "./tooltip.ts"
 import { typingIndicator } from "./typingIndicator.ts"
 
 /** Static imports work in bundlers and in both apps’ code generators. */
-export const recipes: ReadonlyArray<Recipe> = [
+export const recipeMap = {
 	action,
 	actionBar,
 	attachmentGrid,
@@ -140,4 +141,6 @@ export const recipes: ReadonlyArray<Recipe> = [
 	toggle,
 	tooltip,
 	typingIndicator,
-]
+} as const
+
+export const recipes: ReadonlyArray<AnyRecipe<TesseraTokenNames>> = Object.values(recipeMap)

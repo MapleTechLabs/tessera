@@ -69,8 +69,8 @@ const ScrollTargetSchema = Schema.Union([
 	Schema.Struct({ to: Schema.Literals(["start", "end"]) }),
 	Schema.Struct({
 		key: Schema.String,
-		selectText: Schema.optional(Schema.Boolean),
-		center: Schema.optional(Schema.Boolean),
+		selectText: Schema.optionalKey(Schema.Boolean),
+		center: Schema.optionalKey(Schema.Boolean),
 	}),
 	Schema.Struct({ page: Schema.Literals(["up", "down"]) }),
 ])
@@ -115,8 +115,8 @@ export const RevealRow: Command.Factory<
 		ref: Renderer.Ref,
 		target: Schema.Struct({
 			key: Schema.String,
-			center: Schema.optional(Schema.Boolean),
-			selectText: Schema.optional(Schema.Boolean),
+			center: Schema.optionalKey(Schema.Boolean),
+			selectText: Schema.optionalKey(Schema.Boolean),
 		}),
 	}),
 	({ ref, target }) => checked<RowReceipt>(ref, (host, node) => host.scrollToChecked?.(node, target)),
