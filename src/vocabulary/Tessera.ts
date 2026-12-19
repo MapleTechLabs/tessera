@@ -127,9 +127,7 @@ export const ROLE_PROP = "styleRole"
 export const HOVER_GROUP_PROP = "hoverGroup"
 
 export type StyleSurfaceRef = string | { readonly name: string }
-export type StyleRoleRef =
-	| string
-	| { readonly target?: { readonly kind: "role"; readonly name: string } }
+export type StyleRoleRef = string | { readonly target?: { readonly kind: "role"; readonly name: string } }
 
 const banned = (what: string) =>
 	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props (docs/hazel-ui.md)`)
@@ -304,8 +302,7 @@ export type AnyExtension = Extension<string, any, Readonly<Record<string, Schema
 export type PropsOf<D> = D extends Extension<any, infer P, any, any> ? P : never
 export type ExtensionEvents<D> =
 	D extends Extension<any, any, infer Ev, any> ? { readonly [K in keyof Ev]: Ev[K]["Type"] } : never
-export type ExtensionContentOf<D> =
-	D extends Extension<any, any, any, infer C> ? C : "none"
+export type ExtensionContentOf<D> = D extends Extension<any, any, any, infer C> ? C : "none"
 
 export const extension = <
 	const Name extends string,
@@ -365,13 +362,14 @@ export class HzExtension<
 	children<
 		This extends HzExtension<Msg, R, Ev, C>,
 		const Inputs extends ReadonlyArray<C extends "elements" ? NoTextInput<Msg, any> : never>,
-	>(
-		this: This,
-		...inputs: Inputs
-	): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
+	>(this: This, ...inputs: Inputs): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
 		if (!this.allowsChildren)
 			throw new Error('ts:ext takes no children: declare content: "elements" or use .fallback(...)')
-		return View.withNoTextContent(this, inputs as ReadonlyArray<View.Input<Msg, any>>, vocabulary) as never
+		return View.withNoTextContent(
+			this,
+			inputs as ReadonlyArray<View.Input<Msg, any>>,
+			vocabulary,
+		) as never
 	}
 	/** What a platform that does not implement it draws, as an `ts:slot` named `fallback`. */
 	fallback<
@@ -470,11 +468,36 @@ export type ScrollTarget =
  * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node. The
  * native host sends each as a `command` op and resolves it with Swift's `reply`.
  */
+export type Outcome<A> =
+	| { readonly kind: "applied"; readonly observed: A }
+	| { readonly kind: "refused"; readonly reason: string }
+	| { readonly kind: "timedOut" | "cancelled" }
+export type FocusReceipt = { readonly focused: boolean }
+export type SelectionRange = { readonly start: number; readonly end: number }
+export type SelectionReceipt = SelectionRange & { readonly focused: true }
+export const validRange = (range: SelectionRange) =>
+	Number.isSafeInteger(range.start) &&
+	Number.isSafeInteger(range.end) &&
+	range.start >= 0 &&
+	range.end >= range.start
+export type RowReceipt = {
+	readonly key: string
+	readonly placement: "exact" | "nearest" | "clamped"
+	readonly delta: number
+}
+export type RowRequest = Extract<ScrollTarget, { key: string }>
 export class Host extends Context.Service<
 	Host,
 	{
 		readonly focus: (node: HostNode) => Effect.Effect<void>
 		readonly blur: (node: HostNode) => Effect.Effect<void>
+		/** Commit-time request followed by a responder readback. A missing method means an older host. */
+		readonly focusChecked?: (node: HostNode, focused: boolean) => Effect.Effect<Outcome<FocusReceipt>>
+		readonly selectChecked?: (
+			node: HostNode,
+			range: SelectionRange,
+		) => Effect.Effect<Outcome<SelectionReceipt>>
+		readonly scrollToChecked?: (node: HostNode, target: RowRequest) => Effect.Effect<Outcome<RowReceipt>>
 		readonly scrollTo: (node: HostNode, target: ScrollTarget) => Effect.Effect<void>
 		readonly measure: (node: HostNode) => Effect.Effect<Rect>
 		readonly select: (
@@ -566,7 +589,10 @@ export const subset = <K extends PublicKey>(keys: readonly K[]): Component.Defin
 export type CoreKey = Exclude<PublicKey, Spec.HazelKey>
 
 const isCoreKey = (key: Spec.TagKey): key is CoreKey =>
-	key !== "slot" && key !== "ext" && key !== "action" && !(Spec.hazelKeys as ReadonlyArray<string>).includes(key)
+	key !== "slot" &&
+	key !== "ext" &&
+	key !== "action" &&
+	!(Spec.hazelKeys as ReadonlyArray<string>).includes(key)
 
 /** Every core tag, in the vocabulary's order. */
 export const coreKeys: ReadonlyArray<CoreKey> = Spec.tagKeys.filter(isCoreKey)

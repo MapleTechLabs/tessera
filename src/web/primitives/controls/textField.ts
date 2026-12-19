@@ -102,6 +102,17 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 		flag(node, "revealed", revealed)
 		drawType()
 	}
+	// A reveal applies to one foreground visit. Keep global listeners only while visible.
+	const conceal = () => {
+		document.defaultView?.removeEventListener("pagehide", conceal)
+		document.removeEventListener("visibilitychange", onVisibility)
+		if (!revealed) return
+		revealed = false
+		drawReveal()
+	}
+	const onVisibility = () => {
+		if (document.hidden) conceal()
+	}
 	const drawCopy = (copied: boolean) => {
 		copy.setAttribute("aria-label", copied ? "Copied" : "Copy")
 		glyph(copy, copied ? "check" : "copy")
@@ -127,7 +138,11 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 		})
 	reveal.addEventListener("click", (event) => {
 		event.preventDefault()
-		revealed = !revealed
+		if (revealed) return conceal()
+		if (!secret || input.disabled) return
+		revealed = true
+		document.defaultView?.addEventListener("pagehide", conceal)
+		document.addEventListener("visibilitychange", onVisibility)
 		drawReveal()
 	})
 	copy.addEventListener("click", (event) => {
@@ -176,12 +191,20 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 				if (name === "disabled") reveal.disabled = copy.disabled = value === true
 				return
 			}
-			if (name === "value") text.receive(value)
-			else if (name === "maxLength") {
+			if (name === "value") {
+				const previous = input.value
+				text.receive(value)
+				// Local edit echoes leave the editing session in place.
+				if (input.readOnly && input.value !== previous) {
+					conceal()
+					drawCopy(false)
+				}
+			} else if (name === "maxLength") {
 				if (typeof value === "number" && value > 0) input.maxLength = value
 				else input.removeAttribute("maxlength")
 			} else if (name === "submitLabel") submitLabel = enterKeyHint(input, value, "default")
 			else if (name === "readOnly") {
+				if (input.readOnly !== (value === true)) conceal()
 				input.readOnly = value === true
 				flag(node, "read-only", value)
 			} else if (name === "required") {
@@ -197,7 +220,7 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 			} else if (name === "secret") {
 				secret = value === true
 				reveal.hidden = !secret
-				if (!secret) revealed = false
+				if (!secret) conceal()
 				flag(node, "secret", value)
 				drawReveal()
 			} else if (name === "copyable") {
@@ -205,6 +228,10 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 				flag(node, "copyable", value)
 			} else if (name === "prefix") adornment(prefix, value, "prefixed")
 			else if (name === "suffix") adornment(suffix, value, "suffixed")
+		},
+		dispose: () => {
+			conceal()
+			if (copiedTimer !== undefined) clearTimeout(copiedTimer)
 		},
 		events: undefined,
 	}

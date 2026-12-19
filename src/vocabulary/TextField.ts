@@ -8,7 +8,8 @@ import { Schema } from "effect"
 export const tag = "ts:textField"
 
 /** What the Model keeps: its text, the highest field revision taken in, and its own edit count. */
-export const State = Schema.Struct({ text: Schema.String, rev: Schema.Finite, edit: Schema.Finite })
+const Revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+export const State = Schema.Struct({ text: Schema.String, rev: Revision, edit: Revision })
 export type State = typeof State.Type
 
 /**
@@ -18,8 +19,8 @@ export type State = typeof State.Type
  */
 export const ChangePayload = Schema.Struct({
 	value: Schema.String,
-	rev: Schema.Finite,
-	edit: Schema.Finite,
+	rev: Revision,
+	edit: Revision,
 	inserting: Schema.optional(Schema.Boolean),
 })
 export type ChangePayload = typeof ChangePayload.Type
@@ -27,7 +28,8 @@ export type ChangePayload = typeof ChangePayload.Type
 export const empty: State = { text: "", rev: 0, edit: 0 }
 
 /** Whether a change or submit was made over the Model's latest edit (else the field will rebase it). */
-export const current = (state: State, payload: ChangePayload): boolean => payload.edit === state.edit
+export const current = (state: State, payload: ChangePayload): boolean =>
+	payload.edit === state.edit && payload.rev >= state.rev
 
 /** The field's edit taken in; one typed over text the Model has since replaced is dropped. */
 export const changed = (state: State, payload: ChangePayload): State =>

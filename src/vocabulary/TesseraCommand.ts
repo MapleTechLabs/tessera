@@ -12,7 +12,17 @@
  */
 import { Command, Renderer } from "@effect/ui"
 import { Effect, Option, Schema } from "effect"
-import { Host, type HostNode, type Rect, type ScrollTarget } from "./Tessera.ts"
+import {
+	Host,
+	type HostNode,
+	type Rect,
+	type ScrollTarget,
+	type Outcome,
+	type FocusReceipt,
+	type SelectionReceipt,
+	type RowReceipt,
+	type RowRequest,
+} from "./Tessera.ts"
 
 declare module "@effect/ui/Command" {
 	interface FrameworkServices {
@@ -30,7 +40,7 @@ export interface Found {
  * registered symbol, not yet public API: a host's own commands need it as much as the DOM's do.
  */
 const onCommit = Symbol.for("@effect/ui/Command/onCommit")
-const afterCommit = <const In extends Command.ArgsInput>(args: In): { readonly args: In } =>
+export const afterCommit = <const In extends Command.ArgsInput>(args: In): { readonly args: In } =>
 	// SAFETY: the options object `Command.make` reads, with the runtime's on-commit mark beside `args`.
 	({ args, [onCommit]: true }) as { readonly args: In }
 
@@ -65,6 +75,53 @@ const ScrollTargetSchema = Schema.Union([
 	Schema.Struct({ page: Schema.Literals(["up", "down"]) }),
 ])
 
+const checked = <A>(
+	ref: Renderer.Ref<any>,
+	operation: (host: Host["Service"], node: HostNode) => Effect.Effect<Outcome<A>> | undefined,
+) =>
+	Effect.map(
+		withNode(
+			ref,
+			(host, node) =>
+				operation(host, node) ?? Effect.succeed({ kind: "refused" as const, reason: "unsupported" }),
+		),
+		(result): Outcome<A> =>
+			Option.isSome(result) ? result.value : { kind: "refused", reason: "missing ref" },
+	)
+
+export const SetFocusChecked: Command.Factory<
+	{ readonly ref: Renderer.Ref<any>; readonly focused: boolean },
+	Outcome<FocusReceipt>
+> = Command.make(
+	"TesseraCommand.setFocusChecked",
+	afterCommit({ ref: Renderer.Ref, focused: Schema.Boolean }),
+	({ ref, focused }) => checked<FocusReceipt>(ref, (host, node) => host.focusChecked?.(node, focused)),
+)
+export const SelectChecked: Command.Factory<
+	{ readonly ref: Renderer.Ref<any>; readonly start: number; readonly end: number },
+	Outcome<SelectionReceipt>
+> = Command.make(
+	"TesseraCommand.selectChecked",
+	afterCommit({ ref: Renderer.Ref, start: Schema.Finite, end: Schema.Finite }),
+	({ ref, start, end }) =>
+		checked<SelectionReceipt>(ref, (host, node) => host.selectChecked?.(node, { start, end })),
+)
+export const RevealRow: Command.Factory<
+	{ readonly ref: Renderer.Ref<any>; readonly target: RowRequest },
+	Outcome<RowReceipt>
+> = Command.make(
+	"TesseraCommand.revealRow",
+	afterCommit({
+		ref: Renderer.Ref,
+		target: Schema.Struct({
+			key: Schema.String,
+			center: Schema.optional(Schema.Boolean),
+			selectText: Schema.optional(Schema.Boolean),
+		}),
+	}),
+	({ ref, target }) => checked<RowReceipt>(ref, (host, node) => host.scrollToChecked?.(node, target)),
+)
+
 export const Focus: Command.Factory<{ readonly ref: Renderer.Ref<any> }, Found> = Command.make(
 	"TesseraCommand.focus",
 	afterCommit({ ref: Renderer.Ref }),
@@ -86,23 +143,28 @@ export const Select: Command.Factory<
 	({ ref, start, end }) => found(ref, (host, node) => host.select(node, { start, end })),
 )
 
-export const ScrollTo: Command.Factory<{ readonly ref: Renderer.Ref<any>; readonly target: ScrollTarget }, Found> =
-	Command.make(
-		"TesseraCommand.scrollTo",
-		afterCommit({ ref: Renderer.Ref, target: ScrollTargetSchema }),
-		({ ref, target }) => found(ref, (host, node) => host.scrollTo(node, target)),
-	)
+export const ScrollTo: Command.Factory<
+	{ readonly ref: Renderer.Ref<any>; readonly target: ScrollTarget },
+	Found
+> = Command.make(
+	"TesseraCommand.scrollTo",
+	afterCommit({ ref: Renderer.Ref, target: ScrollTargetSchema }),
+	({ ref, target }) => found(ref, (host, node) => host.scrollTo(node, target)),
+)
 
-export const Measure: Command.Factory<{ readonly ref: Renderer.Ref<any> }, Option.Option<Rect>> = Command.make(
-	"TesseraCommand.measure",
-	afterCommit({ ref: Renderer.Ref }),
-	({ ref }) => withNode(ref, (host, node) => host.measure(node)),
+export const Measure: Command.Factory<
+	{ readonly ref: Renderer.Ref<any> },
+	Option.Option<Rect>
+> = Command.make("TesseraCommand.measure", afterCommit({ ref: Renderer.Ref }), ({ ref }) =>
+	withNode(ref, (host, node) => host.measure(node)),
 )
 
 /** Focuses the control `ref` names (a field's input), and sends `f`'s message. */
-export const focus = <Msg>(ref: Renderer.Ref<any>, f: (result: Found) => Msg) => Command.map(Focus.make({ ref }), f)
+export const focus = <Msg>(ref: Renderer.Ref<any>, f: (result: Found) => Msg) =>
+	Command.map(Focus.make({ ref }), f)
 
-export const blur = <Msg>(ref: Renderer.Ref<any>, f: (result: Found) => Msg) => Command.map(Blur.make({ ref }), f)
+export const blur = <Msg>(ref: Renderer.Ref<any>, f: (result: Found) => Msg) =>
+	Command.map(Blur.make({ ref }), f)
 
 /** Focuses the field `ref` names and selects `start..end` of its text, and sends `f`'s message. */
 export const select = <Msg>(

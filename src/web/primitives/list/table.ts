@@ -6,7 +6,7 @@ import { svg } from "../../icons.ts"
 import { loop, onShow } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
 import { fire, rowsOf, textOf } from "./runtime.ts"
-import { registerScroller } from "./scroll.ts"
+import { registerScroller, tableViewport } from "./scroll.ts"
 import {
 	applyColumn,
 	checkbox,
@@ -257,7 +257,7 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 
 	registerScroller(node, {
 		rows: () => rowsOf(body),
-		viewport: () => node,
+		viewport: () => tableViewport(node),
 		toEdge: (edge) => {
 			const rows = rowsOf(body)
 			const target = edge === "start" ? rows[0] : rows[rows.length - 1]

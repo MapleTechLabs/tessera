@@ -23,6 +23,8 @@ export interface Primitive {
 	events: Events | undefined
 	/** The `select` command on a control that is not a native field (offsets in its text). */
 	readonly select?: (start: number, end: number) => void
+	/** Selection in source offsets, available only while this control has focus. */
+	readonly readSelection?: () => { readonly start: number; readonly end: number } | undefined
 	/** Called once when the host removes it for good: tear down what outlives the DOM. */
 	readonly dispose?: () => void
 }

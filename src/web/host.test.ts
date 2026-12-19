@@ -110,3 +110,29 @@ describe("web renderers", () => {
 		root.remove()
 	})
 })
+
+it("checks focus at the connected, enabled input and refuses a redirected focus", async () => {
+	const web = makeWebHost(makeRegistry(primitives))
+	const field = document.createElement("input"),
+		other = document.createElement("button")
+	await Effect.gen(function* () {
+		const host = yield* UI.Host
+		const focus = (state: boolean) => host.focusChecked!(field, state)
+		expect((yield* focus(true)).kind).toBe("refused")
+		document.body.append(field, other)
+		try {
+			field.disabled = true
+			expect((yield* focus(true)).kind).toBe("refused")
+			field.disabled = false
+			expect(yield* focus(true)).toEqual({ kind: "applied", observed: { focused: true } })
+			expect(document.activeElement).toBe(field)
+			expect(yield* focus(false)).toEqual({ kind: "applied", observed: { focused: false } })
+			field.addEventListener("focus", () => other.focus(), { once: true })
+			expect((yield* focus(true)).kind).toBe("refused")
+			expect(document.activeElement).toBe(other)
+		} finally {
+			field.remove()
+			other.remove()
+		}
+	}).pipe(Effect.provide(web.layer()), Effect.scoped, Effect.runPromise)
+})

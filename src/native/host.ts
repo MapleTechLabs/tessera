@@ -6,6 +6,16 @@
 import { Renderer, type View } from "@effect/ui"
 import { Effect, Layer, Option, Schema } from "effect"
 import { Tessera, Spec } from "../vocabulary/index.ts"
+import { link, requirements, type Profile } from "./capabilities.ts"
+export {
+	linkExtensions,
+	profileFrom,
+	obligations,
+	conformanceGaps,
+	type Feature,
+	type Observation,
+	type Profile,
+} from "./capabilities.ts"
 import * as Revisions from "./revisions.ts"
 import {
 	type Batch,
@@ -48,6 +58,7 @@ export class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandF
 }
 
 export interface NativeHostOptions {
+	readonly profile?: Profile
 	/** Controls for which the installed host has a system presentation. */
 	readonly systemControls?: ReadonlyArray<Spec.TagKey>
 	/** Extensions whose props are encoded and whose events are decoded with their Schemas. */
@@ -111,6 +122,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	let seq = 0
 	let pending: Array<Op> = []
 	let scheduled = false
+	let requiresReset = false
 	const nodes = new Map<number, NativeNode>()
 	const extensions = new Map((options.extensions ?? []).map((ext) => [ext.name, ext]))
 
@@ -145,13 +157,50 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		removed.clear()
 	}
 
+	// Inspect the final changed graph, including the owner of a changed slot, before publication.
+	const validate = (ops: readonly Op[]) => {
+		const changed = new Set<NativeNode>()
+		for (const op of ops) {
+			const n = nodes.get(op[0] === "insert" || op[0] === "command" ? op[2] : op[1])
+			if (!n) continue
+			if (n.tag === "ts:slot" && n.parent) changed.add(n.parent)
+			if (n.tag === "ts:textField" || options.profile) changed.add(n)
+		}
+		for (const n of changed) {
+			if (options.profile) link(options.profile, requirements(n))
+			else if (n.sent.get("secret")?.value === true)
+				throw new WireError("Missing host binding: textField.secret")
+		}
+	}
+	const validateOrReject = (ops: readonly Op[]) => {
+		try {
+			validate(ops)
+		} catch (error) {
+			// An unsupported transaction may already contain sensitive prop values.
+			// Never replay it, even if a later render removes the offending node.
+			pending = []
+			for (const op of ops)
+				if (op[0] === "command") {
+					waiting.get(op[1])?.(false, "unsupported")
+					settled(op[1])
+				}
+			requiresReset = true
+			throw error
+		}
+	}
 	const flush = () => {
 		freeRemoved()
 		if (pending.length === 0) return
 		const ops = pending
+		scheduled = false
+		validateOrReject(ops)
+		if (requiresReset) {
+			resync(seq)
+			return
+		}
 		pending = []
+		for (const op of ops) if (op[0] === "command" && commandOps.has(op[1])) sentIn.set(op[1], seq + 1)
 		send({ v: WIRE_VERSION, seq: ++seq, ops })
-		for (const op of ops) if (op[0] === "command" && commandOps.has(op[1])) sentIn.set(op[1], seq)
 	}
 
 	// Ops outside a flush (a failure's fallback placed between flushes, a command) go on our own
@@ -160,6 +209,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		if (scheduled) return
 		scheduled = true
 		queueMicrotask(() => {
+			if (!scheduled) return
 			scheduled = false
 			flush()
 		})
@@ -240,6 +290,16 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		const name = extNames.get(target)
 		return name === undefined ? undefined : extensions.get(name)
 	}
+	const reapAbandoned = () => {
+		// Effect creates parents before their children. On a rejected descendant the
+		// renderer can abandon a partially built subtree. Reap only new, unplaced
+		// roots at flush. Any subsequent insert (including a park) cancels removal.
+		for (const op of pending) {
+			if (op[0] !== "create") continue
+			const root = nodes.get(op[1])
+			if (root && !root.parent) removed.add(root)
+		}
+	}
 	const sendArgs = (target: NativeNode) => {
 		const value = extArgs.get(target)
 		const definition = definitionOf(target)
@@ -247,7 +307,8 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		try {
 			sendProp(target, "args", Schema.encodeUnknownSync(definition.props)(value))
 		} catch (error) {
-			console.error(`[native] ${definition.name} props do not encode`, error)
+			reapAbandoned()
+			throw new WireError(`invalid props for ${definition.name}`)
 		}
 	}
 
@@ -275,14 +336,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				key !== undefined && options.systemControls?.includes(key) === true,
 			)
 		} catch (error) {
-			// Effect creates parents before their children. On a rejected descendant the
-			// renderer can abandon a partially built subtree. Reap only new, unplaced
-			// roots at flush. Any subsequent insert (including a park) cancels removal.
-			for (const op of pending) {
-				if (op[0] !== "create") continue
-				const root = nodes.get(op[1])
-				if (root && !root.parent) removed.add(root)
-			}
+			reapAbandoned()
 			throw error
 		}
 	}
@@ -294,13 +348,15 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		if (target.tag !== "ts:ext") return sendProp(target, name, value)
 		if (name === "args") {
 			extArgs.set(target, value)
-			return sendArgs(target)
+			// Never serialize the raw value while the provider schema is unknown.
+			if (extNames.has(target)) sendArgs(target)
+			return
 		}
 		sendProp(target, name, value)
 		if (name !== "ext") return
 		if (typeof value === "string") extNames.set(target, value)
 		else extNames.delete(target)
-		// The name arrived after the args: send them again, now encoded.
+		// The name arrived after the args: encode them now.
 		if (extArgs.has(target)) sendArgs(target)
 	}
 
@@ -308,6 +364,9 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	// the Renderer.Host
 	// ---------------------------------------------------------------------------
 
+	const bound = new WeakMap<NativeNode, Map<string, number>>()
+	const changedBinding = new WeakMap<NativeNode, Map<string, number>>()
+	const attached = new WeakMap<NativeNode, number>()
 	const host: Renderer.Host<NativeNode> = {
 		createElement: (tag, props) => {
 			if (props[Tessera.ANNOTATIONS_PROP]) presentation(tag, props[Tessera.ANNOTATIONS_PROP])
@@ -333,6 +392,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		setAttr: () => {},
 		setProp,
 		insertBefore: (parent, child, ref) => {
+			if (child.parent !== parent) attached.set(child, seq + 1)
 			unlink(child)
 			const index = ref === undefined ? -1 : parent.children.indexOf(ref)
 			parent.children.splice(index < 0 ? parent.children.length : index, 0, child)
@@ -360,6 +420,12 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		setEvents: (target, handlers, dispatch) => {
 			const names = Object.keys(handlers).sort()
 			const before = target.events === undefined ? [] : Object.keys(target.events.handlers).sort()
+			const since = bound.get(target)
+			const changes = changedBinding.get(target) ?? new Map<string, number>()
+			for (const name of new Set([...before, ...names]))
+				if (before.includes(name) !== names.includes(name)) changes.set(name, seq + 1)
+			changedBinding.set(target, changes)
+			bound.set(target, new Map(names.map((name) => [name, since?.get(name) ?? seq + 1])))
 			target.events = names.length === 0 ? undefined : { handlers, dispatch }
 			if (names.join() !== before.join()) push(["events", target.id, names])
 		},
@@ -379,15 +445,17 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		event: string,
 		payload: Json,
 	): { readonly ok: boolean; value: unknown } => {
-		if (at.tag !== "ts:ext") return { ok: true, value: payload }
-		const schema = definitionOf(at)?.events[event]
-		if (schema === undefined) return { ok: true, value: payload }
+		const key = Spec.keyOf(at.tag)
+		const schemas: Readonly<Record<string, Schema.Top>> | undefined =
+			at.tag === "ts:ext" ? definitionOf(at)?.events : key && Spec.tags[key].events
+		if (!schemas || !Object.hasOwn(schemas, event)) return { ok: false, value: undefined }
+		const schema = schemas[event]
 		try {
 			// SAFETY: an extension's event Schemas decode wire JSON and need no services.
 			const codec = schema as Schema.Codec<unknown, unknown>
 			return { ok: true, value: Schema.decodeUnknownSync(codec)(payload) }
 		} catch (error) {
-			console.error(`[native] ${event} payload does not decode`, error)
+			console.error("[native] invalid event payload")
 			return { ok: false, value: undefined }
 		}
 	}
@@ -416,7 +484,19 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 
 	const handle = (message: Inbound) => {
 		if (message[0] === "fire") {
-			fire(message[1], message[2], message[3])
+			const [, id, event, payload, observed] = message
+			const source = nodes.get(id)
+			if (!source || !Number.isSafeInteger(observed) || observed > seq || observed < 1) return
+			// The wire carries the source, including for bubbling events. Reject a route
+			// that changed since the host saw it, without invalidating unrelated edits.
+			let resolved = false
+			for (let at: NativeNode | undefined = source; at !== container; at = at.parent) {
+				if (!at || observed < (attached.get(at) ?? Infinity) || removed.has(at)) return
+				if (resolved) continue
+				if (observed < (changedBinding.get(at)?.get(event) ?? 0)) return
+				resolved = bound.get(at)?.has(event) === true
+			}
+			if (resolved) fire(id, event, payload)
 			return
 		}
 		if (message[0] === "resync") {
@@ -425,7 +505,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		}
 		const resolve = waiting.get(message[1])
 		// A reply to a command interrupted meanwhile has no one waiting: dropped.
-		if (resolve === undefined) return
+		if (resolve === undefined || !sentIn.has(message[1])) return
 		settled(message[1])
 		resolve(message[2], message[3])
 	}
@@ -465,8 +545,10 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				settled(request)
 			}
 		}
+		validateOrReject(ops)
+		for (const request of resent) sentIn.set(request, seq + 1)
 		send({ v: WIRE_VERSION, seq: ++seq, ops, reset: true })
-		for (const request of resent) sentIn.set(request, seq)
+		requiresReset = false
 	}
 
 	const parse = (json: string): Json =>
@@ -479,7 +561,15 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	const receiveMany = (json: string) => {
 		const messages = parse(json)
 		if (!Array.isArray(messages)) throw new WireError("inbound list is not an array")
-		for (const message of messages) handle(decodeInbound(message))
+		for (const message of messages) {
+			let inbound: Inbound
+			try {
+				inbound = decodeInbound(message)
+			} catch {
+				continue
+			}
+			handle(inbound)
+		}
 	}
 
 	// ---------------------------------------------------------------------------
@@ -489,7 +579,9 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	const command = (target: Tessera.HostNode, name: CommandName, args: Json) =>
 		Effect.callback<Json, CommandFailed>((resume) => {
 			const at = target as NativeNode
-			if (nodes.get(at.id) !== at) {
+			let root: NativeNode = at
+			while (root.parent && !removed.has(root)) root = root.parent
+			if (nodes.get(at.id) !== at || root !== container) {
 				resume(Effect.fail(new CommandFailed({ command: name, reason: "the node is not mounted" })))
 				return
 			}
@@ -520,6 +612,88 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		)
 
 	const commands: Tessera.Host["Service"] = {
+		focusChecked: (node, focused) =>
+			command(node, focused ? "focus" : "blur", null).pipe(
+				Effect.timeout("2500 millis"),
+				Effect.match({
+					onFailure: (error): Tessera.Outcome<Tessera.FocusReceipt> =>
+						error._tag === "TimeoutError" || error.reason === "timedOut"
+							? { kind: "timedOut" }
+							: { kind: "refused", reason: error.reason },
+					onSuccess: (value): Tessera.Outcome<Tessera.FocusReceipt> => {
+						if (
+							!value ||
+							typeof value !== "object" ||
+							Array.isArray(value) ||
+							!("focused" in value) ||
+							value.focused !== focused
+						)
+							return { kind: "refused", reason: "invalid focus receipt" }
+						return { kind: "applied", observed: { focused } }
+					},
+				}),
+			),
+		selectChecked: (node, range) => {
+			if (!Tessera.validRange(range))
+				return Effect.succeed({ kind: "refused" as const, reason: "invalid range" })
+			return command(node, "select", { start: range.start, end: range.end }).pipe(
+				Effect.timeout("2500 millis"),
+				Effect.match({
+					onFailure: (error): Tessera.Outcome<Tessera.SelectionReceipt> =>
+						error._tag === "TimeoutError" || error.reason === "timedOut"
+							? { kind: "timedOut" }
+							: { kind: "refused", reason: error.reason },
+					onSuccess: (value): Tessera.Outcome<Tessera.SelectionReceipt> => {
+						const observation = Schema.decodeUnknownOption(
+							Schema.Struct({
+								focused: Schema.Literal(true),
+								start: Schema.Int,
+								end: Schema.Int,
+							}),
+						)(value)
+						if (
+							Option.isNone(observation) ||
+							observation.value.start !== range.start ||
+							observation.value.end !== range.end
+						)
+							return { kind: "refused", reason: "invalid selection receipt" }
+						return { kind: "applied", observed: observation.value }
+					},
+				}),
+			)
+		},
+		scrollToChecked: (node, to) => {
+			if (options.profile && !options.profile["list.scrollTo"])
+				return Effect.succeed({ kind: "refused" as const, reason: "unsupported" })
+			return command(node, "scrollTo", to).pipe(
+				Effect.timeout("2500 millis"),
+				Effect.match({
+					onFailure: (e): Tessera.Outcome<Tessera.RowReceipt> =>
+						e._tag === "TimeoutError" || e.reason === "timedOut"
+							? { kind: "timedOut" }
+							: { kind: "refused", reason: e.reason },
+					onSuccess: (value): Tessera.Outcome<Tessera.RowReceipt> => {
+						const decoded = Schema.decodeUnknownOption(
+							Schema.Struct({
+								key: Schema.String,
+								placement: Schema.Literals(["nearest", "exact", "clamped"]),
+								delta: Schema.Finite,
+							}),
+						)(value)
+						if (
+							Option.isNone(decoded) ||
+							decoded.value.key !== to.key ||
+							(to.center &&
+								(decoded.value.placement === "nearest" ||
+									(decoded.value.placement === "exact" &&
+										Math.abs(decoded.value.delta) > 2)))
+						)
+							return { kind: "refused", reason: "invalid receipt" }
+						return { kind: "applied", observed: decoded.value }
+					},
+				}),
+			)
+		},
 		focus: (target) => effect(target, "focus", null),
 		blur: (target) => effect(target, "blur", null),
 		scrollTo: (target, to) => effect(target, "scrollTo", to),
