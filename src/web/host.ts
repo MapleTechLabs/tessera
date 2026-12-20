@@ -14,7 +14,7 @@ import type { AnyDesignSystem } from "../style/designSystem.ts"
 import { StyleContractError } from "../style/errors.ts"
 import { isStyle } from "../style/style.ts"
 import { isTheme } from "../style/theme.ts"
-import { createWebStyleSheet, type WebStyleSheet } from "../style/web.ts"
+import { acquireDocumentStyleSheet, type WebStyleSheet } from "../style/web.ts"
 import { bindWebExtensions, WebExtensions } from "./extensions.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
@@ -131,6 +131,7 @@ export interface WebHostShape {
 	readonly document: Document
 	readonly host: Renderer.Host<Node>
 	readonly registry: Registry
+	readonly styleSheet: WebStyleSheet
 }
 
 const targetElement = (node: Tessera.HostNode): HTMLElement => {
@@ -405,7 +406,7 @@ export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletec
 				yield* bindWebExtensions(document, extensions)
 				const tracker = yield* acquireClickTracker(document)
 				const styleSheet = yield* Effect.acquireRelease(
-					Effect.sync(() => createWebStyleSheet(document)),
+					Effect.sync(() => acquireDocumentStyleSheet(document)),
 					(sheet) => Effect.sync(() => sheet.dispose()),
 				)
 				const context = yield* Layer.build(BrowserHost.layer({ document }))
@@ -421,7 +422,7 @@ export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletec
 				)
 				const commands = makeCommands(registry)
 				return context.pipe(
-					Context.add(WebHost, { document, host, registry }),
+					Context.add(WebHost, { document, host, registry, styleSheet }),
 					Context.add(Renderer.Renderer, { host }),
 					Context.add(Tessera.Host, commands),
 					Context.add(Scheduler.Scheduler, HtmlScheduler.make()),

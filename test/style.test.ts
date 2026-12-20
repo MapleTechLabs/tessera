@@ -20,6 +20,7 @@ import {
 	validateTokensResult,
 	variants,
 } from "@mapletechlabs/tessera/style"
+import { getDocumentStyleSheet, WEB_BUCKET_COUNT } from "@mapletechlabs/tessera/style/web"
 import { Effect, Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
@@ -393,5 +394,24 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 			kind: "rgba",
 			hex: "#18181bff",
 		})
+	})
+
+	it("shares a single 12-bucket WebStyleSheet between WebHost and imperative getDocumentStyleSheet callers", async () => {
+		const el = document.createElement("div")
+		const probe = style({ padding: t.space[2], background: t.color.primary })
+		await Effect.gen(function* () {
+			const webHost = yield* WebHost
+			expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(WEB_BUCKET_COUNT)
+
+			// Imperative extension borrowing the sheet mounts ZERO extra <style> buckets
+			const shared = getDocumentStyleSheet(document)
+			shared.applyStyle(el, probe)
+			expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(WEB_BUCKET_COUNT)
+			expect(el.className).toMatch(/ts-/)
+			expect(webHost.styleSheet).toBeDefined()
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+
+		// Scope close cleans up all 12 buckets cleanly
+		expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(0)
 	})
 })
