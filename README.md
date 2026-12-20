@@ -105,7 +105,7 @@ bun pm pack --destination ./dist
 
 ## Migrating from the combined package
 
-This split changes imports. Existing UI components keep their builder syntax and wire version 2. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags, platform-specific behavior or Hazel CSS recipes.
+This split changes imports. Existing UI components keep their builder syntax and wire version 2. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and compose `WebHost.layer` / `withWebHost` with `Layer.provide(webPrimitivesLayer(primitives))` for apps depending on the previous control tags, platform-specific behavior or Hazel CSS recipes.
 
 | API | Import from |
 | --- | --- |

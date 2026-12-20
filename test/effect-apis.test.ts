@@ -24,7 +24,7 @@ import { hazelSystem } from "@mapletechlabs/tessera/ui/hazel"
 import { nativeHostLayer } from "@mapletechlabs/tessera/ui/native/host"
 import { primitives as legacyPrimitives } from "@mapletechlabs/tessera/ui/web/defaults"
 import { webIconsLayer } from "@mapletechlabs/tessera/ui/web/icons"
-import { legacyWebHostLayer, withLegacyWebHost } from "@mapletechlabs/tessera/ui/web/mount"
+import { webHostLayer, withWebHost } from "@mapletechlabs/tessera/ui/web/mount"
 import { tablerIcons } from "@mapletechlabs/tessera/ui/web/tabler"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { play } from "@mapletechlabs/tessera/web/motion"
@@ -142,8 +142,8 @@ describe("Effect-native core Tessera APIs", () => {
 		expect(legacyPrimitives.length).toBeGreaterThan(10)
 		expect(Object.keys(tablerIcons).length).toBeGreaterThan(10)
 		expect(webIconsLayer).toBeTypeOf("function")
-		expect(legacyWebHostLayer).toBeTypeOf("function")
-		expect(withLegacyWebHost).toBeTypeOf("function")
+		expect(webHostLayer).toBeTypeOf("function")
+		expect(withWebHost).toBeTypeOf("function")
 		expect(nativeHostLayer).toBeTypeOf("function")
 
 		// Verify custom Host + errors + presentation helper

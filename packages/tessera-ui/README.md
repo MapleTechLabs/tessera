@@ -31,7 +31,7 @@ Use `UI.component`, `UI.core` or `UI.subset` for the fluent syntax. Pass the res
 
 The shared implementations have simpler presentation and interaction in several places. Charts use bars, context menus use disclosure controls, popovers use modal panels and list reordering uses move buttons. Rich composer editing, keyboard navigation, sheet motion and control-specific styling differ from the specialized hosts. SwiftUI uses the end of the draft for composer suggestions. Set `TesseraHost.onFiles` to receive file URLs on Apple platforms.
 
-If you depend on the specialized behavior, old wire tags, system presentation annotations or Hazel control recipes, import `Legacy as UI` from this package. Pair it with `withLegacyWebHost` or your existing product registry and native client. The SwiftUI host in the root package accepts only the shared primitives.
+If you depend on the specialized behavior, old wire tags, system presentation annotations or Hazel control recipes, import `Legacy as UI` from this package. Compose `WebHost.layer` / `withWebHost` with `Layer.provide(webPrimitivesLayer(primitives))` or your existing product registry and native client. The SwiftUI host in the root package accepts only the shared primitives.
 
 ## Compose a screen
 

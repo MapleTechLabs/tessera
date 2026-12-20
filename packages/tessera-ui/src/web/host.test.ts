@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
-import { WebHost, type WebHostLayerOutput, withWebHost } from "@mapletechlabs/tessera/web/host"
+import { WebHost, withWebHost } from "@mapletechlabs/tessera/web/host"
 import {
 	DuplicatePrimitiveError,
 	makeRegistry,
@@ -14,7 +14,6 @@ import { Legacy as UI } from "../index.ts"
 import { ui } from "../style/hazel/index.ts"
 import { primitives } from "./defaults.ts"
 import { webIconsLayer } from "./icons.ts"
-import { legacyWebHostLayer, withLegacyWebHost } from "./mount.ts"
 import { primitive as icon } from "./primitives/content/icon.ts"
 import { primitive as text } from "./primitives/content/text.ts"
 import { primitive as button } from "./primitives/controls/button.ts"
@@ -127,37 +126,6 @@ describe("web renderers", () => {
 			expect(btn?.getAttribute("data-ts-role")).toBe("primaryAction")
 		}).pipe(Effect.provide(hostLayer), Effect.scoped, Effect.runPromise)
 		root.remove()
-	})
-
-	it("supports Function.dual withLegacyWebHost and keeps legacyWebHostLayer error-free", async () => {
-		// Compile-time assertions: no DuplicatePrimitiveError in E.
-		const _legacyLayer: Layer.Layer<WebHostLayerOutput, never, never> = legacyWebHostLayer()
-		void _legacyLayer
-
-		const rootA = document.createElement("main")
-		const rootB = document.createElement("main")
-		document.body.append(rootA, rootB)
-
-		const dataFirst: Layer.Layer<never, never, never> = withLegacyWebHost(
-			Renderer.mount(Counter, {}, rootA),
-		)
-		const dataLast: Layer.Layer<never, never, never> = Renderer.mount(Counter, {}, rootB).pipe(
-			withLegacyWebHost(),
-		)
-
-		await Effect.gen(function* () {
-			yield* Layer.build(dataFirst)
-			yield* Layer.build(dataLast)
-			yield* Effect.sleep("30 millis")
-			rootA.querySelector("button")?.click()
-			rootB.querySelector("button")?.click()
-			yield* Effect.sleep("30 millis")
-			expect(rootA.querySelector("[data-ts=text]")?.textContent).toBe("1")
-			expect(rootB.querySelector("[data-ts=text]")?.textContent).toBe("1")
-		}).pipe(Effect.scoped, Effect.runPromise)
-
-		rootA.remove()
-		rootB.remove()
 	})
 
 	it("composes custom primitive subsets and tablerIcons via WebHost.layer and withWebHost", async () => {
