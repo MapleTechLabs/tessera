@@ -28,8 +28,10 @@ import { bindRune } from "@mapletechlabs/tessera/rune"
 import { compileCssResult, generateCss } from "@mapletechlabs/tessera/css"
 import { compileJsonResult, generateJson, readJson } from "@mapletechlabs/tessera/json"
 import { compileSwiftResult, generateSwift } from "@mapletechlabs/tessera/swift"
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
-import { Effect } from "effect"
+import { screen } from "@mapletechlabs/tessera"
+import { UiSchema } from "@effect/ui"
+import { hazel, hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { Effect, Schema } from "effect"
 
 export const customTokens = defineTokens({
 	palette: { white: "#ffffff", slate900: "#0f172a" },
@@ -193,3 +195,133 @@ rgbaEngine.resolveColor("misspelled")
 
 // @ts-expect-error Direct resolvePair is closed to schema's color keys
 symbolicEngine.resolvePair("misspelled")
+
+// ---------------------------------------------------------------------------
+// Strict DesignSystem (`hazel`) compile-time guardrails & `.d.ts` portability
+// ---------------------------------------------------------------------------
+
+export const strictCard = hazel.style({
+	layout: "column",
+	gap: hazel.tokens.space[2],
+	padding: hazel.tokens.space[4],
+	background: hazel.tokens.color.surface,
+	radius: hazel.tokens.radius.xl,
+})
+
+export const strictPlacement = hazel.layout({
+	grow: true,
+	width: "full",
+	maxWidth: hazel.size.contentMax,
+	marginTop: hazel.tokens.space[3],
+})
+
+export const strictPanel = hazel.component({
+	props: { title: Schema.String },
+	children: "elements",
+	view: (h, props) =>
+		h.box
+			.style(strictCard)
+			.children(h.text.style(hazelStyles.text({ role: "title" })).children(props.title), props.children),
+})
+
+// @ts-expect-error Strict design system forbids raw hex colors
+hazel.style({ background: "#ff0000" })
+
+// @ts-expect-error Strict design system forbids raw px padding
+hazel.style({ padding: 12 })
+
+// @ts-expect-error Strict design system forbids raw px radius
+hazel.style({ radius: 8 })
+
+// @ts-expect-error Strict design system forbids raw fontSize
+hazel.style({ fontSize: 15 })
+
+// @ts-expect-error Strict design system forbids raw opacity
+hazel.style({ opacity: 0.5 })
+
+// @ts-expect-error Strict design system forbids raw host escape hatches
+hazel.style({ host: { web: { color: "red" } } })
+
+// @ts-expect-error Strict design system forbids inline dark blocks
+hazel.style({ dark: { background: hazel.tokens.color.bg } })
+
+// @ts-expect-error Strict design system forbids unbranded TokenSystem tokens
+hazel.style({ background: customTokens.color.bg })
+
+// @ts-expect-error Strict design system forbids raw style() values in composeStyles
+hazel.composeStyles(style({ background: "#000000" }))
+
+// @ts-expect-error Strict layout() forbids paint properties like background
+hazel.layout({ background: hazel.tokens.color.surface })
+
+// @ts-expect-error Strict component (default styleSlot: "layout") forbids non-layout style overrides
+strictPanel({ title: "Hi", style: hazelStyles.card })
+
+// @ts-expect-error Strict dynamic() forbids raw paint properties like background
+hazel.dynamic(() => ({ background: hazel.tokens.color.primary }))
+
+// Valid layout override and key forwarding compile cleanly
+export const strictPanelNode = strictPanel({ key: "panel-1", title: "OK", style: strictPlacement })
+
+// BrandedTheme.extend() preserves the "hazel" brand for strict `.theme(...)`
+export const darkDenseTheme = hazelThemes.dark.extend({ name: "dark-dense", space: { 2: 5 } })
+
+// Strict builders reject raw numeric primitive props & unbranded styles
+hazel.compose((h) => {
+	// @ts-expect-error Strict box omits raw numeric .padding()
+	h.box.padding(12)
+	// @ts-expect-error Strict text omits raw numeric .size()
+	h.text.size(16)
+	// @ts-expect-error Strict builder .style() rejects unbranded style()
+	h.box.style(style({ background: "#123456" }))
+	return h.box.theme(darkDenseTheme).style(strictCard, strictPlacement)
+})
+
+// Variable indirection cannot bypass strict style / layout / dynamic restrictions
+const indirectFontSize = { padding: hazel.tokens.space[2], fontSize: 15 }
+// @ts-expect-error Forbidden raw fontSize rejected even via variable indirection
+hazel.style(indirectFontSize)
+
+const indirectHost = { padding: hazel.tokens.space[2], host: { web: { color: "red" } } }
+// @ts-expect-error Forbidden host escape hatch rejected even via variable indirection
+hazel.style(indirectHost)
+
+const indirectDark = { padding: hazel.tokens.space[2], dark: { background: hazel.tokens.color.bg } }
+// @ts-expect-error Forbidden inline dark block rejected even via variable indirection
+hazel.style(indirectDark)
+
+const indirectLayoutPaint = { width: "full" as const, background: hazel.tokens.color.surface }
+// @ts-expect-error Paint property rejected in hazel.layout() even via variable indirection
+hazel.layout(indirectLayoutPaint)
+
+const indirectDynamicPaint = { width: "50%" as const, background: hazel.tokens.color.primary }
+// @ts-expect-error Paint property rejected in hazel.dynamic() even via variable indirection
+hazel.dynamic(() => indirectDynamicPaint)
+
+// hazel.mount() accepts only hazel.screen() components — raw screen() is a TS error
+const StrictOkScreen = hazel.screen({
+	name: "StrictOkScreen",
+	props: Schema.Struct({}),
+	model: Schema.Struct({}),
+	message: UiSchema.TaggedEnum({}),
+}).make({
+	init: () => ({}),
+	update: {},
+	view: (h) => h.box.style(strictCard).children(h.text("ok")),
+})
+
+const RawUnbrandedScreen = screen({
+	name: "RawUnbrandedScreen",
+	props: Schema.Struct({}),
+	model: Schema.Struct({}),
+	message: UiSchema.TaggedEnum({}),
+}).make({
+	init: () => ({}),
+	update: {},
+	view: (h) => h.box.children(h.text("raw")),
+})
+
+declare const container: unknown
+export const mountedStrict = hazel.mount(StrictOkScreen, {}, container)
+// @ts-expect-error hazel.mount() rejects screens created with raw screen() instead of hazel.screen()
+hazel.mount(RawUnbrandedScreen, {}, container)

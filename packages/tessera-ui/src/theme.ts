@@ -1,6 +1,6 @@
 import { Subscription } from "@effect/ui"
 import { toHex, type Rgba } from "@mapletechlabs/tessera/style/color"
-import { createTheme, type Theme, type TokenSystem } from "@mapletechlabs/tessera/style"
+import { createTheme, type BrandedTheme, type TokenSystem } from "@mapletechlabs/tessera/style"
 import { resolveColors, type ColorOverrides, type ThemedRgba, type ResolvedTheme } from "@mapletechlabs/tessera/theme"
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
 export * from "@mapletechlabs/tessera/theme"
@@ -455,6 +455,20 @@ const HAZEL_BASE_RADII = {
 	full: 9999,
 } as const
 
+const BRAND_COLOR_ROLES = [
+	"primary",
+	"primary-hover",
+	"primary-subtle",
+	"primary-subtle-fg",
+	"accent-fg",
+	"ring",
+	"focus-ring",
+	"sidebar-primary",
+	"sidebar-primary-fg",
+	"chip-selected",
+	"chip-selected-border",
+] as const
+
 /**
  * Create a first-class scoped `Theme` from a Hazel `ThemeCustomization` (`primary` brand color,
  * `grayPalette`, `radius` preset) for direct use with `.theme(...)`, `WebHost`, `NativeHost`,
@@ -463,12 +477,23 @@ const HAZEL_BASE_RADII = {
 export const createHazelTheme = (
 	customization: Partial<ThemeCustomization> = {},
 	options?: { readonly name?: string | undefined; readonly colorScheme?: "light" | "dark" | undefined },
-): Theme<typeof hazelTokens extends TokenSystem<infer S> ? S : never> => {
+): BrandedTheme<"hazel", typeof hazelTokens extends TokenSystem<infer S> ? S : never> => {
 	const full: ThemeCustomization = { ...DEFAULT_THEME_CUSTOMIZATION, ...customization }
 	const resolved = resolveTheme(full, hazelTokens)
 	const color: Record<string, { readonly light: `#${string}`; readonly dark: `#${string}` }> = {}
 	for (const [key, pair] of Object.entries(resolved.colors)) {
 		color[key] = { light: toHex(pair.light) as `#${string}`, dark: toHex(pair.dark) as `#${string}` }
+	}
+	// When `primary` is explicitly requested (even if it matches the default `#6938EF`), emit its
+	// brand roles so a nested preset tile inside another active brand theme resets cleanly!
+	if (customization.primary !== undefined) {
+		const themedAll = resolveColors(hazelTokens, themeOverrides(full))
+		for (const role of BRAND_COLOR_ROLES) {
+			const pair = themedAll[role]
+			if (pair && !color[role]) {
+				color[role] = { light: toHex(pair.light) as `#${string}`, dark: toHex(pair.dark) as `#${string}` }
+			}
+		}
 	}
 	const radius: Record<string, number> = {}
 	if (resolved.radiusScale !== 1) {
@@ -481,7 +506,7 @@ export const createHazelTheme = (
 		...(options?.colorScheme ? { colorScheme: options.colorScheme } : {}),
 		...(Object.keys(color).length > 0 ? { color: color as any } : {}),
 		...(Object.keys(radius).length > 0 ? { radius: radius as any } : {}),
-	})
+	}) as BrandedTheme<"hazel", typeof hazelTokens extends TokenSystem<infer S> ? S : never>
 }
 
 export interface ThemeSnapshot {

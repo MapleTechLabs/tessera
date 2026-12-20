@@ -64,23 +64,37 @@ type ChildInput<Msg, S extends TagSpec> = S["content"] extends "text"
 			NoTextInput<Msg, any>
 		: never
 
-type Extra<Msg, R, K extends string, S extends TagSpec> = {
+type Extra<Msg, R, K extends string, S extends TagSpec, StyleIn = StyleInput, ThemeIn = AnyTheme> = {
 	readonly [M in keyof S["methods"]]: S["methods"][M] extends BuilderMethod<infer A>
-		? (...args: (A & { Msg: Msg })["args"]) => Hz<Msg, R, K, S>
+		? (...args: (A & { Msg: Msg })["args"]) => Hz<Msg, R, K, S, StyleIn, ThemeIn>
 		: never
 }
 
-type Chain<Msg, R, K extends string, S extends TagSpec> = Extra<Msg, R, K, S> & {
-	readonly [P in keyof S["props"]]: Setter<S["props"][P], Hz<Msg, R, K, S>>
+type Chain<Msg, R, K extends string, S extends TagSpec, StyleIn = StyleInput, ThemeIn = AnyTheme> = Extra<
+	Msg,
+	R,
+	K,
+	S,
+	StyleIn,
+	ThemeIn
+> & {
+	readonly [P in keyof S["props"]]: Setter<S["props"][P], Hz<Msg, R, K, S, StyleIn, ThemeIn>>
 } & {
 	// A slot's content adds its own requirements to the element's, as `children` does.
 	readonly [Slot in S["slots"][number]]: <const C extends ReadonlyArray<NoTextInput<Msg, any>>>(
 		...content: C
-	) => Hz<Msg, R | View.Requirements<C[number]>, K, S>
+	) => Hz<Msg, R | View.Requirements<C[number]>, K, S, StyleIn, ThemeIn>
 }
 
 /** A `tessera` element of tag `K`: its chain methods are its props and slots from `spec.ts`. */
-export type Hz<Msg, R, K extends string, S extends TagSpec> = HzBuilder<Msg, R, K, S> & Chain<Msg, R, K, S>
+export type Hz<
+	Msg,
+	R,
+	K extends string,
+	S extends TagSpec,
+	StyleIn = StyleInput,
+	ThemeIn = AnyTheme,
+> = HzBuilder<Msg, R, K, S, StyleIn, ThemeIn> & Chain<Msg, R, K, S, StyleIn, ThemeIn>
 
 // ---------------------------------------------------------------------------
 // builders
@@ -136,7 +150,14 @@ const stored = (spec: PropSpec, value: unknown): unknown => {
  * Every `ts:*` builder. `children` is typed by the tag's `content`; its chain methods are added per
  * tag from `spec.ts` (`builders` below), and typed by `Hz`.
  */
-export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> extends View.ElementBuilder<
+export class HzBuilder<
+	Msg,
+	R,
+	K extends string,
+	S extends TagSpec = TagSpec,
+	StyleIn = StyleInput,
+	ThemeIn = AnyTheme,
+> extends View.ElementBuilder<
 	Msg,
 	R,
 	EventsOf<S>,
@@ -144,7 +165,7 @@ export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> ex
 	`ts:${K}`
 > {
 	/** Phantom: keeps the tag's chain methods through `View.WithRequirements`. */
-	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K, S>
+	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K, S, StyleIn, ThemeIn>
 	override attr(_name: never, _value: never): this {
 		throw banned("attributes")
 	}
@@ -169,13 +190,13 @@ export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> ex
 		return merge(this, { [ANNOTATIONS_PROP]: annotations })
 	}
 	/** Compose one or more `Style` values onto this element. Chaining `.style(a).style(b)` composes too. */
-	style(...inputs: readonly StyleInput[]): this {
+	style(...inputs: readonly StyleIn[]): this {
 		const prev = isStyle(this.elementProps[STYLE_PROP]) ? (this.elementProps[STYLE_PROP] as Style) : undefined
-		const next = composeStyles(prev, ...inputs)
+		const next = composeStyles(prev, ...(inputs as readonly StyleInput[]))
 		return merge(this, { [STYLE_PROP]: next.entries.length > 0 || next.dynamic ? next : undefined })
 	}
 	/** Scope a `Theme` override to this element and its entire subtree (`false | null | undefined` clears). */
-	theme(theme: AnyTheme | false | null | undefined): this {
+	theme(theme: ThemeIn | false | null | undefined): this {
 		return merge(this, { [THEME_PROP]: theme ? theme : undefined })
 	}
 	/** Mark this element as a default (`true`) or named (`"row"`) interaction group boundary. */
@@ -187,7 +208,10 @@ export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> ex
 	get [rules](): ContentRules & { content: TagSpec["content"] } {
 		return { name, content: "elements" }
 	}
-	children<This extends HzBuilder<Msg, R, K, S>, const C extends ReadonlyArray<ChildInput<Msg, S>>>(
+	children<
+		This extends HzBuilder<Msg, R, K, S, StyleIn, ThemeIn>,
+		const C extends ReadonlyArray<ChildInput<Msg, S>>,
+	>(
 		this: This,
 		...inputs: C
 	): View.WithRequirements<This, View.Requirements<C[number]>> {
@@ -512,12 +536,13 @@ export type PublicKey<T extends Definitions> = {
 	[K in TagKey<T>]: T[K] extends { readonly internal: true } ? never : K
 }[TagKey<T>]
 
-type TagBuilder<Msg, K extends string, S extends TagSpec> = S["content"] extends "none"
-	? Hz<Msg, never, K, S>
-	: View.Shorthand<Hz<Msg, never, K, S>>
+type TagBuilder<Msg, K extends string, S extends TagSpec, StyleIn = StyleInput, ThemeIn = AnyTheme> =
+	S["content"] extends "none"
+		? Hz<Msg, never, K, S, StyleIn, ThemeIn>
+		: View.Shorthand<Hz<Msg, never, K, S, StyleIn, ThemeIn>>
 
-export type TesseraTags<T extends Definitions, Msg> = {
-	readonly [K in PublicKey<T>]: TagBuilder<Msg, K, T[K]>
+export type TesseraTags<T extends Definitions, Msg, StyleIn = StyleInput, ThemeIn = AnyTheme> = {
+	readonly [K in PublicKey<T>]: TagBuilder<Msg, K, T[K], StyleIn, ThemeIn>
 } & {
 	readonly extension: <D extends AnyExtension>(
 		definition: D,
@@ -536,8 +561,13 @@ export interface Requires<K extends string> extends View.Elements {
 	readonly Host: Host
 }
 
-export interface Elements<T extends Definitions, K extends PublicKey<T> = PublicKey<T>> extends Requires<K> {
-	readonly Tags: Pick<TesseraTags<T, this["Msg"]>, K | "el" | "extension" | "custom">
+export interface Elements<
+	T extends Definitions,
+	K extends PublicKey<T> = PublicKey<T>,
+	StyleIn = StyleInput,
+	ThemeIn = AnyTheme,
+> extends Requires<K> {
+	readonly Tags: Pick<TesseraTags<T, this["Msg"], StyleIn, ThemeIn>, K | "el" | "extension" | "custom">
 }
 
 export type H<T extends Definitions, Msg> = View.WithTags<Msg, unknown, Elements<T>>

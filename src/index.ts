@@ -6,6 +6,7 @@ export * from "./runtime.ts"
 export * as TesseraCommand from "./vocabulary/TesseraCommand.ts"
 export * as HostComponent from "./hostComponent.ts"
 export {
+	bindDesignSystem,
 	component,
 	compose,
 	extendPrimitives,
@@ -13,9 +14,16 @@ export {
 	InputChange,
 	primitives,
 	screen,
+	strictPrimitives,
+	type BoundDesignSystemUI,
 	type Builders,
 	type ComponentEvents,
 	type ComponentHandlers,
 	type ComponentStyleProps,
 	type StatelessComponent,
+	type StrictBuilders,
+	type StrictComponentStyleProps,
+	type StrictElements,
+	type StrictStatelessComponent,
+	type StrictStyleSlot,
 } from "./primitives.ts"
