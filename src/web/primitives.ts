@@ -115,7 +115,15 @@ export const webPrimitivesLayer = (
 	implementations: readonly WebPrimitive[],
 ): Layer.Layer<never, DuplicatePrimitiveError> => Layer.effect(WebPrimitives, makeRegistry(implementations))
 
+/**
+ * Extend (or override) the 5 built-in Web primitives with custom renderers.
+ * Duplicate keys inside `extra` still fail with `DuplicatePrimitiveError`; a key matching
+ * a built-in primitive cleanly overrides that built-in renderer.
+ */
 export const extendWebPrimitives = (
 	extra: readonly WebPrimitive[],
-): Layer.Layer<never, DuplicatePrimitiveError> =>
-	webPrimitivesLayer([...primitivesWeb, ...extra])
+): Layer.Layer<never, DuplicatePrimitiveError> => {
+	const overrides = new Set(extra.map((p) => p.key))
+	const base = primitivesWeb.filter((p) => !overrides.has(p.key))
+	return webPrimitivesLayer([...base, ...extra])
+}

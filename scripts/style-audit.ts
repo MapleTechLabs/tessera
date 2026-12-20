@@ -1,271 +1,169 @@
-/** Cross-host regression checks for the original style API review. */
+/**
+ * Cross-host style parity audit (JS engine, Atomic CSS, Swift 6, JSON v4, Rune).
+ * Run with `--apple` on macOS to compile the generated Swift with `swiftc` and check live
+ * computed styles in an offscreen 1100px `WKWebView` in both default and `@layer` CSS modes.
+ */
 import { Effect } from "effect"
-import { createDerivedRunePalette, toRuneAttrs } from "../src/style/rune.ts"
-import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { ui, hazelBuilder as b, hazelSystem } from "../packages/tessera-ui/src/style/hazel/index.ts"
-import { compileTheme, extendSystem, linkSheets, pct, px, type SymbolicColor } from "../src/style/index.ts"
-import { isTagKey, tags, type TagSpec } from "../packages/tessera-ui/src/vocabulary/spec.ts"
-import { generateCss, recipeRules } from "./css.ts"
-import { generateJson } from "./json.ts"
+import { resolve } from "node:path"
+import { generateCss } from "./css.ts"
+import { generateJson, readJson } from "./json.ts"
 import { generateSwift } from "./swift.ts"
+import {
+	composeStyles,
+	createEngine,
+	dynamic,
+	style,
+	toHex,
+} from "../src/style/index.ts"
+import { compileDynamicInline, compileStyleAtoms } from "../src/style/internal.ts"
+import { bindRune } from "../src/style/rune.ts"
+import { hazelStyles, hazelThemes, hazelTokens } from "../packages/tessera-ui/src/style/hazel/index.ts"
 
-const program = Effect.runSync(linkSheets(hazelSystem))
-const sheets = [...program.graph.rootRecipes.values()].map(program.sheet)
-const layers = sheets.flatMap((sheet) => sheet.layers)
-const defaults = sheets.flatMap(({ target, defaults }) => {
-	const tag: TagSpec | undefined = isTagKey(target.name) ? tags[target.name] : undefined
-	return Object.entries(defaults).map(([name, value]) => {
-		const prop = tag?.props[name]
-		return {
-			key: target.name + "." + name,
-			value,
-			matches: prop?.kind === "option" && prop.default === value,
-		}
-	})
-})
-const inventory = {
-	recipes: sheets.length,
-	parts: sheets.reduce((sum, sheet) => sum + Object.keys(sheet.parts).length, 0),
-	layers: layers.length,
-	fields: new Set(layers.flatMap((layer) => Object.keys(layer.declarations))).size,
-	withMotion: sheets.filter((sheet) => sheet.bindings.length).length,
-	optionDefaults: defaults.length,
-	mismatches: defaults.filter((item) => !item.matches),
-	bytes: {
-		css: Buffer.byteLength(Effect.runSync(generateCss(program))),
-		swift: Buffer.byteLength(Effect.runSync(generateSwift(program))),
-		jsonV3: Buffer.byteLength(Effect.runSync(generateJson(hazelSystem))),
-	},
-}
+const t = hazelTokens
+const dense = hazelThemes.dense
+const dark = hazelThemes.dark
 
-const hazel = Effect.runSync(compileTheme(program, { colorMode: "symbolic" }))
-const badge = hazel.resolve({ target: "badge", options: { style: "plain" }, flags: ["pill"] })
-const stack = hazel.resolveInteractive({ target: "stack", flags: ["regularOnly"], sizeClass: "regular" })
-const mark = { target: "choiceGroup", part: "mark" }
-const cssRules = (target: string, match: RegExp, property: string) =>
-	recipeRules(program.graph.rootRecipes.get("primitive:" + target)!, hazelSystem.tokens)
-		.filter((rule) => match.test(rule.selector))
-		.flatMap(({ selector, media, lines }) =>
-			lines.filter((l) => l.startsWith(property + ":")).map((line) => ({ selector, media, line })),
-		)
-
-const probe = b.defineRecipe({
-	extension: "probe",
-	parts: { chip: "part" },
-	base: {
-		root: {
-			maxWidth: pct(62),
-			paddingX: "2",
-			transition: "fast",
-			host: { swift: { material: "regular" } },
-		},
-		parts: { chip: { opacity: 1 } },
-		states: { hover: { root: { maxWidth: null } } },
-		partStates: { chip: { focusVisible: { root: { opacity: 0.42 } } } },
-	},
-})
-const fixed = b.role("fixed", { maxWidth: px(100) }, { hover: { maxWidth: null } })
-const offset = b.role("offset", { paddingStart: "4" })
-const dense = b.defineSurface({
-	name: "dense",
-	tokens: {
-		space: { "2": 5 },
-		duration: { fast: 75 },
-		material: { floating: { kind: "glass", variant: "clear", fallback: "surface" } },
-		text: {
-			body: {
-				font: "mono",
-				weight: 600,
-				uppercase: true,
-				numeric: true,
-				compact: { size: 13, lineHeight: 19 },
-				regular: { size: 17, lineHeight: 24 },
-			},
-		},
-	},
-	recipes: [b.extendRecipe(offset, { base: { root: { paddingX: "2" } } })],
-})
-const roomy = ui.styles("button", "roomy", { root: { paddingX: "8" } })
-const glass = ui.styles("menu", "floatingMenu", {
-	parts: { panel: { material: "floating", padding: px(5), radius: px(12) } },
-	rules: [{ when: { self: ["disabled"] }, parts: { panel: { material: null } } }],
-})
-const busy = ui.styles("button", "busy", {
-	root: { opacity: 1 },
-	rules: [{ when: { self: ["hover"] }, root: { opacity: 0.25 } }],
-})
-const typography = ui.styles(
-	"text",
-	"typography",
-	{
-		root: {
-			text: "body",
-			fontSize: 35,
-			layout: "row",
-			lineClamp: 2,
-			whitespace: "pre-wrap",
-			overflow: "scrollX",
-		},
-	},
-	{ root: { fontSize: null, weight: null, lineClamp: null } },
-)
-const twin = b.defineRecipe({
-	extension: "sheet",
-	base: {},
-	motion: { exit: [{ motion: "fadeIn", when: {} }] },
-})
-const system = extendSystem(hazelSystem, {
-	name: "audit",
-	configure: () => ({
-		recipes: [probe, fixed, offset, busy, roomy, glass, typography, twin],
-		surfaces: [dense],
-	}),
-})
-const theme = Effect.runSync(compileTheme(system, { colorMode: "symbolic" }))
-const query = { target: { kind: "extension", name: "probe" }, surface: dense.name } as const
-const denseStyle = theme.resolveInteractive(query)
-const busyButton = { target: "button", role: "busy" }
-const edge = theme.resolve({ target: { kind: "role", name: "offset" }, surface: dense.name })
-const derived = createDerivedRunePalette()
-function mix(token: string): SymbolicColor {
-	return {
-		kind: "mix",
-		space: "oklab",
-		ratio: 0.5,
-		a: { kind: "host", token },
-		b: { kind: "host", token: "ink" },
-	}
-}
-const fills = ["a", "b"].map((token) => {
-	const style = { rest: { background: mix(token) }, triggersChildHover: false }
-	return {
-		token,
-		implicit: observe(() => toRuneAttrs(style).fill),
-		shared: toRuneAttrs(style, derived).fill,
-	}
-})
-
-function observe(read: () => unknown) {
-	try {
-		return read()
-	} catch (error) {
-		return { error: String(error) }
-	}
-}
-const duplicate = b.defineSystem({ name: "duplicate", recipes: [busy, b.role("busy", { opacity: 0.3 })] })
-const single = Effect.runSync(linkSheets(system))
-
-assert.deepEqual(inventory.mismatches, [])
-assert.deepEqual([edge.paddingStart, edge.paddingEnd], [5, 5])
-assert.equal(badge.paddingStart, 0)
-assert.notEqual(stack.rest.hidden, true)
-assert.throws(() => Effect.runSync(linkSheets(duplicate)), /Duplicate target/)
-assert.notEqual(fills[0]?.shared, fills[1]?.shared)
-assert.equal(derived.entries().length, 2)
-console.log(
-	JSON.stringify(
-		{
-			inventory,
-			api: {
-				missingTarget: observe(() => hazel.resolveChecked({ target: "buton" })),
-				originalHandle: observe(() => single.sheet(busy).target),
-				duplicateOpacity: observe(() => Effect.runSync(compileTheme(duplicate)).resolve(busyButton).opacity),
-				bothSchemes: observe(() => Effect.runSync(compileTheme(program)).resolvePair("fg")),
-			},
-			badge: {
-				start: badge.paddingStart,
-				end: badge.paddingEnd,
-				css: cssRules("badge", /data-pill|data-style="plain"/, "padding-inline"),
-			},
-			stack: {
-				rest: stack.rest,
-				rune: toRuneAttrs(stack),
-				css: cssRules("stack", /data-regular-only/, "display"),
-			},
-			mark: {
-				optionHovered: theme.resolve({ ...mark, partStates: { option: ["hover"] } }).background,
-				interactive: theme.resolveInteractive(mark),
-			},
-			disabledButton: {
-				direct: theme.resolve({ ...busyButton, states: ["disabled", "hover"] }).opacity,
-				interactive: theme.resolveInteractive({ ...busyButton, states: ["disabled"] }).hover ?? null,
-			},
-			dense: {
-				...denseStyle,
-				focused: theme.resolve({
-					...query,
-					part: "chip",
-					partStates: { chip: ["selected", "focusVisible"] },
-				}),
-				rune: toRuneAttrs(denseStyle),
-				json: JSON.parse(Effect.runSync(generateJson(system))).surfaces.map((s: object) => Object.keys(s)),
-			},
-			fixedHovered:
-				theme.resolve({ target: { kind: "role", name: "fixed" }, states: ["hover"] }).maxWidth ??
-				null,
-			roomyButton: theme.resolve({ target: "button", role: "roomy" }).paddingStart,
-			patchedPadding: [edge.paddingStart, edge.paddingEnd],
-			fills,
-		},
-		null,
-		2,
+const probeStyles = {
+	plainPill: hazelStyles.badge({ tone: "accent", appearance: "plain", pill: true }),
+	solidPill: hazelStyles.badge({ tone: "accent", appearance: "solid", pill: true }),
+	denseBox: style({ paddingX: t.space[2], transition: t.duration.fast }),
+	unclampedRow: composeStyles(
+		style({ layout: "row", lineClamp: 2 }),
+		style({ lineClamp: null }),
 	),
+	restoredText: composeStyles(
+		style({ text: t.text.body, fontSize: 35 }),
+		style({ fontSize: null }),
+	),
+	revealedBg: composeStyles(
+		style({ background: t.color.primary, material: t.material.floating }),
+		style({ material: null }),
+	),
+	darkSurface: style({ background: t.color.bg, color: t.color.fg }),
+	dashedBox: style({ borderWidth: 1, borderColor: t.color.border, borderStyle: "dashed" }),
+	dynDisabled: composeStyles(
+		style({ opacity: 1, disabled: { opacity: 0.4 } }),
+		dynamic((opacity: number) => ({ opacity }))(0.85),
+	),
+	// Proves zero-specificity :where() guards keep disabled > regular.dark even in unlayered CSS!
+	disabledBeatsEnv: style({
+		opacity: 1,
+		regular: { dark: { opacity: 0.9 } },
+		disabled: { opacity: 0.35 },
+	}),
+	// Proves `background` never clobbers translucent glass `material` tint!
+	glassWithBg: style({
+		material: t.material.floating,
+		background: t.color.primary,
+	}),
+} as const
+
+const engine = createEngine(t)
+const symbolic = createEngine(t, { colorMode: "symbolic" })
+const rune = bindRune(symbolic, { glass: true })
+
+// 1. JS parity checks
+const assertEq = (label: string, actual: unknown, expected: unknown) => {
+	if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+		throw new Error(`Parity failure [${label}]: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
+	}
+}
+
+assertEq("plainPill paddingStart", engine.resolve(probeStyles.plainPill).paddingStart, 0)
+assertEq("solidPill paddingStart", engine.resolve(probeStyles.solidPill).paddingStart, 8)
+assertEq("denseBox root paddingStart", engine.resolve(probeStyles.denseBox).paddingStart, 8)
+assertEq("denseBox dense paddingStart", engine.resolve(probeStyles.denseBox, { theme: dense }).paddingStart, 5)
+assertEq("denseBox dense duration", engine.resolve(probeStyles.denseBox, { theme: dense }).transition?.durationMs, 75)
+assertEq("unclampedRow layout", engine.resolve(probeStyles.unclampedRow).layout, "row")
+assertEq("unclampedRow lineClamp", engine.resolve(probeStyles.unclampedRow).lineClamp, undefined)
+assertEq("restoredText regular fontSize", engine.resolve(probeStyles.restoredText, { sizeClass: "regular" }).fontSize, 14)
+assertEq("revealedBg material", engine.resolve(probeStyles.revealedBg).material, undefined)
+assertEq("revealedBg background", toHex(engine.resolve(probeStyles.revealedBg).background!), "#6938efff")
+assertEq("darkSurface bg under dark theme", toHex(engine.resolve(probeStyles.darkSurface, { theme: dark }).background!), "#131313ff")
+assertEq("dynDisabled active opacity", engine.resolve(probeStyles.dynDisabled).opacity, 0.85)
+assertEq("dynDisabled disabled opacity", engine.resolve(probeStyles.dynDisabled, { states: ["disabled"] }).opacity, 0.4)
+
+// 2. JSON v4 round-trip
+const json = Effect.runSync(
+	generateJson({ tokens: t, themes: [dense, dark], styles: probeStyles }),
+)
+const decoded = Effect.runSync(readJson(json))
+assertEq("json version", decoded.version, 4)
+
+// 3. Rune symbolic snapshot check
+const runeMenu = rune.current(hazelStyles.menuPanel)
+assertEq("rune glass material", runeMenu.material, "glass")
+
+// 4. CSS + Swift generation
+const cssPlain = Effect.runSync(
+	generateCss({ tokens: t, themes: [dense, dark], styles: [hazelStyles, probeStyles], layers: false }),
+)
+const cssLayered = Effect.runSync(
+	generateCss({ tokens: t, themes: [dense, dark], styles: [hazelStyles, probeStyles], layers: true }),
+)
+const swift = Effect.runSync(
+	generateSwift({ tokens: t, themes: [dense, dark], namespace: "HazelTheme" }),
+)
+
+console.log(
+	`style-audit: JS/JSON/Rune/CSS(${cssPlain.length}B)/Swift(${swift.length}B) checks passed.`,
 )
 
 if (process.argv.includes("--apple")) {
-	// All badge options, with and without pill. Compare a single longhand, not the whole style.
-	const options = program.graph.rootRecipes.get("primitive:badge")!.options
-	let cases: Record<string, string>[] = [{}]
-	for (const [key, spec] of Object.entries(options)) {
-		cases = cases.flatMap((c) => Object.keys(spec.values).map((value) => ({ ...c, [key]: value })))
-	}
-	const badges = cases.flatMap((options) =>
-		[false, true].map((pill) => {
-			const { paddingStart } = hazel.resolve({ target: "badge", options, flags: pill ? ["pill"] : [] })
-			const attrs = Object.entries(options)
-				.map(([k, v]) => `data-${k}="${v}"`)
-				.join(" ")
-			return `<span data-ts="badge" ${attrs} ${pill ? "data-pill" : ""} data-expected="${paddingStart}"></span>`
-		}),
-	)
-	const folder = mkdtempSync(join(tmpdir(), "tessera-style-"))
+	const dir = mkdtempSync(resolve(tmpdir(), "tessera-audit-"))
 	try {
-		const main = join(folder, "main.swift")
-		const binary = join(folder, "probe")
-		const html = join(folder, "probe.html")
-		const generated = join(folder, "Theme.swift")
-		writeFileSync(main, readFileSync(new URL("./style-audit.swift", import.meta.url)))
-		writeFileSync(
-			generated,
-			Effect.runSync(generateSwift(system, { namespace: "AuditTheme", appleTarget: "modern" })),
-		)
-		execFileSync("swiftc", ["-typecheck", generated], { stdio: "inherit" })
-		writeFileSync(generated, Effect.runSync(generateSwift(system, { namespace: "AuditTheme" })))
-		execFileSync("swiftc", [generated, main, "-o", binary], { stdio: "inherit" })
-		for (const mode of ["default", "layers"]) {
-			console.log("CSS", mode)
-			const css = Effect.runSync(generateCss(system, { layers: mode === "layers" }))
-			writeFileSync(
-				html,
-				`<!doctype html><meta charset="utf-8"><style>${css}</style>
-				<div id="badge" data-ts="badge" data-style="plain" data-pill></div>
-				<div id="stack" data-ts="stack" data-regular-only></div>
-				<div id="role" data-ts="button" data-ts-role="roomy"></div>
-    <div data-ts="menu" data-ts-role="floatingMenu"><div data-ts-part="panel" id="glass"></div></div>
-    <div data-ts="menu" data-ts-role="floatingMenu" data-disabled><div data-ts-part="panel" id="cleared"></div></div>
-    <div data-ts="menu"><div data-ts-part="panel" id="ordinary"></div></div>
-    <div id="typography" data-ts="text" data-ts-role="typography" data-ts-surface="dense"></div>
-    <div id="clears" data-ts="text" data-ts-role="typography"></div>
-    <div id="dense" data-ts="ext" data-ext="probe" data-ts-surface="dense"></div>
-				${badges.join("")}`,
-			)
-			execFileSync(binary, [html], { stdio: "inherit" })
+		const themeFile = resolve(dir, "HazelTheme.swift")
+		const harnessFile = resolve(import.meta.dirname, "style-audit.swift")
+		const binFile = resolve(dir, "audit")
+		const classAndVars = (s: (typeof probeStyles)[keyof typeof probeStyles]) => {
+			const classes = compileStyleAtoms(s, 768).map((a) => a.className)
+			const dyn = s.dynamic ? compileDynamicInline(s.dynamic) : undefined
+			if (dyn) {
+				for (const a of dyn.atoms) classes.push(a.className)
+			}
+			const inlineStyle = dyn
+				? Object.entries(dyn.vars)
+						.map(([k, v]) => `${k}:${v}`)
+						.join(";")
+				: ""
+			return { cls: classes.join(" "), style: inlineStyle }
 		}
+
+		const dynDisabled = classAndVars(probeStyles.dynDisabled)
+		const fixture = {
+			denseId: dense.id,
+			darkId: dark.id,
+			cssPlain,
+			cssLayered,
+			classes: {
+				plainPill: classAndVars(probeStyles.plainPill).cls,
+				solidPill: classAndVars(probeStyles.solidPill).cls,
+				denseBox: classAndVars(probeStyles.denseBox).cls,
+				unclampedRow: classAndVars(probeStyles.unclampedRow).cls,
+				restoredText: classAndVars(probeStyles.restoredText).cls,
+				revealedBg: classAndVars(probeStyles.revealedBg).cls,
+				darkSurface: classAndVars(probeStyles.darkSurface).cls,
+				dashedBox: classAndVars(probeStyles.dashedBox).cls,
+				dynDisabled: dynDisabled.cls,
+				dynDisabledStyle: dynDisabled.style,
+				disabledBeatsEnv: classAndVars(probeStyles.disabledBeatsEnv).cls,
+				glassWithBg: classAndVars(probeStyles.glassWithBg).cls,
+			},
+		}
+		const fixtureFile = resolve(dir, "fixture.json")
+		writeFileSync(themeFile, swift, "utf8")
+		writeFileSync(fixtureFile, JSON.stringify(fixture), "utf8")
+
+		execFileSync(
+			"swiftc",
+			["-framework", "SwiftUI", "-framework", "AppKit", "-framework", "WebKit", themeFile, harnessFile, "-o", binFile],
+			{ stdio: "inherit" },
+		)
+		execFileSync(binFile, [fixtureFile], { stdio: "inherit" })
 	} finally {
-		rmSync(folder, { recursive: true, force: true })
+		rmSync(dir, { recursive: true, force: true })
 	}
 }

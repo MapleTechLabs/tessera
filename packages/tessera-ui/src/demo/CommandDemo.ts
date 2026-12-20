@@ -75,7 +75,7 @@ export const CommandDemo = Tessera.core({
 			.width("wide")
 			.children(
 				h.searchField
-					.style("bare")
+					.appearance("bare")
 					.placeholder("Search or enter address")
 					.value(model.query)
 					.completion(completionOf(model.query.text))

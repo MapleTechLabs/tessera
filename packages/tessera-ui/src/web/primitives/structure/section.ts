@@ -132,7 +132,7 @@ export const primitive = definePrimitive("section", ({ document, tag, outer }) =
 				collapsed = value === true
 				flag(node, "collapsed", value)
 				layout()
-			} else if (name === "style") option(node, "style", value)
+			} else if (name === "appearance" || name === "style") option(node, "style", value)
 			else if (name === "reorderable") {
 				reorderable = value === true
 				flag(node, "reorderable", value)

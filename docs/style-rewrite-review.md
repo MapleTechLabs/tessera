@@ -2,14 +2,11 @@
 
 20 December 2026 · Working tree based on `3bf1a46` · TypeScript 7.0.2 on macOS
 
+> Historical review notes from the earlier rewrite. The current Tamagui + StyleX styling API is documented in [style-language.md](style-language.md) and tested in [test/style.test.ts](../test/style.test.ts), [packages/tessera-ui/src/style-consumer.typetest.ts](../packages/tessera-ui/src/style-consumer.typetest.ts), and [scripts/style-audit.ts](../scripts/style-audit.ts).
+
 ## Resolution
 
-The eight findings below describe the pre-fix rewrite. The current [authoring guide](style-language.md) documents the corrected API.
-
-- The [public consumer tests](../test/style-consumer.typetest.ts) exercise mode inference, typed patches, motion predicates, token lookups, pack membership and readonly queries. The declaration build runs during `bun run check`.
-- [Runtime regressions](../src/style/design.test.ts) cover control replacements, combined Rune output, unsupported CSS predicates, malformed artifacts, numeric domains and both cache orders. The decoder validates compiled data. Pass `theme.program` directly to generators.
-- The [Apple audit](../scripts/style-audit.swift) checks empty motion conditions in compiled Swift and exercises scoped typography and clears in WebKit. CSS rejects unsupported structural group guards. A surface appearance is a host hint.
-- Native Rune glass, compositor behavior and Bark exit animations remain external renderer responsibilities.
+The eight findings below describe the pre-rewrite recipe/pack engine and were superseded by the unified Tamagui + StyleX API.
 
 ## Original findings
 

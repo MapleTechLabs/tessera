@@ -59,9 +59,9 @@ Use `screen` for stateful Effect UI components. Compose views by calling them in
 ## Mount on the web
 
 ```ts
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
 
-const web = Renderer.mount(Save, {}, document.body).pipe(Effect.provide(makeWebHost().layer()))
+const web = Renderer.mount(Save, {}, document.body).pipe(Effect.provide(WebHost.layer()))
 ```
 
 Run the mount effect in a scope that lives as long as the screen.
@@ -71,13 +71,21 @@ Run the mount effect in a scope that lives as long as the screen.
 Add the Swift package from this checkout to an iOS 17+ or macOS 14+ app. The app supplies the JavaScript runtime and transports JSON in both directions. Set up this bridge once per mount.
 
 ```ts
-import { makeNativeHost } from "@mapletechlabs/tessera/native/host"
+import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
+import { Layer } from "effect"
 
-function mountNative(sendToSwift: (json: string) => void) {
-	const native = makeNativeHost(batch => sendToSwift(JSON.stringify(batch)))
-	const mount = Renderer.mount(Save, {}, native.container).pipe(Effect.provide(native.layer))
-	return { mount, receive: native.receive }
-}
+const mountNative = (sendToSwift: (json: string) => void) =>
+	Effect.gen(function* () {
+		const native = yield* NativeHost
+		yield* Renderer.mount(Save, {}, native.container)
+		return native.receive
+	}).pipe(
+		Effect.provide(
+			NativeHost.layer.pipe(
+				Layer.provide(NativeTransport.make((batch) => Effect.sync(() => sendToSwift(JSON.stringify(batch))))),
+			),
+		),
+	)
 ```
 
 In Swift, retain one host for the mount. Deliver batches in order to `try host.apply(json)` on the main actor. Connect `sendToJS` to the returned `receive` before running the mount effect.
@@ -89,9 +97,9 @@ let host = TesseraHost(send: sendToJS)
 let root = TesseraView(host: host)
 ```
 
-The SwiftUI host implements the five primitives and wire v2 updates. It refuses imperative ref commands. Custom tags and the optional `Legacy` catalog require their own renderers. The [settings screen](packages/tessera-ui/src/components.test.ts) and [Swift tests](Tests/TesseraTests/HostTests.swift) use the same wire fixture to verify a toggle interaction.
+The SwiftUI host implements the five core primitives, wire v2 updates, and open native component registration via `host.register("tag") { ctx in ... }` (so you can map any component to native SwiftUI views like `Toggle`, `DatePicker`, `NavigationStack`, or `.sheet` while keeping Effect UI screens host-agnostic with `HostComponent.Service` + `Layer`). It refuses imperative ref commands. The [settings screen](packages/tessera-ui/src/components.test.ts), [host mapping test](test/host-mapping.test.ts), and [Swift tests](Tests/TesseraTests/HostTests.swift) verify both shared primitives and custom native views.
 
-For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers typed styles, tokens, recipes, and CSS, Swift, and JSON generation. The [materials guide](docs/materials.md) explains host fallbacks. Import the Rune adapter from `@mapletechlabs/tessera/rune`.
+For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers typed tokens, scoped themes, composable styles, variants, and CSS, Swift, and JSON generation. The [materials guide](docs/materials.md) explains host fallbacks. Import the Rune adapter from `@mapletechlabs/tessera/rune`.
 
 ## Install
 
@@ -105,18 +113,18 @@ bun pm pack --destination ./dist
 
 ## Migrating from the combined package
 
-This split changes imports. Existing UI components keep their builder syntax and wire version 2. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags, platform-specific behavior or Hazel CSS recipes.
+This split changes imports. Existing UI components keep their builder syntax and wire version 2. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags or platform-specific behavior.
 
 | API | Import from |
 | --- | --- |
 | `UI`, `Spec`, `Content`, `TextField`, control options | `@mapletechlabs/tessera-ui` |
 | `withWebHost`, default renderers, icons | `@mapletechlabs/tessera-ui/web/mount`, `/web/defaults`, `/web/icons`, `/web/tabler` |
 | Native host with UI capability checks, Apple annotations | `@mapletechlabs/tessera-ui/native/host`, `/apple` |
-| Hazel preset, tokens, recipes, theme customization, Swift defaults | `@mapletechlabs/tessera-ui/hazel`, `/style/tokens`, `/style/recipes/index`, `/theme`, `/swift` |
-| `TesseraCommand`, custom hosts, wire protocol, generic styling and compilers | Keep the corresponding `@mapletechlabs/tessera` imports |
+| Hazel preset, tokens, themes, styles, Swift defaults | `@mapletechlabs/tessera-ui/hazel`, `/style/tokens`, `/theme`, `/swift` |
+| `TesseraCommand`, custom hosts, wire protocol, styling engine and compilers | Keep the corresponding `@mapletechlabs/tessera` imports |
 
 ## Develop
 
-Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
+Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
 
-Run `bun run docs` to build the style reference at `docs/site/out/index.html`. It is one self-contained page that renders every token and every recipe's options, flags, states, compounds and parts with the real web renderers and the generated CSS. Add a preview for a new primitive in [`docs/site/samples.ts`](docs/site/samples.ts).
+Run `bun run docs` to build the Hazel style reference at `docs/site/out/index.html`, a self-contained HTML page built by [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`.

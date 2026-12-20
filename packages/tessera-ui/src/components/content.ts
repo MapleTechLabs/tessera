@@ -1,19 +1,27 @@
+import { hazelStyles } from "../style/hazel/index.ts"
 import { control } from "./control.ts"
 import { masks } from "./masks.ts"
 
 export const Text = control("text", (h, p) =>
 	h.text
-		.strong(!!p.strong)
-		.mono(p.role === "code" || p.role === "kbd")
-		.truncate(!!p.truncate)
-		.size(p.role === "display" ? 32 : p.role === "title" ? 22 : p.role === "caption" ? 12 : undefined)
-		.styleRole(p.role)
+		.style(
+			hazelStyles.text({
+				role: p.role ?? "body",
+				tone: p.tone ?? "default",
+				...(p.strong ? { strong: true } : {}),
+				...(p.truncate ? { truncate: true } : {}),
+			}),
+		)
 		.children(p.dot ? "• " : "", p.children),
 )
 export const Heading = control("heading", (h, p) =>
 	h.text
-		.strong()
-		.size(p.level === "3" ? 18 : p.level === "2" ? 22 : 28)
+		.style(
+			hazelStyles.text({
+				role: p.level === "3" ? "title" : p.level === "2" ? "headline" : "display",
+				strong: true,
+			}),
+		)
 		.children(p.children),
 )
 export const Icon = control("icon", (h, p) =>
@@ -53,18 +61,14 @@ export const Avatar = control("avatar", (h, p, on) => {
 			.join("")
 			.toUpperCase()
 	const face = h.box
-		.axis("horizontal")
+		.style(hazelStyles.avatar({ size: p.size ?? "regular", corners: p.corners ?? "auto" }))
 		.label(p.name)
-		.align("center")
 		.children(
 			p.src
 				? h.image.src(p.src).alt(p.name).width(size).height(size)
-				: h.text
-						.strong()
-						.size(size / 2)
-						.children(initials || "?"),
-			!!p.presence && p.presence !== "none" && h.text.size(10).children(p.presence),
-			!!p.mark && p.mark !== "none" && h.text.size(10).children(p.mark),
+				: h.text(initials || "?"),
+			!!p.presence && p.presence !== "none" && h.text.style(hazelStyles.text({ role: "micro" })).children(p.presence),
+			!!p.mark && p.mark !== "none" && h.text.style(hazelStyles.text({ role: "micro" })).children(p.mark),
 		)
 	return on.press ? h.pressable.label(p.name).on("press", on.press).children(face) : face
 })
@@ -115,52 +119,75 @@ export const PeopleStrip = control("peopleStrip", (h, p, on) =>
 )
 export const Badge = control("badge", (h, p) =>
 	h.box
-		.axis("horizontal")
-		.gap(4)
+		.style(
+			hazelStyles.badge({
+				tone: p.tone ?? "neutral",
+				appearance: p.appearance ?? "solid",
+				size: p.size ?? "regular",
+				...(p.pill ? { pill: true } : {}),
+			}),
+		)
 		.hint(p.title)
-		.styleRole(p.tone)
 		.children(
 			!!p.image && h.image.src(p.image).width(16).height(16),
 			!!p.icon && Icon({ name: p.icon }),
-			h.text.truncate(!!p.truncate).children(p.label),
-			!!p.detail && h.text(p.detail),
+			h.text.style(hazelStyles.text({ role: "caption", ...(p.truncate ? { truncate: true } : {}) })).children(p.label),
+			!!p.detail && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
 		),
 )
 export const Progress = control("progress", (h, p) => {
 	const value = Math.min(1, Math.max(0, p.value ?? 0))
-	const step = Math.round(value * 10)
+	const pct = Math.round(value * 100)
 	return h.box
+		.style(hazelStyles.stack({ density: "snug" }))
 		.label(p.label)
 		.children(
-			!!p.label && h.text(p.label),
-			p.indeterminate
-				? h.text("…")
-				: h.text
-						.mono()
-						.children(
-							"▰".repeat(step) + "▱".repeat(10 - step) + " " + Math.round(value * 100) + "%",
-						),
+			!!p.label &&
+				h.box
+					.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
+					.children(
+						h.text.style(hazelStyles.text({ role: "label" })).children(p.label),
+						!p.indeterminate &&
+							h.text.style(hazelStyles.text({ role: "caption", tone: "muted", numeric: true })).children(`${pct}%`),
+					),
+			h.box
+				.style(hazelStyles.progressTrack)
+				.children(h.box.style(hazelStyles.progressFill(p.indeterminate ? 35 : pct))),
 		)
 })
 export const EmptyState = control("emptyState", (h, p) =>
 	h.box
-		.align("center")
-		.gap(8)
+		.style(hazelStyles.emptyState)
 		.children(
 			!!p.icon && Icon({ name: p.icon }),
-			h.text.strong().children(p.title),
-			!!p.description && h.text(p.description),
+			h.text.style(hazelStyles.text({ role: "title" })).children(p.title),
+			!!p.description && h.text.style(hazelStyles.text({ role: "body", tone: "muted" })).children(p.description),
 			p.action,
 		),
 )
 export const CodeBlock = control("codeBlock", (h, p, on) =>
 	h.box
-		.gap(4)
+		.style(hazelStyles.codeBlock)
 		.children(
-			!!p.title && h.text.strong().children(p.title),
-			!!p.language && h.text(p.language),
-			h.box.scroll(p.wrap ? "none" : "horizontal").children(h.text.mono().children(p.code)),
-			!!p.copyable && h.pressable.on("press", () => on.copy?.({})).children(h.text("Copy")),
+			(!!p.title || !!p.language || !!p.copyable) &&
+				h.box
+					.style(hazelStyles.stack({ axis: "horizontal", justify: "between", align: "center", density: "compact" }))
+					.children(
+						h.box
+							.style(hazelStyles.stack({ axis: "horizontal", align: "center", density: "compact" }))
+							.children(
+								!!p.title && h.text.style(hazelStyles.text({ role: "label", strong: true })).children(p.title),
+								!!p.language && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.language),
+							),
+						!!p.copyable &&
+							h.pressable
+								.style(hazelStyles.button({ variant: "ghost", size: "xsmall" }))
+								.on("press", () => on.copy?.({}))
+								.children(h.text("Copy")),
+					),
+			h.box
+				.scroll(p.wrap ? "none" : "horizontal")
+				.children(h.text.style(hazelStyles.text({ role: "code" })).children(p.code)),
 		),
 )
 export const RichText = control("richText", (h, p, on) => {
@@ -199,37 +226,50 @@ export const RichText = control("richText", (h, p, on) => {
 })
 export const Banner = control("banner", (h, p, on) =>
 	h.box
-		.styleRole(p.tone)
-		.gap(4)
+		.style(hazelStyles.banner({ tone: p.tone ?? "neutral" }))
 		.children(
 			!!p.icon && Icon({ name: p.icon }),
-			!!p.title && h.text.strong().children(p.title),
-			!!p.description && h.text(p.description),
-			p.children,
+			h.box
+				.style(hazelStyles.stack({ density: "tight" }))
+				.grow()
+				.children(
+					!!p.title && h.text.style(hazelStyles.text({ role: "label", strong: true })).children(p.title),
+					!!p.description && h.text.style(hazelStyles.text({ role: "body" })).children(p.description),
+					p.children,
+				),
 			p.actions,
-			!!p.dismissible && h.pressable.on("press", () => on.dismiss?.({})).children(h.text("Dismiss")),
+			!!p.dismissible &&
+				h.pressable
+					.style(hazelStyles.button({ variant: "quiet", size: "xsmall" }))
+					.on("press", () => on.dismiss?.({}))
+					.children(h.text("Dismiss")),
 		),
 )
 export const StatTile = control("statTile", (h, p, on) => {
-	const title = h.box.hint(p.definition).children(
-		h.text(p.label),
-		h.text
-			.strong()
-			.size(24)
-			.children(p.loading ? "…" : p.value),
-	)
-	return h.box.gap(6).children(
-		on.press || p.href
-			? h.pressable
-					.href(p.href)
-					.on("press", () => on.press?.({}))
-					.children(title)
-			: title,
-		!!p.detail && h.text(p.detail),
-		!!p.delta && h.text([p.delta, p.comparison].filter(Boolean).join(" ")),
-		p.chart,
-		p.action,
-	)
+	const title = h.box
+		.style(hazelStyles.stack({ density: "tight" }))
+		.hint(p.definition)
+		.children(
+			h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.label),
+			h.text.style(hazelStyles.text({ role: "stat", numeric: true })).children(p.loading ? "…" : p.value),
+		)
+	return h.box
+		.style(hazelStyles.card)
+		.children(
+			on.press || p.href
+				? h.pressable
+						.href(p.href)
+						.on("press", () => on.press?.({}))
+						.children(title)
+				: title,
+			!!p.detail && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
+			!!p.delta &&
+				h.text
+					.style(hazelStyles.text({ role: "caption", tone: p.deltaTone === "success" ? "success" : p.deltaTone === "danger" ? "danger" : "muted" }))
+					.children([p.delta, p.comparison].filter(Boolean).join(" ")),
+			p.chart,
+			p.action,
+		)
 })
 export const Chart = control("chart", (h, p, on) => {
 	const series = p.series ?? []

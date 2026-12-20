@@ -1,98 +1,193 @@
-// Run via bun scripts/style-audit.ts --apple on macOS.
 import AppKit
+import Foundation
+import SwiftUI
 import WebKit
 
-typealias R = AuditTheme.Recipes
-let badge = R.style(.primitive("badge"), options: ["style":"plain"], flags: ["pill"], sizeClass: .regular)
-let stack = R.style(.primitive("stack"), flags: ["regularOnly"], sizeClass: .regular)
-let dense = R.style(.extension("probe"), surface: .dense, sizeClass: .regular)
-let chip = R.style(.extension("probe"), surface: .dense, part: "chip", partStates: ["chip":[.selected,.focusVisible]], sizeClass: .regular)
-let fixed = R.style(.role("fixed"), states: [.hover], sizeClass: .regular)
-let top = AuditTheme.Motion.binding(.primitive("sheet"), .exit, part: "panel", options: ["placement":"top"])
-let panel = R.style(.primitive("menu"), role:"floatingMenu", part:"panel", sizeClass:.regular)
-let cleared = R.style(.primitive("menu"), role:"floatingMenu", part:"panel", states:[.disabled], sizeClass:.regular)
-let scoped = R.style(.primitive("menu"), role:"floatingMenu", surface:.dense, part:"panel", sizeClass:.regular)
-precondition(scoped.material?.variant == .clear && scoped.material?.fallback.name == "surface")
-let metrics = AuditTheme.text(.body, .regular, surface: .dense)
-precondition(metrics.size == 17 && metrics.font == "mono" && metrics.weight == 600 && metrics.uppercase == true && metrics.numeric == true)
-precondition(AuditTheme.Motion.binding(.extension("sheet"), .exit) != nil)
-precondition(AuditTheme.Motion.binding(.extension("sheet"), .exit)?.motion.name == "fadeIn")
-precondition(panel.material?.kind == .glass && panel.background == nil)
-precondition(panel.material?.token == "floating" && panel.paddingStart == 5 && panel.radiusTopStart == 12)
-precondition(panel.material?.useGlass(supported:true, reduceTransparency:false) == true)
-precondition(panel.material?.useGlass(supported:true, reduceTransparency:true) == false)
-precondition(panel.material?.useGlass(supported:false, reduceTransparency:false) == false)
-precondition(cleared.material == nil && cleared.background != nil)
-precondition(badge.paddingStart == 0 && stack.hidden != true)
-precondition(dense.paddingStart == 5 && dense.transition == 0.075 && dense.maxWidth?.resolve(in:500) == 310)
-precondition(chip.opacity == 0.42 && fixed.maxWidth == nil && top?.regular?.name == "dropOut")
-precondition(R.style(.primitive("button"), role:"roomy", sizeClass:.regular).paddingStart == 32)
-precondition(R.style(.primitive("button"), role:"busy", states:[.hover,.disabled], sizeClass:.regular).opacity == 1)
-precondition(AuditTheme.Motion.binding(.primitive("sheet"), .exit, part:"panel", surface:.dense)?.motion.duration == 0.075)
-print("Swift badge paddingStart", badge.paddingStart as Any, "stack hidden", stack.hidden as Any)
-print("Swift dense paddingStart", dense.paddingStart as Any, "transition", dense.transition as Any, "maxWidth", dense.maxWidth as Any)
-print("Swift chip opacity", chip.opacity as Any, "fixed hovered cap", fixed.maxWidth as Any, "top exit", top?.regular?.name as Any)
-print("Swift roomy button", R.style(.primitive("button"), role: "roomy", sizeClass: .regular).paddingStart as Any)
+struct Classes: Decodable {
+    let plainPill: String
+    let solidPill: String
+    let denseBox: String
+    let unclampedRow: String
+    let restoredText: String
+    let revealedBg: String
+    let darkSurface: String
+    let dashedBox: String
+    let dynDisabled: String
+    let dynDisabledStyle: String
+    let disabledBeatsEnv: String
+    let glassWithBg: String
+}
 
-// Use real computed styles, including :is(), media queries and cascade layers.
-class Observer: NSObject, WKNavigationDelegate {
+struct Fixture: Decodable {
+    let denseId: String
+    let darkId: String
+    let cssPlain: String
+    let cssLayered: String
+    let classes: Classes
+}
+
+func assertEq<T: Equatable>(_ label: String, _ actual: T, _ expected: T) {
+    if actual != expected {
+        fputs("Swift/WebKit parity failure [\(label)]: expected \(expected), got \(actual)\n", stderr)
+        exit(1)
+    }
+}
+
+@MainActor
+final class Runner: NSObject, WKNavigationDelegate {
+    let webView: WKWebView
+    let fixture: Fixture
+    var onDone: ((Result<[String: String], Error>) -> Void)?
+
+    init(fixture: Fixture) {
+        self.fixture = fixture
+        let config = WKWebViewConfiguration()
+        self.webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: config)
+        super.init()
+        self.webView.navigationDelegate = self
+    }
+
+    func run(css: String, completion: @escaping (Result<[String: String], Error>) -> Void) {
+        self.onDone = completion
+        let html = """
+        <!doctype html>
+        <html>
+        <head><style>\(css)</style></head>
+        <body>
+          <div id="plainPill" data-ts="box" class="\(fixture.classes.plainPill)"></div>
+          <div id="solidPill" data-ts="box" class="\(fixture.classes.solidPill)"></div>
+          <div data-ts="box" data-ts-theme="\(fixture.denseId)">
+            <div id="denseBox" data-ts="box" class="\(fixture.classes.denseBox)"></div>
+          </div>
+          <div id="unclampedRow" data-ts="box" class="\(fixture.classes.unclampedRow)"></div>
+          <span id="restoredText" data-ts="text" class="\(fixture.classes.restoredText)">Hello</span>
+          <div id="revealedBg" data-ts="box" class="\(fixture.classes.revealedBg)"></div>
+          <div data-ts="box" data-ts-theme="\(fixture.darkId)">
+            <div id="darkSurface" data-ts="box" class="\(fixture.classes.darkSurface)"></div>
+          </div>
+          <div id="dashedBox" data-ts="box" class="\(fixture.classes.dashedBox)"></div>
+          <div id="dynActive" data-ts="box" class="\(fixture.classes.dynDisabled)" style="\(fixture.classes.dynDisabledStyle)"></div>
+          <div id="dynDisabled" data-ts="box" data-disabled="true" class="\(fixture.classes.dynDisabled)" style="\(fixture.classes.dynDisabledStyle)"></div>
+          <div data-ts="box" data-ts-theme="\(fixture.denseId)">
+            <div data-ts="box" data-ts-theme="\(fixture.darkId)" data-ts-scheme="dark">
+              <div id="nestedDarkDense" data-ts="box" class="\(fixture.classes.denseBox) \(fixture.classes.darkSurface)"></div>
+              <div id="disabledBeatsEnv" data-ts="box" data-disabled="true" class="\(fixture.classes.disabledBeatsEnv)"></div>
+            </div>
+          </div>
+          <div id="glassWithBg" data-ts="box" class="\(fixture.classes.glassWithBg)"></div>
+        </body>
+        </html>
+        """
+        webView.loadHTMLString(html, baseURL: nil)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript("""
-        const misses = {}
-        for (const badge of document.querySelectorAll('span')) {
-            if (parseFloat(getComputedStyle(badge).paddingInlineStart) === Number(badge.dataset.expected)) continue
-            const group = [badge.dataset.style, badge.dataset.size, badge.hasAttribute('data-pill')].join('/')
-            misses[group] = (misses[group] || 0) + 1
-        }
-        const computed = id => getComputedStyle(document.getElementById(id))
-        const text = computed("typography"), cleared = computed("clears")
-        if (text.fontSize !== "17px" || text.fontFamily !== text.getPropertyValue("--ts-font-mono").trim() ||
-            text.textTransform !== "uppercase" || text.fontVariantNumeric !== "tabular-nums" || text.fontWeight !== "600" ||
-            cleared.fontSize !== "14px" || cleared.display !== "flex" || cleared.webkitLineClamp !== "none" ||
-            cleared.whiteSpace !== "pre-wrap" || cleared.overflowX !== "auto" || cleared.overflowY !== "hidden") {
-            throw Error("Unexpected text facets " + JSON.stringify([text.fontSize,text.fontFamily,text.getPropertyValue("--ts-font-mono"),text.textTransform,text.fontVariantNumeric,text.fontWeight,cleared.fontSize,cleared.display,cleared.webkitLineClamp,cleared.whiteSpace,cleared.overflowX,cleared.overflowY]))
-        }
-        const backdrop = style => style.backdropFilter || style.webkitBackdropFilter || 'none'
-        const supports = (CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)")) &&
-            CSS.supports("color", "color-mix(in srgb, white, transparent)") &&
-            matchMedia("(prefers-reduced-transparency: no-preference) and (forced-colors: none)").matches
-        if (backdrop(computed("cleared")) !== 'none' || computed("cleared").backgroundColor !== computed("ordinary").backgroundColor ||
-            computed("ordinary").backgroundColor === "rgba(0, 0, 0, 0)" ||
-            (supports ? !backdrop(computed("glass")).includes("blur") : computed("glass").backgroundColor !== computed("ordinary").backgroundColor)) {
-            throw Error("Unexpected material or fallback paint")
-        }
-        if (Object.keys(misses).length || document.querySelectorAll('span').length !== 720 ||
-            computed('badge').paddingInlineStart !== '0px' || computed('stack').display !== 'flex' ||
-            computed('role').paddingInlineStart !== '32px' || computed('dense').paddingInlineStart !== '5px' ||
-            computed('dense').maxWidth !== '62%' || computed('glass').paddingInlineStart !== '5px') {
-            throw Error("WebKit conformance failure " + JSON.stringify(misses))
-        }
-        JSON.stringify({
-            width: innerWidth,
-            probes: Array.from(document.querySelectorAll('div'), node => {
-                const s = getComputedStyle(node)
-                return [node.id, s.paddingInlineStart, s.display, s.maxWidth, s.transitionDuration]
-            }),
-            tested: document.querySelectorAll('span').length,
-            mismatchesByStyleSizePill: misses
-        })
-        """) { result, error in
-            guard let json = result as? String else {
-                print(error as Any)
-                exit(1)
+        let js = """
+        (() => {
+          const cs = (id) => getComputedStyle(document.getElementById(id));
+          return {
+            plainPillPad: cs('plainPill').paddingInlineStart,
+            solidPillPad: cs('solidPill').paddingInlineStart,
+            densePad: cs('denseBox').paddingInlineStart,
+            denseDur: cs('denseBox').transitionDuration,
+            unclampedDisplay: cs('unclampedRow').display,
+            restoredFontSize: cs('restoredText').fontSize,
+            revealedBg: cs('revealedBg').backgroundColor,
+            darkBg: cs('darkSurface').backgroundColor,
+            dashedStyle: cs('dashedBox').borderTopStyle,
+            dynActiveOpacity: cs('dynActive').opacity,
+            dynDisabledOpacity: cs('dynDisabled').opacity,
+            nestedDarkDensePad: cs('nestedDarkDense').paddingInlineStart,
+            nestedDarkDenseBg: cs('nestedDarkDense').backgroundColor,
+            disabledBeatsEnvOpacity: cs('disabledBeatsEnv').opacity,
+            glassBackdrop: cs('glassWithBg').backdropFilter || cs('glassWithBg').webkitBackdropFilter || '',
+            glassBg: cs('glassWithBg').backgroundColor,
+          };
+        })()
+        """
+        webView.evaluateJavaScript(js) { value, error in
+            if let error {
+                self.onDone?(.failure(error))
+            } else if let dict = value as? [String: String] {
+                self.onDone?(.success(dict))
+            } else {
+                self.onDone?(.failure(NSError(domain: "audit", code: 1)))
             }
-            print(json)
-            exit(0)
         }
     }
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.prohibited)
-let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 1100, height: 800))
-let observer = Observer()
-web.navigationDelegate = observer
-let html = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
-web.loadHTMLString(html, baseURL: nil)
-DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(2) }
-app.run()
+@main
+enum StyleAudit {
+    @MainActor
+    static func main() {
+        // 1. Verify compiled Swift 6 HazelTheme token lookups & scoped theme deltas
+        assertEq("Swift root space 2", HazelTheme.space("2"), 8)
+        assertEq("Swift dense space 2", HazelTheme.space("2", theme: .dense), 5)
+        assertEq("Swift root duration fast", HazelTheme.duration("fast"), 150)
+        assertEq("Swift dense duration fast", HazelTheme.duration("fast", theme: .dense), 75)
+        assertEq("Swift dark theme colorScheme", HazelTheme.colorScheme(for: .dark), .dark)
+        assertEq("Swift body regular size", HazelTheme.text("body")?.size(for: .regular), 14)
+        assertEq("Swift body compact size", HazelTheme.text("body")?.size(for: .compact), 16)
+        assertEq("Swift radius pill unscaled", HazelTheme.radius("full", scale: 1.5), 9999)
+        assertEq("Swift radius lg scaled", HazelTheme.radius("lg", scale: 1.5), 12)
+        assertEq("Swift floating material variant", HazelTheme.material("floating")?.variant, .regular)
+
+        // 2. Verify live computed CSS styles in offscreen 1100px WKWebView (default & @layer modes)
+        guard CommandLine.arguments.count >= 2 else {
+            fputs("Usage: audit <fixture.json>\n", stderr)
+            exit(1)
+        }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])),
+              let fixture = try? JSONDecoder().decode(Fixture.self, from: data) else {
+            fputs("Failed to decode fixture JSON\n", stderr)
+            exit(1)
+        }
+
+        let app = NSApplication.shared
+        let runner = Runner(fixture: fixture)
+        var modes: [(String, String)] = [("default", fixture.cssPlain), ("layered", fixture.cssLayered)]
+
+        func runNext() {
+            guard !modes.isEmpty else {
+                print("style-audit --apple: Swift 6 + WKWebView (default & @layer) parity verified!")
+                exit(0)
+            }
+            let (label, css) = modes.removeFirst()
+            runner.run(css: css) { result in
+                switch result {
+                case .failure(let error):
+                    fputs("WebKit error (\(label)): \(error)\n", stderr)
+                    exit(1)
+                case .success(let got):
+                    assertEq("\(label) plainPillPad", got["plainPillPad"], "0px")
+                    assertEq("\(label) solidPillPad", got["solidPillPad"], "8px")
+                    assertEq("\(label) densePad", got["densePad"], "5px")
+                    assertEq("\(label) denseDur", got["denseDur"], "0.075s")
+                    assertEq("\(label) unclampedDisplay", got["unclampedDisplay"], "flex")
+                    assertEq("\(label) restoredFontSize", got["restoredFontSize"], "14px")
+                    assertEq("\(label) revealedBg", got["revealedBg"], "rgb(105, 56, 239)")
+                    assertEq("\(label) darkBg", got["darkBg"], "oklch(0.185 0 0)")
+                    assertEq("\(label) dashedStyle", got["dashedStyle"], "dashed")
+                    assertEq("\(label) dynActiveOpacity", got["dynActiveOpacity"], "0.85")
+                    assertEq("\(label) dynDisabledOpacity", got["dynDisabledOpacity"], "0.4")
+                    assertEq("\(label) nestedDarkDensePad", got["nestedDarkDensePad"], "5px")
+                    assertEq("\(label) nestedDarkDenseBg", got["nestedDarkDenseBg"], "oklch(0.185 0 0)")
+                    assertEq("\(label) disabledBeatsEnvOpacity", got["disabledBeatsEnvOpacity"], "0.35")
+                    if got["glassBackdrop"]?.contains("blur") != true {
+                        fputs("WebKit glass parity failure (\(label)): expected blur backdropFilter, got \(got["glassBackdrop"] ?? "nil")\n", stderr)
+                        exit(1)
+                    }
+                    if got["glassBg"] == "rgb(105, 56, 239)" || got["glassBg"] == "rgb(255, 255, 255)" {
+                        fputs("WebKit glass tint clobbered (\(label)): expected translucent glass tint, got \(got["glassBg"] ?? "nil")\n", stderr)
+                        exit(1)
+                    }
+                    runNext()
+                }
+            }
+        }
+
+        DispatchQueue.main.async { runNext() }
+        app.run()
+    }
+}

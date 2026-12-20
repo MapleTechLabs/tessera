@@ -35,7 +35,7 @@ export const primitive = definePrimitive("property", ({ document, tag, outer }) 
 		content: value,
 		set: (name, input) => {
 			if (name === "label") label.textContent = textOf(input)
-			else if (name === "style") option(node, "style", input)
+			else if (name === "appearance" || name === "style") option(node, "style", input)
 			else if (name === "description") {
 				description.textContent = textOf(input)
 				flag(node, "described", textOf(input) !== "")

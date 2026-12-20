@@ -58,15 +58,20 @@ const rgbaToOklab = ({ r, g, b, a }: Rgba): Oklab => {
 	}
 }
 
-const number = (token: string, percentOf = 1): number =>
-	token === "none" ? 0 : token.endsWith("%") ? (Number.parseFloat(token) / 100) * percentOf : Number(token)
+const number = (token: string, percentOf = 1): number => {
+	if (token === "none") return 0
+	const raw = token.endsWith("%") ? (Number(token.slice(0, -1)) / 100) * percentOf : Number(token)
+	if (!Number.isFinite(raw)) throw new Error(`Invalid numeric color component: ${token}`)
+	return raw
+}
 
-/** `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r g b / a)`, `oklch(l c h / a)`, `oklab(l a b / a)`. */
+/** `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r g b / a)`, `rgba(r, g, b, a)`, `oklch(l c h / a)`, `oklab(l a b / a)`. */
 export const parseColor = (css: string): Rgba => {
 	const text = css.trim()
 	if (text === "transparent") return transparent
 	if (text.startsWith("#")) {
 		const hex = text.slice(1)
+		if (!/^[0-9a-fA-F]+$/.test(hex)) throw new Error(`Unsupported hex colour literal: ${css}`)
 		const full =
 			hex.length === 3 || hex.length === 4
 				? [...hex].map((c) => c + c).join("")
@@ -76,15 +81,25 @@ export const parseColor = (css: string): Rgba => {
 		const at = (i: number) => Number.parseInt(full.slice(i, i + 2), 16) / 255
 		return { r: at(0), g: at(2), b: at(4), a: full.length === 8 ? at(6) : 1 }
 	}
-	const match = /^(rgb|oklch|oklab)\(([^)]*)\)$/.exec(text)
+	const match = /^(rgba?|oklch|oklab)\(([^)]*)\)$/.exec(text)
 	if (match === null) throw new Error(`Unsupported colour literal: ${css}`)
-	const [channels, alphaPart] = (match[2] ?? "").split("/")
-	const parts = (channels ?? "").trim().split(/[\s,]+/)
-	const alpha = alphaPart === undefined ? 1 : number(alphaPart.trim())
-	const [x = "0", y = "0", z = "0"] = parts
-	if (match[1] === "rgb")
+	const [channels, alphaPart, extra] = (match[2] ?? "").split("/")
+	if (extra !== undefined) throw new Error(`Unsupported colour literal: ${css}`)
+	const parts = (channels ?? "").trim().split(/[\s,]+/).filter(Boolean)
+	const fn = match[1]
+	if (parts.length < 3 || (fn !== "rgba" && parts.length > 3) || (fn === "rgba" && parts.length > 4)) {
+		throw new Error(`Unsupported colour literal: ${css}`)
+	}
+	const alpha =
+		alphaPart !== undefined
+			? number(alphaPart.trim())
+			: fn === "rgba" && parts.length === 4
+				? number(parts[3]!)
+				: 1
+	const [x, y, z] = parts as [string, string, string]
+	if (fn === "rgb" || fn === "rgba")
 		return { r: number(x, 255) / 255, g: number(y, 255) / 255, b: number(z, 255) / 255, a: alpha }
-	if (match[1] === "oklab")
+	if (fn === "oklab")
 		return oklabToRgba({ l: number(x), a: number(y, 0.4), b: number(z, 0.4), alpha })
 	const hue = (number(z) * Math.PI) / 180
 	const chroma = number(y, 0.4)

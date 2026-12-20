@@ -31,8 +31,8 @@ const BELOW: Placement = { side: "bottom", align: "start", gap: 4 }
 const BESIDE: Placement = { side: "right", align: "start", gap: 2 }
 
 // The menu is drawn in the top layer (`popover`), outside the section, so its look is renderer CSS
-// over tokens: the panel and rows of `ts:menu` (`menuListStyles`, `style/recipes/menu.ts`). It is
-// outside every `[data-ts]` tree too, so its fade names Reduce Motion itself.
+// over Hazel CSS custom properties (`--ts-*`). It is outside every `[data-ts]` tree too, so its
+// fade names Reduce Motion itself.
 const css = `
 [data-ts-menu] {
 	position: fixed; inset: auto; margin: 0; min-width: calc(var(--ts-space-12) * 4);
@@ -42,7 +42,7 @@ const css = `
 }
 [data-ts-menu][data-motion~="enter"] { animation: ts-fade var(--ts-duration-fast) var(--ts-ease-out) 0s 1 both; }
 @media (prefers-reduced-motion: reduce) { [data-ts-menu][data-motion~="enter"] { animation: none; } }
-/* The menu's separator (\`menuListStyles.separator\`): a hairline inset from the panel's edges. */
+/* The menu's separator: a hairline inset from the panel's edges. */
 [data-ts-menu] [data-ts-part="group"] + [data-ts-part="group"]::before {
 	content: ""; display: block; margin: var(--ts-space-1); border-top: 1px solid var(--ts-color-separator);
 }

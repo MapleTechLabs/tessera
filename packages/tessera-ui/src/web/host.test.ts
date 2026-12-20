@@ -10,7 +10,8 @@ import {
 import { Effect, Exit, Layer, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { Legacy as UI } from "../index.ts"
-import { ui } from "../style/hazel/index.ts"
+import { hazelThemes, hazelTokens } from "../style/hazel/index.ts"
+import { style } from "@mapletechlabs/tessera/style"
 import { primitives } from "./defaults.ts"
 import { primitive as text } from "./primitives/content/text.ts"
 import { primitive as button } from "./primitives/controls/button.ts"
@@ -91,8 +92,9 @@ describe("web renderers", () => {
 		root.remove()
 	})
 
-	it("stamps universal styleSurface, styleRole, and hoverGroup attributes on mounted elements", async () => {
-		const primary = ui.styles("button", "primaryAction", { root: { paddingX: "2" } })
+	it("applies universal style, theme, and group attributes and injects atomic CSS on mounted elements", async () => {
+		const primary = style({ paddingX: hazelTokens.space[2], press: { scale: 0.98 } })
+		const containerStyle = style({ layout: "column", gap: hazelTokens.space[2] })
 		const Styled = UI.subset(["stack", "button"])({
 			name: "Styled",
 			props: Schema.Struct({}),
@@ -103,10 +105,10 @@ describe("web renderers", () => {
 			update: { Add: (m) => m },
 			view: (h) =>
 				h.stack
-					.styleSurface("settings")
-					.styleRole("settings.groupFoot")
-					.hoverGroup()
-					.children(h.button.label("Save").styles(primary)),
+					.theme(hazelThemes.dense)
+					.style(containerStyle)
+					.group("row")
+					.children(h.button.label("Save").style(primary)),
 		})
 		const root = document.createElement("main")
 		document.body.append(root)
@@ -115,12 +117,16 @@ describe("web renderers", () => {
 			yield* Renderer.mount(Styled, {}, root)
 			yield* Effect.sleep("30 millis")
 			const container = root.querySelector("[data-ts=stack]")
-			expect(container?.getAttribute("data-ts-surface")).toBe("settings")
-			expect(container?.getAttribute("data-ts-role")).toBe("settings.groupFoot")
-			expect(container?.hasAttribute("data-ts-hover-group")).toBe(true)
+			expect(container?.getAttribute("data-ts-theme")).toBe(hazelThemes.dense.id)
+			expect(container?.getAttribute("data-ts-group")).toBe("row")
+			expect(container?.classList.length).toBeGreaterThan(0)
 			const btn = root.querySelector("[data-ts=button]")
-			expect(btn?.getAttribute("data-ts-role")).toBe("primaryAction")
+			expect(btn?.classList.length).toBeGreaterThan(0)
+			// Buckets are installed inside Scope
+			expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(12)
 		}).pipe(Effect.provide(hostLayer), Effect.scoped, Effect.runPromise)
+		// Cleaned up when Scope closes
+		expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(0)
 		root.remove()
 	})
 })

@@ -74,7 +74,7 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 		content: node,
 		set: (name, next) => {
 			if (name === "value") value = typeof next === "number" ? next : 0
-			else if (name === "style") {
+			else if (name === "appearance" || name === "style") {
 				option(node, "style", next)
 				style = typeof next === "string" ? next : "bar"
 				label.hidden = label.textContent === "" || style === "inline" || style === "meter"

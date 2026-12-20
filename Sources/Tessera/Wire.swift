@@ -11,11 +11,11 @@ struct Batch: Decodable {
     let ops: [Operation]
 }
 
-enum Value: Decodable {
+public enum Value: Decodable, Sendable {
     case string(String), number(Double), bool(Bool), null
     case object([String: Value]), array([Value])
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if c.decodeNil() { self = .null }
         else if let s = try? c.decode(String.self) { self = .string(s) }
@@ -23,6 +23,41 @@ enum Value: Decodable {
         else if let n = try? c.decode(Double.self) { self = .number(n) }
         else if let o = try? c.decode([String: Value].self) { self = .object(o) }
         else { self = .array(try c.decode([Value].self)) }
+    }
+
+    public var doubleValue: Double? {
+        if case .number(let n) = self { return n }
+        return nil
+    }
+
+    public var cgFloatValue: CGFloat? {
+        if case .number(let n) = self { return CGFloat(n) }
+        return nil
+    }
+
+    public var intValue: Int? {
+        if case .number(let n) = self { return Int(n) }
+        return nil
+    }
+
+    public var stringValue: String? {
+        if case .string(let s) = self { return s }
+        return nil
+    }
+
+    public var boolValue: Bool? {
+        if case .bool(let b) = self { return b }
+        return nil
+    }
+
+    public var arrayValue: [Value]? {
+        if case .array(let a) = self { return a }
+        return nil
+    }
+
+    public var objectValue: [String: Value]? {
+        if case .object(let o) = self { return o }
+        return nil
     }
 }
 
@@ -52,31 +87,73 @@ enum Operation: Decodable {
     }
 }
 
-enum Tag: String {
-    case root = "#root", literal = "#text", box = "ts:box", text = "ts:text"
-    case pressable = "ts:pressable", image = "ts:image", input = "ts:input"
+public enum Tag: Hashable, Sendable {
+    case root
+    case literal
+    case box
+    case text
+    case pressable
+    case image
+    case input
+    case custom(String)
+
+    public init(rawValue: String) {
+        switch rawValue {
+        case "#root": self = .root
+        case "#text": self = .literal
+        case "ts:box": self = .box
+        case "ts:text": self = .text
+        case "ts:pressable": self = .pressable
+        case "ts:image": self = .image
+        case "ts:input": self = .input
+        default: self = .custom(rawValue)
+        }
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .root: return "#root"
+        case .literal: return "#text"
+        case .box: return "ts:box"
+        case .text: return "ts:text"
+        case .pressable: return "ts:pressable"
+        case .image: return "ts:image"
+        case .input: return "ts:input"
+        case .custom(let name): return name
+        }
+    }
 }
 
-struct Node: Identifiable {
-    let id: Int
-    let tag: Tag
-    var props: [String: Value] = [:]
-    var events: [String] = []
-    var text = ""
-    var children: [Int] = []
-    var parent: Int?
+public struct Node: Identifiable {
+    public let id: Int
+    public let tag: Tag
+    public var props: [String: Value] = [:]
+    public var events: [String] = []
+    public var text = ""
+    public var children: [Int] = []
+    public var parent: Int?
 
-    func string(_ key: String) -> String {
+    public func string(_ key: String) -> String {
         if case .string(let value) = props[key] { return value }
         return ""
     }
 
-    func flag(_ key: String) -> Bool {
+    public func flag(_ key: String) -> Bool {
         if case .bool(true) = props[key] { return true }
         return false
     }
 
-    func length(_ key: String) -> CGFloat? {
+    public func number(_ key: String) -> Double? {
+        if case .number(let value) = props[key] { return value }
+        return nil
+    }
+
+    public func int(_ key: String) -> Int? {
+        if case .number(let value) = props[key] { return Int(value) }
+        return nil
+    }
+
+    public func length(_ key: String) -> CGFloat? {
         if case .number(let value) = props[key], value > 0 { return CGFloat(value) }
         return nil
     }
@@ -112,7 +189,8 @@ struct Tree {
             switch op {
             case let .create(id, name):
                 guard id > 0, nodes[id] == nil else { throw WireError.invalidOperation }
-                guard let tag = Tag(rawValue: name), tag != .root else { throw WireError.unsupportedElement(name) }
+                let tag = Tag(rawValue: name)
+                guard tag != .root else { throw WireError.unsupportedElement(name) }
                 nodes[id] = Node(id: id, tag: tag)
             case let .text(id, text):
                 guard try lookup(id).tag == .literal else { throw WireError.invalidOperation }

@@ -1,43 +1,686 @@
 /**
- * `@mapletechlabs/tessera-ui/hazel` — Hazel Design Pack preset built on the generic Tessera style engine.
+ * `@mapletechlabs/tessera-ui/hazel` — Hazel Design System built on `@mapletechlabs/tessera/style`.
+ *
+ * Exports:
+ * - `hazelTokens` — strongly-typed semantic design tokens (`hazelTokens.color.primary`, `hazelTokens.space[2]`, ...)
+ * - `hazelThemes` — scoped theme presets (`dense`, `dark`, `light`)
+ * - `hazelStyles` — composable styles & Tamagui-style `variants(...)` for Hazel screens & controls
+ * - `HazelToggle`, `HazelSheet`, `HazelMenu`, `HazelDatePicker` — idiomatic `@effect/ui` `HostComponent.Service` controls
+ * - `HazelPortableLayer` (styled 5-primitive default) & `HazelAppleLayer` / `HazelAppleElements` (native SwiftUI mapping)
  */
-import type { TagKey } from "../../vocabulary/spec.ts"
-import * as Sets from "../../vocabulary/sets.ts"
-import { createStyleBuilder } from "@mapletechlabs/tessera/style/define"
-import { design } from "@mapletechlabs/tessera/style/design"
-import { recipeMap, recipes as hazelRecipes } from "../recipes/index.ts"
-import { tokens as hazelTokens, type TesseraTokenNames } from "../tokens.ts"
+import { createStyles, createTheme, dynamic, variants } from "@mapletechlabs/tessera/style"
+import { hazelTokens } from "../tokens.ts"
 
-export { hazelTokens, hazelRecipes, type TesseraTokenNames }
+const t = hazelTokens
 
-/** Hazel-bound style builder for extending or overriding Hazel recipes with full token typing. */
-export const hazelBuilder = createStyleBuilder(hazelTokens).withPrimitives<TagKey>()
+export { hazelTokens }
 
-/** Complete Hazel `StyleSystem` preset (tokens and primitive recipes). */
-export const hazelSystem = hazelBuilder.defineSystem({
-	name: "tessera",
-	recipes: hazelRecipes,
+export const hazelThemes = {
+	dense: createTheme(t, {
+		name: "dense",
+		space: { 1: 3, 2: 5, 3: 8, 4: 12 },
+		duration: { fast: 75, normal: 120 },
+	}),
+	dark: createTheme(t, {
+		name: "dark",
+		colorScheme: "dark",
+	}),
+	light: createTheme(t, {
+		name: "light",
+		colorScheme: "light",
+	}),
+} as const
+
+export const hazelStyles = createStyles({
+	surface: {
+		background: t.color.surface,
+		color: t.color.fg,
+		radius: t.radius.lg,
+		borderWidth: "hairline",
+		borderColor: t.color.border,
+	},
+	frame: variants({
+		base: {
+			layout: "column",
+			gap: t.space[3],
+			color: t.color.fg,
+		},
+		variants: {
+			surface: {
+				none: {},
+				flush: {},
+				card: {
+					padding: t.space[4],
+					background: t.color.surface,
+					radius: t.radius.xl,
+					borderWidth: "hairline",
+					borderColor: t.color.border,
+					shadow: t.shadow.xs,
+				},
+				inset: {
+					padding: t.space[3],
+					background: t.color.muted,
+					radius: t.radius.lg,
+				},
+				muted: {
+					padding: t.space[3],
+					background: t.color.muted,
+					radius: t.radius.lg,
+					borderWidth: "hairline",
+					borderColor: t.color.border,
+				},
+				overlay: {
+					padding: t.space[4],
+					background: t.color.overlay,
+					color: t.color["overlay-fg"],
+					radius: t.radius.xl,
+					borderWidth: "hairline",
+					borderColor: t.color["overlay-border"],
+					shadow: t.shadow.md,
+				},
+				danger: {
+					padding: t.space[4],
+					background: t.color["danger-subtle"],
+					color: t.color["danger-subtle-fg"],
+					radius: t.radius.xl,
+					borderWidth: "hairline",
+					borderColor: t.color.danger,
+				},
+				hint: {
+					padding: t.space[3],
+					background: t.color.wash,
+					radius: t.radius.lg,
+				},
+				tile: {
+					padding: t.space[3],
+					background: t.color.surface,
+					radius: t.radius.lg,
+					borderWidth: "hairline",
+					borderColor: t.color.border,
+				},
+				row: {
+					layout: "row",
+					align: "center",
+					justify: "between",
+					paddingX: t.space[3],
+					paddingY: t.space[2],
+					background: t.color.surface,
+					radius: t.radius.lg,
+					borderWidth: "hairline",
+					borderColor: t.color.border,
+				},
+			},
+		},
+		defaultVariants: { surface: "none" },
+	}),
+	card: {
+		layout: "column",
+		gap: t.space[3],
+		padding: t.space[4],
+		background: t.color.surface,
+		color: t.color.fg,
+		radius: t.radius.xl,
+		borderWidth: "hairline",
+		borderColor: t.color.border,
+		shadow: t.shadow.xs,
+	},
+	section: {
+		layout: "column",
+		gap: t.space[2],
+		width: "full",
+	},
+	divider: {
+		width: "full",
+		height: 1,
+		borderTop: { color: t.color.separator, width: "hairline" },
+	},
+	dividerRow: {
+		layout: "row",
+		align: "center",
+		gap: t.space[3],
+		width: "full",
+	},
+	dividerLine: {
+		grow: 1,
+		height: 1,
+		borderTop: { color: t.color.separator, width: "hairline" },
+	},
+	link: variants({
+		base: {
+			layout: "inline-row",
+			align: "center",
+			gap: t.space[1],
+			text: t.text.body,
+			fontWeight: t.weight.strong,
+			transition: { property: ["colors", "opacity"], duration: t.duration.fast, easing: t.easing.out },
+			hover: { opacity: 0.8 },
+			focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 2 } },
+		},
+		variants: {
+			tone: {
+				accent: { color: t.color["accent-fg"] },
+				muted: { color: t.color["muted-fg"], hover: { color: t.color.fg, opacity: 1 } },
+				inline: { color: t.color["accent-fg"] },
+			},
+		},
+		defaultVariants: { tone: "accent" },
+	}),
+	codeBlock: {
+		layout: "column",
+		gap: t.space[2],
+		padding: t.space[3],
+		background: t.color.muted,
+		color: t.color.fg,
+		radius: t.radius.lg,
+		borderWidth: "hairline",
+		borderColor: t.color.border,
+	},
+	emptyState: {
+		layout: "column",
+		align: "center",
+		justify: "center",
+		gap: t.space[2],
+		padding: t.space[6],
+		radius: t.radius.xl,
+		background: t.color.wash,
+	},
+	menuPanel: {
+		layout: "column",
+		gap: t.space["0.5"],
+		padding: t.space["1.5"],
+		material: t.material.floating,
+		radius: t.radius.xl,
+		borderWidth: "hairline",
+		borderColor: t.color["overlay-border"],
+		shadow: t.shadow.md,
+	},
+	dialog: {
+		layout: "column",
+		gap: t.space[4],
+		padding: t.space[5],
+		background: t.color.overlay,
+		color: t.color["overlay-fg"],
+		radius: t.radius["2xl"],
+		borderWidth: "hairline",
+		borderColor: t.color["overlay-border"],
+		shadow: t.shadow.lg,
+		minWidth: 320,
+		maxWidth: 520,
+	},
+	scrim: {
+		background: t.color.scrim,
+	},
+	toast: {
+		layout: "row",
+		align: "center",
+		gap: t.space[2],
+		paddingX: t.space[3],
+		paddingY: t.space[2],
+		material: t.material.floating,
+		color: t.color["overlay-fg"],
+		radius: t.radius.xl,
+		borderWidth: "hairline",
+		borderColor: t.color["overlay-border"],
+		shadow: t.shadow.md,
+	},
+	input: {
+		layout: "row",
+		align: "center",
+		height: 36,
+		paddingX: t.space[3],
+		background: t.color.field,
+		color: t.color.fg,
+		placeholderColor: t.color["muted-fg"],
+		caretColor: t.color.primary,
+		radius: t.radius.lg,
+		borderWidth: "hairline",
+		borderColor: t.color.input,
+		text: t.text.body,
+		transition: { property: ["colors", "shadow"], duration: t.duration.fast, easing: t.easing.out },
+		hover: { background: t.color["field-hover"], borderColor: t.color["border-hover"] },
+		focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 1 } },
+		focusWithin: { borderColor: t.color.ring },
+		disabled: { opacity: 0.5 },
+	},
+	listItem: variants({
+		base: {
+			layout: "row",
+			align: "center",
+			justify: "between",
+			gap: t.space[2],
+			paddingX: t.space[3],
+			paddingY: t.space[2],
+			radius: t.radius.md,
+			color: t.color.fg,
+			text: t.text.body,
+			transition: { property: "colors", duration: t.duration.micro, easing: t.easing.out },
+			hover: { background: t.color.wash },
+			press: { background: t.color["wash-strong"] },
+			selected: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"] },
+			disabled: { opacity: 0.5 },
+		},
+		variants: {
+			destructive: {
+				true: { color: t.color["danger-subtle-fg"], hover: { background: t.color["danger-subtle"] } },
+			},
+			dense: {
+				true: { paddingX: t.space[2], paddingY: t.space["1.5"] },
+			},
+		},
+	}),
+	toggleRow: {
+		layout: "row",
+		align: "center",
+		justify: "between",
+		gap: t.space[3],
+		paddingY: t.space[1],
+		color: t.color.fg,
+		text: t.text.label,
+		focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 2 } },
+		disabled: { opacity: 0.5 },
+	},
+	toggleTrack: variants({
+		base: {
+			layout: "row",
+			align: "center",
+			shrink: 0,
+			width: 40,
+			height: 22,
+			padding: 2,
+			radius: t.radius.full,
+			background: t.color["wash-strong"],
+			borderWidth: "hairline",
+			borderColor: t.color.border,
+			transition: { property: "colors", duration: t.duration.fast, easing: t.easing.out },
+		},
+		variants: {
+			checked: {
+				true: {
+					justify: "end",
+					background: t.color.primary,
+					borderColor: t.color.primary,
+				},
+				false: {
+					justify: "start",
+				},
+			},
+		},
+		defaultVariants: { checked: false },
+	}),
+	toggleThumb: {
+		shrink: 0,
+		size: 16,
+		radius: t.radius.full,
+		background: "#ffffff",
+		shadow: t.shadow.xs,
+	},
+	banner: variants({
+		base: {
+			layout: "row",
+			align: "center",
+			gap: t.space[3],
+			paddingX: t.space[4],
+			paddingY: t.space[3],
+			radius: t.radius.xl,
+			borderWidth: "hairline",
+			text: t.text.body,
+		},
+		variants: {
+			tone: {
+				neutral: { background: t.color.muted, color: t.color.fg, borderColor: t.color.border },
+				accent: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"], borderColor: t.color.ring },
+				success: { background: t.color["success-subtle"], color: t.color["success-subtle-fg"], borderColor: t.color.success },
+				warning: { background: t.color["warning-subtle"], color: t.color["warning-subtle-fg"], borderColor: t.color.warning },
+				danger: { background: t.color["danger-subtle"], color: t.color["danger-subtle-fg"], borderColor: t.color.danger },
+				info: { background: t.color["info-subtle"], color: t.color["info-subtle-fg"], borderColor: t.color.border },
+			},
+		},
+		defaultVariants: { tone: "neutral" },
+	}),
+	avatar: variants({
+		base: {
+			layout: "inline-row",
+			align: "center",
+			justify: "center",
+			shrink: 0,
+			radius: t.radius.full,
+			background: t.color["primary-subtle"],
+			color: t.color["primary-subtle-fg"],
+			fontWeight: t.weight.semibold,
+			overflow: "clip",
+		},
+		variants: {
+			size: {
+				xxsmall: { size: 16, text: t.text.micro },
+				xsmall: { size: 20, text: t.text.micro },
+				small: { size: 24, text: t.text.micro },
+				inline: { size: 16, text: t.text.micro },
+				regular: { size: 32, text: t.text.caption },
+				row: { size: 32, text: t.text.caption },
+				medium: { size: 40, text: t.text.label },
+				large: { size: 48, text: t.text.title },
+				xlarge: { size: 64, text: t.text.headline },
+			},
+			corners: {
+				auto: { radius: t.radius.full },
+				round: { radius: t.radius.full },
+				square: { radius: t.radius.md },
+			},
+		},
+		defaultVariants: { size: "regular", corners: "auto" },
+	}),
+	tab: {
+		layout: "inline-row",
+		align: "center",
+		gap: t.space["1.5"],
+		paddingX: t.space[3],
+		paddingY: t.space["1.5"],
+		radius: t.radius.md,
+		color: t.color["muted-fg"],
+		text: t.text.label,
+		fontWeight: t.weight.strong,
+		transition: { property: "colors", duration: t.duration.fast, easing: t.easing.out },
+		hover: { background: t.color.wash, color: t.color.fg },
+		selected: { background: t.color.surface, color: t.color.fg, shadow: t.shadow.xs },
+		disabled: { opacity: 0.5 },
+	},
+	button: variants({
+		base: {
+			layout: "inline-row",
+			align: "center",
+			justify: "center",
+			gap: t.space[2],
+			whiteSpace: "nowrap",
+			borderWidth: "hairline",
+			borderColor: "transparent",
+			radius: t.radius.lg,
+			fontWeight: t.weight.strong,
+			transition: { property: ["colors", "transform", "opacity"], duration: t.duration.fast, easing: t.easing.out },
+			press: { scale: 0.98 },
+			focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 2 } },
+			disabled: { opacity: 0.5 },
+		},
+		variants: {
+			variant: {
+				primary: {
+					background: t.color.primary,
+					color: t.color["primary-fg"],
+					shadow: t.shadow.control,
+					hover: { background: t.color["primary-hover"] },
+					press: { background: t.color["primary-hover"] },
+				},
+				secondary: {
+					background: t.color.secondary,
+					color: t.color["secondary-fg"],
+					hover: { background: t.color["secondary-hover"] },
+					press: { background: t.color["secondary-hover"] },
+				},
+				outline: {
+					background: "transparent",
+					color: t.color.fg,
+					borderColor: t.color.border,
+					shadow: t.shadow.xs,
+					hover: { background: t.color.secondary, borderColor: t.color["border-hover"] },
+					press: { background: t.color.secondary },
+				},
+				ghost: {
+					background: "transparent",
+					color: t.color.fg,
+					hover: { background: t.color.secondary },
+					press: { background: t.color.secondary },
+				},
+				quiet: {
+					background: "transparent",
+					color: t.color["muted-fg"],
+					hover: { background: t.color.wash, color: t.color.fg },
+					press: { background: t.color["wash-strong"] },
+				},
+				dashed: {
+					background: "transparent",
+					color: t.color["muted-fg"],
+					borderColor: t.color.border,
+					borderStyle: "dashed",
+					hover: { background: t.color.wash, color: t.color.fg, borderColor: t.color["border-hover"] },
+				},
+				warning: {
+					background: t.color.warning,
+					color: t.color["warning-fg"],
+					hover: { opacity: 0.92 },
+				},
+				danger: {
+					background: t.color.danger,
+					color: t.color["danger-fg"],
+					hover: { background: t.color["danger-hover"] },
+					press: { background: t.color["danger-hover"] },
+				},
+				chip: {
+					background: "transparent",
+					color: t.color["muted-fg"],
+					borderColor: t.color.border,
+					radius: t.radius.full,
+					hover: { background: t.color.secondary, color: t.color.fg },
+					selected: {
+						background: t.color["chip-selected"],
+						borderColor: t.color["chip-selected-border"],
+						color: t.color.fg,
+					},
+				},
+				filter: {
+					background: t.color.wash,
+					color: t.color["muted-fg"],
+					radius: t.radius.md,
+					hover: { background: t.color["wash-strong"], color: t.color.fg },
+					selected: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"] },
+				},
+				tag: {
+					background: t.color.muted,
+					color: t.color.fg,
+					radius: t.radius.full,
+					hover: { background: t.color.secondary },
+				},
+			},
+			size: {
+				xsmall: { height: 24, paddingX: t.space[2], text: t.text.caption },
+				small: { height: 32, paddingX: t.space["2.5"], text: t.text.label },
+				toolbar: { height: 28, paddingX: t.space[2], text: t.text.caption },
+				regular: { height: 36, paddingX: t.space[3], text: t.text.label },
+				large: { height: 44, paddingX: t.space[4], text: t.text.body },
+			},
+			iconOnly: {
+				true: { paddingX: t.space[0] },
+			},
+			circle: {
+				true: { radius: t.radius.full },
+			},
+		},
+		defaultVariants: {
+			variant: "primary",
+			size: "regular",
+		},
+		compoundVariants: [
+			{ when: { size: "xsmall", iconOnly: true }, style: { width: 24 } },
+			{ when: { size: "toolbar", iconOnly: true }, style: { width: 28 } },
+			{ when: { size: "small", iconOnly: true }, style: { width: 32 } },
+			{ when: { size: "regular", iconOnly: true }, style: { width: 36 } },
+			{ when: { size: "large", iconOnly: true }, style: { width: 44 } },
+		],
+	}),
+	badge: variants({
+		base: {
+			layout: "inline-row",
+			align: "center",
+			gap: t.space[1],
+			paddingX: t.space[2],
+			paddingY: t.space["0.5"],
+			radius: t.radius.sm,
+			text: t.text.caption,
+			fontWeight: t.weight.strong,
+			borderWidth: "hairline",
+			borderColor: "transparent",
+		},
+		variants: {
+			tone: {
+				neutral: { background: t.color.secondary, color: t.color["secondary-fg"] },
+				accent: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"] },
+				success: { background: t.color["success-subtle"], color: t.color["success-subtle-fg"] },
+				warning: { background: t.color["warning-subtle"], color: t.color["warning-subtle-fg"] },
+				danger: { background: t.color["danger-subtle"], color: t.color["danger-subtle-fg"] },
+				info: { background: t.color["info-subtle"], color: t.color["info-subtle-fg"] },
+			},
+			appearance: {
+				solid: {},
+				outline: { background: "transparent", borderColor: t.color.border },
+				quiet: { background: t.color.wash },
+				quietOutline: { background: t.color.wash, borderColor: t.color.border },
+				plain: { background: "transparent", paddingX: t.space[0] },
+			},
+			size: {
+				small: { paddingX: t.space["1.5"], text: t.text.micro },
+				regular: { paddingX: t.space[2], text: t.text.caption },
+				large: { paddingX: t.space["2.5"], paddingY: t.space[1], text: t.text.label },
+			},
+			pill: {
+				true: { radius: t.radius.full },
+			},
+		},
+		defaultVariants: {
+			tone: "neutral",
+			appearance: "solid",
+			size: "regular",
+		},
+		compoundVariants: [
+			{ when: { appearance: "plain" }, style: { paddingX: t.space[0] } },
+		],
+	}),
+	stack: variants({
+		base: { layout: "column" },
+		variants: {
+			axis: {
+				vertical: { layout: "column" },
+				horizontal: { layout: "row", align: "center" },
+				reflow: { layout: "column", regular: { layout: "row", align: "center" } },
+			},
+			density: {
+				none: { gap: t.space[0] },
+				tight: { gap: t.space["0.5"] },
+				snug: { gap: t.space["1.5"] },
+				compact: { gap: t.space[2] },
+				cozy: { gap: t.space[3] },
+				regular: { gap: t.space[4] },
+				loose: { gap: t.space[5] },
+				relaxed: { gap: t.space[6] },
+			},
+			align: {
+				start: { align: "start" },
+				center: { align: "center" },
+				end: { align: "end" },
+				stretch: { align: "stretch" },
+			},
+			justify: {
+				start: { justify: "start" },
+				center: { justify: "center" },
+				end: { justify: "end" },
+				between: { justify: "between" },
+			},
+			wrap: {
+				true: { wrap: true },
+			},
+			inset: {
+				none: {},
+				page: { padding: t.space[4] },
+				bar: { padding: t.space[3] },
+			},
+			regularOnly: {
+				true: { hidden: true, regular: { hidden: false } },
+			},
+		},
+		defaultVariants: {
+			axis: "vertical",
+			density: "regular",
+		},
+	}),
+	text: variants({
+		base: { color: t.color.fg },
+		variants: {
+			role: {
+				body: { text: t.text.body },
+				label: { text: t.text.label },
+				caption: { text: t.text.caption },
+				tiny: { text: t.text.tiny },
+				micro: { text: t.text.micro },
+				title: { text: t.text.title, fontWeight: t.weight.semibold },
+				headline: { text: t.text.headline, fontWeight: t.weight.semibold },
+				display: { text: t.text.display, fontWeight: t.weight.semibold },
+				stat: { text: t.text.stat, fontWeight: t.weight.bold },
+				code: { text: t.text.code },
+				kbd: { text: t.text.kbd, fontWeight: t.weight.strong },
+				overline: { text: t.text.overline, fontWeight: t.weight.semibold },
+			},
+			tone: {
+				default: { color: t.color.fg },
+				muted: { color: t.color["muted-fg"] },
+				subtle: { color: t.color["fg-2"] },
+				accent: { color: t.color["accent-fg"] },
+				warning: { color: t.color["warning-subtle-fg"] },
+				info: { color: t.color["info-subtle-fg"] },
+				danger: { color: t.color["danger-subtle-fg"] },
+				success: { color: t.color["success-subtle-fg"] },
+			},
+			strong: { true: { fontWeight: t.weight.semibold } },
+			numeric: { true: { numeric: true } },
+			truncate: { true: { truncate: true } },
+		},
+		defaultVariants: {
+			role: "body",
+			tone: "default",
+		},
+	}),
+	choiceOption: {
+		layout: "row",
+		align: "center",
+		gap: t.space[2],
+		paddingX: t.space[3],
+		paddingY: t.space[2],
+		radius: t.radius.md,
+		hover: { background: t.color.wash },
+		selected: { background: t.color["primary-subtle"] },
+	},
+	choiceMark: {
+		shrink: 0,
+		size: 16,
+		radius: t.radius.full,
+		borderWidth: "hairline",
+		borderColor: t.color.border,
+		groups: {
+			option: {
+				hover: { background: t.color["control-hover-fill"] },
+				selected: { background: t.color.primary, borderColor: t.color.primary },
+			},
+		},
+	},
+	progressTrack: {
+		width: "full",
+		height: 6,
+		radius: t.radius.full,
+		background: t.color.muted,
+		overflow: "clip",
+	},
+	progressFill: dynamic((percent: number) => ({
+		width: `${Math.max(0, Math.min(100, percent))}%`,
+		height: "full",
+		radius: t.radius.full,
+		background: t.color.primary,
+	})),
 })
 
-type HazelDesign = ReturnType<
-	typeof design<
-		typeof hazelTokens,
-		TesseraTokenNames,
-		import("@mapletechlabs/tessera/style/schema").HostDeclarations,
-		typeof recipeMap
-	>
->
-export const ui: HazelDesign = design(hazelSystem, recipeMap)
-export const controls = ui.controls
-
-/** Hazel vocabulary option enums emitted into SwiftUI `TesseraTheme` when generating Hazel's theme. */
-export const hazelVocabularyEnums = {
-	TextRole: Sets.textRoles,
-	TextTone: Sets.textTones,
-	ButtonVariant: Sets.buttonVariants,
-	TextStep: [...Sets.textRoles, ...Sets.recipeTextSteps],
-	ButtonSize: Sets.buttonSizes,
-	BadgeTone: Sets.badgeTones,
-	BadgeStyle: Sets.badgeStyles,
-	BadgeSize: Sets.badgeSizes,
-} as const
+export {
+	HazelAppleElements,
+	HazelAppleLayer,
+	HazelDatePicker,
+	HazelMenu,
+	HazelMenuEntry,
+	HazelPortableLayer,
+	HazelSheet,
+	HazelToggle,
+} from "./controls.ts"
+export { createHazelTheme } from "../../theme.ts"

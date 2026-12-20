@@ -5,6 +5,8 @@
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
 import { MeshBackground } from "../demo/extensions.ts"
+import { style } from "@mapletechlabs/tessera/style"
+import { hazelThemes, hazelTokens } from "../style/hazel/index.ts"
 import { actionMenu, core, extension, type H } from "./Tessera.ts"
 
 const ContainerExtension = extension({
@@ -90,10 +92,10 @@ export const contract = (h: H<"m">) => [
 	h.textField.required().monospace().maxLength(80).on("escape", "m"),
 	h.splitView.resizable().on("resetEdge", "m"),
 	// Universal styling hooks work on primitives & extensions without colliding with `frame.surface`/`screen.surface`/`list.role`/`text.role`
-	h.frame.surface("card").styleSurface("settings").styleRole("cardGroup").hoverGroup(),
-	h.screen.surface("page").styleSurface({ name: "topBar" }),
-	h.list.role("listbox").styleRole("results"),
-	h.extension(ContainerExtension, { label: "box" }).styleSurface("settings").styleRole("preview").hoverGroup(),
+	h.frame.surface("card").theme(hazelThemes.dense).style(style({ padding: hazelTokens.space[2] })).group("card"),
+	h.screen.surface("page").theme(hazelThemes.dark),
+	h.list.role("listbox").style(style({ gap: hazelTokens.space[1] })),
+	h.extension(ContainerExtension, { label: "box" }).theme(hazelThemes.dense).style(style({ padding: 8 })).group(),
 	// @ts-expect-error `frame.surface` remains strictly closed to FrameSurface
 	h.frame.surface("settings"),
 	// @ts-expect-error `screen.surface` remains strictly closed to ScreenSurface
@@ -128,7 +130,7 @@ export const coreOnly = core({
 	view: (h) =>
 		h.stack.children(
 		h.list.role("listbox").children(h.item.title("GitHub").detail("github.com").current()),
-		h.searchField.style("bare").completion("hub").token("Tabs").keys(["ctrl+j"]),
+		h.searchField.appearance("bare").completion("hub").token("Tabs").keys(["ctrl+j"]),
 		// @ts-expect-error Hazel's sealed palette is not in the core
 		h.commandPalette,
 		// @ts-expect-error a key is a chord's text, not a code

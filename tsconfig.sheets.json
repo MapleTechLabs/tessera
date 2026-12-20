@@ -1,10 +1,17 @@
 {
 	"extends": "./tsconfig.json",
-	"include": ["src/style/index.ts", "src/sheets.ts", "packages/tessera-ui/src/style-consumer.typetest.ts"],
 	"compilerOptions": {
 		"noEmit": false,
 		"declaration": true,
 		"emitDeclarationOnly": true,
 		"outDir": "node_modules/.cache/tessera-types"
-	}
+	},
+	"include": [
+		"src/index.ts",
+		"src/hostComponent.ts",
+		"src/primitives.ts",
+		"src/style/index.ts",
+		"packages/tessera-ui/src/style/hazel/index.ts",
+		"packages/tessera-ui/src/style-consumer.typetest.ts"
+	]
 }

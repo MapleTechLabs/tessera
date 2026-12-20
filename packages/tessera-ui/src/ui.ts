@@ -1,5 +1,6 @@
 import { View } from "@effect/ui"
 import { compose, defineVocabulary } from "@mapletechlabs/tessera"
+import { composeStyles, isStyle } from "@mapletechlabs/tessera/style"
 import * as components from "./components/index.ts"
 import { FluentButton } from "./components/button.ts"
 import { coreKeys, type PublicKey } from "./vocabulary/Tessera.ts"
@@ -53,10 +54,19 @@ function render(key: string, node: Element): Element {
 			)
 		} else children.push(child)
 	}
-	const built = control({ ...node.props, ...slots, children }, listeners(node))
+	const forwardProps: Record<string, unknown> = { ...node.props }
+	delete forwardProps.style
+	delete forwardProps.theme
+	delete forwardProps.group
+	const built = control({ ...forwardProps, ...slots, children }, listeners(node))
 	const root = View.build(built, [])
 	const props = { ...root.props }
-	for (const name of ["styleRole", "styleSurface", "hoverGroup", "annotations", "key"]) {
+	if ("style" in node.props && isStyle(node.props.style)) {
+		props.style = isStyle(root.props.style)
+			? composeStyles(root.props.style, node.props.style)
+			: node.props.style
+	}
+	for (const name of ["theme", "group", "annotations", "key"]) {
 		if (name in node.props) props[name] = node.props[name]
 	}
 	return {

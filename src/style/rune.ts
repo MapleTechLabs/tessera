@@ -1,548 +1,322 @@
 /**
- * Rune GPU renderer adapter helpers (`docs/style-language.md`).
+ * `@mapletechlabs/tessera/rune` — Rune GPU renderer adapter for Tessera's Style Engine.
  *
- * Bridges Tessera's platform-agnostic `SymbolicColor` AST and `ResolvedInteractive<SymbolicColor>`
- * to Rune's flat tint grammar (`light|dark`, `a+b@p`, `a@p`, `#rrggbbaa`, host palette keys) and
- * attribute maps — with explicit derived-palette interning for nested/oklab expressions so live
- * palette updates depend on the expression table size instead of the view count.
+ * - Strictly requires `StyleEngine<S, "symbolic">` (both compile-time and runtime checked).
+ * - Owns a persistent `DerivedRunePalette` so complex Oklab/nested symbolic expressions are
+ *   interned once (`ts-derived-0`, `ts-derived-1`, ...) and re-evaluated in O(derived_count)
+ *   during live O(1) theme dragging.
+ * - Exposes `attributes(style, ctx)` (interactive shortcuts) and `current(style, ctx)` (full snapshot).
  */
-import type { HostPolicy, StyleWrite } from "./diagnostics.ts"
-import { isInteractionState } from "./normalize.ts"
+import { mixOklab, mixSrgbRgba, parseColor, toHex, transparent, withAlpha, type Rgba } from "./color.ts"
+import type {
+	ResolveContext,
+	ResolvedInteractive,
+	ResolvedStyle,
+	StyleEngine,
+	SymbolicColor,
+} from "./engine.ts"
+import type { Style } from "./style.ts"
+import type { TokenSchema } from "./tokens.ts"
+import type { ColorScheme } from "./values.ts"
 
-import { mixOklab, mixSrgbRgba, type Rgba, toHex, transparent, withAlpha } from "./color.ts"
-import type { ResolvedInteractive, ResolvedShadowLayer, ResolvedStyle, SymbolicColor } from "./resolve.ts"
+export type RuneAttrs = Record<string, string>
 
-const formatNumber = (n: number): string => String(Math.round(n * 10000) / 10000)
-
-const isAtom = (c: SymbolicColor): boolean =>
-	c.kind === "host" || c.kind === "rgba" || c.kind === "transparent"
-
-const serializeAtom = (c: SymbolicColor): string => {
-	if (c.kind === "host") return c.token
-	if (c.kind === "transparent") return "#00000000"
-	if (c.kind === "rgba") return c.hex
-	throw new Error(`Expected Rune colour atom, got "${c.kind}"`)
+export interface RuneCapabilities {
+	readonly glass?: boolean | undefined
+	readonly reduceTransparency?: boolean | undefined
 }
 
-const isSingleSchemeRuneSerializable = (c: SymbolicColor): boolean => {
-	if (isAtom(c)) return true
-	if (c.kind === "alpha") return isAtom(c.of)
-	if (c.kind === "mix") return c.space === "srgb" && isAtom(c.a) && isAtom(c.b)
-	return false
-}
+const pctString = (ratio: number): string => String(Math.round(ratio * 10000) / 100)
 
-/**
- * True if `sym` maps 1:1 into Rune's native single-operation tint grammar
- * (`light|dark`, `a+b@p` in sRGB, `a@p`, host key, or `#rrggbbaa`).
- */
-export const isRuneSerializable = (sym: SymbolicColor): boolean => {
-	if (sym.kind === "themed") {
-		return isSingleSchemeRuneSerializable(sym.light) && isSingleSchemeRuneSerializable(sym.dark)
-	}
-	return isSingleSchemeRuneSerializable(sym)
-}
-
-const serializeSingleScheme = (c: SymbolicColor): string => {
-	if (isAtom(c)) return serializeAtom(c)
-	if (c.kind === "alpha" && isAtom(c.of)) return `${serializeAtom(c.of)}@${formatNumber(c.alpha)}`
-	if (c.kind === "mix" && c.space === "srgb" && isAtom(c.a) && isAtom(c.b)) {
-		return `${serializeAtom(c.a)}+${serializeAtom(c.b)}@${formatNumber(c.ratio)}`
-	}
-	throw new Error(
-		`Colour expression (${c.kind}) cannot be serialized directly to Rune's flat tint grammar. Use \`bindRune\` with a derived palette table.`,
-	)
-}
-
-/**
- * Serializes a 1-operation `SymbolicColor` directly to a Rune `Tree::tint` string.
- * Fails loudly on nested or oklab symbolic expressions so live theme dragging never breaks silently.
- */
-export const serializeRuneColor = (sym: SymbolicColor): string => {
-	if (sym.kind === "themed") {
-		return `${serializeSingleScheme(sym.light)}|${serializeSingleScheme(sym.dark)}`
-	}
-	return serializeSingleScheme(sym)
-}
-
-/**
- * Evaluates a `SymbolicColor` against a live host palette map (used to recompute interned derived
- * palette entries in O(derived_count) once per theme drag revision!).
- */
+/** Evaluates a `SymbolicColor` against live host color strings for a given color scheme. */
 export const evaluateSymbolic = (
-	sym: SymbolicColor,
-	hostPalette: Readonly<Record<string, Rgba>>,
-	scheme: "light" | "dark",
+	color: SymbolicColor,
+	liveColors: Readonly<Record<string, string | Rgba>>,
+	scheme: ColorScheme,
 ): Rgba => {
-	switch (sym.kind) {
+	switch (color.kind) {
 		case "transparent":
 			return transparent
 		case "rgba":
-			return sym.rgba
+			return color.rgba
 		case "host": {
-			const live = hostPalette[sym.token]
-			if (live !== undefined) return live
-			if (sym.fallback === undefined) return transparent
-			return "r" in sym.fallback ? sym.fallback : sym.fallback[scheme]
+			const live = liveColors[color.token]
+			if (live !== undefined) return typeof live === "string" ? parseColor(live) : live
+			return color.fallback[scheme]
 		}
 		case "alpha":
-			return withAlpha(evaluateSymbolic(sym.of, hostPalette, scheme), sym.alpha)
+			return withAlpha(evaluateSymbolic(color.of, liveColors, scheme), color.alpha)
 		case "mix": {
-			const a = evaluateSymbolic(sym.a, hostPalette, scheme)
-			const b = evaluateSymbolic(sym.b, hostPalette, scheme)
-			return sym.space === "srgb" ? mixSrgbRgba(a, sym.ratio * 100, b) : mixOklab(a, sym.ratio * 100, b)
+			const a = evaluateSymbolic(color.a, liveColors, scheme)
+			const b = evaluateSymbolic(color.b, liveColors, scheme)
+			const pctA = (1 - color.t) * 100
+			return color.space === "srgb" ? mixSrgbRgba(a, pctA, b) : mixOklab(a, pctA, b)
 		}
 		case "themed":
-			return evaluateSymbolic(sym[scheme], hostPalette, scheme)
+			return evaluateSymbolic(scheme === "light" ? color.light : color.dark, liveColors, scheme)
 	}
 }
 
-/** Registry of complex/oklab symbolic colours interned into named host palette keys. */
 export interface DerivedRunePalette {
-	readonly intern: (sym: SymbolicColor) => string
-	readonly entries: () => ReadonlyArray<readonly [key: string, expr: SymbolicColor]>
-	/** Recomputes every interned entry as `#rrggbbaa` for the current live host palette in one pass. */
+	readonly size: number
+	readonly intern: (color: SymbolicColor) => string
 	readonly evaluateAll: (
-		hostPalette: Readonly<Record<string, Rgba>>,
-		scheme: "light" | "dark",
-	) => Readonly<Record<string, string>>
+		liveColors: Readonly<Record<string, string | Rgba>>,
+		scheme: ColorScheme,
+	) => Record<string, string>
 }
 
-export const createDerivedRunePalette = (prefix = "ts-derived-"): DerivedRunePalette => {
-	const byExpr = new Map<string, string>()
-	const entries: Array<readonly [string, SymbolicColor]> = []
-	let nextId = 0
+const symbolicKey = (c: SymbolicColor): string => {
+	switch (c.kind) {
+		case "transparent":
+			return "T"
+		case "rgba":
+			return `R:${c.hex}`
+		case "host":
+			return `H:${c.token}`
+		case "alpha":
+			return `A:${c.alpha}:${symbolicKey(c.of)}`
+		case "mix":
+			return `M:${c.space}:${c.t}:${symbolicKey(c.a)}:${symbolicKey(c.b)}`
+		case "themed":
+			return `D:${symbolicKey(c.light)}|${symbolicKey(c.dark)}`
+	}
+}
 
+export const createDerivedRunePalette = (): DerivedRunePalette => {
+	const entries = new Map<string, { readonly key: string; readonly color: SymbolicColor }>()
 	return {
-		intern: (sym) => {
-			if (isRuneSerializable(sym)) return serializeRuneColor(sym)
-			const signature = JSON.stringify(sym)
-			const existing = byExpr.get(signature)
-			if (existing !== undefined) return existing
-			const key = `${prefix}${nextId++}`
-			byExpr.set(signature, key)
-			entries.push([key, sym])
+		get size() {
+			return entries.size
+		},
+		intern(color: SymbolicColor): string {
+			const k = symbolicKey(color)
+			const hit = entries.get(k)
+			if (hit) return hit.key
+			const key = `ts-derived-${entries.size}`
+			entries.set(k, { key, color })
 			return key
 		},
-		entries: () => entries,
-		evaluateAll: (hostPalette, scheme) => {
+		evaluateAll(liveColors, scheme) {
 			const out: Record<string, string> = {}
-			for (const [key, expr] of entries) {
-				out[key] = toHex(evaluateSymbolic(expr, hostPalette, scheme))
+			for (const { key, color } of entries.values()) {
+				out[key] = toHex(evaluateSymbolic(color, liveColors, scheme))
 			}
 			return out
 		},
 	}
 }
 
-const formatShadowLayers = (
-	layers: ReadonlyArray<ResolvedShadowLayer<SymbolicColor>>,
-	color: (c: SymbolicColor) => string,
-): string =>
-	layers
-		.map(
-			(l) =>
-				`${formatNumber(l.x)} ${formatNumber(l.y)} ${formatNumber(l.blur)} ${formatNumber(l.spread)} ${color(l.color)}${l.inset ? " inset" : ""}`,
-		)
-		.join(";")
+const isAtom = (c: SymbolicColor): boolean =>
+	c.kind === "transparent" || c.kind === "rgba" || c.kind === "host"
 
-/** Immutable renderer capabilities. Rebind when accessibility settings change. */
-export interface RuneCapabilities {
-	readonly glass?: boolean
-	readonly reduceTransparency?: boolean
+const serializeAtom = (c: SymbolicColor): string => {
+	if (c.kind === "transparent") return "transparent"
+	if (c.kind === "rgba") return c.hex
+	if (c.kind === "host") return c.token
+	throw new Error("Expected atomic symbolic color")
+}
+
+/** Serialize a `SymbolicColor` into Rune's flat tint grammar (`token`, `a@p`, `a+b@p`, `light|dark`). */
+export const serializeRuneColor = (color: SymbolicColor, palette: DerivedRunePalette): string => {
+	if (isAtom(color)) return serializeAtom(color)
+	if (color.kind === "themed") {
+		const l = serializeRuneColor(color.light, palette)
+		const d = serializeRuneColor(color.dark, palette)
+		return l === d ? l : `${l}|${d}`
+	}
+	if (color.kind === "alpha" && isAtom(color.of)) {
+		return `${serializeAtom(color.of)}@${pctString(color.alpha)}`
+	}
+	if (color.kind === "mix" && color.space === "srgb" && isAtom(color.a) && isAtom(color.b)) {
+		// Rune grammar `a+b@p` blends `p%` of `b` over `a`
+		return `${serializeAtom(color.a)}+${serializeAtom(color.b)}@${pctString(color.t)}`
+	}
+	return palette.intern(color)
+}
+
+const encodeResolvedSnapshot = (
+	resolved: ResolvedStyle<"symbolic">,
+	palette: DerivedRunePalette,
+	caps?: RuneCapabilities,
+): RuneAttrs => {
+	const attrs: RuneAttrs = {}
+	const col = (c: SymbolicColor) => serializeRuneColor(c, palette)
+
+	if (resolved.layout) attrs.layout = resolved.layout
+	if (resolved.align) attrs.align = resolved.align
+	if (resolved.justify) attrs.justify = resolved.justify
+	if (resolved.columnGap !== undefined) attrs.columnGap = String(resolved.columnGap)
+	if (resolved.rowGap !== undefined) attrs.rowGap = String(resolved.rowGap)
+	if (resolved.grow !== undefined) attrs.grow = String(resolved.grow)
+	if (resolved.shrink !== undefined) attrs.shrink = String(resolved.shrink)
+	if (resolved.hidden !== undefined) attrs.hidden = resolved.hidden ? "1" : "0"
+
+	if (resolved.width !== undefined) attrs.width = String(resolved.width)
+	if (resolved.height !== undefined) attrs.height = String(resolved.height)
+	if (resolved.minWidth !== undefined) attrs.minWidth = String(resolved.minWidth)
+	if (resolved.maxWidth !== undefined) attrs.maxWidth = String(resolved.maxWidth)
+	if (resolved.minHeight !== undefined) attrs.minHeight = String(resolved.minHeight)
+	if (resolved.maxHeight !== undefined) attrs.maxHeight = String(resolved.maxHeight)
+
+	if (resolved.paddingTop !== undefined) attrs.paddingTop = String(resolved.paddingTop)
+	if (resolved.paddingBottom !== undefined) attrs.paddingBottom = String(resolved.paddingBottom)
+	if (resolved.paddingStart !== undefined) attrs.paddingStart = String(resolved.paddingStart)
+	if (resolved.paddingEnd !== undefined) attrs.paddingEnd = String(resolved.paddingEnd)
+
+	if (resolved.marginTop !== undefined) attrs.marginTop = String(resolved.marginTop)
+	if (resolved.marginBottom !== undefined) attrs.marginBottom = String(resolved.marginBottom)
+	if (resolved.marginStart !== undefined) attrs.marginStart = String(resolved.marginStart)
+	if (resolved.marginEnd !== undefined) attrs.marginEnd = String(resolved.marginEnd)
+
+	if (resolved.material) {
+		attrs.materialToken = resolved.material.token
+		attrs.materialVariant = resolved.material.variant
+		attrs.materialFallback = col(resolved.material.fallback)
+		if (caps?.glass && !caps.reduceTransparency) {
+			attrs.material = "glass"
+			if (resolved.material.tint) attrs.materialTint = col(resolved.material.tint)
+		} else {
+			attrs.fill = col(resolved.material.fallback)
+		}
+	} else if (resolved.background) {
+		attrs.fill = col(resolved.background)
+	}
+	if (resolved.backgroundOverlay) attrs.overlayFill = col(resolved.backgroundOverlay)
+	if (resolved.color) attrs.color = col(resolved.color)
+	if (resolved.borderColor) attrs.borderColor = col(resolved.borderColor)
+	if (resolved.borderWidth !== undefined) attrs.borderWidth = String(resolved.borderWidth)
+
+	if (resolved.radiusTopStart !== undefined) attrs.radiusTopStart = String(resolved.radiusTopStart)
+	if (resolved.radiusTopEnd !== undefined) attrs.radiusTopEnd = String(resolved.radiusTopEnd)
+	if (resolved.radiusBottomStart !== undefined) attrs.radiusBottomStart = String(resolved.radiusBottomStart)
+	if (resolved.radiusBottomEnd !== undefined) attrs.radiusBottomEnd = String(resolved.radiusBottomEnd)
+
+	if (resolved.focusRing) {
+		attrs.focusRingColor = col(resolved.focusRing.color)
+		attrs.focusRingWidth = String(resolved.focusRing.width)
+		attrs.focusRingOffset = String(resolved.focusRing.offset)
+	}
+	if (resolved.ring) {
+		attrs.ringColor = col(resolved.ring.color)
+		attrs.ringWidth = String(resolved.ring.width)
+	}
+	if (resolved.opacity !== undefined) attrs.opacity = String(resolved.opacity)
+	if (resolved.scale !== undefined) attrs.scale = String(resolved.scale)
+	if (resolved.rotate !== undefined) attrs.rotate = String(resolved.rotate)
+	if (resolved.translateX !== undefined) attrs.translateX = String(resolved.translateX)
+	if (resolved.translateY !== undefined) attrs.translateY = String(resolved.translateY)
+
+	if (resolved.fontSize !== undefined) attrs.fontSize = String(resolved.fontSize)
+	if (resolved.fontWeight !== undefined) attrs.fontWeight = String(resolved.fontWeight)
+	if (resolved.lineHeight !== undefined) {
+		attrs.lineHeight =
+			typeof resolved.lineHeight === "number" ? String(resolved.lineHeight) : `${resolved.lineHeight.multiple}x`
+	}
+	if (resolved.letterSpacing !== undefined) attrs.letterSpacing = String(resolved.letterSpacing)
+	if (resolved.uppercase !== undefined) attrs.uppercase = resolved.uppercase ? "1" : "0"
+	if (resolved.numeric !== undefined) attrs.numeric = resolved.numeric ? "1" : "0"
+	if (resolved.lineClamp !== undefined) attrs.lineClamp = String(resolved.lineClamp)
+	if (resolved.transition) attrs.transitionMs = String(resolved.transition.durationMs)
+
+	if (resolved.host?.rune) {
+		for (const [k, v] of Object.entries(resolved.host.rune)) {
+			if (v === undefined || v === null) continue
+			attrs[k] = typeof v === "boolean" ? (v ? "1" : "0") : String(v)
+		}
+	}
+	return attrs
+}
+
+export const toRuneAttrs = (
+	interactive: ResolvedInteractive<"symbolic">,
+	palette: DerivedRunePalette,
+	caps?: RuneCapabilities,
+): RuneAttrs => {
+	const attrs = encodeResolvedSnapshot(interactive.rest, palette, caps)
+	const col = (c: SymbolicColor) => serializeRuneColor(c, palette)
+
+	const encodePatch = (
+		prefix: string,
+		patch?: { readonly set: ResolvedStyle<"symbolic">; readonly cleared: readonly (keyof ResolvedStyle<"symbolic">)[] },
+	) => {
+		if (!patch) return
+		const s = patch.set
+		if (s.material) {
+			attrs[`${prefix}MaterialToken`] = s.material.token
+			attrs[`${prefix}MaterialFallback`] = col(s.material.fallback)
+			if (caps?.glass && !caps.reduceTransparency) attrs[`${prefix}Material`] = "glass"
+			else attrs[`${prefix}Fill`] = col(s.material.fallback)
+		} else if (s.background) {
+			attrs[`${prefix}Fill`] = col(s.background)
+		}
+		if (s.backgroundOverlay) attrs[`${prefix}OverlayFill`] = col(s.backgroundOverlay)
+		if (s.color) attrs[`${prefix}Color`] = col(s.color)
+		if (s.borderColor) attrs[`${prefix}BorderColor`] = col(s.borderColor)
+		if (s.borderWidth !== undefined) attrs[`${prefix}BorderWidth`] = String(s.borderWidth)
+		if (s.ring) {
+			attrs[`${prefix}RingColor`] = col(s.ring.color)
+			attrs[`${prefix}RingWidth`] = String(s.ring.width)
+		}
+		if (s.opacity !== undefined) attrs[`${prefix}Opacity`] = String(s.opacity)
+		if (s.scale !== undefined) attrs[`${prefix}Scale`] = String(s.scale)
+		if (s.rotate !== undefined) attrs[`${prefix}Rotate`] = String(s.rotate)
+		if (s.translateX !== undefined) attrs[`${prefix}TranslateX`] = String(s.translateX)
+		if (s.translateY !== undefined) attrs[`${prefix}TranslateY`] = String(s.translateY)
+		if (s.hidden !== undefined) attrs[`${prefix}Hidden`] = s.hidden ? "1" : "0"
+		if (s.focusRing) {
+			attrs[`${prefix}FocusRingColor`] = col(s.focusRing.color)
+			attrs[`${prefix}FocusRingWidth`] = String(s.focusRing.width)
+			attrs[`${prefix}FocusRingOffset`] = String(s.focusRing.offset)
+		}
+		if (s.host?.rune) {
+			for (const [k, v] of Object.entries(s.host.rune)) {
+				if (v === undefined || v === null) continue
+				attrs[`${prefix}:${k}`] = typeof v === "boolean" ? (v ? "1" : "0") : String(v)
+			}
+		}
+		for (const clearedKey of patch.cleared) {
+			const mapped =
+				clearedKey === "background"
+					? "Fill"
+					: clearedKey === "backgroundOverlay"
+						? "OverlayFill"
+						: clearedKey.charAt(0).toUpperCase() + clearedKey.slice(1)
+			attrs[`${prefix}${mapped}`] = ""
+		}
+	}
+
+	encodePatch("hover", interactive.hover)
+	encodePatch("press", interactive.press)
+	encodePatch("hoverPress", interactive.hoverPress)
+	encodePatch("focus", interactive.focus)
+	encodePatch("focusVisible", interactive.focusVisible)
+	encodePatch("focusWithin", interactive.focusWithin)
+	encodePatch("groupHover", interactive.groupHover)
+	return attrs
+}
+
+export interface RuneBinding {
+	readonly palette: DerivedRunePalette
+	readonly attributes: (style: Style, ctx?: ResolveContext) => RuneAttrs
+	readonly current: (style: Style, ctx?: ResolveContext) => RuneAttrs
 }
 
 /**
- * Reference conversion of a `ResolvedInteractive<SymbolicColor>` into Rune wire attributes.
- * Material-aware hosts opt in to drawing a single native surface. Others receive the fallback fill.
+ * Bind a symbolic `StyleEngine` to Rune with a single persistent `DerivedRunePalette`.
+ * Rejects RGBA engines at both compile time and runtime.
  */
-export const toRuneAttrs = (
-	resolved: ResolvedInteractive<SymbolicColor>,
-	derived?: DerivedRunePalette,
-	capabilities: RuneCapabilities = {},
-): Record<string, string> => {
-	const color = (c: SymbolicColor) => (derived ? derived.intern(c) : serializeRuneColor(c))
-	const s: ResolvedStyle<SymbolicColor> = resolved.rest
-	const a: Record<string, string> = {}
-
-	if (s.hidden) a.hidden = "1"
-	if (s.layout === "row" || s.layout === "inline-row") a.axis = "row"
-	else if (s.layout === "column") a.axis = "column"
-	if (s.wrap) a.flexWrap = "1"
-	if (s.align !== undefined) a.align = s.align === "start" ? "flex-start" : s.align
-	if (s.justify !== undefined) a.justify = s.justify
-	if (s.layout === "column" && s.rowGap !== undefined) a.gap = formatNumber(s.rowGap)
-	else if (s.columnGap !== undefined) a.gap = formatNumber(s.columnGap)
-	else if (s.rowGap !== undefined) a.gap = formatNumber(s.rowGap)
-	if (s.grow) a.grow = "1"
-	if (s.shrink) a.shrink = "1"
-
-	const setSize = (attr: string, v: ResolvedStyle["width"]) => {
-		if (v === undefined || v === "auto") return
-		if (v === "full") a[attr] = "100%"
-		else if (typeof v === "number") a[attr] = formatNumber(v)
-		else a[attr] = `${formatNumber(v.pct)}%`
+export function bindRune<S extends TokenSchema>(
+	engine: StyleEngine<S, "symbolic">,
+	capabilities?: RuneCapabilities,
+): RuneBinding {
+	if (engine.colorMode !== "symbolic") {
+		throw new TypeError('bindRune() requires a symbolic StyleEngine: pass `{ colorMode: "symbolic" }` to createEngine()')
 	}
-	setSize("width", s.width)
-	setSize("height", s.height)
-	setSize("minWidth", s.minWidth)
-	setSize("minHeight", s.minHeight)
-	if (s.maxWidth !== undefined && s.maxWidth !== "none") setSize("maxWidth", s.maxWidth)
-	if (s.maxHeight !== undefined && s.maxHeight !== "none") setSize("maxHeight", s.maxHeight)
-
-	if (s.paddingTop !== undefined) a["padding-top"] = formatNumber(s.paddingTop)
-	if (s.paddingEnd !== undefined) a["padding-right"] = formatNumber(s.paddingEnd)
-	if (s.paddingBottom !== undefined) a["padding-bottom"] = formatNumber(s.paddingBottom)
-	if (s.paddingStart !== undefined) a["padding-left"] = formatNumber(s.paddingStart)
-	if (s.marginTop !== undefined) a["margin-top"] = formatNumber(s.marginTop)
-	if (s.marginEnd !== undefined) a["margin-right"] = formatNumber(s.marginEnd)
-	if (s.marginBottom !== undefined) a["margin-bottom"] = formatNumber(s.marginBottom)
-	if (s.marginStart !== undefined) a["margin-left"] = formatNumber(s.marginStart)
-
-	if (s.overflow === "clip") a.clip = "1"
-	else if (s.overflow === "scrollX" || s.overflow === "scrollY" || s.overflow === "scroll") a.scroll = "1"
-	if (s.scrollPadding !== undefined) a.scrollMargin = formatNumber(s.scrollPadding)
-	if (s.scrollbar === "auto") a.scrollBar = "1"
-	if (s.zIndex !== undefined) a.order = String(s.zIndex)
-	if (s.pointerEvents === "none") a.inert = "1"
-
-	if (s.pin !== undefined) {
-		if (s.pin.at === "fill") {
-			const n = (v: number | undefined) => (v === undefined ? "0" : formatNumber(v))
-			a.pin = `${n(s.pin.start)} ${n(s.pin.top)} ${n(s.pin.end)} ${n(s.pin.bottom)}`
-		} else if (s.pin.at === "topStart") {
-			a.absolute = "1"
-			a.left = formatNumber(s.pin.offsetX ?? 0)
-			a.top = formatNumber(s.pin.offsetY ?? 0)
-		} else if (s.pin.at === "topEnd") {
-			a.pin = `_ ${formatNumber(s.pin.offsetY ?? 0)} ${formatNumber(s.pin.offsetX ?? 0)} _`
-		} else if (s.pin.at === "bottomStart") {
-			a.pin = `${formatNumber(s.pin.offsetX ?? 0)} _ _ ${formatNumber(s.pin.offsetY ?? 0)}`
-		} else if (s.pin.at === "bottomEnd") {
-			a.pin = `_ _ ${formatNumber(s.pin.offsetX ?? 0)} ${formatNumber(s.pin.offsetY ?? 0)}`
-		}
-	}
-
-	if (s.material) {
-		a.materialToken = s.material.token
-		a.materialVariant = s.material.variant
-		a.materialFallback = color(s.material.fallback)
-		if (capabilities.glass && !capabilities.reduceTransparency) a.material = s.material.kind
-		else a.fill = a.materialFallback
-	} else if (s.background !== undefined && s.background.kind !== "transparent") a.fill = color(s.background)
-	if (s.backgroundOverlay !== undefined) a.overlay = color(s.backgroundOverlay)
-	if (s.backgroundGradient !== undefined) {
-		const stops = s.backgroundGradient.stops
-			.map((st) => `${color(st.color)} ${formatNumber(st.at)}`)
-			.join(" ")
-		a.linear = `${formatNumber(s.backgroundGradient.angle)} ${stops}`
-	}
-	if (s.color !== undefined) a.color = color(s.color)
-	if (s.borderColor !== undefined && (s.borderWidth ?? 0) > 0) a.border = color(s.borderColor)
-	if (s.ruleTop !== undefined) a.ruleTop = color(s.ruleTop)
-	if (s.ruleBottom !== undefined) a.ruleBottom = color(s.ruleBottom)
-
-	const r0 = s.radiusTopStart
-	const r1 = s.radiusTopEnd
-	const r2 = s.radiusBottomEnd
-	const r3 = s.radiusBottomStart
-	if (r0 !== undefined && r0 === r1 && r0 === r2 && r0 === r3) {
-		a.radius = formatNumber(r0)
-	} else if (r0 !== undefined || r1 !== undefined || r2 !== undefined || r3 !== undefined) {
-		a.radii = `${formatNumber(r0 ?? 0)} ${formatNumber(r1 ?? 0)} ${formatNumber(r2 ?? 0)} ${formatNumber(r3 ?? 0)}`
-	}
-	if (s.cornerShape === "round") a.corners = "round"
-
-	if (s.ring !== undefined) {
-		a.ring = color(s.ring.color)
-		a.ringWidth = formatNumber(s.ring.width)
-	}
-	if (s.shadow !== undefined) {
-		if (s.shadow.token !== undefined) {
-			a.shadow = s.shadow.token
-			if (s.shadow.colorScheme !== undefined && typeof s.shadow.colorScheme === "object") {
-				a.shadowScheme = s.shadow.colorScheme.hostScheme
-			}
-		} else if (s.shadow.light.length > 0) {
-			a.shadows = formatShadowLayers(s.shadow.light, color)
-		}
-	}
-	if (s.opacity !== undefined) a.opacity = formatNumber(s.opacity)
-	if (s.scale !== undefined) a.scale = formatNumber(s.scale)
-	if (s.rotate !== undefined) a.turn = formatNumber(s.rotate)
-
-	if (s.fontSize !== undefined) a.size = formatNumber(s.fontSize)
-	if (s.lineHeight !== undefined && s.fontSize !== undefined && s.fontSize > 0) {
-		a.leading = formatNumber(s.lineHeight / s.fontSize)
-	}
-	if (s.tracking !== undefined && s.tracking !== 0) a.tracking = formatNumber(s.tracking)
-	if (s.weight !== undefined) a.weight = String(s.weight)
-	if (s.font === "mono") a.family = "mono"
-	if (s.uppercase) a.upper = "1"
-	if (s.numeric) a.numeric = "tabular"
-	if (s.textAlign === "center") a.centerText = "1"
-	if (s.whitespace === "pre") a.pre = "1"
-	if (s.overflowWrap === "anywhere") a.anywhere = "1"
-	if (s.lineClamp !== undefined && s.lineClamp > 1) a.lines = String(s.lineClamp)
-	if (s.selectable) a.selectable = "1"
-	if (s.caretColor !== undefined) a.caret = color(s.caretColor)
-	if (s.placeholderColor !== undefined) a.placeholderInk = color(s.placeholderColor)
-	if (s.selectionBackground !== undefined) a.selection = color(s.selectionBackground)
-	if (s.selectionColor !== undefined) a.selectionInk = color(s.selectionColor)
-	if (s.objectFit !== undefined) a.fit = s.objectFit
-	if (s.objectPosition !== undefined && s.objectPosition !== "center") a.fitAt = s.objectPosition
-
-	// Interaction patches
-	if (resolved.triggersChildHover) a.hoverGroup = "1"
-	if (resolved.hover !== undefined) {
-		const h = resolved.hover.set
-		if (h.backgroundOverlay !== undefined) a.hover = color(h.backgroundOverlay)
-		if (h.background !== undefined) {
-			if (
-				h.backgroundOverlay === undefined &&
-				(s.background === undefined || s.background.kind === "transparent")
-			)
-				a.hover = color(h.background)
-			else a.hoverFill = color(h.background)
-		}
-		if (h.color !== undefined) a.hoverColor = color(h.color)
-		if (h.scale !== undefined) a.hoverScale = formatNumber(h.scale)
-		if (h.rotate !== undefined) a.hoverTurn = formatNumber(h.rotate)
-	}
-	if (resolved.pressed !== undefined) {
-		const p = resolved.pressed.set
-		if (p.backgroundOverlay !== undefined) a.press = color(p.backgroundOverlay)
-		if (p.background !== undefined) {
-			if (
-				p.backgroundOverlay === undefined &&
-				(s.background === undefined || s.background.kind === "transparent")
-			)
-				a.press = color(p.background)
-			else a.pressFill = color(p.background)
-		}
-		if (p.scale !== undefined) a.pressScale = formatNumber(p.scale)
-	}
-	const focusRing =
-		resolved.focusVisible?.set.focusRing ?? resolved.focusWithin?.set.focusRing ?? s.focusRing
-	if (focusRing !== undefined) {
-		a.focusRing = `${formatNumber(focusRing.width)} ${formatNumber(focusRing.offset)} ${color(focusRing.color)}`
-	}
-	const focusShadow =
-		resolved.focusVisible?.set.shadow ?? resolved.focusWithin?.set.shadow ?? resolved.focus?.set.shadow
-	if (focusShadow !== undefined && focusShadow.light.length > 0) {
-		a.focusShadows = formatShadowLayers(focusShadow.light, color)
-	}
-	const groupPatch = resolved.groupHover ?? resolved.ownerHover
-	if (groupPatch !== undefined) {
-		const g = groupPatch.set
-		if (s.opacity === 0 && g.opacity === 1) a.reveal = "1"
-		if (g.background !== undefined) a.groupFill = color(g.background)
-		if (g.color !== undefined) a.hoverColor = color(g.color)
-		if (g.scale !== undefined || g.rotate !== undefined) {
-			a.hotPose = `${formatNumber(g.scale ?? s.scale ?? 1)} ${formatNumber(g.rotate ?? s.rotate ?? 0)}`
-		}
-	}
-
-	// Host-specific Rune escape hatch
-	for (const [k, v] of Object.entries(s.host?.rune ?? {})) {
-		if (v === null || v === undefined) continue
-		if (s.material && (k === "fill" || k === "glass" || k.startsWith("material"))) continue
-		a[k] = typeof v === "boolean" ? (v ? "1" : "0") : String(v)
-	}
-
-	return a
-}
-
-/** One palette and memoized encoder per theme. current() handles arbitrary simultaneous owner states. */
-export function bindRune(
-	theme: Pick<
-		import("./resolve.ts").CompiledTheme<"symbolic">,
-		"colorMode" | "bind" | "resolveChecked" | "resolveInteractive"
-	>,
-	prefix?: string,
-	capabilities: RuneCapabilities = {},
-) {
-	if (theme.colorMode !== "symbolic") throw Error("Rune requires a symbolic theme")
-	const palette = createDerivedRunePalette(prefix)
-	const attributes = theme.bind((style) => toRuneAttrs(style, palette, capabilities))
+	const palette = createDerivedRunePalette()
 	return {
 		palette,
-		attributes,
-		current(query: import("./resolve.ts").ResolveQuery) {
-			return toRuneAttrs(
-				{
-					rest: theme.resolveChecked(query),
-					triggersChildHover: theme.resolveInteractive(query).triggersChildHover,
-				},
-				palette,
-				capabilities,
-			)
-		},
+		attributes: (style, ctx) => toRuneAttrs(engine.resolveInteractive(style, ctx), palette, capabilities),
+		current: (style, ctx) => encodeResolvedSnapshot(engine.resolve(style, ctx), palette, capabilities),
 	}
 }
-
-// Conservative coverage for the flat attribute encoder. A fallback requests a
-// new full attribute snapshot on interaction, or the material's fallback paint.
-const fields = {
-	layout: "lowered",
-	columns: "unsupported",
-	wrap: "native",
-	align: "lowered",
-	alignSelf: "unsupported",
-	justify: "native",
-	columnGap: "lowered",
-	rowGap: "lowered",
-	grow: "native",
-	shrink: "native",
-	hidden: "native",
-	divideColor: "unsupported",
-	divideInsetStart: "unsupported",
-	divideInsetEnd: "unsupported",
-	width: "lowered",
-	height: "lowered",
-	minWidth: "lowered",
-	maxWidth: "lowered",
-	minHeight: "lowered",
-	maxHeight: "lowered",
-	aspectRatio: "unsupported",
-	paddingTop: "native",
-	paddingBottom: "native",
-	paddingStart: "lowered",
-	paddingEnd: "lowered",
-	marginTop: "native",
-	marginBottom: "native",
-	marginStart: "lowered",
-	marginEnd: "lowered",
-	overflow: "lowered",
-	scrollPadding: "native",
-	scrollbar: "lowered",
-	pin: "lowered",
-	zIndex: "lowered",
-	pointerEvents: "lowered",
-	material: "native",
-	background: "native",
-	backgroundOverlay: "native",
-	backgroundGradient: "lowered",
-	color: "native",
-	borderColor: "lowered",
-	borderWidth: "lowered",
-	borderStyle: "unsupported",
-	ruleBottom: "native",
-	ruleTop: "native",
-	ruleStart: "unsupported",
-	radiusTopStart: "lowered",
-	radiusTopEnd: "lowered",
-	radiusBottomStart: "lowered",
-	radiusBottomEnd: "lowered",
-	cornerShape: "lowered",
-	ring: "lowered",
-	focusRing: "unsupported",
-	shadow: "lowered",
-	opacity: "native",
-	scale: "native",
-	rotate: "native",
-	translateX: "unsupported",
-	translateY: "unsupported",
-	text: "lowered",
-	font: "lowered",
-	fontSize: "native",
-	leading: "lowered",
-	tracking: "native",
-	weight: "native",
-	italic: "unsupported",
-	uppercase: "native",
-	textAlign: "lowered",
-	textWrap: "unsupported",
-	whitespace: "lowered",
-	overflowWrap: "lowered",
-	lineClamp: "lowered",
-	numeric: "lowered",
-	selectable: "native",
-	stroke: "unsupported",
-	caretColor: "native",
-	placeholderColor: "native",
-	selectionBackground: "native",
-	selectionColor: "native",
-	objectFit: "native",
-	objectPosition: "native",
-	cursor: "unsupported",
-	transition: "unsupported",
-	transitionEase: "unsupported",
-	host: "native",
-} as const satisfies Record<StyleWrite["field"], "native" | "lowered" | "unsupported">
-
-export const runePolicy =
-	(capabilities: RuneCapabilities = {}): HostPolicy =>
-	(write, siblings) => {
-		const { field, when, value } = write
-		const interactions = when.states.filter(isInteractionState)
-		const state = interactions[0]
-		const unsupported = {
-			support: "unsupported",
-			reason: "No equivalent Rune attribute for this value",
-		} as const
-		const snapshot = {
-			support: "fallback",
-			reason: "Use current() and replace the attribute set on state changes",
-		} as const
-		// A single attribute cannot represent two different state-dependent values
-		// with independent activation or cascade order. Evaluate the active set instead.
-		const competing =
-			state &&
-			siblings.some(
-				(other) =>
-					other.field === field &&
-					other.when.states.some((s) => isInteractionState(s) && s !== state),
-			)
-		if (
-			field === "focusRing" &&
-			(competing || when.owner || when.unless.some(isInteractionState) || write.operation === "clear")
-		)
-			return snapshot
-		if (
-			field === "focusRing" &&
-			value !== null &&
-			(state === "focusVisible" || state === "focusWithin") &&
-			!when.owner &&
-			interactions.length === 1
-		)
-			return { support: "lowered" }
-		if (fields[field] === "unsupported") return unsupported
-		if (field === "layout" && (value === "grid" || value === "contents")) return unsupported
-		if (
-			field === "pin" &&
-			value &&
-			!["fill", "topStart", "topEnd", "bottomStart", "bottomEnd"].includes(value.at)
-		)
-			return unsupported
-		if (field === "borderWidth" && Number(value) > 1) return unsupported
-		if (field === "textAlign" && value === "end") return unsupported
-		if (field === "whitespace" && value !== "normal" && value !== "pre") return unsupported
-		if (field === "lineClamp" && value === 1) return unsupported
-		if (field === "font" && value !== "mono" && value !== "sans") return unsupported
-		if (field === "host" && value.rune === undefined) return unsupported
-		if (competing || when.owner || when.unless.some(isInteractionState) || interactions.length > 1)
-			return snapshot
-		if (
-			state &&
-			field === "background" &&
-			siblings.some((w) => w.field === "material" && w.value !== null)
-		)
-			return snapshot
-		if (state) {
-			if (write.operation === "clear") return snapshot
-			const allowed =
-				state === "hover"
-					? ["background", "backgroundOverlay", "scale", "rotate", "color"]
-					: state === "pressed"
-						? ["background", "backgroundOverlay", "scale"]
-						: []
-			return allowed.includes(field) ? { support: "lowered" } : snapshot
-		}
-		if (
-			field === "material" &&
-			value !== null &&
-			(!capabilities.glass || capabilities.reduceTransparency)
-		)
-			return { support: "fallback", reason: "Use the themed fallback fill" }
-		return { support: fields[field] }
-	}

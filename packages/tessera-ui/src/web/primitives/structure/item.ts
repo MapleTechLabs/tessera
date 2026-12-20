@@ -539,7 +539,7 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 			} else if (name === "titleLines") option(node, "title-lines", value)
 			else if (name === "subtitleLines") option(node, "subtitle-lines", value)
 			else if (name === "leadingSize") option(node, "leading-size", value)
-			else if (name === "style") option(node, "style", value)
+			else if (name === "appearance" || name === "style") option(node, "style", value)
 			else if (name === "nested") {
 				option(node, "nested", value)
 				if (value === "middle" || value === "last") {

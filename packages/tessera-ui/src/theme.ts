@@ -1,10 +1,10 @@
 import { Subscription } from "@effect/ui"
-import type { Rgba } from "@mapletechlabs/tessera/style/color"
-import type { Tokens } from "@mapletechlabs/tessera/style/schema"
+import { toHex, type Rgba } from "@mapletechlabs/tessera/style/color"
+import { createTheme, type Theme, type TokenSystem } from "@mapletechlabs/tessera/style"
 import { resolveColors, type ColorOverrides, type ThemedRgba, type ResolvedTheme } from "@mapletechlabs/tessera/theme"
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
 export * from "@mapletechlabs/tessera/theme"
-import { tokens as hazelTokens } from "./style/tokens.ts"
+import { hazelTokens } from "./style/tokens.ts"
 import { generateRgbShades } from "./shades"
 
 /**
@@ -430,7 +430,7 @@ const sameRgba = (a: Rgba, b: Rgba) =>
 
 export const resolveTheme = (
 	customization: ThemeCustomization,
-	tokens: Tokens = hazelTokens,
+	tokens: TokenSystem<any> = hazelTokens,
 ): ResolvedTheme => {
 	const base = resolveColors(tokens)
 	const themed = resolveColors(tokens, themeOverrides(customization))
@@ -441,6 +441,47 @@ export const resolveTheme = (
 			colors[name] = value
 	}
 	return { colors, radiusScale: RADIUS_PX[customization.radius] / RADIUS_PX.normal }
+}
+
+const HAZEL_BASE_RADII = {
+	none: 0,
+	xs: 2,
+	sm: 4,
+	md: 6,
+	lg: 8,
+	xl: 12,
+	"2xl": 16,
+	"3xl": 24,
+	full: 9999,
+} as const
+
+/**
+ * Create a first-class scoped `Theme` from a Hazel `ThemeCustomization` (`primary` brand color,
+ * `grayPalette`, `radius` preset) for direct use with `.theme(...)`, `WebHost`, `NativeHost`,
+ * `generateCss`, and `generateSwift`.
+ */
+export const createHazelTheme = (
+	customization: Partial<ThemeCustomization> = {},
+	options?: { readonly name?: string | undefined; readonly colorScheme?: "light" | "dark" | undefined },
+): Theme<typeof hazelTokens extends TokenSystem<infer S> ? S : never> => {
+	const full: ThemeCustomization = { ...DEFAULT_THEME_CUSTOMIZATION, ...customization }
+	const resolved = resolveTheme(full, hazelTokens)
+	const color: Record<string, { readonly light: `#${string}`; readonly dark: `#${string}` }> = {}
+	for (const [key, pair] of Object.entries(resolved.colors)) {
+		color[key] = { light: toHex(pair.light) as `#${string}`, dark: toHex(pair.dark) as `#${string}` }
+	}
+	const radius: Record<string, number> = {}
+	if (resolved.radiusScale !== 1) {
+		for (const [key, raw] of Object.entries(HAZEL_BASE_RADII)) {
+			radius[key] = raw >= 9999 ? raw : Math.round(raw * resolved.radiusScale * 100) / 100
+		}
+	}
+	return createTheme(hazelTokens, {
+		...(options?.name ? { name: options.name } : {}),
+		...(options?.colorScheme ? { colorScheme: options.colorScheme } : {}),
+		...(Object.keys(color).length > 0 ? { color: color as any } : {}),
+		...(Object.keys(radius).length > 0 ? { radius: radius as any } : {}),
+	})
 }
 
 export interface ThemeSnapshot {
@@ -463,7 +504,7 @@ export class ThemeRuntime extends Context.Service<ThemeRuntime, ThemeRuntimeShap
 ) {
 	static layer = (
 		initial: ThemeCustomization = DEFAULT_THEME_CUSTOMIZATION,
-		tokens: Tokens = hazelTokens,
+		tokens: TokenSystem<any> = hazelTokens,
 	): Layer.Layer<ThemeRuntime> =>
 		Layer.effect(
 			ThemeRuntime,

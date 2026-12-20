@@ -8,6 +8,17 @@
 import { Renderer, type View } from "@effect/ui"
 import { Context, Duration, Effect, Layer, Metric, Queue, Result, Schema } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
+import { getStyleTokenOwners, isStyle } from "../style/style.ts"
+import {
+	getThemeData,
+	isTheme,
+	rootToWireTheme,
+	serializeStyleForWire,
+	themeToWireTheme,
+	type ThemeData,
+	type WireTheme,
+} from "../style/theme.ts"
+import type { TokenSystemData } from "../style/tokens.ts"
 import {
 	NativeCapabilities,
 	type NativeCapabilitiesOptions,
@@ -256,8 +267,14 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				const flushSync = () => {
 					if (closed) return
 					freeRemoved()
-					if (pending.length === 0) return
-					const ops = pending
+					if (pending.length === 0 && !themesDirty) return
+					let ops = pending
+					if (themesDirty) {
+						themesDirty = false
+						const all: Record<string, WireTheme> = {}
+						for (const [id, t] of sentThemes) all[id] = t
+						ops = [["props", container.id, { $themes: toJson(all) }], ...ops]
+					}
 					scheduled = false
 					validateOrReject(ops)
 					if (requiresReset) {
@@ -411,11 +428,48 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					return resolved.success
 				}
 
+				const sentThemes = new Map<string, WireTheme>()
+				let themesDirty = false
+
+				const publishThemeTable = (table: WireTheme) => {
+					if (sentThemes.has(table.id)) return
+					sentThemes.set(table.id, table)
+					themesDirty = true
+					schedule()
+				}
+
+				const ensureTokenSystemWire = (data: TokenSystemData) => {
+					if (sentThemes.has(data.id)) return
+					publishThemeTable(rootToWireTheme(data))
+				}
+
+				const ensureThemeWire = (themeData: ThemeData) => {
+					ensureTokenSystemWire(themeData.root)
+					if (themeData.parent) ensureThemeWire(themeData.parent)
+					if (sentThemes.has(themeData.id)) return
+					publishThemeTable(themeToWireTheme(themeData))
+				}
+
 				const setProp = (target: NativeNode, name: string, value: unknown) => {
 					if (name === Tessera.ANNOTATIONS_PROP && value && typeof value === "object") {
 						const mode = presentation(target.tag, value)
 						if (mode)
 							return sendProp(target, name, { ...value, [Tessera.PRESENTATION_KEY]: mode })
+					}
+					if (name === Tessera.STYLE_PROP) {
+						if (isStyle(value)) {
+							for (const owner of getStyleTokenOwners(value)) ensureTokenSystemWire(owner)
+							return sendProp(target, name, serializeStyleForWire(value as any))
+						}
+						return sendProp(target, name, undefined)
+					}
+					if (name === Tessera.THEME_PROP) {
+						if (isTheme(value)) {
+							const data = getThemeData(value)
+							ensureThemeWire(data)
+							return sendProp(target, name, data.id)
+						}
+						return sendProp(target, name, undefined)
 					}
 					if (target.tag !== "ts:ext") return sendProp(target, name, value)
 					if (name === "args") {
@@ -523,7 +577,18 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 							: key && Object.hasOwn(definitions, key)
 								? definitions[key]?.events
 								: undefined
-					if (!schemas || !Object.hasOwn(schemas, event)) return { ok: false, value: undefined }
+					if (!schemas || !Object.hasOwn(schemas, event)) {
+						runSync(
+							Effect.gen(function* () {
+								yield* Metric.update(nativeInvalidEventsTotal, 1)
+								yield* Effect.logWarning(
+									"[native] unregistered element event dropped (pass extended vocabulary definitions to nativeCapabilitiesLayer)",
+									{ tag: at.tag, event },
+								)
+							}),
+						)
+						return { ok: false, value: undefined }
+					}
 					const schema = schemas[event]
 					// SAFETY: event schemas decode wire JSON and require no services.
 					const codec = schema as Schema.Codec<unknown, unknown>
@@ -585,7 +650,14 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				const resync = (swiftSeq: number) => {
 					freeRemoved()
 					pending = []
+					scheduled = false
+					themesDirty = false
 					const ops: Array<Op> = []
+					if (sentThemes.size > 0) {
+						const themes: Record<string, WireTheme> = {}
+						for (const [id, t] of sentThemes) themes[id] = t
+						ops.push(["props", container.id, { $themes: toJson(themes) }])
+					}
 					for (const at of nodes.values()) {
 						if (at === container) continue
 						ops.push(["create", at.id, at.tag])
