@@ -1,12 +1,19 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
-import { Effect, Schema } from "effect"
+import {
+	bindWebExtensions,
+	DuplicateWebExtensionError,
+	makeWebExtensions,
+	MissingWebExtensionsError,
+	webExtension,
+	webExtensionsLayer,
+} from "@mapletechlabs/tessera/web/extensions"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { makeRegistry, webPrimitivesLayer } from "@mapletechlabs/tessera/web/primitives"
+import { Effect, Exit, Layer, Schema } from "effect"
 import { expect, it } from "vitest"
 import { Legacy as UI } from "../index.ts"
 import { primitives } from "./defaults.ts"
-import { registerWebExtension } from "@mapletechlabs/tessera/web/extensions"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
-import { makeRegistry } from "@mapletechlabs/tessera/web/primitives"
 
 const first = UI.extension({ name: "First", props: Schema.Struct({ count: Schema.Int }), platforms: ["web"] })
 const second = UI.extension({
@@ -33,21 +40,29 @@ const Swap = UI.component({
 
 it("updates the same extension, replaces a different one and restores the fallback in place", async () => {
 	const log: string[] = []
-	registerWebExtension(first, (el, { count }) => {
-		el.append("Count")
-		log.push("first " + count)
-		return {
-			update: ({ count }) => log.push("update " + count),
-			dispose: () => log.push("dispose first"),
-		}
-	})
-	registerWebExtension(second, (el, { city }) => {
-		el.append(city)
-		log.push("second " + city)
-		return { dispose: () => log.push("dispose second") }
-	})
+	const hostLayer = WebHost.layer().pipe(
+		Layer.provide(webPrimitivesLayer(primitives)),
+		Layer.provide(
+			webExtensionsLayer([
+				webExtension(first, (el, { count }) =>
+					Effect.gen(function* () {
+						el.append("Count")
+						log.push("first " + count)
+						yield* Effect.addFinalizer(() => Effect.sync(() => log.push("dispose first")))
+						return {
+							update: ({ count }) => log.push("update " + count),
+						}
+					}),
+				),
+				webExtension(second, (el, { city }) => {
+					el.append(city)
+					log.push("second " + city)
+					return { dispose: () => log.push("dispose second") }
+				}),
+			]),
+		),
+	)
 	const root = document.createElement("main")
-	const host = makeWebHost(makeRegistry(primitives))
 	await Effect.gen(function* () {
 		const app = yield* Renderer.mount(Swap, {}, root)
 		const settle = Effect.sleep("30 millis")
@@ -69,30 +84,67 @@ it("updates the same extension, replaces a different one and restores the fallba
 		const fallback = root.querySelector<HTMLElement>("[data-ts-part=content]")
 		expect(fallback?.hidden).toBe(false)
 		expect(fallback?.textContent).toBe("Unavailable")
-	}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(hostLayer), Effect.scoped, Effect.runPromise)
 	expect(log).toEqual(["first 0", "update 1", "dispose first", "second Rome", "dispose second"])
 })
 
 it("replaces equal props under a new name and cancels draws when released", async () => {
 	const log: string[] = []
-	const registry = makeRegistry(primitives)
-	const node = registry.create(document, "ts:ext")!
-	for (const name of ["Alpha", "Beta"]) {
+	const bindings = ["Alpha", "Beta"].map((name) => {
 		const definition = UI.extension({ name, props: Schema.Struct({}), platforms: ["web"] })
-		registerWebExtension(definition, () => {
+		return webExtension(definition, () => {
 			log.push(name)
 			return { dispose: () => log.push("dispose " + name) }
 		})
-	}
-	node.set("args", {})
-	node.set("ext", "Alpha")
-	await Promise.resolve()
-	node.set("ext", "Beta")
-	await Promise.resolve()
-	node.set("ext", "Alpha")
-	registry.release(node.outer)
-	await Promise.resolve()
+	})
+	await Effect.gen(function* () {
+		const extRegistry = yield* makeWebExtensions(bindings)
+		yield* bindWebExtensions(document, extRegistry)
+		const registry = yield* makeRegistry(primitives)
+		const node = registry.create(document, "ts:ext")!
+		node.set("args", {})
+		node.set("ext", "Alpha")
+		yield* Effect.promise(() => Promise.resolve())
+		node.set("ext", "Beta")
+		yield* Effect.promise(() => Promise.resolve())
+		node.set("ext", "Alpha")
+		registry.release(node.outer)
+		yield* Effect.promise(() => Promise.resolve())
+	}).pipe(Effect.scoped, Effect.runPromise)
 	expect(log).toEqual(["Alpha", "dispose Alpha", "Beta", "dispose Beta"])
+})
+
+it("rejects duplicate and missing web extensions in the Layer error channel", async () => {
+	const dup = await Effect.runPromiseExit(
+		Effect.void.pipe(
+			Effect.provide(
+				webExtensionsLayer([
+					webExtension(first, () => {}),
+					webExtension(first, () => {}),
+				]),
+			),
+		),
+	)
+	expect(Exit.isFailure(dup)).toBe(true)
+	if (Exit.isFailure(dup)) {
+		expect(String(dup.cause)).toContain("DuplicateWebExtensionError")
+	}
+	expect(DuplicateWebExtensionError).toBeDefined()
+
+	const missing = await Effect.runPromiseExit(
+		Effect.void.pipe(
+			Effect.provide(
+				webExtensionsLayer([webExtension(first, () => {})], {
+					declared: [first, second, other],
+				}),
+			),
+		),
+	)
+	expect(Exit.isFailure(missing)).toBe(true)
+	if (Exit.isFailure(missing)) {
+		expect(String(missing.cause)).toContain("Second")
+	}
+	expect(MissingWebExtensionsError).toBeDefined()
 })
 
 it("mounts element children into a container extension's content host and preserves dynamic updates", async () => {
@@ -124,22 +176,28 @@ it("mounts element children into a container extension's content host and preser
 				.fallback(h.text.children("Fallback")),
 	})
 
-	registerWebExtension(FrameExt, (el, { title }, send) => {
-		const header = el.ownerDocument.createElement("header")
-		header.textContent = title
-		header.addEventListener("click", () => send("Ping", {}))
-		const body = el.ownerDocument.createElement("section")
-		el.append(header, body)
-		return {
-			content: body,
-			update: ({ title }) => {
-				header.textContent = title
-			},
-		}
-	})
+	const hostLayer = WebHost.layer().pipe(
+		Layer.provide(webPrimitivesLayer(primitives)),
+		Layer.provide(
+			webExtensionsLayer([
+				webExtension(FrameExt, (el, { title }, send) => {
+					const header = el.ownerDocument.createElement("header")
+					header.textContent = title
+					header.addEventListener("click", () => send("Ping", {}))
+					const body = el.ownerDocument.createElement("section")
+					el.append(header, body)
+					return {
+						content: body,
+						update: ({ title }) => {
+							header.textContent = title
+						},
+					}
+				}),
+			]),
+		),
+	)
 
 	const root = document.createElement("main")
-	const host = makeWebHost(makeRegistry(primitives))
 	await Effect.gen(function* () {
 		yield* Renderer.mount(Screen, {}, root)
 		const settle = Effect.sleep("30 millis")
@@ -155,5 +213,5 @@ it("mounts element children into a container extension's content host and preser
 		expect(header?.textContent).toBe("Items: 2")
 		expect(body?.textContent).toContain("Row 0")
 		expect(body?.textContent).toContain("Row 1")
-	}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(hostLayer), Effect.scoped, Effect.runPromise)
 })

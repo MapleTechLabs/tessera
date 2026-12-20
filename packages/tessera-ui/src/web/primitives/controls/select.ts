@@ -15,7 +15,7 @@ import {
 	showPanel,
 } from "../../focus/surface.ts"
 import { glyph } from "../../icons.ts"
-import { play } from "@mapletechlabs/tessera/web/motion"
+import { triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { fire } from "./field.ts"
 import { uniqueId } from "../../unique-id.ts"
@@ -281,7 +281,7 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 			flag(node, "specimen", inPlace)
 			panel.style.minWidth = `${control.getBoundingClientRect().width}px`
 			showPanel(panel, { modal: false, inPlace })
-			void play(panel, "enter")
+			triggerMotion(panel, "enter")
 			if (!inPlace)
 				stopPlacing = trackPlacement(
 					panel,

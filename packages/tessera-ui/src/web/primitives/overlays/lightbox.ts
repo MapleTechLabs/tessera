@@ -17,7 +17,7 @@ import { ditherInitial } from "../../dither-seed.ts"
 import { svg } from "../../icons.ts"
 import { ditherLayer } from "../content/dither.ts"
 import { ensureStyles as ensureContentStyles } from "../content/styles.ts"
-import { play } from "@mapletechlabs/tessera/web/motion"
+import { triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
 import { attachViewer, type Viewer } from "./lightbox-gestures.ts"
 import {
@@ -589,7 +589,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 			pressed !== undefined && (matched === undefined || showsOpen(pressed)) ? pressed : matched
 		markPlate(from)
 		cancelEntrance = morphOpen(morphParts, from, activeImage(), {
-			fade: () => void play(stage, "enter"),
+			fade: () => triggerMotion(stage, "enter"),
 			plateNow: markedPlate,
 		})
 	}

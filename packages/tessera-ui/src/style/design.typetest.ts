@@ -1,3 +1,4 @@
+import { Effect } from "effect"
 import { controls, ui, hazelBuilder, hazelSystem } from "./hazel/index.ts"
 import type { H } from "../vocabulary/Tessera.ts"
 import { compileTheme, extendSystem } from "@mapletechlabs/tessera/style/index"
@@ -56,7 +57,7 @@ export function contract(h: H<"save">) {
 	ui.query("button", { options: { size: "foo" } })
 	// @ts-expect-error wrong style
 	ui.query("text", { styles: save })
-	const theme = compileTheme(ui.pack({ styles: [save] }))
+	const theme = Effect.runSync(compileTheme(ui.pack({ styles: [save] })))
 	theme.resolve(ui.query("button", { styles: save, part: "icon", options: { size: "small" } }))
 	// @ts-expect-error use resolvePair for an RGBA pair
 	theme.resolveColor("fg", { colorScheme: "both" })

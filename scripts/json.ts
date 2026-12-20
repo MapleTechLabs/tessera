@@ -1,5 +1,18 @@
 /** Host-neutral compiled format. Arrays preserve write order, including explicit null clears. */
-import { assembleSheets, linkSheets, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
+import { Effect, Result } from "effect"
+import { JSON_VERSION, decodeArtifactResult } from "../src/style/artifact.ts"
+import {
+	ArtifactDecodeError,
+	type StyleIssue,
+	type StyleValidationError,
+} from "../src/style/errors.ts"
+import {
+	assembleSheets,
+	linkSheets,
+	StyleProgram,
+	type LinkedSheets,
+	type SheetSource,
+} from "../src/style/link.ts"
 import {
 	indexRecipe,
 	targetKey,
@@ -9,8 +22,8 @@ import {
 } from "../src/style/normalize.ts"
 import type { AnyRecipe, RecipeTarget, Surface, Tokens } from "../src/style/schema.ts"
 
-import { JSON_VERSION, decodeArtifact } from "../src/style/artifact.ts"
 export { JSON_VERSION }
+
 interface Table {
 	readonly target: RecipeTarget
 	readonly control?: string
@@ -23,6 +36,7 @@ interface Table {
 	readonly layers: readonly CompiledLayer[]
 	readonly motion?: NonNullable<AnyRecipe["motion"]>
 }
+
 export interface ThemeJson {
 	readonly kind: "tessera.styles"
 	readonly version: typeof JSON_VERSION
@@ -32,8 +46,7 @@ export interface ThemeJson {
 	readonly surfaces: readonly (Omit<Surface, "recipes"> & { recipes: readonly Table[] })[]
 }
 
-export function generateJson(source: SheetSource): string {
-	const program = linkSheets(source)
+const serializeProgram = (program: LinkedSheets): string => {
 	const table = (recipe: AnyRecipe): Table => {
 		const { target, parts, inert, hoverGroupParts, rootTriggersChildHover, layers } =
 			program.sheet(recipe)
@@ -73,35 +86,74 @@ export function generateJson(source: SheetSource): string {
 	return JSON.stringify(data) + "\n"
 }
 
-/** Read a build artifact. Reconstruct the indexes without interpreting author declarations. */
-export function readJson(text: string): LinkedSheets {
-	let data: ThemeJson
+export const generateJson: (
+	source: SheetSource,
+) => Effect.Effect<string, StyleValidationError> = Effect.fn("tessera.json.generate")(function* (
+	source: SheetSource,
+) {
+	const program = yield* linkSheets(source)
+	return serializeProgram(program)
+})
+
+/** Emit JSON from the `StyleProgram` service in `Context`. */
+export const emitJson: Effect.Effect<string, never, StyleProgram> = Effect.map(
+	StyleProgram,
+	serializeProgram,
+)
+
+/**
+ * Read a build artifact. Validates the schema (failing with `ArtifactDecodeError`) and
+ * accumulates all table/linker invariants into `StyleValidationError`.
+ */
+export const readJson: (
+	text: string,
+) => Effect.Effect<LinkedSheets, ArtifactDecodeError | StyleValidationError> = Effect.fn(
+	"tessera.json.read",
+)(function* (text: string) {
+	let parsed: unknown
 	try {
-		data = decodeArtifact(JSON.parse(text))
+		parsed = JSON.parse(text)
 	} catch (cause) {
-		throw Error("Invalid Tessera style program: " + String(cause), { cause })
+		return yield* Effect.fail(new ArtifactDecodeError({ reason: String(cause), cause }))
 	}
+	const decoded = decodeArtifactResult(parsed)
+	if (Result.isFailure(decoded)) {
+		return yield* Effect.fail(
+			new ArtifactDecodeError({ reason: String(decoded.failure), cause: decoded.failure }),
+		)
+	}
+	const data: ThemeJson = decoded.success
+	const issues: StyleIssue[] = []
 	const tables = new Map<string | undefined, Map<string, Table>>()
+
 	function install(rows: readonly Table[], surface?: string) {
 		const registry = new Map<string, Table>()
 		tables.set(surface, registry)
-		return rows.map((row) => {
+		const result: (AnyRecipe & { readonly target: RecipeTarget })[] = []
+		for (const row of rows) {
 			const key = targetKey(row.target)
-			if (row.control && row.target.kind !== "role")
-				throw Error(key + ": only a role may bind a control")
-			if (row.hoverGroupParts.some((k) => !Object.hasOwn(row.parts, k)))
-				throw Error(key + ": unknown hover group part")
+			if (row.control && row.target.kind !== "role") {
+				issues.push({ _tag: "InvalidTable", target: key, reason: "only a role may bind a control" })
+			}
+			if (row.hoverGroupParts.some((k) => !Object.hasOwn(row.parts, k))) {
+				issues.push({ _tag: "InvalidTable", target: key, reason: "unknown hover group part" })
+			}
 			for (const keys of [
 				row.flags,
 				row.inert,
 				row.hoverGroupParts,
 				...Object.values(row.options).map((o) => o.values),
-			])
-				if (new Set(keys).size !== keys.length) throw Error(key + ": duplicate entry")
-			if (registry.has(key) || !Array.isArray(row.layers))
-				throw Error("Invalid or duplicate table " + key)
+			]) {
+				if (new Set(keys).size !== keys.length) {
+					issues.push({ _tag: "InvalidTable", target: key, reason: "duplicate entry" })
+				}
+			}
+			if (registry.has(key) || !Array.isArray(row.layers)) {
+				issues.push({ _tag: "InvalidTable", target: key, reason: "Invalid or duplicate table" })
+				continue
+			}
 			registry.set(key, row)
-			return {
+			result.push({
 				target: row.target,
 				...(row.control && { control: row.control }),
 				parts: row.parts,
@@ -118,9 +170,11 @@ export function readJson(text: string): LinkedSheets {
 						},
 					]),
 				),
-			}
-		})
+			})
+		}
+		return result
 	}
+
 	const { name, tokens } = data
 	const recipes = install(data.recipes)
 	const surfaces = data.surfaces.map((s) => ({
@@ -131,19 +185,24 @@ export function readJson(text: string): LinkedSheets {
 			recipe,
 		})),
 	}))
-	return assembleSheets({ name, tokens, recipes, surfaces }, (recipe, surface) => {
-		const target = targetOf(recipe)
-		const row = tables.get(surface)?.get(targetKey(target))
-		if (!row) throw Error("Missing compiled table " + targetKey(target))
-		return indexRecipe({
-			target,
-			recipe,
-			parts: row.parts,
-			inert: row.inert,
-			layers: row.layers,
-			hoverGroupParts: new Set(row.hoverGroupParts),
-			rootTriggersChildHover: row.rootTriggersChildHover,
-			defaults: Object.fromEntries(Object.entries(row.options).map(([k, v]) => [k, v.default])),
-		})
-	})
-}
+
+	return yield* assembleSheets(
+		{ name, tokens, recipes, surfaces },
+		(recipe, surface) => {
+			const target = targetOf(recipe)
+			const row = tables.get(surface)?.get(targetKey(target))
+			if (!row) throw Error("Missing compiled table " + targetKey(target))
+			return indexRecipe({
+				target,
+				recipe,
+				parts: row.parts,
+				inert: row.inert,
+				layers: row.layers,
+				hoverGroupParts: new Set(row.hoverGroupParts),
+				rootTriggersChildHover: row.rootTriggersChildHover,
+				defaults: Object.fromEntries(Object.entries(row.options).map(([k, v]) => [k, v.default])),
+			})
+		},
+		issues,
+	)
+})

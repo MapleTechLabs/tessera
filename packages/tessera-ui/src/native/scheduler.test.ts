@@ -1,31 +1,29 @@
 import { Renderer } from "@effect/ui"
-import { Effect, Scheduler } from "effect"
+import { NativeScheduler } from "@mapletechlabs/tessera/native/scheduler"
+import { Effect, Layer, Scheduler } from "effect"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
-import { makeNativeHost } from "./host.ts"
-import { makeNativeScheduler } from "@mapletechlabs/tessera/native/scheduler"
-import type { Batch } from "@mapletechlabs/tessera/native/wire"
+import { NativeHost, nativeHostTestLayer, NativeTestHarness } from "./host.ts"
 
-describe("makeNativeScheduler", () => {
+describe("NativeScheduler", () => {
 	it("runs yields on microtasks, never on the host", async () => {
 		const yields: Array<() => void> = []
-		const scheduler = makeNativeScheduler({ yieldToHost: (resume) => yields.push(resume) })
-		const program = Effect.gen(function* () {
+		const schedulerLayer = NativeScheduler.layer({ yieldToHost: (resume) => yields.push(resume) })
+		const result = await Effect.gen(function* () {
+			const scheduler = yield* NativeScheduler
 			for (let i = 0; i < 50; i++) yield* Effect.yieldNow
-			return "done"
-		})
-		const result = await Effect.runPromise(
-			program.pipe(Effect.provideService(Scheduler.Scheduler, scheduler)),
-		)
-		expect(result).toBe("done")
+			const stats = yield* scheduler.stats
+			return { done: "done", stats }
+		}).pipe(Effect.provide(schedulerLayer), Effect.runPromise)
+		expect(result.done).toBe("done")
 		expect(yields).toHaveLength(0)
-		expect(scheduler.stats().tasks).toBeGreaterThanOrEqual(50)
+		expect(result.stats.tasks).toBeGreaterThanOrEqual(50)
 	})
 
 	it("gives the host a turn once a burst runs past its budget", async () => {
 		let clock = 0
 		const yields: Array<() => void> = []
-		const scheduler = makeNativeScheduler({
+		const scheduler = NativeScheduler.make({
 			budgetMs: 8,
 			now: () => clock,
 			yieldToHost: (resume) => yields.push(resume),
@@ -44,11 +42,11 @@ describe("makeNativeScheduler", () => {
 		expect(ran).toEqual([0, 1, 2, 3])
 		yields.shift()!()
 		expect(ran).toEqual([0, 1, 2, 3, 4])
-		expect(scheduler.stats().hostYields).toBe(2)
+		expect(scheduler.statsSync().hostYields).toBe(2)
 	})
 
 	it("runs lower priorities first", async () => {
-		const scheduler = makeNativeScheduler()
+		const scheduler = NativeScheduler.make()
 		const dispatcher = scheduler.makeDispatcher()
 		const ran: Array<string> = []
 		dispatcher.scheduleTask(() => ran.push("background"), 1)
@@ -61,26 +59,29 @@ describe("makeNativeScheduler", () => {
 	it("mounts the channel list without a host timer", async () => {
 		const realSetTimeout = globalThis.setTimeout
 		let hostTimers = 0
-		const batches: Array<Batch> = []
-		const scheduler = makeNativeScheduler({
+		const scheduler = NativeScheduler.make({
 			yieldToHost: (resume) => {
 				hostTimers++
 				realSetTimeout(resume, 0)
 			},
 		})
-		const native = makeNativeHost((batch) => batches.push(batch))
-		await Effect.runPromise(
-			Effect.gen(function* () {
-				yield* Renderer.mount(ChannelList, { sections: [], tickMs: 2 }, native.container)
-				yield* Effect.promise(() => new Promise((resolve) => realSetTimeout(resolve, 30)))
-			}).pipe(
-				Effect.provide(native.layer),
-				Effect.scoped,
-				Effect.provideService(Scheduler.Scheduler, scheduler),
-			),
+		const layer = nativeHostTestLayer({ applyToTree: false }).pipe(
+			Layer.merge(Layer.succeed(NativeScheduler, scheduler)),
+		)
+		const batches = await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const harness = yield* NativeTestHarness
+			yield* Renderer.mount(ChannelList, { sections: [], tickMs: 2 }, native.container)
+			yield* Effect.promise(() => new Promise((resolve) => realSetTimeout(resolve, 30)))
+			return yield* harness.peekBatches
+		}).pipe(
+			Effect.provide(layer),
+			Effect.scoped,
+			Effect.provideService(Scheduler.Scheduler, scheduler),
+			Effect.runPromise,
 		)
 		expect(batches.length).toBeGreaterThan(0)
 		expect(hostTimers).toBe(0)
-		expect(scheduler.stats().tasks).toBeGreaterThan(0)
+		expect(scheduler.statsSync().tasks).toBeGreaterThan(0)
 	})
 })

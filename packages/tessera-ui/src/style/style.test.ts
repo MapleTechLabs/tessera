@@ -5,6 +5,7 @@ import {
 	isRuneSerializable,
 	toRuneAttrs,
 } from "@mapletechlabs/tessera/style/rune"
+import { Effect, Exit } from "effect"
 import { describe, expect, it } from "vitest"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateJson, JSON_VERSION, type ThemeJson } from "@mapletechlabs/tessera/json"
@@ -105,7 +106,7 @@ describe("Tessera Styling Language v3 — normalization & validation", () => {
 				plain: { root: { strong: false, padding: 12 } },
 			},
 		})
-		const theme = compileTheme(b.defineSystem({ name: "test", recipes: [label] }))
+		const theme = Effect.runSync(compileTheme(b.defineSystem({ name: "test", recipes: [label] })))
 		expect(theme.resolve({ target: "label" }).weight).toBe(600)
 		expect(theme.resolve({ target: "label" }).paddingTop).toBe(4)
 
@@ -152,15 +153,17 @@ describe("Tessera Styling Language v3 — normalization & validation", () => {
 
 		const s1 = b.defineSurface({ name: "a", extends: "b" })
 		const s2 = b.defineSurface({ name: "b", extends: "a" })
-		expect(() => compileTheme(b.defineSystem({ name: "cyc", recipes: [], surfaces: [s1, s2] }))).toThrow(
-			/Circular surface inheritance/,
+		const cycleExit = Effect.runSyncExit(
+			compileTheme(b.defineSystem({ name: "cyc", recipes: [], surfaces: [s1, s2] })),
 		)
+		expect(Exit.isFailure(cycleExit)).toBe(true)
+		if (Exit.isFailure(cycleExit)) expect(String(cycleExit.cause)).toMatch(/Circular surface inheritance/)
 	})
 })
 
 describe("Hazel preset — runtime resolver & snapshot caching", () => {
 	it("resolves Hazel recipes accurately across size classes, variants, flags, compounds, and states", () => {
-		const theme = compileTheme(hazelSystem, { colorMode: "rgba" })
+		const theme = Effect.runSync(compileTheme(hazelSystem, { colorMode: "rgba" }))
 
 		// Primary regular button on desktop (`regular` size class)
 		const primary = theme.resolve({
@@ -271,7 +274,7 @@ describe("Hazel preset — runtime resolver & snapshot caching", () => {
 				flat: { root: { shadow: null, maxWidth: null } },
 			},
 		})
-		const theme = compileTheme(b.defineSystem({ name: "clearTest", recipes: [card] }))
+		const theme = Effect.runSync(compileTheme(b.defineSystem({ name: "clearTest", recipes: [card] })))
 		const rest = theme.resolve({ target: { kind: "role", name: "card" } })
 		expect(rest.paddingStart).toBe(11)
 		expect(rest.shadow?.token).toBe("card")
@@ -318,7 +321,9 @@ describe("Symbolic Color Algebra & Rune Serialization", () => {
 			reducedMotion: "instant",
 		})
 		const b = createStyleBuilder(tokens)
-		const theme = compileTheme(b.defineSystem({ name: "sym", recipes: [] }), { colorMode: "symbolic" })
+		const theme = Effect.runSync(
+			compileTheme(b.defineSystem({ name: "sym", recipes: [] }), { colorMode: "symbolic" }),
+		)
 
 		const fgSym = theme.resolveColor("fg", { colorScheme: "both" })
 		expect(fgSym.kind).toBe("host")
@@ -429,7 +434,7 @@ describe("CSS, SwiftUI, and JSON v3 compilation features", () => {
 		})
 		const sys = b.defineSystem({ name: "demo", recipes: [card] })
 
-		const css = generateCss(sys, { layers: true })
+		const css = Effect.runSync(generateCss(sys, { layers: true }))
 		expect(css).toContain("@layer ts.reset, ts.base, ts.renderer, ts.role;")
 		expect(css).toContain('[data-ts="ext"][data-ext="app.card"]')
 		expect(css).toContain("position: relative;")
@@ -455,7 +460,7 @@ describe("CSS, SwiftUI, and JSON v3 compilation features", () => {
 			"@scope ([data-ts-hover-group]:not([data-disabled], [data-loading]):focus-within) to (:scope [data-ts-hover-group])",
 		)
 
-		const swiftModern = generateSwift(sys, { appleTarget: "modern" })
+		const swiftModern = Effect.runSync(generateSwift(sys, { appleTarget: "modern" }))
 		expect(swiftModern).toContain("public enum DemoTheme")
 		expect(swiftModern).not.toContain("import UIKit")
 		expect(swiftModern).toContain("Color.Resolved")
@@ -465,13 +470,13 @@ describe("CSS, SwiftUI, and JSON v3 compilation features", () => {
 		expect(swiftModern).toContain("case `extension`(String)")
 		expect(swiftModern).toContain("public extension View")
 
-		const json = JSON.parse(generateJson(sys)) as ThemeJson
+		const json = JSON.parse(Effect.runSync(generateJson(sys))) as ThemeJson
 		expect(json.version).toBe(JSON_VERSION)
 		expect(json.name).toBe("demo")
 		expect(json.kind).toBe("tessera.styles")
 
 		// Check Rune attribute lowering
-		const compiled = compileTheme(sys, { colorMode: "symbolic" })
+		const compiled = Effect.runSync(compileTheme(sys, { colorMode: "symbolic" }))
 		const badgeInteractive = compiled.resolveInteractive({
 			target: { kind: "extension", name: "app.card" },
 			part: "badge",

@@ -1,7 +1,13 @@
 /// <reference types="vite/client" />
-import { describe, expect, it } from "vitest"
 import { Tree } from "@mapletechlabs/tessera/native/tree"
-import { decodeBatch, decodeInbound, describeInbound, describeOp, WireError } from "@mapletechlabs/tessera/native/wire"
+import {
+	decodeBatch,
+	decodeInbound,
+	describeInbound,
+	describeOp,
+} from "@mapletechlabs/tessera/native/wire"
+import { Effect, Exit } from "effect"
+import { describe, expect, it } from "vitest"
 
 /** C2: every golden decodes to its canonical ops and applies to its tree. Swift checks the same files. */
 const files = import.meta.glob<unknown>("./__goldens__/*.json", { eager: true, import: "default" })
@@ -26,26 +32,33 @@ describe("wire goldens", () => {
 		}
 		const tree = new Tree()
 		for (const step of golden.steps) {
-			// From the file's bytes, as Swift reads them.
-			const batch = decodeBatch(
-				JSON.parse(new TextDecoder().decode(new TextEncoder().encode(JSON.stringify(step.batch)))),
+			const batch = Effect.runSync(
+				decodeBatch(
+					JSON.parse(new TextDecoder().decode(new TextEncoder().encode(JSON.stringify(step.batch)))),
+				),
 			)
 			expect(batch.ops.map(describeOp)).toEqual(step.ops)
-			tree.apply(batch)
+			Effect.runSync(tree.apply(batch))
 			expect(tree.outline()).toEqual(step.tree)
 			expect(tree.count).toBe(step.count)
 			expect([...tree.detached].sort()).toEqual(step.detached)
 		}
 		for (const { message, decoded } of golden.inbound ?? [])
-			expect(describeInbound(decodeInbound(message))).toBe(decoded)
+			expect(describeInbound(Effect.runSync(decodeInbound(message)))).toBe(decoded)
 	})
 
-	it("refuses what Swift refuses", () => {
+	it("refuses what Swift refuses with WireError", () => {
 		const { rejects } = read("rejects.json") as { rejects: ReadonlyArray<{ batch: unknown }> }
-		for (const { batch } of rejects) expect(() => decodeBatch(batch)).toThrow(WireError)
+		for (const { batch } of rejects) {
+			const exit = Effect.runSyncExit(decodeBatch(batch))
+			expect(Exit.isFailure(exit)).toBe(true)
+			if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain("WireError")
+		}
 	})
 
 	it("rejects a batch out of sequence", () => {
-		expect(() => new Tree().apply({ v: 2, seq: 2, ops: [] })).toThrow(/out of order/)
+		const exit = Effect.runSyncExit(new Tree().apply({ v: 2, seq: 2, ops: [] }))
+		expect(Exit.isFailure(exit)).toBe(true)
+		if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain("out of order")
 	})
 })

@@ -1,13 +1,14 @@
 /** The style reference's client: top bar, sidebar, hash routes, token pages and one page per recipe. */
+import { Effect, Scope } from "effect"
 import { recipes } from "../../packages/tessera-ui/src/style/recipes/index.ts"
 import type { Recipe } from "../../packages/tessera-ui/src/style/schema.ts"
 import { tokens } from "../../packages/tessera-ui/src/style/tokens.ts"
 import { tags } from "../../packages/tessera-ui/src/vocabulary/spec.ts"
-import { registerIcons } from "../../packages/tessera-ui/src/web/icons.ts"
+import { bindWebIcons, makeWebIcons } from "../../packages/tessera-ui/src/web/icons.ts"
 import { tablerIcons } from "../../packages/tessera-ui/src/web/tabler.ts"
 import { render, samples, snippet, type Props } from "./samples.ts"
 
-registerIcons(tablerIcons)
+Effect.runSync(Scope.provide(bindWebIcons(makeWebIcons(tablerIcons), document), Scope.makeUnsafe()))
 
 const data = JSON.parse(document.getElementById("docs-data")!.textContent!) as {
 	readonly descriptions: Readonly<Record<string, string>>

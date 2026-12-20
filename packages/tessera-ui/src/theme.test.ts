@@ -1,13 +1,16 @@
+import { Effect, Option } from "effect"
 import { describe, expect, it } from "vitest"
 import { toHex } from "@mapletechlabs/tessera/style/color"
 import { tokens as hazelTokens } from "./style/tokens.ts"
 import {
+	brandScale,
 	DEFAULT_THEME_CUSTOMIZATION,
 	generateRgbShades,
 	lightGrayRoles,
 	resolveColors,
 	resolveTheme,
 	themeOverrides,
+	ThemeRuntime,
 } from "./theme.ts"
 
 describe("theme", () => {
@@ -47,5 +50,18 @@ describe("theme", () => {
 		expect(bg && toHex(bg.dark)).not.toBe("#131313ff")
 		// The text ladder follows its inputs.
 		expect(theme.colors["fg-3"]).toBeDefined()
+	})
+
+	it("exposes reactive ThemeRuntime via SubscriptionRef and Option-based brandScale", async () => {
+		expect(Option.isSome(brandScale("#6938EF"))).toBe(true)
+		expect(Option.isNone(brandScale("not-a-color"))).toBe(true)
+		const resolved = await Effect.gen(function* () {
+			const runtime = yield* ThemeRuntime
+			const initial = yield* runtime.resolved
+			expect(initial.radiusScale).toBe(1)
+			yield* runtime.set({ ...DEFAULT_THEME_CUSTOMIZATION, radius: "round", grayPalette: "gray-blue" })
+			return yield* runtime.resolved
+		}).pipe(Effect.provide(ThemeRuntime.layer()), Effect.runPromise)
+		expect(resolved.radiusScale).toBe(1.5)
 	})
 })

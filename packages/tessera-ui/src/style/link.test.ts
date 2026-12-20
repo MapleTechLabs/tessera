@@ -1,24 +1,36 @@
+import { emitCss, generateCss } from "@mapletechlabs/tessera/css"
+import { emitJson } from "@mapletechlabs/tessera/json"
+import { hostPresence, link, response, spring, style, time } from "@mapletechlabs/tessera/sheets"
+import { compileTheme, linkSheets, StyleProgram } from "@mapletechlabs/tessera/style/index"
+import { emitSwift, generateSwift } from "@mapletechlabs/tessera/swift"
+import { Effect, Exit } from "effect"
 import { expect, it, vi } from "vitest"
-import { generateCss } from "@mapletechlabs/tessera/css"
-import { generateSwift } from "@mapletechlabs/tessera/swift"
-import { link, hostPresence, response, spring, style, time } from "@mapletechlabs/tessera/sheets"
 import { hazelBuilder, hazelSystem } from "./hazel/index.ts"
-import { compileTheme, linkSheets } from "@mapletechlabs/tessera/style/index"
 
-it("links a whole product once for runtime, CSS, Swift and motion", () => {
-	const sheets = linkSheets(hazelSystem)
-	expect(linkSheets(sheets)).toBe(sheets)
+it("links a whole product once for runtime, CSS, Swift and motion via StyleProgram", () => {
+	const sheets = Effect.runSync(linkSheets(hazelSystem))
+	expect(Effect.runSync(linkSheets(sheets))).toBe(sheets)
 	const sheet = sheets.sheet(sheets.graph.rootRecipes.get("primitive:sheet")!)
 	const top = sheet.bindings.find((b) => b.trigger === "exit" && b.use.when?.placement === "top")!
 	expect(top.regular).toBe(sheets.tracks.get("dropOut"))
 	expect(top.regular?.frames.map((f) => f.at)).toEqual([0, 1])
-	expect(generateCss(sheets)).toContain("animation: ts-dropAway")
-	expect(generateSwift(sheets)).toContain('regular: dropOut, when: ["placement": "top"]')
-	expect(compileTheme(sheets).resolve({ target: "sheet", part: "panel" })).toHaveProperty("background")
+	const outputs = Effect.runSync(
+		Effect.all({
+			css: emitCss(),
+			swift: emitSwift(),
+			json: emitJson,
+		}).pipe(Effect.provide(StyleProgram.layer(sheets))),
+	)
+	expect(outputs.css).toContain("animation: ts-dropAway")
+	expect(outputs.swift).toContain('regular: dropOut, when: ["placement": "top"]')
+	expect(outputs.json).toContain('"tessera.styles"')
+	expect(Effect.runSync(compileTheme(sheets)).resolve({ target: "sheet", part: "panel" })).toHaveProperty(
+		"background",
+	)
 })
 
 it("keeps the bottom radius under square top corners and emits the margin reset on a tag", () => {
-	const swift = generateSwift(linkSheets(hazelSystem))
+	const swift = Effect.runSync(linkSheets(hazelSystem).pipe(Effect.flatMap((s) => generateSwift(s))))
 	const lines = swift.split("\n")
 	const banner = lines.find(
 		(line) => line.includes('options: ["style": "bar"]') && line.includes(".marginStart(12)"),
@@ -38,21 +50,23 @@ it("emits independent top and bottom radius writes without an implicit reset of 
 		{ radius: "lg" },
 		{ hover: { radiusBottom: "sm" }, pressed: { radiusTop: "none" } },
 	)
-	const swift = generateSwift(b.defineSystem({ name: "corners", recipes: [row] }))
+	const swift = Effect.runSync(generateSwift(b.defineSystem({ name: "corners", recipes: [row] })))
 	expect(swift).toContain("writes: [.radiusBottomStart(4), .radiusBottomEnd(4)]")
 	expect(swift).toContain("writes: [.radiusTopStart(0), .radiusTopEnd(0)]")
 })
 
 it("shares host records across equivalent lookups without aliasing roles, options or schemes", () => {
 	const b = hazelBuilder
-	const sheets = linkSheets(
-		b.defineSystem({
-			name: "bindings",
-			recipes: [b.role("status", { opacity: 0.6 }, { hover: { opacity: 1 } })],
-		}),
+	const sheets = Effect.runSync(
+		linkSheets(
+			b.defineSystem({
+				name: "bindings",
+				recipes: [b.role("status", { opacity: 0.6 }, { hover: { opacity: 1 } })],
+			}),
+		),
 	)
 	const lower = vi.fn((value: unknown) => ({ value }))
-	const bind = compileTheme(sheets, { colorMode: "symbolic" }).bind(lower)
+	const bind = Effect.runSync(compileTheme(sheets, { colorMode: "symbolic" })).bind(lower)
 	const a = { target: "button", role: "status", options: { a: "1", b: "2" } }
 	const first = bind(a)
 	expect(bind({ ...a, options: { b: "2", a: "1" } })).toBe(first)
@@ -63,7 +77,7 @@ it("shares host records across equivalent lookups without aliasing roles, option
 	expect(first.value).toMatchObject({ rest: { opacity: 0.6 }, hover: { set: { opacity: 1 } } })
 })
 
-it("rejects malformed motion programs at link time", () => {
+it("rejects malformed motion programs at link time and accumulates multiple validation issues", () => {
 	const tokens = {
 		...hazelSystem.tokens,
 		keyframes: {
@@ -73,8 +87,19 @@ it("rejects malformed motion programs at link time", () => {
 				{ at: 0.25, pose: {} },
 			],
 		},
+		motion: {
+			...hazelSystem.tokens.motion,
+			broken: { keyframes: "missingKf", duration: "missingDur", easing: "missingEase" },
+		},
 	}
-	expect(() => linkSheets({ ...hazelSystem, tokens })).toThrow("invalid keyframe offset")
+	const exit = Effect.runSyncExit(linkSheets({ ...hazelSystem, tokens }))
+	expect(Exit.isFailure(exit)).toBe(true)
+	if (Exit.isFailure(exit)) {
+		const message = String(exit.cause)
+		expect(message).toContain("invalid keyframe offset")
+		expect(message).toContain("missingKf")
+		expect(message).toContain("missingEase")
+	}
 	for (const curve of [spring(-1, 42), time(-1), time(20, [2, 0, 1, 1])]) {
 		expect(() => link([{ id: "tile", rules: style({ motion: { turn: curve } }) }])).toThrow()
 	}

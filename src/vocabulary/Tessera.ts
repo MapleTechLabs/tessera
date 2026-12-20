@@ -1,7 +1,8 @@
 import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
-import { Context, type Effect, type Schema } from "effect"
+import { Context, Duration, type Effect, Schema } from "effect"
 import { ANNOTATIONS_PROP, type Annotation } from "./annotations.ts"
+import type { HostCommandError } from "./errors.ts"
 import type { Platform } from "./options.ts"
 import {
 	tagName,
@@ -13,6 +14,7 @@ import {
 } from "./spec.ts"
 
 export * from "./annotations.ts"
+export * from "./errors.ts"
 export const name = "tessera"
 type ContentRules = Pick<View.Vocabulary, "name" | "textParents">
 const rules = Symbol("content rules")
@@ -425,68 +427,85 @@ function makeCustom(
 // commands
 // ---------------------------------------------------------------------------
 
-export interface Rect {
-	readonly x: number
-	readonly y: number
-	readonly width: number
-	readonly height: number
-}
+export const RectSchema = Schema.Struct({
+	x: Schema.Finite,
+	y: Schema.Finite,
+	width: Schema.Finite,
+	height: Schema.Finite,
+})
+export type Rect = typeof RectSchema.Type
 
 /** A node from `Renderer.Refs`: a DOM node on the web, a `NativeNode` on iOS. Each host knows which. */
 export interface HostNode {}
 
-/** Where `scrollTo` goes: an edge, or a keyed child. */
+export const RowRequestSchema = Schema.Struct({
+	key: Schema.String,
+	selectText: Schema.optionalKey(Schema.Boolean),
+	center: Schema.optionalKey(Schema.Boolean),
+})
+export type RowRequest = typeof RowRequestSchema.Type
+
 /**
  * An edge, a keyed row, or a page. `selectText` also selects the row's text (iOS's "Select Text" from
  * a message's menu); a host without native selection only scrolls. `center` brings the row to the
  * middle (a jump to a message), else just into view. A page scrolls by most of the viewport (PageUp,
  * PageDown from a field); a host without one ignores it.
  */
-export type ScrollTarget =
-	| { readonly to: "start" | "end" }
-	| { readonly key: string; readonly selectText?: boolean; readonly center?: boolean }
-	| { readonly page: "up" | "down" }
+export const ScrollTargetSchema = Schema.Union([
+	Schema.Struct({ to: Schema.Literals(["start", "end"]) }),
+	RowRequestSchema,
+	Schema.Struct({ page: Schema.Literals(["up", "down"]) }),
+])
+export type ScrollTarget = typeof ScrollTargetSchema.Type
 
-/**
- * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node. The
- * native host sends each as a `command` op and resolves it with Swift's `reply`.
- */
-export type Outcome<A> =
-	| { readonly kind: "applied"; readonly observed: A }
-	| { readonly kind: "refused"; readonly reason: string }
-	| { readonly kind: "timedOut" | "cancelled" }
-export type FocusReceipt = { readonly focused: boolean }
-export type SelectionRange = { readonly start: number; readonly end: number }
-export type SelectionReceipt = SelectionRange & { readonly focused: true }
+export const FocusReceiptSchema = Schema.Struct({
+	focused: Schema.Boolean,
+})
+export type FocusReceipt = typeof FocusReceiptSchema.Type
+
+export const SelectionRangeSchema = Schema.Struct({
+	start: Schema.Finite,
+	end: Schema.Finite,
+})
+export type SelectionRange = typeof SelectionRangeSchema.Type
+
+export const SelectionReceiptSchema = Schema.Struct({
+	focused: Schema.Literal(true),
+	start: Schema.Int,
+	end: Schema.Int,
+})
+export type SelectionReceipt = typeof SelectionReceiptSchema.Type
+
 export const validRange = (range: SelectionRange) =>
 	Number.isSafeInteger(range.start) &&
 	Number.isSafeInteger(range.end) &&
 	range.start >= 0 &&
 	range.end >= range.start
-export type RowReceipt = {
-	readonly key: string
-	readonly placement: "exact" | "nearest" | "clamped"
-	readonly delta: number
-}
-export type RowRequest = Extract<ScrollTarget, { key: string }>
+
+export const RowReceiptSchema = Schema.Struct({
+	key: Schema.String,
+	placement: Schema.Literals(["exact", "nearest", "clamped"]),
+	delta: Schema.Finite,
+})
+export type RowReceipt = typeof RowReceiptSchema.Type
+
+/** Default timeout for imperative host commands; override via `Effect.provideService(CommandTimeout, ...)`. */
+export const CommandTimeout = Context.Reference<Duration.Duration>("@mapletechlabs/tessera/CommandTimeout", {
+	defaultValue: () => Duration.millis(2500),
+})
+
+/**
+ * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node.
+ * Every operation returns an Effect with typed `HostCommandError` failures and verified receipts.
+ */
 export class Host extends Context.Service<
 	Host,
 	{
-		readonly focus: (node: HostNode) => Effect.Effect<void>
-		readonly blur: (node: HostNode) => Effect.Effect<void>
-		/** Commit-time request followed by a responder readback. A missing method means an older host. */
-		readonly focusChecked?: (node: HostNode, focused: boolean) => Effect.Effect<Outcome<FocusReceipt>>
-		readonly selectChecked?: (
-			node: HostNode,
-			range: SelectionRange,
-		) => Effect.Effect<Outcome<SelectionReceipt>>
-		readonly scrollToChecked?: (node: HostNode, target: RowRequest) => Effect.Effect<Outcome<RowReceipt>>
-		readonly scrollTo: (node: HostNode, target: ScrollTarget) => Effect.Effect<void>
-		readonly measure: (node: HostNode) => Effect.Effect<Rect>
-		readonly select: (
-			node: HostNode,
-			range: { readonly start: number; readonly end: number },
-		) => Effect.Effect<void>
+		readonly setFocus: (node: HostNode, focused: boolean) => Effect.Effect<FocusReceipt, HostCommandError>
+		readonly select: (node: HostNode, range: SelectionRange) => Effect.Effect<SelectionReceipt, HostCommandError>
+		readonly scrollTo: (node: HostNode, target: ScrollTarget) => Effect.Effect<void, HostCommandError>
+		readonly revealRow: (node: HostNode, target: RowRequest) => Effect.Effect<RowReceipt, HostCommandError>
+		readonly measure: (node: HostNode) => Effect.Effect<Rect, HostCommandError>
 	}
 >()("@mapletechlabs/tessera/Host") {}
 

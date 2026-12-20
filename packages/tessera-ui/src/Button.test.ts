@@ -3,9 +3,8 @@ import { resolve } from "node:path"
 import { readFileSync } from "node:fs"
 import { Renderer, UiSchema } from "@effect/ui"
 import { screen } from "@mapletechlabs/tessera"
-import { makeNativeHost } from "@mapletechlabs/tessera/native/host"
-import type { Batch } from "@mapletechlabs/tessera/native/wire"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
+import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { expect, it } from "vitest"
 import { Button } from "./index.ts"
@@ -38,7 +37,7 @@ it("runs the shared Button on a plain web host", async () => {
 			yield* Effect.sleep("30 millis")
 			expect(button.textContent).toBe("Saved")
 			expect(button.disabled).toBe(true)
-		}).pipe(Effect.provide(makeWebHost().layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	} finally {
 		root.remove()
 	}
@@ -51,17 +50,17 @@ it("runs the same Button through the native host without a button renderer", asy
 			"utf8",
 		),
 	)
-	const batches: Batch[] = []
-	const native = makeNativeHost((batch) => batches.push(batch))
 	await Effect.gen(function* () {
+		const native = yield* NativeHost
+		const harness = yield* NativeTestHarness
 		yield* Renderer.mount(Save, {}, native.container)
 		yield* Effect.sleep("10 millis")
 		const button = native.container.children[0]!
 		expect(button.tag).toBe("ts:pressable")
-		expect(batches).toEqual([fixture.initial])
-		native.receive(JSON.stringify(fixture.press))
+		expect(yield* harness.peekBatches).toEqual([fixture.initial])
+		yield* native.receive(JSON.stringify(fixture.press))
 		yield* Effect.sleep("10 millis")
 		expect(button.sent.get("disabled")?.value).toBe(true)
-		expect(batches).toEqual([fixture.initial, fixture.updated])
-	}).pipe(Effect.provide(native.layer), Effect.scoped, Effect.runPromise)
+		expect(yield* harness.peekBatches).toEqual([fixture.initial, fixture.updated])
+	}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
 })

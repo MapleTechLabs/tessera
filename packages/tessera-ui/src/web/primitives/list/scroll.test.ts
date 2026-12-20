@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Effect } from "effect"
 import { expect, it, vi } from "vitest"
 import { registerScroller, revealRow, tableViewport } from "@mapletechlabs/tessera/web/scroll"
 
@@ -31,9 +32,10 @@ it.each(["page", "parent", "list"])("measures a centered row against its %s view
 			toEdge: () => {},
 		})
 		try {
-			expect(await revealRow(table, { key: "0", center: true })).toMatchObject({
-				kind: "applied",
-				observed: { placement: "exact", delta: 0 },
+			expect(await Effect.runPromise(revealRow(table, { key: "0", center: true }))).toMatchObject({
+				key: "0",
+				placement: "exact",
+				delta: 0,
 			})
 		} finally {
 			rect.mockRestore()

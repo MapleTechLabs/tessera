@@ -1,20 +1,54 @@
 /**
- * The native wire, v2 (`docs/hazel-ui.md` "Native host and the wire"): the single source.
- * `TesseraUI/Sources/TesseraUI/Wire/Wire.swift` mirrors it by hand; the goldens in `__goldens__/` are
- * decoded by both (`wire.test.ts`, `GoldenTests.swift`) to the same canonical text (`describeOp`).
- *
- * Delivery: one batch per flush, `JSON.stringify(batch)` handed to `__native.post`; Swift reads the JS
- * string as UTF-8 bytes (`JSStringGetUTF8CString`, never through `String`) and decodes those bytes.
- * Inbound messages go the other way as one JSON array each, to `__hazel.receive(json)`.
+ * The native wire, v2 (`docs/hazel-ui.md` "Native host and the wire"): the single source,
+ * backed by Effect `Schema` codecs and typed `WireError`.
  */
+import { Effect, Result, Schema } from "effect"
 
-export const WIRE_VERSION = 2
+export const WIRE_VERSION = 2 as const
 
 export type Json = null | boolean | number | string | ReadonlyArray<Json> | { readonly [key: string]: Json }
 
 /** Imperative requests (`spec.commandNames`); each gets exactly one `reply`. */
 export const commandNames = ["focus", "blur", "scrollTo", "measure", "select"] as const
-export type CommandName = (typeof commandNames)[number]
+export const CommandNameSchema = Schema.Literals(commandNames)
+export type CommandName = typeof CommandNameSchema.Type
+
+export const opNames = ["create", "props", "text", "insert", "remove", "events", "detach", "command"] as const
+
+const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+const JsonValue: Schema.Codec<Json, unknown> = Schema.Any as never
+const JsonRecord = Schema.Record(Schema.String, JsonValue)
+
+const CreateOp = Schema.Tuple([Schema.Literal("create"), NonNegativeInt, Schema.String])
+const PropsOp = Schema.Tuple([Schema.Literal("props"), NonNegativeInt, JsonRecord])
+const TextOp = Schema.Tuple([Schema.Literal("text"), NonNegativeInt, Schema.String])
+const InsertOp = Schema.Tuple([
+	Schema.Literal("insert"),
+	NonNegativeInt,
+	NonNegativeInt,
+	Schema.optional(Schema.NullOr(NonNegativeInt)),
+])
+const RemoveOp = Schema.Tuple([Schema.Literal("remove"), NonNegativeInt])
+const EventsOp = Schema.Tuple([Schema.Literal("events"), NonNegativeInt, Schema.Array(Schema.String)])
+const DetachOp = Schema.Tuple([Schema.Literal("detach"), NonNegativeInt])
+const CommandOp = Schema.Tuple([
+	Schema.Literal("command"),
+	NonNegativeInt,
+	NonNegativeInt,
+	CommandNameSchema,
+	Schema.optional(JsonValue),
+])
+
+export const RawOpSchema = Schema.Union([
+	CreateOp,
+	PropsOp,
+	TextOp,
+	InsertOp,
+	RemoveOp,
+	EventsOp,
+	DetachOp,
+	CommandOp,
+])
 
 /**
  * Ids are the host's; 0 is the root container. A text node is `create` with tag `#text`, a kept-alive
@@ -32,7 +66,12 @@ export type Op =
 	| readonly ["detach", id: number]
 	| readonly ["command", request: number, id: number, name: CommandName, args: Json]
 
-export const opNames = ["create", "props", "text", "insert", "remove", "events", "detach", "command"] as const
+export const RawBatchSchema = Schema.Struct({
+	v: Schema.Literal(WIRE_VERSION),
+	seq: NonNegativeInt,
+	ops: Schema.Array(RawOpSchema),
+	reset: Schema.optionalKey(Schema.Boolean),
+})
 
 /**
  * One flush. `seq` is exactly the previous plus one; Swift rejects a gap and an unknown `v`. A `reset`
@@ -45,6 +84,23 @@ export interface Batch {
 	readonly reset?: true
 }
 
+const FireInbound = Schema.Tuple([
+	Schema.Literal("fire"),
+	NonNegativeInt,
+	Schema.String,
+	JsonValue,
+	NonNegativeInt,
+])
+const ReplyInbound = Schema.Tuple([
+	Schema.Literal("reply"),
+	NonNegativeInt,
+	Schema.Boolean,
+	Schema.optional(JsonValue),
+])
+const ResyncInbound = Schema.Tuple([Schema.Literal("resync"), NonNegativeInt])
+
+export const RawInboundSchema = Schema.Union([FireInbound, ReplyInbound, ResyncInbound])
+
 /**
  * Swift to JS: an event on a node (with the last `seq` Swift applied, so JS can tell an event raised
  * on a tree it has since changed), a command's one reply (`ok` false carries an error message), or
@@ -55,8 +111,12 @@ export type Inbound =
 	| readonly ["reply", request: number, ok: boolean, result: Json]
 	| readonly ["resync", seq: number]
 
-export class WireError extends Error {
-	override readonly name = "WireError"
+export class WireError extends Schema.TaggedError<WireError>()("WireError", {
+	reason: Schema.String,
+}) {
+	override get message() {
+		return this.reason
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -65,91 +125,83 @@ export class WireError extends Error {
 
 export const encode = (message: Batch | Inbound): string => JSON.stringify(message)
 
-const isInt = (value: unknown): value is number =>
-	typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-const isRecord = (value: unknown): value is { readonly [key: string]: Json } =>
-	typeof value === "object" && value !== null && !Array.isArray(value)
+const decodeRawBatch = Schema.decodeUnknownResult(RawBatchSchema)
+const decodeRawInbound = Schema.decodeUnknownResult(RawInboundSchema)
+const decodeJsonResult = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
-// BOUNDARY: decoding parsed JSON; each check narrows one field.
-const field = <T>(op: ReadonlyArray<unknown>, index: number, check: (value: unknown) => value is T): T => {
-	const value = op[index]
-	if (!check(value)) throw new WireError(`${String(op[0])}: field ${index}`)
-	return value
-}
-const isString = (value: unknown): value is string => typeof value === "string"
-const isStrings = (value: unknown): value is ReadonlyArray<string> =>
-	Array.isArray(value) && value.every(isString)
-const isBefore = (value: unknown): value is number | null =>
-	value === null || value === undefined || isInt(value)
-const isCommand = (value: unknown): value is CommandName =>
-	typeof value === "string" && (commandNames as ReadonlyArray<string>).includes(value)
-const isJson = (_value: unknown): _value is Json => true
-
-const decodeOp = (raw: unknown): Op => {
-	if (!Array.isArray(raw) || typeof raw[0] !== "string") throw new WireError("op is not [name, ...]")
-	const op: ReadonlyArray<unknown> = raw
+const normalizeOp = (op: typeof RawOpSchema.Type): Op => {
 	switch (op[0]) {
-		case "create":
-			return ["create", field(op, 1, isInt), field(op, 2, isString)]
-		case "props":
-			return ["props", field(op, 1, isInt), field(op, 2, isRecord)]
-		case "text":
-			return ["text", field(op, 1, isInt), field(op, 2, isString)]
 		case "insert":
-			return ["insert", field(op, 1, isInt), field(op, 2, isInt), field(op, 3, isBefore) ?? null]
-		case "remove":
-			return ["remove", field(op, 1, isInt)]
-		case "events":
-			return ["events", field(op, 1, isInt), field(op, 2, isStrings)]
-		case "detach":
-			return ["detach", field(op, 1, isInt)]
+			return ["insert", op[1], op[2], op[3] ?? null]
 		case "command":
-			return [
-				"command",
-				field(op, 1, isInt),
-				field(op, 2, isInt),
-				field(op, 3, isCommand),
-				field(op, 4, isJson) ?? null,
-			]
+			return ["command", op[1], op[2], op[3], (op[4] ?? null) as Json]
 		default:
-			throw new WireError(`unknown op ${op[0]}`)
+			return op as Op
 	}
 }
 
-/** Validates a parsed batch the way Swift's `WireDecoder` does. */
-export const decodeBatch = (raw: unknown): Batch => {
-	if (!isRecord(raw)) throw new WireError("batch is not an object")
-	if (!isInt(raw.v)) throw new WireError("missing v")
-	if (raw.v !== WIRE_VERSION) throw new WireError(`unsupported version ${raw.v}`)
-	if (!isInt(raw.seq)) throw new WireError("missing seq")
-	if (!Array.isArray(raw.ops)) throw new WireError("missing ops")
-	const ops = raw.ops.map(decodeOp)
-	return raw.reset === true
-		? { v: WIRE_VERSION, seq: raw.seq, ops, reset: true }
-		: { v: WIRE_VERSION, seq: raw.seq, ops }
+const normalizeInbound = (message: typeof RawInboundSchema.Type): Inbound => {
+	switch (message[0]) {
+		case "fire":
+			return ["fire", message[1], message[2], (message[3] ?? {}) as Json, message[4]]
+		case "reply":
+			return ["reply", message[1], message[2], (message[3] ?? null) as Json]
+		case "resync":
+			return ["resync", message[1]]
+	}
 }
 
-export const decodeInbound = (raw: unknown): Inbound => {
-	if (!Array.isArray(raw)) throw new WireError("inbound is not [kind, ...]")
-	const message: ReadonlyArray<unknown> = raw
-	if (message[0] === "fire")
-		return [
-			"fire",
-			field(message, 1, isInt),
-			field(message, 2, isString),
-			(message[3] ?? {}) as Json,
-			field(message, 4, isInt),
-		]
-	if (message[0] === "reply")
-		return [
-			"reply",
-			field(message, 1, isInt),
-			field(message, 2, (v): v is boolean => typeof v === "boolean"),
-			(message[3] ?? null) as Json,
-		]
-	if (message[0] === "resync") return ["resync", field(message, 1, isInt)]
-	throw new WireError(`unknown inbound ${String(message[0])}`)
+/** Validates a parsed batch the way Swift's `WireDecoder` does, returning a `Result`. */
+export const decodeBatchResult = (raw: unknown): Result.Result<Batch, WireError> => {
+	const decoded = decodeRawBatch(raw)
+	if (Result.isFailure(decoded)) {
+		return Result.fail(new WireError({ reason: String(decoded.failure) }))
+	}
+	const { seq, ops, reset } = decoded.success
+	const normalized = ops.map(normalizeOp)
+	return Result.succeed(
+		reset === true
+			? { v: WIRE_VERSION, seq, ops: normalized, reset: true }
+			: { v: WIRE_VERSION, seq, ops: normalized },
+	)
 }
+
+/** Validates a parsed batch as an Effect failing with `WireError`. */
+export const decodeBatch = (raw: unknown): Effect.Effect<Batch, WireError> =>
+	Effect.fromResult(decodeBatchResult(raw))
+
+/** Parses and validates a JSON-encoded wire batch. */
+export const decodeBatchJson = (json: string): Effect.Effect<Batch, WireError> =>
+	Effect.flatMap(
+		Effect.fromResult(decodeJsonResult(json)).pipe(
+			Effect.mapError(() => new WireError({ reason: "batch is not JSON" })),
+		),
+		decodeBatch,
+	)
+
+/** Validates a parsed inbound message, returning a `Result`. */
+export const decodeInboundResult = (raw: unknown): Result.Result<Inbound, WireError> => {
+	const decoded = decodeRawInbound(raw)
+	if (Result.isFailure(decoded)) {
+		return Result.fail(new WireError({ reason: String(decoded.failure) }))
+	}
+	return Result.succeed(normalizeInbound(decoded.success))
+}
+
+/** Validates a parsed inbound message as an Effect failing with `WireError`. */
+export const decodeInbound = (raw: unknown): Effect.Effect<Inbound, WireError> =>
+	Effect.fromResult(decodeInboundResult(raw))
+
+/** Parses a JSON string as raw unknown JSON, failing with `WireError`. */
+export const parseJson = (json: string): Effect.Effect<Json, WireError> =>
+	Effect.fromResult(decodeJsonResult(json)).pipe(
+		Effect.map((value) => value as Json),
+		Effect.mapError(() => new WireError({ reason: "inbound is not JSON" })),
+	)
+
+/** Parses and validates a JSON-encoded inbound message. */
+export const decodeInboundJson = (json: string): Effect.Effect<Inbound, WireError> =>
+	Effect.flatMap(parseJson(json), decodeInbound)
 
 // ---------------------------------------------------------------------------
 // canonical text: what both sides print for the same message (the goldens' `ops` and `inbound`)

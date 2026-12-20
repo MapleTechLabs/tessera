@@ -1,4 +1,5 @@
-import {bindRune} from "@mapletechlabs/tessera/style/rune"
+import { bindRune } from "@mapletechlabs/tessera/style/rune"
+import { Effect } from "effect"
 import { expect, it } from "vitest"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateJson, readJson } from "@mapletechlabs/tessera/json"
@@ -29,8 +30,9 @@ const system = ui.pack({
 const panel = ui.query("menu", { styles: menu, part: "panel" })
 
 it("applies one material paint and reveals the prior fill on clear, including after decoding", () => {
-	for (const source of [system, readJson(generateJson(system))]) {
-		const theme = compileTheme(source)
+	const decoded = Effect.runSync(generateJson(system).pipe(Effect.flatMap(readJson)))
+	for (const source of [system, decoded]) {
+		const theme = Effect.runSync(compileTheme(source))
 		const style = theme.resolve({ ...panel, colorScheme: "dark" })
 		expect(style.material).toEqual({
 			token: "floating",
@@ -59,7 +61,7 @@ it("applies one material paint and reveals the prior fill on clear, including af
 })
 
 it("binds a single native surface or one themed fill and keeps child overlays independent", () => {
-	const theme = compileTheme(system, { colorMode: "symbolic" })
+	const theme = Effect.runSync(compileTheme(system, { colorMode: "symbolic" }))
 	const native = bindRune(theme, undefined, { glass: true })
 	const fallback = bindRune(theme).attributes(panel)
 	const reduced = bindRune(theme, undefined, { glass: true, reduceTransparency: true }).attributes(panel)
@@ -82,7 +84,7 @@ it("binds a single native surface or one themed fill and keeps child overlays in
 })
 
 it("keeps the web fallback opaque unless backdrop filters and transparency are available", () => {
-	const css = generateCss(system)
+	const css = Effect.runSync(generateCss(system))
 	expect(css).toContain("--ts-material-color-floating: var(--ts-color-overlay)")
 	expect(css).toContain("--ts-material-color-floating: var(--ts-color-surface)")
 	expect(css).toContain("--ts-material-tint-floating: 28%")
@@ -92,11 +94,13 @@ it("keeps the web fallback opaque unless backdrop filters and transparency are a
 	expect(css).toContain("(prefers-reduced-transparency: no-preference)")
 	expect(css).toContain("var(--ts-material-fill, var(--ts-bg-solid, transparent))")
 	expect(css).toContain("backdrop-filter: none;")
-	expect(generateCss(readJson(generateJson(system)))).toEqual(css)
+	expect(
+		Effect.runSync(generateJson(system).pipe(Effect.flatMap(readJson), Effect.flatMap((p) => generateCss(p)))),
+	).toEqual(css)
 })
 
 it("preserves the token and clear operation in generated Swift", () => {
-	const swift = generateSwift(system)
+	const swift = Effect.runSync(generateSwift(system))
 	expect(swift).toContain('MaterialSpec(token: "floating", variant: .regular')
 	expect(swift).toContain('MaterialSpec(token: "floating", variant: .clear')
 	expect(swift).toContain(".material(nil)")
@@ -112,8 +116,10 @@ it("keeps distinct compiled surface writes when decoded recipes share an empty a
 		}),
 	)
 	const pack = b.defineSystem({ name: "overrides", recipes: [panel], surfaces })
-	const decoded = generateCss(readJson(generateJson(pack)))
+	const decoded = Effect.runSync(
+		generateJson(pack).pipe(Effect.flatMap(readJson), Effect.flatMap((p) => generateCss(p))),
+	)
 	expect(decoded).toContain("--ts-material-fill: var(--ts-material-color-floating)")
 	expect(decoded).toContain("--ts-material-fill: var(--ts-material-color-elevated)")
-	expect(decoded).toEqual(generateCss(pack))
+	expect(decoded).toEqual(Effect.runSync(generateCss(pack)))
 })
