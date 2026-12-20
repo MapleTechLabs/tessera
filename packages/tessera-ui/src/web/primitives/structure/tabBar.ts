@@ -191,7 +191,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 				if (tab.icon !== undefined) {
 					const icon = part(document, "span", "tabIcon")
 					icon.setAttribute("aria-hidden", "true")
-					icon.innerHTML = svg(tab.icon)
+					icon.innerHTML = svg(tab.icon, document)
 					if (tint !== undefined) icon.style.color = tint
 					button.append(icon)
 				} else if (tint !== undefined) {

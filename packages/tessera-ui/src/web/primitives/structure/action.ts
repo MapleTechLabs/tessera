@@ -80,7 +80,7 @@ ${hitArea('[data-ts="action"]')}
 const iconSpan = (document: Document, name: string, icon: string | undefined) => {
 	const span = part(document, "span", name)
 	span.setAttribute("aria-hidden", "true")
-	if (icon !== undefined) span.innerHTML = svg(icon)
+	if (icon !== undefined) span.innerHTML = svg(icon, document)
 	return span
 }
 

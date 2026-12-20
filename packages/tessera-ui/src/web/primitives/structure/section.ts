@@ -80,7 +80,7 @@ export const primitive = definePrimitive("section", ({ document, tag, outer }) =
 	disclosure.setAttribute("type", "button")
 	const chevron = part(document, "span", "chevron")
 	chevron.setAttribute("aria-hidden", "true")
-	chevron.innerHTML = svg("chevron-down")
+	chevron.innerHTML = svg("chevron-down", document)
 	const content = part(document, "div", "content")
 	title.append(label)
 	title.hidden = true

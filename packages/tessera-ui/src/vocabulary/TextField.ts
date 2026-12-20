@@ -52,3 +52,9 @@ export const set: {
 	(state: State, text: string): State =>
 		text === state.text ? state : { text, rev: state.rev, edit: state.edit + 1 },
 )
+
+/** Clear the field's text as a Model edit (no-op when already empty). */
+export const clear = (state: State): State => set(state, "")
+
+/** Whether the field's current text is empty. */
+export const isEmpty = (state: State): boolean => state.text.length === 0

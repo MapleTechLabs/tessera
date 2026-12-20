@@ -57,7 +57,7 @@ ${I} [data-ts-part="rowActions"] > [data-ts="button"][data-destructive] > [data-
 
 const iconOf = (document: Document, name: string, partName: string) => {
 	const holder = document.createElement("span")
-	holder.innerHTML = svg(name)
+	holder.innerHTML = svg(name, document)
 	const icon = holder.firstElementChild ?? document.createElement("span")
 	icon.setAttribute("data-ts-part", partName)
 	icon.setAttribute("aria-hidden", "true")

@@ -151,7 +151,7 @@ export const makeCalendar = (config: CalendarConfig) => {
 		const button = part(document, "button", name) as HTMLButtonElement
 		button.type = "button"
 		button.setAttribute("aria-label", label)
-		button.innerHTML = svg(icon)
+		button.innerHTML = svg(icon, document)
 		return button
 	}
 	const previous = pageButton("previous", "Previous", "chevron-left")

@@ -25,7 +25,7 @@ export const primitive = modalPrimitive(
 		const close = part(document, "button", "close")
 		close.setAttribute("type", "button")
 		close.setAttribute("aria-label", "Close")
-		close.innerHTML = svg("close")
+		close.innerHTML = svg("close", document)
 		close.addEventListener("click", dismiss)
 		panel.append(close)
 		beforeShow(() => {
@@ -45,7 +45,7 @@ export const primitive = modalPrimitive(
 				return true
 			}
 			if (name === "icon") {
-				icon.innerHTML = typeof value === "string" ? svg(value) : ""
+				icon.innerHTML = typeof value === "string" ? svg(value, document) : ""
 				icon.hidden = typeof value !== "string"
 				return true
 			}

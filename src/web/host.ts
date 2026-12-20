@@ -11,6 +11,7 @@ import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
 import { Context, Effect, Function as Fn, Layer, Result, Scheduler, type Scope } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
 import { bindWebExtensions, WebExtensions } from "./extensions.ts"
+import { bindWebIcons, emptyWebIcons, WebIcons } from "./icons.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
 import type { Plain } from "./primitives/define.ts"
@@ -321,8 +322,9 @@ export type WebHostLayerOutput =
 
 export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletechlabs/tessera/WebHost") {
 	/**
-	 * Scoped web host layer. Override `WebPrimitives` or `WebExtensions` via `Layer.provide(...)`.
-	 * Automatically releases `window` click listeners and document bindings when the Scope closes.
+	 * Scoped web host layer. Override `WebPrimitives`, `WebExtensions`, or `WebIcons` via
+	 * `Layer.provide(...)`. Automatically releases `window` click listeners and document bindings
+	 * when the Scope closes.
 	 */
 	static layer = (options?: WebHostOptions): Layer.Layer<WebHostLayerOutput> =>
 		Layer.effectContext(
@@ -330,7 +332,11 @@ export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletec
 				const document = options?.document ?? globalThis.document
 				const registry = yield* WebPrimitives
 				const extensions = yield* WebExtensions
+				const icons = yield* WebIcons
 				yield* bindWebExtensions(document, extensions)
+				if (icons !== emptyWebIcons) {
+					yield* bindWebIcons(icons, document)
+				}
 				const tracker = yield* acquireClickTracker(document)
 				const context = yield* Layer.build(BrowserHost.layer({ document }))
 				const inner = Context.get(context, Renderer.Renderer).host as Renderer.Host<Node>

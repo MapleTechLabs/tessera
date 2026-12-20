@@ -54,7 +54,7 @@ export const primitive = definePrimitive("toggle", ({ document, tag, outer }) =>
 		else if (!checkbox && node.lastElementChild !== control) node.append(control)
 		const icon = !checkbox ? undefined : indeterminate ? "minus" : checked ? "check" : undefined
 		mark.hidden = icon === undefined
-		mark.innerHTML = icon === undefined ? "" : svg(icon)
+		mark.innerHTML = icon === undefined ? "" : svg(icon, document)
 	}
 
 	const primitive: Primitive = {

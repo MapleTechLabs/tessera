@@ -6,6 +6,7 @@
 	"repository": "github:MapleTechLabs/tessera",
 	"files": [
 		"src",
+		"packages/tessera-ui/src",
 		"scripts/css.ts",
 		"scripts/swift.ts",
 		"scripts/json.ts",
@@ -21,6 +22,12 @@
 		"./css": "./scripts/css.ts",
 		"./swift": "./scripts/swift.ts",
 		"./json": "./scripts/json.ts",
+		"./ui": "./packages/tessera-ui/src/index.ts",
+		"./ui/hazel": "./packages/tessera-ui/src/style/hazel/index.ts",
+		"./ui/components": "./packages/tessera-ui/src/components/index.ts",
+		"./ui/vocabulary": "./packages/tessera-ui/src/vocabulary/index.ts",
+		"./ui/style/recipes": "./packages/tessera-ui/src/style/recipes/index.ts",
+		"./ui/*": "./packages/tessera-ui/src/*.ts",
 		"./*": "./src/*.ts"
 	},
 	"scripts": {

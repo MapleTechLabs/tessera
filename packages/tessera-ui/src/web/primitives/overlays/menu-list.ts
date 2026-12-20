@@ -78,7 +78,7 @@ export const asGroups = (value: unknown): MenuGroups | undefined => (isGroups(va
 const icon = (document: Document, name: string, partName: string) => {
 	const node = part(document, "span", partName)
 	node.setAttribute("aria-hidden", "true")
-	node.innerHTML = svg(name)
+	node.innerHTML = svg(name, document)
 	return node
 }
 

@@ -287,14 +287,14 @@ export function assembleSheetsResult(
 		return Result.getOrThrow(lookupResult(target, surface))
 	}
 
-	return Result.succeed({
+	const linked: LinkedSheets = {
 		kind: "tessera.program",
 		lookup,
 		lookupResult,
 		motion(
-			target,
-			trigger,
-			{ surface, part, backdrop = false, options = {}, sizeClass = "regular" } = {},
+			target: RecipeTarget | string,
+			trigger: MotionTrigger,
+			{ surface, part, backdrop = false, options = {}, sizeClass = "regular" }: MotionQuery = {},
 		) {
 			const sheet = lookup(target, surface)
 			let winner: Binding | undefined
@@ -323,11 +323,12 @@ export function assembleSheetsResult(
 		})),
 		graph,
 		tracks,
-		sheet(recipe) {
+		sheet(recipe: AnyRecipe) {
 			const result = compiled.get(recipe)
 			return result ?? lookup(targetOf(recipe))
 		},
-	})
+	}
+	return Result.succeed(linked)
 }
 
 export const assembleSheets = Effect.fn("tessera.style.assembleSheets")(

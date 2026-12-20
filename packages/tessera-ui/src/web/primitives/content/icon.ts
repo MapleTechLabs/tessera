@@ -19,7 +19,7 @@ export const primitive = definePrimitive("icon", ({ document, outer, self }) => 
 	let name: string | undefined
 	let dot = false
 	const draw = () => {
-		node.innerHTML = dot ? DOT : name === undefined ? "" : svg(name)
+		node.innerHTML = dot ? DOT : name === undefined ? "" : svg(name, document)
 	}
 	return self(node, (prop, value) => {
 		if (prop === "name") {

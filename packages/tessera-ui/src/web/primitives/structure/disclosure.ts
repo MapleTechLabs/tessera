@@ -47,7 +47,7 @@ export const primitive = definePrimitive("disclosure", ({ document, tag, outer }
 	header.setAttribute("aria-expanded", "false")
 	const chevron = part(document, "span", "chevron")
 	chevron.setAttribute("aria-hidden", "true")
-	chevron.innerHTML = svg("chevron-right")
+	chevron.innerHTML = svg("chevron-right", document)
 	const title = part(document, "span", "title")
 	const subtitle = part(document, "span", "subtitle")
 	const icon = part(document, "span", "icon")

@@ -156,7 +156,7 @@ export const primitive = definePrimitive("datePicker", ({ document, tag, outer }
 	field.setAttribute("role", "group")
 	const segmentsNode = part(document, "div", "segments")
 	segmentsNode.setAttribute("role", "presentation")
-	const clear = iconButton(document, "clear", "Clear", svg("close"))
+	const clear = iconButton(document, "clear", "Clear", svg("close", document))
 	clear.hidden = true
 	const trigger = iconButton(document, "trigger", "Calendar", calendarIcon)
 	trigger.id = uniqueId("trigger")

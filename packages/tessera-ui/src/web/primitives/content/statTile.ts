@@ -170,7 +170,7 @@ export const primitive = definePrimitive("statTile", ({ document, tag, outer }) 
 		value.textContent = valueText === "" ? DASH : valueText
 	}
 	const drawDelta = () => {
-		delta.innerHTML = deltaText === "" || !arrowed.has(trend) ? "" : svg("arrow-up")
+		delta.innerHTML = deltaText === "" || !arrowed.has(trend) ? "" : svg("arrow-up", document)
 		if (deltaText !== "") delta.append(deltaText)
 	}
 	const drawLink = () => {

@@ -19,7 +19,7 @@ export const primitive = definePrimitive("menu", ({ document, tag, outer }) => {
 	const buttonLabel = part(document, "span", "buttonLabel")
 	const chevron = part(document, "span", "buttonIcon")
 	chevron.setAttribute("aria-hidden", "true")
-	chevron.innerHTML = svg("chevron-down")
+	chevron.innerHTML = svg("chevron-down", document)
 	button.append(buttonLabel, chevron)
 	node.append(content, button)
 

@@ -55,7 +55,7 @@ export const primitive = definePrimitive("toast", ({ document, tag, outer }) => 
 	const close = part(document, "button", "close")
 	close.setAttribute("type", "button")
 	close.setAttribute("aria-label", "Dismiss")
-	close.innerHTML = svg("close")
+	close.innerHTML = svg("close", document)
 	close.addEventListener("click", () => fire(primitive, "dismiss"))
 	panel.append(busy, body, content, close)
 	node.append(panel)

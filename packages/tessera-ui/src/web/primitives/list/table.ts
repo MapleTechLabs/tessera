@@ -122,7 +122,7 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 				sorter = button
 				const mark = part(document, "span", "sortMark")
 				mark.setAttribute("aria-hidden", "true")
-				mark.innerHTML = svg("chevron-down")
+				mark.innerHTML = svg("chevron-down", document)
 				button.append(column.label, mark)
 				button.addEventListener("click", () => fire(primitive, "sort", { column: column.key }))
 				const line = part(document, "span", "sortLine")

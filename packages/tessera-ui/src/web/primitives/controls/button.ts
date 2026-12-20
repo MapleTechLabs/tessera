@@ -32,7 +32,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 	// A button cannot hold another, so the mark is pointer-only; the keyboard removes with Delete.
 	const remove = part(document, "span", "remove")
 	remove.setAttribute("aria-hidden", "true")
-	remove.innerHTML = svg("close")
+	remove.innerHTML = svg("close", document)
 	let removable = false
 	// The key that runs it (`pk0-action-shortcut`): decorative, named by `aria-keyshortcuts`.
 	const shortcut = part(document, "kbd", "shortcut")
@@ -54,7 +54,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 
 	const iconOf = (name: string) => {
 		const holder = document.createElement("span")
-		holder.innerHTML = svg(name)
+		holder.innerHTML = svg(name, document)
 		const found = holder.firstElementChild ?? document.createElement("span")
 		found.setAttribute("data-ts-part", "icon")
 		found.setAttribute("aria-hidden", "true")

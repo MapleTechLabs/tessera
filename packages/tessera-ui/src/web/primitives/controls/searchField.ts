@@ -38,7 +38,7 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 	const node = outer("div")
 	const icon = part(document, "span", "icon")
 	icon.setAttribute("aria-hidden", "true")
-	icon.innerHTML = svg("search")
+	icon.innerHTML = svg("search", document)
 	const token = part(document, "span", "token")
 	token.hidden = true
 	const input = part(document, "input", "input") as HTMLInputElement

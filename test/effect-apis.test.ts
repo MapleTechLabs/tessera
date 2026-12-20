@@ -1,6 +1,31 @@
 // @vitest-environment happy-dom
-import { Host, Viewport } from "@mapletechlabs/tessera"
+import {
+	CommandRefusedError,
+	Host,
+	type HostShape,
+	MissingRefError,
+	resolvePresentationResult,
+	TesseraCommand,
+	Viewport,
+} from "@mapletechlabs/tessera"
+import { emitCss, generateCss } from "@mapletechlabs/tessera/css"
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
+import { compileLinkedTheme, linkSheetsResult, StyleProgram } from "@mapletechlabs/tessera/style"
+import {
+	iconNames,
+	Legacy,
+	TextField,
+	UI,
+	type IconName,
+	type TabTint,
+} from "@mapletechlabs/tessera/ui"
+import * as Apple from "@mapletechlabs/tessera/ui/apple"
+import { hazelSystem } from "@mapletechlabs/tessera/ui/hazel"
+import { nativeHostLayer } from "@mapletechlabs/tessera/ui/native/host"
+import { primitives as legacyPrimitives } from "@mapletechlabs/tessera/ui/web/defaults"
+import { webIconsLayer } from "@mapletechlabs/tessera/ui/web/icons"
+import { legacyWebHostLayer, withLegacyWebHost } from "@mapletechlabs/tessera/ui/web/mount"
+import { tablerIcons } from "@mapletechlabs/tessera/ui/web/tabler"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { play } from "@mapletechlabs/tessera/web/motion"
 import { Effect, Exit, Fiber, Layer, Result, Scope, Stream } from "effect"
@@ -88,5 +113,64 @@ describe("Effect-native core Tessera APIs", () => {
 		expect(seenViewport[0]?.colorScheme).toBe("light")
 		expect(seenViewport[1]?.colorScheme).toBe("dark")
 		expect(seenViewport[1]?.sizeClass).toBe("compact")
+	})
+
+	it("exposes root ./ui* exports, TextField helpers, custom Host, and StyleProgram cleanly", async () => {
+		// Verify TextField dual component + namespace/helpers export from @mapletechlabs/tessera/ui
+		const initial: TextField.State = TextField.empty
+		expect(TextField.isEmpty(initial)).toBe(true)
+		const typed: TextField.ChangePayload = { value: "hello", rev: 1, edit: 0 }
+		expect(TextField.current(initial, typed)).toBe(true)
+		const afterType = TextField.changed(initial, typed)
+		expect(afterType).toEqual({ text: "hello", rev: 1, edit: 0 })
+		expect(TextField.isEmpty(afterType)).toBe(false)
+		const cleared = TextField.clear(afterType)
+		expect(cleared).toEqual({ text: "", rev: 1, edit: 1 })
+		expect(TextField.clear(cleared)).toBe(cleared)
+		expect(TextField.ChangeFields).toBeDefined()
+		expect(TextField({ label: "Query", value: afterType })).toBeDefined()
+
+		// Verify ./ui* subpath exports resolve
+		const sampleIcon: IconName = iconNames[0]!
+		const sampleTint: TabTint = "blue"
+		expect(sampleIcon).toBeTruthy()
+		expect(sampleTint).toBe("blue")
+		expect(UI.component).toBeTypeOf("function")
+		expect(Legacy.component).toBeTypeOf("function")
+		expect(TesseraCommand.focus).toBeTypeOf("function")
+		expect(Apple.NavigationTitle).toBeDefined()
+		expect(legacyPrimitives.length).toBeGreaterThan(10)
+		expect(Object.keys(tablerIcons).length).toBeGreaterThan(10)
+		expect(webIconsLayer).toBeTypeOf("function")
+		expect(legacyWebHostLayer).toBeTypeOf("function")
+		expect(withLegacyWebHost).toBeTypeOf("function")
+		expect(nativeHostLayer).toBeTypeOf("function")
+
+		// Verify custom Host + errors + presentation helper
+		const customHost: HostShape = {
+			setFocus: (_node, focused) => Effect.succeed({ focused }),
+			select: () => Effect.fail(new CommandRefusedError({ command: "select", reason: "unsupported" })),
+			scrollTo: () => Effect.void,
+			revealRow: () => Effect.fail(new MissingRefError({ ref: "row" })),
+			measure: () => Effect.succeed({ x: 0, y: 0, width: 100, height: 24 }),
+		}
+		const measured = await Effect.flatMap(Host, (host) => host.measure({})).pipe(
+			Effect.provide(Layer.succeed(Host, customHost)),
+			Effect.runPromise,
+		)
+		expect(measured).toEqual({ x: 0, y: 0, width: 100, height: 24 })
+		expect(resolvePresentationResult("ts:button", undefined, false)).toEqual(Result.succeed(undefined))
+
+		// Verify StyleProgram + linkSheetsResult + compileLinkedTheme + generateCss / emitCss
+		const linked = Result.getOrThrow(linkSheetsResult(hazelSystem))
+		const compiled = compileLinkedTheme(linked)
+		expect(compiled.resolve({ target: "button" })).toBeDefined()
+		const cssDirect = await Effect.runPromise(generateCss(linked))
+		const cssViaService = await emitCss().pipe(
+			Effect.provide(StyleProgram.layer(linked)),
+			Effect.runPromise,
+		)
+		expect(cssDirect).toBe(cssViaService)
+		expect(cssDirect.length).toBeGreaterThan(100)
 	})
 })

@@ -38,7 +38,7 @@ export const primitive = definePrimitive("actionBar", ({ document, tag, outer })
 	const dismiss = part(document, "button", "dismiss")
 	dismiss.setAttribute("type", "button")
 	dismiss.setAttribute("aria-label", "Clear selection")
-	dismiss.innerHTML = svg("close")
+	dismiss.innerHTML = svg("close", document)
 	dismiss.addEventListener("click", () => fire(primitive, "dismiss"))
 	node.append(label, dismiss)
 

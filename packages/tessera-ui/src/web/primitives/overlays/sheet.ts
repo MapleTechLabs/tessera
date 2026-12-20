@@ -52,7 +52,7 @@ export const primitive = modalPrimitive("sheet", ({ node, panel, header, dismiss
 	const close = part(panel.ownerDocument, "button", "close")
 	close.setAttribute("type", "button")
 	close.setAttribute("aria-label", "Close")
-	close.innerHTML = svg("close")
+	close.innerHTML = svg("close", document)
 	close.addEventListener("click", dismiss)
 	header.append(close)
 

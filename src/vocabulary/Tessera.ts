@@ -494,20 +494,20 @@ export const CommandTimeout = Context.Reference<Duration.Duration>("@mapletechla
 	defaultValue: () => Duration.millis(2500),
 })
 
+/** Imperative host service contract implemented by web, native, and custom Tessera hosts. */
+export interface HostShape {
+	readonly setFocus: (node: HostNode, focused: boolean) => Effect.Effect<FocusReceipt, HostCommandError>
+	readonly select: (node: HostNode, range: SelectionRange) => Effect.Effect<SelectionReceipt, HostCommandError>
+	readonly scrollTo: (node: HostNode, target: ScrollTarget) => Effect.Effect<void, HostCommandError>
+	readonly revealRow: (node: HostNode, target: RowRequest) => Effect.Effect<RowReceipt, HostCommandError>
+	readonly measure: (node: HostNode) => Effect.Effect<Rect, HostCommandError>
+}
+
 /**
  * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node.
  * Every operation returns an Effect with typed `HostCommandError` failures and verified receipts.
  */
-export class Host extends Context.Service<
-	Host,
-	{
-		readonly setFocus: (node: HostNode, focused: boolean) => Effect.Effect<FocusReceipt, HostCommandError>
-		readonly select: (node: HostNode, range: SelectionRange) => Effect.Effect<SelectionReceipt, HostCommandError>
-		readonly scrollTo: (node: HostNode, target: ScrollTarget) => Effect.Effect<void, HostCommandError>
-		readonly revealRow: (node: HostNode, target: RowRequest) => Effect.Effect<RowReceipt, HostCommandError>
-		readonly measure: (node: HostNode) => Effect.Effect<Rect, HostCommandError>
-	}
->()("@mapletechlabs/tessera/Host") {}
+export class Host extends Context.Service<Host, HostShape>()("@mapletechlabs/tessera/Host") {}
 
 // ---------------------------------------------------------------------------
 // the vocabulary

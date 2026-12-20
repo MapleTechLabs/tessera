@@ -261,7 +261,7 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	const back = part(document, "button", "back")
 	back.setAttribute("type", "button")
 	back.setAttribute("aria-label", "Back")
-	back.innerHTML = svg("chevron-right")
+	back.innerHTML = svg("chevron-right", document)
 	back.hidden = true
 	const crumbs = part(document, "nav", "crumbs")
 	crumbs.setAttribute("aria-label", "Breadcrumb")
@@ -390,13 +390,13 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 			...list.flatMap((crumb, index) => {
 				const separator = part(document, "span", "crumbSeparator")
 				separator.setAttribute("aria-hidden", "true")
-				separator.innerHTML = svg("chevron-right")
+				separator.innerHTML = svg("chevron-right", document)
 				const link = part(document, crumb.href === undefined ? "span" : "a", "crumb")
 				link.textContent = crumb.label
 				if (crumb.icon !== undefined) {
 					const icon = part(document, "span", "crumbIcon")
 					icon.setAttribute("aria-hidden", "true")
-					icon.innerHTML = svg(crumb.icon)
+					icon.innerHTML = svg(crumb.icon, document)
 					link.prepend(icon)
 				}
 				if (crumb.href === undefined) link.setAttribute("aria-current", "page")
@@ -417,7 +417,7 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 			const trailing = part(document, "span", "crumbSeparator")
 			trailing.setAttribute("aria-hidden", "true")
 			trailing.setAttribute("data-trailing", "")
-			trailing.innerHTML = svg("chevron-right")
+			trailing.innerHTML = svg("chevron-right", document)
 			crumbs.append(trailing)
 		}
 		place()
@@ -437,13 +437,13 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 			} else if (name === "flow") flag(node, "flow", value)
 			else if (name === "titleIcon") {
 				titleIcon.hidden = typeof value !== "string"
-				titleIcon.innerHTML = typeof value === "string" ? svg(value) : ""
+				titleIcon.innerHTML = typeof value === "string" ? svg(value, document) : ""
 			} else if (name === "inlineCrumbs") flag(node, "inline-crumbs", value)
 			else if (name === "subtitle") subtitle.textContent = textOf(value)
 			else if (name === "crumbs") drawCrumbs(crumbsOf(value))
 			else if (name === "surface") {
 				option(node, "surface", value)
-				back.innerHTML = svg(value === "detail" ? "arrow-left" : "chevron-right")
+				back.innerHTML = svg(value === "detail" ? "arrow-left" : "chevron-right", document)
 			} else if (name === "back") {
 				showBack = value === true
 				drawBack()

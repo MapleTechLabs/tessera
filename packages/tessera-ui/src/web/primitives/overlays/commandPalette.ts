@@ -166,7 +166,7 @@ export const shortcutLabel = (text: string, mac: boolean): string => {
 const iconPart = (document: Document, name: string, partName: string) => {
 	const node = part(document, "span", partName)
 	node.setAttribute("aria-hidden", "true")
-	node.innerHTML = svg(name)
+	node.innerHTML = svg(name, document)
 	return node
 }
 
@@ -179,7 +179,7 @@ const escapeButton = (document: Document) => {
 	const label = part(document, "span", "escapeLabel")
 	label.textContent = "Esc"
 	button.append(label)
-	button.insertAdjacentHTML("beforeend", svg("close"))
+	button.insertAdjacentHTML("beforeend", svg("close", document))
 	return button
 }
 
@@ -223,7 +223,7 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 	const back = part(document, "button", "back")
 	back.setAttribute("type", "button")
 	back.setAttribute("aria-label", "Back")
-	back.innerHTML = svg("chevron-left")
+	back.innerHTML = svg("chevron-left", document)
 	const title = part(document, "h2", "title")
 	title.id = `${base}-title`
 	const headerEscape = escapeButton(document)

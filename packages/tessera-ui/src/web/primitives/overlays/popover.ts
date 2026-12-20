@@ -109,7 +109,7 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 	const sheetClose = part(document, "button", "sheetClose")
 	sheetClose.setAttribute("type", "button")
 	sheetClose.setAttribute("aria-label", "Close")
-	sheetClose.innerHTML = svg("close")
+	sheetClose.innerHTML = svg("close", document)
 	sheetHeader.append(sheetTitle, sheetClose)
 	panel.append(sheetHeader)
 	node.append(placeholder, panel)

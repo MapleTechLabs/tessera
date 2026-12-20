@@ -32,7 +32,7 @@ const textOf = (value: Plain) => (typeof value === "string" ? value : undefined)
 const iconNode = (document: Document, name: string, partName: string) => {
 	const holder = part(document, "span", partName)
 	holder.setAttribute("aria-hidden", "true")
-	holder.innerHTML = svg(name)
+	holder.innerHTML = svg(name, document)
 	return holder
 }
 
