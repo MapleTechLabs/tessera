@@ -45,6 +45,7 @@ export {
 } from "./style.ts"
 export { resolveSymbolicExpr, sameSymbolic } from "./engine.ts"
 export {
+	acquireDocumentStyleSheet,
 	BASE_RESET_CSS,
 	compileDynamicInline,
 	compileStyleAtoms,
@@ -55,6 +56,7 @@ export {
 	formatColorCss,
 	formatLengthCss,
 	formatRadiusCss,
+	getDocumentStyleSheet,
 	type CompiledAtom,
 	type DynamicInlinePatch,
 	type WebStyleSheet,

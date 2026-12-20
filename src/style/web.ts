@@ -1346,3 +1346,79 @@ export const createWebStyleSheet = (doc: Document = document): WebStyleSheet => 
 
 	return { applyStyle, applyTheme, ensureTokens, dispose }
 }
+
+interface SharedDocumentSheet {
+	readonly sheet: WebStyleSheet
+	readonly sentinel: HTMLStyleElement
+	refs: number
+	standalone: boolean
+}
+
+const sharedDocumentSheets = new WeakMap<Document, SharedDocumentSheet>()
+
+const ensureSharedDocumentSheet = (doc: Document): SharedDocumentSheet => {
+	let entry = sharedDocumentSheets.get(doc)
+	if (entry && !entry.sentinel.isConnected) {
+		sharedDocumentSheets.delete(doc)
+		entry = undefined
+	}
+	if (!entry) {
+		const before = doc.head.children.length
+		const sheet = createWebStyleSheet(doc)
+		const sentinel = doc.head.children[before] as HTMLStyleElement
+		entry = { sheet, sentinel, refs: 0, standalone: false }
+		sharedDocumentSheets.set(doc, entry)
+	}
+	return entry
+}
+
+/**
+ * Acquire a ref-counted handle to the document's shared 12-bucket `WebStyleSheet`.
+ *
+ * Used by `WebHost.layer()` so multiple hosts or imperative web extensions on the same
+ * `Document` share one single set of 12 `<style data-ts-bucket>` elements instead of
+ * mounting duplicate style buckets. Calling `dispose()` on the returned handle releases
+ * this acquisition and removes the `<style>` elements once all owners have released (unless
+ * imperative callers created a standalone sheet via `getDocumentStyleSheet` prior to host mount).
+ */
+export const acquireDocumentStyleSheet = (doc: Document = document): WebStyleSheet => {
+	const entry = ensureSharedDocumentSheet(doc)
+	entry.refs += 1
+	let released = false
+	return {
+		applyStyle: entry.sheet.applyStyle,
+		applyTheme: entry.sheet.applyTheme,
+		ensureTokens: entry.sheet.ensureTokens,
+		dispose: () => {
+			if (released) return
+			released = true
+			entry.refs = Math.max(0, entry.refs - 1)
+			if (entry.refs === 0 && !entry.standalone) {
+				sharedDocumentSheets.delete(doc)
+				entry.sheet.dispose()
+			}
+		},
+	}
+}
+
+/**
+ * Borrow the document's shared 12-bucket `WebStyleSheet` for imperative DOM extensions
+ * (`BrandPanel`, `GifPicker`, `HtmlRender`, etc.) without mounting a second set of
+ * `<style data-ts-bucket>` tags. Shares the active `WebHost`'s buckets whenever present.
+ */
+export const getDocumentStyleSheet = (doc: Document = document): WebStyleSheet => {
+	const entry = ensureSharedDocumentSheet(doc)
+	if (entry.refs === 0) entry.standalone = true
+	return {
+		applyStyle: entry.sheet.applyStyle,
+		applyTheme: entry.sheet.applyTheme,
+		ensureTokens: entry.sheet.ensureTokens,
+		dispose: () => {
+			entry.standalone = false
+			if (entry.refs === 0) {
+				sharedDocumentSheets.delete(doc)
+				entry.sheet.dispose()
+			}
+		},
+	}
+}
