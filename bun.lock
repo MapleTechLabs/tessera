@@ -7,7 +7,7 @@
       "devDependencies": {
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
         "@types/node": "24.19.2",
-        "effect": "4.2.0",
+        "effect": "4.2.1",
         "happy-dom": "^20.0.0",
         "typescript": "7.0.2",
         "vite": "^8.0.0",
@@ -15,7 +15,7 @@
       },
       "peerDependencies": {
         "@effect/ui": "*",
-        "effect": "^4.1.6",
+        "effect": "^4.2.1",
       },
       "optionalPeers": [
         "@effect/ui",
@@ -31,7 +31,7 @@
       "peerDependencies": {
         "@effect/ui": "*",
         "@mapletechlabs/tessera": "workspace:*",
-        "effect": "^4.1.6",
+        "effect": "^4.2.1",
       },
     },
   },
@@ -176,7 +176,7 @@
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 
-    "effect": ["effect@4.2.0", "", {}, "sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ=="],
+    "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
 
     "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 

@@ -2,6 +2,7 @@
 export * from "./vocabulary/Tessera.ts"
 export * from "./vocabulary/spec.ts"
 export * from "./vocabulary/options.ts"
+export * from "./runtime.ts"
 export * as TesseraCommand from "./vocabulary/TesseraCommand.ts"
 export {
 	component,

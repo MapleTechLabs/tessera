@@ -10,6 +10,8 @@
  * - Authoritative `resolve(query)` + sparse, minimal-diff `resolveInteractive(query)`
  * - Bounded memoization cache per immutable `CompiledTheme` snapshot (`withOverrides`)
  */
+import { Effect } from "effect"
+import { StyleContractError, type StyleValidationError } from "./errors.ts"
 import {
 	mixOklab,
 	mixSrgbRgba,
@@ -998,34 +1000,75 @@ const canonicalCacheKey = (
 // ---------------------------------------------------------------------------
 
 /**
- * Compiles a `StyleSystem` into an immutable, memoized theme snapshot supporting both
- * static RGBA resolution (`colorMode: "rgba"`) and symbolic GPU host resolution (`colorMode: "symbolic"`).
+ * Compiles a `StyleSystem` or `LinkedSheets` into an immutable, memoized theme snapshot
+ * supporting both static RGBA resolution (`colorMode: "rgba"`) and symbolic GPU host
+ * resolution (`colorMode: "symbolic"`).
  */
 export function compileTheme<S extends SheetSource>(
 	source: S,
 	options?: CompileThemeOptions<"rgba">,
-): CompiledTheme<"rgba", SourceNames<S>>
+): Effect.Effect<CompiledTheme<"rgba", SourceNames<S>>, StyleValidationError | StyleContractError>
 export function compileTheme<M extends ColorMode, S extends SheetSource = SheetSource>(
 	source: S,
 	options: CompileThemeOptions<ColorMode> & { readonly colorMode: M },
-): CompiledTheme<M, SourceNames<S>>
-export function compileTheme(source: SheetSource, options: CompileThemeOptions<ColorMode> = {}) {
-	const mode = options.colorMode ?? "rgba"
-	if (mode !== "rgba" && mode !== "symbolic") throw Error("Invalid color mode")
-	return createTheme(source, mode, options)
-}
-function createTheme<M extends ColorMode>(
+): Effect.Effect<CompiledTheme<M, SourceNames<S>>, StyleValidationError | StyleContractError>
+export function compileTheme(
 	source: SheetSource,
+	options: CompileThemeOptions<ColorMode> = {},
+): Effect.Effect<CompiledTheme<ColorMode>, StyleValidationError | StyleContractError> {
+	return Effect.gen(function* () {
+		const mode = options.colorMode ?? "rgba"
+		if (mode !== "rgba" && mode !== "symbolic") {
+			return yield* Effect.fail(new StyleContractError({ target: "compileTheme", reason: "Invalid color mode" }))
+		}
+		const radiusScale = options.radiusScale ?? 1
+		const maxCache = options.maxCacheEntries ?? 4096
+		if (!Number.isFinite(radiusScale) || radiusScale < 0) {
+			return yield* Effect.fail(new StyleContractError({ target: "compileTheme", reason: "Invalid radius scale" }))
+		}
+		if (!Number.isSafeInteger(maxCache) || maxCache < 0) {
+			return yield* Effect.fail(new StyleContractError({ target: "compileTheme", reason: "Invalid cache capacity" }))
+		}
+		const program = yield* linkSheets(source)
+		return createTheme(program, mode, options)
+	})
+}
+
+/** Pure synchronous constructor when you already hold a validated `LinkedSheets` program. */
+export function compileLinkedTheme<N extends TokenNames>(
+	program: LinkedSheets<N>,
+	options?: CompileThemeOptions<"rgba">,
+): CompiledTheme<"rgba", N>
+export function compileLinkedTheme<M extends ColorMode, N extends TokenNames = TokenNames>(
+	program: LinkedSheets<N>,
+	options: CompileThemeOptions<ColorMode> & { readonly colorMode: M },
+): CompiledTheme<M, N>
+export function compileLinkedTheme(
+	program: LinkedSheets,
+	options: CompileThemeOptions<ColorMode> = {},
+): CompiledTheme<ColorMode> {
+	const mode = options.colorMode ?? "rgba"
+	if (mode !== "rgba" && mode !== "symbolic") {
+		throw new StyleContractError({ target: "compileTheme", reason: "Invalid color mode" })
+	}
+	return createTheme(program, mode, options)
+}
+
+function createTheme<M extends ColorMode>(
+	program: LinkedSheets,
 	colorMode: M,
 	options: CompileThemeOptions<ColorMode>,
 ): CompiledTheme<M> {
 	const overrides: RuntimeColorOverrides = options?.overrides ?? {}
 	const radiusScale = options?.radiusScale ?? 1
 	const maxCache = options?.maxCacheEntries ?? 4096
-	if (!Number.isFinite(radiusScale) || radiusScale < 0) throw Error("Invalid radius scale")
-	if (!Number.isSafeInteger(maxCache) || maxCache < 0) throw Error("Invalid cache capacity")
+	if (!Number.isFinite(radiusScale) || radiusScale < 0) {
+		throw new StyleContractError({ target: "compileTheme", reason: "Invalid radius scale" })
+	}
+	if (!Number.isSafeInteger(maxCache) || maxCache < 0) {
+		throw new StyleContractError({ target: "compileTheme", reason: "Invalid cache capacity" })
+	}
 
-	const program = linkSheets(source)
 	const { graph } = program
 
 	const pickSurface = (
@@ -1384,7 +1427,7 @@ function createTheme<M extends ColorMode>(
 		tokensFor: (surface) => pickSurface(surface)?.tokens ?? graph.rootTokens,
 		surfaceOf: (surface) => pickSurface(surface),
 		withOverrides: (nextOverrides, nextOpts) =>
-			compileTheme(program, {
+			createTheme(program, colorMode, {
 				colorMode,
 				overrides: nextOverrides,
 				radiusScale: nextOpts?.radiusScale ?? radiusScale,

@@ -3,6 +3,7 @@
  * `data-motion="<trigger>"`; the generated CSS (`recipe.motion`) animates it, Reduce Motion included.
  * A renderer never names a motion, a duration or a curve: those are the recipe's.
  */
+import { Effect } from "effect"
 import type { MotionTrigger } from "../style/schema.ts"
 
 const triggersOf = (element: HTMLElement) =>
@@ -19,7 +20,8 @@ const running = (element: HTMLElement): ReadonlyArray<Animation> => {
 	return element
 		.getAnimations({ subtree: true })
 		.filter(
-			(animation) => animation.effect instanceof KeyframeEffect &&
+			(animation) =>
+				animation.effect instanceof KeyframeEffect &&
 				animation.effect.target === element &&
 				animation.effect.getComputedTiming().endTime !== Infinity,
 		)
@@ -28,8 +30,8 @@ const running = (element: HTMLElement): ReadonlyArray<Animation> => {
 const plays = new WeakMap<HTMLElement, Map<string, number>>()
 let sequence = 0
 
-/** Marks `element` for `trigger`; the animations' end, or undefined when nothing plays. */
-const start = (element: HTMLElement, trigger: MotionTrigger, done?: () => void): Promise<void> | undefined => {
+/** Marks `element` for `trigger`; returns running animations and cleanup handle. */
+const begin = (element: HTMLElement, trigger: MotionTrigger, done?: () => void) => {
 	const triggers = triggersOf(element)
 	if (triggers.has(trigger)) {
 		triggers.delete(trigger)
@@ -52,24 +54,56 @@ const start = (element: HTMLElement, trigger: MotionTrigger, done?: () => void):
 		// A cancelled close must never dismiss a reopened panel or finish its next exit.
 		done?.()
 	}
-	const animations = running(element)
-	if (animations.length === 0) {
-		finish()
-		return undefined
+	const cancel = () => {
+		if (mine.get(trigger) !== id) return
+		mine.delete(trigger)
+		const now = triggersOf(element)
+		now.delete(trigger)
+		write(element, now)
 	}
-	return Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))).then(finish)
+	const animations = running(element)
+	return { animations, finish, cancel }
 }
 
 /**
- * Plays `trigger` on `element` from its start (again, when it is already playing) and resolves when
- * it ends, or at once when the recipe gives the element no motion for it (or the engine runs none).
+ * Interruptible Effect that plays `trigger` on `element` from its start and completes when its
+ * animations finish (or immediately when no motion runs). Interrupting the fiber stops the motion
+ * and removes the `data-motion` mark cleanly.
  */
-export const play = (element: HTMLElement, trigger: MotionTrigger): Promise<void> =>
-	start(element, trigger) ?? Promise.resolve()
+export const play = (element: HTMLElement, trigger: MotionTrigger): Effect.Effect<void> =>
+	Effect.callback<void>((resume) => {
+		const { animations, finish, cancel } = begin(element, trigger)
+		if (animations.length === 0) {
+			finish()
+			resume(Effect.void)
+			return
+		}
+		let settled = false
+		void Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))).then(() => {
+			if (settled) return
+			settled = true
+			finish()
+			resume(Effect.void)
+		})
+		return Effect.sync(() => {
+			settled = true
+			cancel()
+		})
+	})
 
 /** Plays `trigger`, then runs `done`: in the same turn when nothing plays (no exit motion). */
 export const playThen = (element: HTMLElement, trigger: MotionTrigger, done: () => void) => {
-	void start(element, trigger, done)
+	const { animations, finish } = begin(element, trigger, done)
+	if (animations.length === 0) {
+		finish()
+		return
+	}
+	void Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))).then(finish)
+}
+
+/** Fire-and-forget trigger for imperative DOM primitives. */
+export const triggerMotion = (element: HTMLElement, trigger: MotionTrigger): void => {
+	Effect.runFork(play(element, trigger))
 }
 
 /** Stops `trigger` on `element` (an exit cancelled by a reopen): it snaps to rest. */
@@ -128,7 +162,7 @@ export const rollCount = (current: HTMLElement, text: string, from: number, to: 
 	delete fresh.dataset.motion
 	fresh.textContent = text
 	current.replaceWith(fresh)
-	void play(fresh, to > from ? "countUp" : "countDown")
+	triggerMotion(fresh, to > from ? "countUp" : "countDown")
 	return fresh
 }
 

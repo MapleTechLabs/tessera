@@ -1,6 +1,8 @@
+import { Subscription } from "@effect/ui"
 import type { Rgba } from "@mapletechlabs/tessera/style/color"
 import type { Tokens } from "@mapletechlabs/tessera/style/schema"
 import { resolveColors, type ColorOverrides, type ThemedRgba, type ResolvedTheme } from "@mapletechlabs/tessera/theme"
+import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
 export * from "@mapletechlabs/tessera/theme"
 import { tokens as hazelTokens } from "./style/tokens.ts"
 import { generateRgbShades } from "./shades"
@@ -23,17 +25,22 @@ export const GRAY_PALETTES = [
 	"gray-warm",
 	"gray-zinc",
 ] as const
-export type GrayPalette = (typeof GRAY_PALETTES)[number]
+export const GrayPaletteSchema = Schema.Literals(GRAY_PALETTES)
+export type GrayPalette = typeof GrayPaletteSchema.Type
 
 export const RADIUS_PRESETS = ["tight", "normal", "round", "full"] as const
-export type RadiusPreset = (typeof RADIUS_PRESETS)[number]
+export const RadiusPresetSchema = Schema.Literals(RADIUS_PRESETS)
+export type RadiusPreset = typeof RadiusPresetSchema.Type
 
-export interface ThemeCustomization {
+export const HexColorSchema = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/))
+
+export const ThemeCustomizationSchema = Schema.Struct({
 	/** `#rrggbb`. */
-	readonly primary: string
-	readonly grayPalette: GrayPalette
-	readonly radius: RadiusPreset
-}
+	primary: HexColorSchema,
+	grayPalette: GrayPaletteSchema,
+	radius: RadiusPresetSchema,
+})
+export type ThemeCustomization = typeof ThemeCustomizationSchema.Type
 
 /** The default preset's customization (`shared-screens/src/lib/theme/presets.ts`). */
 export const DEFAULT_THEME_CUSTOMIZATION = {
@@ -364,20 +371,24 @@ export const appliedPrimary = (hexColor: string): string => {
 const rgbCss = ([r, g, b]: readonly [number, number, number]) => `rgb(${r} ${g} ${b})`
 
 /** The brand scale a colour draws, as CSS colours: its swatch's, else generated from its hue. */
-export const brandScale = (hexColor: string): Record<ShadeKey, string> | null => {
+export const brandScale = (hexColor: string): Option.Option<Record<ShadeKey, string>> => {
 	const swatch = swatchOf(hexColor)
 	if (swatch !== undefined) {
 		const scale: Scale = SCALES[swatch.name]
-		return Object.fromEntries(SHADE_KEYS.map((key, i) => [key, rgbCss(scale[i] ?? [0, 0, 0])])) as Record<
-			ShadeKey,
-			string
-		>
+		return Option.some(
+			Object.fromEntries(SHADE_KEYS.map((key, i) => [key, rgbCss(scale[i] ?? [0, 0, 0])])) as Record<
+				ShadeKey,
+				string
+			>,
+		)
 	}
 	const shades = generateRgbShades(hexColor)
-	if (shades === null) return null
-	return Object.fromEntries(
-		SHADE_KEYS.map((key) => [key, rgbCss([shades[key].r, shades[key].g, shades[key].b])]),
-	) as Record<ShadeKey, string>
+	if (shades === null) return Option.none()
+	return Option.some(
+		Object.fromEntries(
+			SHADE_KEYS.map((key) => [key, rgbCss([shades[key].r, shades[key].g, shades[key].b])]),
+		) as Record<ShadeKey, string>,
+	)
 }
 
 /**
@@ -404,7 +415,7 @@ export const inkStep = (palette: GrayPalette, step: number): string => {
 export const themeOverrides = (customization: ThemeCustomization): ColorOverrides => {
 	const palette: Record<string, string> = {}
 	const brand = brandScale(customization.primary)
-	if (brand !== null) for (const key of SHADE_KEYS) palette[`brand-${key}`] = brand[key]
+	if (Option.isSome(brand)) for (const key of SHADE_KEYS) palette[`brand-${key}`] = brand.value[key]
 	INK_LIGHTNESS.forEach((_, step) => {
 		palette[`ink-${step}`] = inkStep(customization.grayPalette, step)
 	})
@@ -430,4 +441,55 @@ export const resolveTheme = (
 			colors[name] = value
 	}
 	return { colors, radiusScale: RADIUS_PX[customization.radius] / RADIUS_PX.normal }
+}
+
+export interface ThemeSnapshot {
+	readonly customization: ThemeCustomization
+	readonly resolved: ResolvedTheme
+}
+
+export interface ThemeRuntimeShape {
+	readonly ref: SubscriptionRef.SubscriptionRef<ThemeCustomization>
+	readonly customization: Effect.Effect<ThemeCustomization>
+	readonly resolved: Effect.Effect<ResolvedTheme>
+	readonly changes: Stream.Stream<ThemeSnapshot>
+	readonly set: (customization: ThemeCustomization) => Effect.Effect<void>
+	readonly update: (f: (current: ThemeCustomization) => ThemeCustomization) => Effect.Effect<void>
+}
+
+/** Reactive theme service backed by Effect `SubscriptionRef`. */
+export class ThemeRuntime extends Context.Service<ThemeRuntime, ThemeRuntimeShape>()(
+	"@mapletechlabs/tessera-ui/ThemeRuntime",
+) {
+	static layer = (
+		initial: ThemeCustomization = DEFAULT_THEME_CUSTOMIZATION,
+		tokens: Tokens = hazelTokens,
+	): Layer.Layer<ThemeRuntime> =>
+		Layer.effect(
+			ThemeRuntime,
+			Effect.gen(function* () {
+				const ref = yield* SubscriptionRef.make<ThemeCustomization>(initial)
+				const snapshot = (customization: ThemeCustomization): ThemeSnapshot => ({
+					customization,
+					resolved: resolveTheme(customization, tokens),
+				})
+				return {
+					ref,
+					customization: SubscriptionRef.get(ref),
+					resolved: Effect.map(SubscriptionRef.get(ref), (c) => resolveTheme(c, tokens)),
+					changes: Stream.map(SubscriptionRef.changes(ref), snapshot),
+					set: (customization) => SubscriptionRef.set(ref, customization),
+					update: (f) => SubscriptionRef.update(ref, f),
+				}
+			}),
+		)
+
+	static subscription = <Msg>(
+		key: string,
+		map: (snapshot: ThemeSnapshot) => Msg,
+	): Subscription.Subscription<Msg, ThemeRuntime> =>
+		Subscription.make(
+			key,
+			Stream.unwrap(Effect.map(ThemeRuntime, (runtime) => Stream.map(runtime.changes, map))),
+		)
 }

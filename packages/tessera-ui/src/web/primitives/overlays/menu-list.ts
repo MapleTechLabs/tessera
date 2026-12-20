@@ -29,7 +29,7 @@ import {
 	whenConnected,
 } from "../../focus/surface.ts"
 import { svg } from "../../icons.ts"
-import { play } from "@mapletechlabs/tessera/web/motion"
+import { triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { ariaKeys } from "../aria-keys.ts"
 import { snap } from "../controls/slider.ts"
 import { flag, part } from "../define.ts"
@@ -230,7 +230,7 @@ export const createMenuList = (
 		submenu.replaceChildren(groupNode({ entries }, true, hasIcon(entries)))
 		const inPlace = isSpecimen(outer)
 		showPanel(submenu, { modal: false, inPlace })
-		void play(submenu, "enter")
+		triggerMotion(submenu, "enter")
 		if (!inPlace) applyPlacement(submenu, measureNode(parent), { side: "right", align: "start", gap: 2 })
 		if (focus) highlight(submenu, itemsOf(submenu).find(enabled))
 	}
@@ -561,7 +561,7 @@ export const createMenuList = (
 		flag(outer, "specimen", inPlace)
 		flag(outer, "open", true)
 		showPanel(panel, { modal: false, inPlace })
-		void play(panel, "enter")
+		triggerMotion(panel, "enter")
 		if (inPlace) return
 		stopPlacing = trackPlacement(panel, opening.anchor, opening.placement)
 		layer = openLayer({

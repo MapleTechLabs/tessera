@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
 import { component, screen } from "@mapletechlabs/tessera"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { expect, it } from "vitest"
 
@@ -87,7 +87,7 @@ it("composes typed views and forwards edits and submissions on the default host"
 			input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
 			yield* Effect.sleep("30 millis")
 			expect(box.textContent).toBe("Done")
-		}).pipe(Effect.provide(makeWebHost().layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	} finally {
 		root.remove()
 	}

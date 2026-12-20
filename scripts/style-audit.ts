@@ -1,4 +1,5 @@
 /** Cross-host regression checks for the original style API review. */
+import { Effect } from "effect"
 import { createDerivedRunePalette, toRuneAttrs } from "../src/style/rune.ts"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -12,7 +13,7 @@ import { generateCss, recipeRules } from "./css.ts"
 import { generateJson } from "./json.ts"
 import { generateSwift } from "./swift.ts"
 
-const program = linkSheets(hazelSystem)
+const program = Effect.runSync(linkSheets(hazelSystem))
 const sheets = [...program.graph.rootRecipes.values()].map(program.sheet)
 const layers = sheets.flatMap((sheet) => sheet.layers)
 const defaults = sheets.flatMap(({ target, defaults }) => {
@@ -35,13 +36,13 @@ const inventory = {
 	optionDefaults: defaults.length,
 	mismatches: defaults.filter((item) => !item.matches),
 	bytes: {
-		css: Buffer.byteLength(generateCss(program)),
-		swift: Buffer.byteLength(generateSwift(program)),
-		jsonV3: Buffer.byteLength(generateJson(hazelSystem)),
+		css: Buffer.byteLength(Effect.runSync(generateCss(program))),
+		swift: Buffer.byteLength(Effect.runSync(generateSwift(program))),
+		jsonV3: Buffer.byteLength(Effect.runSync(generateJson(hazelSystem))),
 	},
 }
 
-const hazel = compileTheme(program, { colorMode: "symbolic" })
+const hazel = Effect.runSync(compileTheme(program, { colorMode: "symbolic" }))
 const badge = hazel.resolve({ target: "badge", options: { style: "plain" }, flags: ["pill"] })
 const stack = hazel.resolveInteractive({ target: "stack", flags: ["regularOnly"], sizeClass: "regular" })
 const mark = { target: "choiceGroup", part: "mark" }
@@ -124,7 +125,7 @@ const system = extendSystem(hazelSystem, {
 		surfaces: [dense],
 	}),
 })
-const theme = compileTheme(system, { colorMode: "symbolic" })
+const theme = Effect.runSync(compileTheme(system, { colorMode: "symbolic" }))
 const query = { target: { kind: "extension", name: "probe" }, surface: dense.name } as const
 const denseStyle = theme.resolveInteractive(query)
 const busyButton = { target: "button", role: "busy" }
@@ -156,13 +157,13 @@ function observe(read: () => unknown) {
 	}
 }
 const duplicate = b.defineSystem({ name: "duplicate", recipes: [busy, b.role("busy", { opacity: 0.3 })] })
-const single = linkSheets(system)
+const single = Effect.runSync(linkSheets(system))
 
 assert.deepEqual(inventory.mismatches, [])
 assert.deepEqual([edge.paddingStart, edge.paddingEnd], [5, 5])
 assert.equal(badge.paddingStart, 0)
 assert.notEqual(stack.rest.hidden, true)
-assert.throws(() => linkSheets(duplicate), /Duplicate target/)
+assert.throws(() => Effect.runSync(linkSheets(duplicate)), /Duplicate target/)
 assert.notEqual(fills[0]?.shared, fills[1]?.shared)
 assert.equal(derived.entries().length, 2)
 console.log(
@@ -172,8 +173,8 @@ console.log(
 			api: {
 				missingTarget: observe(() => hazel.resolveChecked({ target: "buton" })),
 				originalHandle: observe(() => single.sheet(busy).target),
-				duplicateOpacity: observe(() => compileTheme(duplicate).resolve(busyButton).opacity),
-				bothSchemes: observe(() => compileTheme(program).resolvePair("fg")),
+				duplicateOpacity: observe(() => Effect.runSync(compileTheme(duplicate)).resolve(busyButton).opacity),
+				bothSchemes: observe(() => Effect.runSync(compileTheme(program)).resolvePair("fg")),
 			},
 			badge: {
 				start: badge.paddingStart,
@@ -201,7 +202,7 @@ console.log(
 					partStates: { chip: ["selected", "focusVisible"] },
 				}),
 				rune: toRuneAttrs(denseStyle),
-				json: JSON.parse(generateJson(system)).surfaces.map((s: object) => Object.keys(s)),
+				json: JSON.parse(Effect.runSync(generateJson(system))).surfaces.map((s: object) => Object.keys(s)),
 			},
 			fixedHovered:
 				theme.resolve({ target: { kind: "role", name: "fixed" }, states: ["hover"] }).maxWidth ??
@@ -238,13 +239,16 @@ if (process.argv.includes("--apple")) {
 		const html = join(folder, "probe.html")
 		const generated = join(folder, "Theme.swift")
 		writeFileSync(main, readFileSync(new URL("./style-audit.swift", import.meta.url)))
-		writeFileSync(generated, generateSwift(system, { namespace: "AuditTheme", appleTarget: "modern" }))
+		writeFileSync(
+			generated,
+			Effect.runSync(generateSwift(system, { namespace: "AuditTheme", appleTarget: "modern" })),
+		)
 		execFileSync("swiftc", ["-typecheck", generated], { stdio: "inherit" })
-		writeFileSync(generated, generateSwift(system, { namespace: "AuditTheme" }))
+		writeFileSync(generated, Effect.runSync(generateSwift(system, { namespace: "AuditTheme" })))
 		execFileSync("swiftc", [generated, main, "-o", binary], { stdio: "inherit" })
 		for (const mode of ["default", "layers"]) {
 			console.log("CSS", mode)
-			const css = generateCss(system, { layers: mode === "layers" })
+			const css = Effect.runSync(generateCss(system, { layers: mode === "layers" }))
 			writeFileSync(
 				html,
 				`<!doctype html><meta charset="utf-8"><style>${css}</style>

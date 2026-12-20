@@ -1,3 +1,4 @@
+import { Data, Effect, Result } from "effect"
 import type * as Spec from "../vocabulary/spec.ts"
 import type { NativeNode } from "./host.ts"
 import type { Json } from "@mapletechlabs/tessera/native/wire"
@@ -24,9 +25,19 @@ export const obligations = {
 } as const satisfies Partial<Record<Member, string>>
 export type Feature = keyof typeof obligations
 export type Profile = Readonly<Record<Feature, boolean>>
+
 export function profileFrom(installed: readonly string[]): Profile {
 	return Object.fromEntries(Object.keys(obligations).map((k) => [k, installed.includes(k)])) as Profile
 }
+
+export class MissingHostBindingError extends Data.TaggedError("MissingHostBindingError")<{
+	readonly features: ReadonlyArray<Feature>
+}> {
+	override get message() {
+		return `Missing host binding: ${this.features.join(", ")}`
+	}
+}
+
 // A submenu uses the system menu's read-only label and value on iOS.
 const ranges = (groups: Json | undefined): boolean =>
 	Array.isArray(groups) &&
@@ -45,6 +56,7 @@ const ranges = (groups: Json | undefined): boolean =>
 					item.range != null,
 			),
 	)
+
 export const requirements = (node: NativeNode): Feature[] => {
 	const prop = (k: string) => node.sent.get(k)?.value
 	const slot = (k: string) =>
@@ -73,29 +85,53 @@ export const requirements = (node: NativeNode): Feature[] => {
 			return []
 	}
 }
-export function link(profile: Profile, features: readonly Feature[]) {
-	for (const feature of features)
-		if (profile[feature] !== true) throw new Error("Missing host binding: " + feature)
+
+export function linkResult(
+	profile: Profile,
+	features: readonly Feature[],
+): Result.Result<void, MissingHostBindingError> {
+	const missing = features.filter((feature) => profile[feature] !== true)
+	return missing.length === 0 ? Result.void : Result.fail(new MissingHostBindingError({ features: missing }))
 }
+
+export const link = (
+	profile: Profile,
+	features: readonly Feature[],
+): Effect.Effect<void, MissingHostBindingError> => Effect.fromResult(linkResult(profile, features))
 
 /** A missing or pending probe is never evidence. Host runners supply the observed
  * outcomes from their own assertion engine, keyed by the registered scenario. */
 export type Probe = (typeof obligations)[Feature]
 export type Observation = { readonly scenario: Probe; readonly outcome: "passed" | "failed" | "pending" }
+
+export type ConformanceGap =
+	| { readonly _tag: "NotInstalled"; readonly feature: Feature; readonly scenario: Probe }
+	| { readonly _tag: "DidNotRun"; readonly feature: Feature; readonly scenario: Probe }
+	| { readonly _tag: "RanMultipleTimes"; readonly feature: Feature; readonly scenario: Probe; readonly count: number }
+	| { readonly _tag: "DidNotPass"; readonly feature: Feature; readonly scenario: Probe; readonly outcome: "failed" | "pending" }
+
 export function conformanceGaps(
 	required: readonly Feature[],
 	installed: Profile,
 	results: readonly Observation[],
-) {
-	return required.flatMap((feature) => {
+): ReadonlyArray<ConformanceGap> {
+	return required.flatMap((feature): ConformanceGap[] => {
 		const scenario = obligations[feature]
 		const observations = results.filter((result) => result.scenario === scenario)
-		if (!installed[feature]) return [feature + " is not installed"]
-		if (!observations.length) return [scenario + " did not run"]
-		if (observations.length > 1) return [scenario + " ran more than once"]
-		if (observations.some((result) => result.outcome !== "passed")) return [scenario + " did not pass"]
+		if (!installed[feature]) return [{ _tag: "NotInstalled", feature, scenario }]
+		if (!observations.length) return [{ _tag: "DidNotRun", feature, scenario }]
+		if (observations.length > 1)
+			return [{ _tag: "RanMultipleTimes", feature, scenario, count: observations.length }]
+		const failed = observations.find((result) => result.outcome !== "passed")
+		if (failed)
+			return [{ _tag: "DidNotPass", feature, scenario, outcome: failed.outcome as "failed" | "pending" }]
 		return []
 	})
 }
 
-export { linkExtensions } from "@mapletechlabs/tessera/native/capabilities"
+export {
+	ExtensionLinkError,
+	type ExtensionLinkIssue,
+	linkExtensions,
+	linkExtensionsResult,
+} from "@mapletechlabs/tessera/native/capabilities"

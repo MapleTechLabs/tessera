@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
 import { count, defineElement, defineVocabulary, flag, text, type H } from "@mapletechlabs/tessera"
-import { makeNativeHost } from "@mapletechlabs/tessera/native/host"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
-import { definePrimitive, makeRegistry } from "@mapletechlabs/tessera/web/primitives"
-import { Effect, Schema } from "effect"
+import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { definePrimitive, webPrimitivesLayer } from "@mapletechlabs/tessera/web/primitives"
+import { Effect, Layer, Schema } from "effect"
 import { expect, it } from "vitest"
 
 const App = defineVocabulary({
@@ -63,17 +63,21 @@ const Counter = App.component({
 })
 
 it("renders an app's own vocabulary and composite on the web", async () => {
-	const registry = makeRegistry([
-		definePrimitive("panel", ({ outer, self }) => self(outer("section"), () => {})),
-		definePrimitive("caption", ({ outer, self }) => self(outer("h2"), () => {})),
-		definePrimitive("step", ({ outer, self }) => {
-			const button = outer("button")
-			return self(button, (key, value) => {
-				if (key === "label") button.textContent = String(value)
-				if (key === "active") button.toggleAttribute("data-active", value === true)
-			})
-		}),
-	])
+	const hostLayer = WebHost.layer().pipe(
+		Layer.provide(
+			webPrimitivesLayer([
+				definePrimitive("panel", ({ outer, self }) => self(outer("section"), () => {})),
+				definePrimitive("caption", ({ outer, self }) => self(outer("h2"), () => {})),
+				definePrimitive("step", ({ outer, self }) => {
+					const button = outer("button")
+					return self(button, (key, value) => {
+						if (key === "label") button.textContent = String(value)
+						if (key === "active") button.toggleAttribute("data-active", value === true)
+					})
+				}),
+			]),
+		),
+	)
 	const root = document.createElement("main")
 	document.body.append(root)
 	try {
@@ -88,22 +92,26 @@ it("renders an app's own vocabulary and composite on the web", async () => {
 			yield* Effect.sleep("30 millis")
 			expect(label?.textContent).toBe("Count 1")
 			expect(button.hasAttribute("data-active")).toBe(true)
-		}).pipe(Effect.provide(makeWebHost(registry).layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(hostLayer), Effect.scoped, Effect.runPromise)
 	} finally {
 		root.remove()
 	}
 })
 
 it("uses the same screen and event schemas on the native wire", async () => {
-	const native = makeNativeHost(() => {}, App)
-	const find = (tag: string) => [...native.nodes.values()].find((node) => node.tag === tag)!
+	const layer = NativeHost.layer.pipe(
+		Layer.provide(NativeTransport.make(() => {})),
+		Layer.provide(nativeCapabilitiesLayer({ definitions: App.definitions })),
+	)
 	await Effect.gen(function* () {
+		const native = yield* NativeHost
+		const find = (tag: string) => [...native.nodes.values()].find((node) => node.tag === tag)!
 		yield* Renderer.mount(Counter, {}, native.container)
 		yield* Effect.sleep("10 millis")
 		const step = find(App.tag.step)
 		expect(step.sent.has("active")).toBe(false)
 		expect(find("ts:slot").sent.get("name")?.value).toBe("header")
-		expect(native.fire(step.id, "jump", { to: 7 })).toBe(true)
+		expect(yield* native.fire(step.id, "jump", { to: 7 })).toBe(true)
 		yield* Effect.sleep("10 millis")
 		expect(step.sent.get("active")?.value).toBe(true)
 		expect(
@@ -111,7 +119,7 @@ it("uses the same screen and event schemas on the native wire", async () => {
 				.children.map((node) => node.text)
 				.join(""),
 		).toBe("Count 7")
-	}).pipe(Effect.provide(native.layer), Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 })
 
 it("reports names that would overwrite the helper or a builder method", () => {

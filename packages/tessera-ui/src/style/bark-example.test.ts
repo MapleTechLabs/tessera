@@ -6,6 +6,7 @@
  * Verified across ALL FOUR targets: CSS, SwiftUI, JSON v3 (symbolic), and Rune (`compileTheme` + `toRuneAttrs`).
  */
 import { createDerivedRunePalette, serializeRuneColor, toRuneAttrs } from "@mapletechlabs/tessera/style/rune"
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateJson, readJson } from "@mapletechlabs/tessera/json"
@@ -488,7 +489,7 @@ const barkSystem = bark.defineSystem({
 
 describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune)", () => {
 	it("resolves TopBar adaptive contrast symbolically with transitive re-evaluation and bar-scheme", () => {
-		const theme = compileTheme(barkSystem, { colorMode: "symbolic" })
+		const theme = Effect.runSync(compileTheme(barkSystem, { colorMode: "symbolic" }))
 		const derived = createDerivedRunePalette()
 
 		// Base button uses ink-*
@@ -522,7 +523,7 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 	})
 
 	it("replaces button cleanly in Settings and drives tabBar tile hover tilt (`hotPose`) without DOM forensics", () => {
-		const theme = compileTheme(barkSystem, { colorMode: "symbolic" })
+		const theme = Effect.runSync(compileTheme(barkSystem, { colorMode: "symbolic" }))
 
 		// Settings primary button: shadow cleared (`null`), height 30, hoverFill sRGB mix!
 		const primary = theme.resolveInteractive({
@@ -558,7 +559,7 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 	})
 
 	it("expresses Tab Switcher (`Switcher.ts`) and Palette `item` + `kbd` lip 1:1 with zero resets", () => {
-		const theme = compileTheme(barkSystem, { colorMode: "symbolic" })
+		const theme = Effect.runSync(compileTheme(barkSystem, { colorMode: "symbolic" }))
 
 		// Switcher card in `switcher` surface
 		const card = theme.resolveInteractive({
@@ -594,7 +595,7 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 	})
 
 	it("compiles Bark cleanly to CSS (@scope donuts + transitive surface tokens), SwiftUI, and JSON v3 symbolic", () => {
-		const css = generateCss(barkSystem, { layers: true })
+		const css = Effect.runSync(generateCss(barkSystem, { layers: true }))
 		// Mutated token zero-specificity reset + transitive re-emission of `fg-subtle` on `topBar`!
 		expect(css).toContain(":where([data-ts-surface])")
 		expect(css).toContain('[data-ts-surface="topBar"]')
@@ -612,7 +613,7 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 		expect(css).toContain('[data-ts-role="settings.companionBanner"]')
 
 		// SwiftUI codegen with SurfaceID, Surfaces.colors, Environment, and Recipes.resolve
-		const swift = generateSwift(barkSystem, { appleTarget: "modern" })
+		const swift = Effect.runSync(generateSwift(barkSystem, { appleTarget: "modern" }))
 		expect(swift).toContain("public enum BarkTheme")
 		expect(swift).toContain('case topBar = "topBar"')
 		expect(swift).toContain('case settings = "settings"')
@@ -622,7 +623,12 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 		expect(swift).toContain("func tesseraSurface(_ surface: BarkTheme.SurfaceID)")
 
 		// Read without retaining the source system or its expression graph.
-		const decoded = compileTheme(readJson(generateJson(barkSystem)), { colorMode: "symbolic" })
+		const decoded = Effect.runSync(
+			generateJson(barkSystem).pipe(
+				Effect.flatMap(readJson),
+				Effect.flatMap((program) => compileTheme(program, { colorMode: "symbolic" })),
+			),
+		)
 		expect(decoded.resolveColor("fg")).toMatchObject({ kind: "host", token: "ink-text" })
 		expect(decoded.resolveColor("fg", { surface: "topBar" })).toMatchObject({
 			kind: "host",
@@ -676,7 +682,7 @@ describe("Bark real-world multi-surface design pack (CSS + SwiftUI + JSON + Rune
 			}),
 		})
 
-		const compiled = compileTheme(barkWidgets, { colorMode: "symbolic" })
+		const compiled = Effect.runSync(compileTheme(barkWidgets, { colorMode: "symbolic" }))
 		const derived = createDerivedRunePalette()
 
 		// Hazel's `ts:button` recipe resolves directly in Bark's `widget` and `widgetBar` surfaces!

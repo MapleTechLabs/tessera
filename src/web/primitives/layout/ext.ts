@@ -1,4 +1,4 @@
-import { dispose, mountExtension } from "../../extensions.ts"
+import { webExtensionsFor } from "../../extensions.ts"
 import { definePrimitive, part, type Plain, type Primitive } from "../define.ts"
 
 export const primitive = definePrimitive("ext", ({ document, tag, outer }) => {
@@ -19,12 +19,13 @@ export const primitive = definePrimitive("ext", ({ document, tag, outer }) => {
 	const draw = () => {
 		pending = false
 		if (disposed) return
+		const extensions = webExtensionsFor(surface.ownerDocument)
 		if (ext === undefined) delete node.dataset.ext
 		else node.dataset.ext = ext
 		const instance =
-			ext !== undefined && args !== undefined ? mountExtension(surface, ext, args, send) : undefined
+			ext !== undefined && args !== undefined ? extensions.mount(surface, ext, args, send) : undefined
 		const drawn = instance !== undefined
-		if (!drawn) dispose(surface)
+		if (!drawn) extensions.dispose(surface)
 		node.toggleAttribute("data-drawn", drawn)
 		surface.hidden = !drawn
 		if (drawn && instance.content !== undefined) {
@@ -58,7 +59,7 @@ export const primitive = definePrimitive("ext", ({ document, tag, outer }) => {
 		dispose: () => {
 			disposed = true
 			primitive.events = undefined
-			dispose(surface)
+			webExtensionsFor(surface.ownerDocument).dispose(surface)
 		},
 		events: undefined,
 	}

@@ -5,7 +5,7 @@
  */
 import { type DismissReason, type Layer, type LayerOptions, openLayer } from "../../focus/layers.ts"
 import { hidePanel, installOverlayStyles, isSpecimen, showPanel, whenConnected } from "../../focus/surface.ts"
-import { play, playThen, stop } from "@mapletechlabs/tessera/web/motion"
+import { playThen, stop, triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { flag, type Plain, type Primitive } from "../define.ts"
 
 /** Fires `event` through the primitive's handlers; false when the view does not listen. */
@@ -117,7 +117,7 @@ export const controlledOverlay = (config: OverlayConfig): Overlay => {
 			stop(config.panel, "exit")
 			showPanel(config.panel, { modal: read(config.modal), inPlace })
 			shown = true
-			void play(config.panel, "enter")
+			triggerMotion(config.panel, "enter")
 			if (inPlace) return
 			stopPlacing?.()
 			stopPlacing = config.place?.()

@@ -4,6 +4,7 @@
  * The builder is `h.textField` (`spec.ts`); `textArea`, `searchField` and `composer` share this State.
  */
 import { InputChange, InputState } from "@mapletechlabs/tessera"
+import { Function as Fn } from "effect"
 
 export const tag = "ts:textField"
 
@@ -18,17 +19,36 @@ export type State = typeof State.Type
  */
 export const ChangePayload = InputChange
 export type ChangePayload = typeof ChangePayload.Type
+export const ChangeFields = InputChange.fields
 
 export const empty: State = { text: "", rev: 0, edit: 0 }
 
 /** Whether a change or submit was made over the Model's latest edit (else the field will rebase it). */
-export const current = (state: State, payload: ChangePayload): boolean =>
-	payload.edit === state.edit && payload.rev >= state.rev
+export const current: {
+	(payload: ChangePayload): (state: State) => boolean
+	(state: State, payload: ChangePayload): boolean
+} = Fn.dual(
+	2,
+	(state: State, payload: ChangePayload): boolean =>
+		payload.edit === state.edit && payload.rev >= state.rev,
+)
 
 /** The field's edit taken in; one typed over text the Model has since replaced is dropped. */
-export const changed = (state: State, payload: ChangePayload): State =>
-	current(state, payload) ? { text: payload.value, rev: payload.rev, edit: state.edit } : state
+export const changed: {
+	(payload: ChangePayload): (state: State) => State
+	(state: State, payload: ChangePayload): State
+} = Fn.dual(
+	2,
+	(state: State, payload: ChangePayload): State =>
+		current(state, payload) ? { text: payload.value, rev: payload.rev, edit: state.edit } : state,
+)
 
 /** A Model edit (clear, transform): new text against the revision the Model has seen. */
-export const set = (state: State, text: string): State =>
-	text === state.text ? state : { text, rev: state.rev, edit: state.edit + 1 }
+export const set: {
+	(text: string): (state: State) => State
+	(state: State, text: string): State
+} = Fn.dual(
+	2,
+	(state: State, text: string): State =>
+		text === state.text ? state : { text, rev: state.rev, edit: state.edit + 1 },
+)

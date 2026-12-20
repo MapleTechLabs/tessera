@@ -1,35 +1,65 @@
-/** Each web host supplies its renderers explicitly. No bundler glob or process-wide registration. */
-import { primitive as slot } from "./primitives/layout/slot.ts"
-import { primitive as ext } from "./primitives/layout/ext.ts"
+/** Each web host supplies its renderers via `WebPrimitives` Layer. No process-wide globals. */
+import { Context, Data, Effect, Layer, Result } from "effect"
+import { primitivesWeb } from "./defaults.ts"
 import type { Primitive, WebPrimitive } from "./primitives/define.ts"
+import { primitive as ext } from "./primitives/layout/ext.ts"
+import { primitive as slot } from "./primitives/layout/slot.ts"
 
 export * from "./primitives/define.ts"
 
-export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
+export class DuplicatePrimitiveError extends Data.TaggedError("DuplicatePrimitiveError")<{
+	readonly key: string
+}> {
+	override get message() {
+		return `two web renderers for ts:${this.key}`
+	}
+}
+
+export class MissingWebRendererError extends Data.TaggedError("MissingWebRendererError")<{
+	readonly tag: string
+}> {
+	override get message() {
+		return `Missing web renderer for ${this.tag}`
+	}
+}
+
+export interface Registry {
+	readonly create: (
+		document: Document,
+		tag: string,
+		props?: Readonly<Record<string, unknown>>,
+	) => Primitive | undefined
+	readonly primitiveOf: (node: Node) => Primitive | undefined
+	readonly release: (node: Node) => void
+	readonly implemented: () => ReadonlyArray<string>
+	readonly isImplemented: (key: string) => boolean
+}
+
+export const makeRegistryResult = (
+	implementations: readonly WebPrimitive[],
+): Result.Result<Registry, DuplicatePrimitiveError> => {
 	const registry = new Map<string, WebPrimitive>()
 	/** Each live primitive by its outer node: the host's commands and removal reach it here. */
 	const live = new WeakMap<Node, Primitive>()
 
-	/** The primitive whose outer node is `node`, if it is one. */
 	const primitiveOf = (node: Node): Primitive | undefined => live.get(node)
 	for (const found of implementations) {
-		if (registry.has(found.key)) throw new Error(`two web renderers for ts:${found.key}`)
+		if (registry.has(found.key)) {
+			return Result.fail(new DuplicatePrimitiveError({ key: found.key }))
+		}
 		registry.set(found.key, found)
 	}
 
 	for (const internal of [slot, ext]) if (!registry.has(internal.key)) registry.set(internal.key, internal)
 
-	/** The tags the web draws today (a stub does not count). */
 	const implemented = (): ReadonlyArray<string> =>
 		[...registry.values()].filter((found) => found.stub !== true).map((found) => found.key)
 
-	/** Whether the web draws `key` for real (not a stub, not missing). */
 	const isImplemented = (key: string): boolean => {
 		const found = registry.get(key)
 		return found !== undefined && found.stub !== true
 	}
 
-	/** Let the browser host handle tags outside the Tessera namespace. */
 	const create = (
 		document: Document,
 		tag: string,
@@ -38,7 +68,7 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 		if (!tag.startsWith("ts:")) return undefined
 		const key = tag.slice(3)
 		const renderer = registry.get(key)
-		if (renderer === undefined) throw new Error(`Missing web renderer for ${tag}`)
+		if (renderer === undefined) throw new MissingWebRendererError({ tag })
 		const outer = (tagName: string) => {
 			const node = document.createElement(tagName)
 			node.dataset.ts = key
@@ -56,7 +86,6 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 		return primitive
 	}
 
-	/** Before a subtree leaves: ends the extension instances in it and disposes its primitives. */
 	const release = (node: Node) => {
 		if (!(node instanceof Element)) return
 		for (const element of [node, ...node.querySelectorAll("[data-ts]")]) {
@@ -67,6 +96,26 @@ export const makeRegistry = (implementations: readonly WebPrimitive[]) => {
 		}
 	}
 
-	return { create, primitiveOf, release, implemented, isImplemented }
+	return Result.succeed({ create, primitiveOf, release, implemented, isImplemented })
 }
-export type Registry = ReturnType<typeof makeRegistry>
+
+export const makeRegistry = (
+	implementations: readonly WebPrimitive[],
+): Effect.Effect<Registry, DuplicatePrimitiveError> =>
+	Effect.fromResult(makeRegistryResult(implementations))
+
+const defaultRegistry = Result.getOrThrow(makeRegistryResult(primitivesWeb))
+
+/** Configurable web primitive registry. Defaults to the 5 core Tessera primitives. */
+export const WebPrimitives = Context.Reference<Registry>("@mapletechlabs/tessera/WebPrimitives", {
+	defaultValue: () => defaultRegistry,
+})
+
+export const webPrimitivesLayer = (
+	implementations: readonly WebPrimitive[],
+): Layer.Layer<never, DuplicatePrimitiveError> => Layer.effect(WebPrimitives, makeRegistry(implementations))
+
+export const extendWebPrimitives = (
+	extra: readonly WebPrimitive[],
+): Layer.Layer<never, DuplicatePrimitiveError> =>
+	webPrimitivesLayer([...primitivesWeb, ...extra])

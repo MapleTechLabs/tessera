@@ -278,4 +278,6 @@ const program = obj({
 		}),
 	),
 })
+export const ArtifactSchema = program
+export const decodeArtifactResult = S.decodeUnknownResult(program, { onExcessProperty: "error" })
 export const decodeArtifact = S.decodeUnknownSync(program, { onExcessProperty: "error" })

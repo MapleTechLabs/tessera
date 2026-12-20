@@ -3,43 +3,54 @@
  * the host, inbound messages coalesce into one batch, and extensions cross with typed props.
  */
 import { Renderer, UiSchema } from "@effect/ui"
-import { Effect, type Scope, Schema } from "effect"
+import type { Tree } from "@mapletechlabs/tessera/native/tree"
+import type { Batch, Op } from "@mapletechlabs/tessera/native/wire"
+import { Effect, Schema, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
 import { Tessera } from "../vocabulary/index.ts"
-import { makeNativeHost, type NativeHost, type NativeHostOptions, type NativeNode } from "./host.ts"
-import { Tree } from "@mapletechlabs/tessera/native/tree"
-import type { Batch, Op } from "@mapletechlabs/tessera/native/wire"
+import {
+	NativeHost,
+	type NativeHostShape,
+	nativeHostTestLayer,
+	type NativeNode,
+	NativeTestHarness,
+	type TesseraUiNativeHostOptions,
+} from "./host.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
 interface Session {
-	readonly native: NativeHost
+	readonly native: NativeHostShape
 	readonly tree: Tree
 	readonly batches: () => ReadonlyArray<Batch>
 }
 
 /** Mounts a root on a native host, applying every batch to the reference tree as Swift would. */
 const session = <A>(
-	mount: (native: NativeHost) => Effect.Effect<A, never, Renderer.Renderer | Tessera.Host | Scope.Scope>,
+	mount: (
+		native: NativeHostShape,
+	) => Effect.Effect<A, never, Renderer.Renderer | Tessera.Host | Scope.Scope>,
 	act: (s: Session & { readonly root: A }) => Promise<void>,
-	options?: NativeHostOptions,
-) => {
-	const sent: Array<Batch> = []
-	const tree = new Tree()
-	const native = makeNativeHost((batch) => {
-		sent.push(batch)
-		tree.apply(batch)
-	}, options)
-	return Effect.gen(function* () {
-		const root = yield* mount(native).pipe(Effect.provide(native.layer))
+	options?: TesseraUiNativeHostOptions,
+) =>
+	Effect.gen(function* () {
+		const native = yield* NativeHost
+		const harness = yield* NativeTestHarness
+		const root = yield* mount(native)
 		yield* Effect.promise(settle)
-		yield* Effect.promise(() => act({ native, tree, root, batches: () => sent.splice(0) }))
-	}).pipe(Effect.scoped, Effect.runPromise)
-}
+		yield* Effect.promise(() =>
+			act({
+				native,
+				tree: harness.tree,
+				root,
+				batches: () => Effect.runSync(harness.takeBatches),
+			}),
+		)
+	}).pipe(Effect.provide(nativeHostTestLayer(options)), Effect.scoped, Effect.runPromise)
 
 const ops = (batches: ReadonlyArray<Batch>): ReadonlyArray<Op> => batches.flatMap((batch) => batch.ops)
-const find = (native: NativeHost, tag: string, title?: string): NativeNode =>
+const find = (native: NativeHostShape, tag: string, title?: string): NativeNode =>
 	[...native.nodes.values()].find(
 		(node) =>
 			node.tag === tag &&
@@ -89,14 +100,12 @@ describe("native host under a mount", () => {
 				const away = ops(batches())
 				expect(away).toContainEqual(["detach", a.id])
 				expect(tree.detached.has(a.id)).toBe(true)
-				// The container stays on this side: no `#container` crosses.
 				expect(away.some((op) => op[0] === "create" && op[2] === "#container")).toBe(false)
 
 				send(TabsMessage.Switched({ tab: "a" }))
 				await settle()
 				const back = ops(batches())
 				const b = find(native, "ts:section", "B")
-				// Back in place of B, which is kept in turn.
 				expect(back).toEqual([
 					["insert", find(native, "ts:screen").id, a.id, b.id],
 					["detach", b.id],
@@ -124,8 +133,7 @@ describe("native host under a mount", () => {
 				}
 				expect(native.nodes.size).toBe(before - subtree.length)
 				expect(native.nodes.size).toBe(tree.count)
-				// A late event on a freed node reaches nobody.
-				expect(native.fire(row.id, "press")).toBe(false)
+				expect(Effect.runSync(native.fire(row.id, "press"))).toBe(false)
 			},
 		)
 	})
@@ -136,11 +144,10 @@ describe("native host under a mount", () => {
 			async ({ native, batches }) => {
 				batches()
 				const ids = ["A", "B", "C"].map((title) => find(native, "ts:item", title).id)
-				native.receiveMany(JSON.stringify(ids.map((id) => ["fire", id, "press", {}, 1])))
+				Effect.runSync(native.receiveMany(JSON.stringify(ids.map((id) => ["fire", id, "press", {}, 1]))))
 				await settle()
 				const step = batches()
 				expect(step).toHaveLength(1)
-				// The last press wins: C selected, the others not.
 				expect(step[0]!.ops).toContainEqual([
 					"props",
 					ids[2],
@@ -182,11 +189,10 @@ describe("extensions over the native wire", () => {
 				const ext = find(native, "ts:ext")
 				expect(tree.outline().find((line) => line.includes("ts:ext"))).toContain('args={count:"2"}')
 				batches()
-				expect(native.fire(ext.id, "Counted", { count: "5" })).toBe(true)
+				expect(Effect.runSync(native.fire(ext.id, "Counted", { count: "5" }))).toBe(true)
 				await settle()
 				expect(ops(batches())).toEqual([["props", ext.id, { args: { count: "5" } }]])
-				// A payload its Schema refuses never reaches the view.
-				expect(native.fire(ext.id, "Counted", { count: 5 })).toBe(false)
+				expect(Effect.runSync(native.fire(ext.id, "Counted", { count: 5 }))).toBe(false)
 			},
 			{ extensions: [Stamp] },
 		)

@@ -1,3 +1,5 @@
+import { Context, Effect, Layer, Result } from "effect"
+import { StyleLookupError, StyleValidationError, type StyleIssue } from "./errors.ts"
 import {
 	flattenRecipe,
 	targetKey,
@@ -48,6 +50,7 @@ export interface MotionQuery {
 	readonly part?: string
 	readonly backdrop?: boolean
 }
+
 declare const linkedNames: unique symbol
 export interface LinkedSheets<N extends TokenNames = TokenNames> {
 	readonly [linkedNames]?: N
@@ -59,6 +62,10 @@ export interface LinkedSheets<N extends TokenNames = TokenNames> {
 	readonly kind: "tessera.program"
 	readonly version: 3
 	readonly lookup: (target: RecipeTarget | string, surface?: string) => LinkedSheet
+	readonly lookupResult: (
+		target: RecipeTarget | string,
+		surface?: string,
+	) => Result.Result<LinkedSheet, StyleLookupError>
 	readonly name: string
 	readonly surfaces: readonly (Omit<Surface, "recipes"> & { readonly overrides: readonly string[] })[]
 	readonly graph: ResolvedSurfaceGraph
@@ -68,36 +75,54 @@ export interface LinkedSheets<N extends TokenNames = TokenNames> {
 
 export type SheetSource = LinkedSheets | StyleSystem
 
-function linkTracks(tokens: Tokens) {
+function linkTracks(tokens: Tokens, issues: StyleIssue[]) {
 	const tracks = new Map<string, MotionTrack>()
 	for (const [name, motion] of Object.entries(tokens.motion)) {
+		const path = `Motion ${name}`
 		const frames = tokens.keyframes[motion.keyframes]
 		const milliseconds = tokens.duration[motion.duration]
 		const delayMs = motion.delay === undefined ? 0 : tokens.duration[motion.delay]
-		if (!frames?.length) throw new Error(`Motion ${name}: unknown or empty keyframes ${motion.keyframes}`)
+		let ok = true
+		if (!frames?.length) {
+			issues.push({
+				_tag: "InvalidMotion",
+				path,
+				reason: `unknown or empty keyframes ${motion.keyframes}`,
+			})
+			ok = false
+		}
 		if (
 			milliseconds === undefined ||
 			delayMs === undefined ||
 			!Number.isFinite(milliseconds) ||
 			milliseconds < 0 ||
 			!Number.isFinite(delayMs)
-		)
-			throw new Error(`Motion ${name}: invalid duration or delay`)
-		if (tokens.easing[motion.easing] === undefined)
-			throw new Error(`Motion ${name}: unknown easing ${motion.easing}`)
+		) {
+			issues.push({ _tag: "InvalidMotion", path, reason: "invalid duration or delay" })
+			ok = false
+		}
+		if (tokens.easing[motion.easing] === undefined) {
+			issues.push({ _tag: "InvalidMotion", path, reason: `unknown easing ${motion.easing}` })
+			ok = false
+		}
 		let previous = -1
-		for (const { at, easing } of frames) {
-			if (!(at >= 0 && at <= 1 && at > previous))
-				throw new Error(`Motion ${name}: invalid keyframe offset ${at}`)
-			if (easing !== undefined && tokens.easing[easing] === undefined)
-				throw new Error(`Motion ${name}: unknown easing ${easing}`)
+		for (const { at, easing } of frames ?? []) {
+			if (!(at >= 0 && at <= 1 && at > previous)) {
+				issues.push({ _tag: "InvalidMotion", path, reason: `invalid keyframe offset ${at}` })
+				ok = false
+			}
+			if (easing !== undefined && tokens.easing[easing] === undefined) {
+				issues.push({ _tag: "InvalidMotion", path, reason: `unknown easing ${easing}` })
+				ok = false
+			}
 			previous = at
 		}
+		if (!ok || !frames) continue
 		tracks.set(name, {
 			...motion,
 			name,
-			milliseconds,
-			delayMs,
+			milliseconds: milliseconds!,
+			delayMs: delayMs!,
 			frames: [
 				...(frames[0]?.at === 0 ? [] : [{ at: 0, pose: {} }]),
 				...frames,
@@ -110,47 +135,102 @@ function linkTracks(tokens: Tokens) {
 
 export type SourceNames<S> =
 	S extends LinkedSheets<infer N> ? N : S extends StyleSystem<Tokens, infer N, infer _H> ? N : TokenNames
-export function linkSheets<S extends SheetSource>(source: S): LinkedSheets<SourceNames<S>>
-export function linkSheets(source: SheetSource): LinkedSheets {
-	if ("graph" in source) return source
-	return assembleSheets(source, flattenRecipe)
-}
+
+/** Link a `StyleSystem` (or pass through an existing `LinkedSheets`), accumulating all validation issues. */
+export const linkSheets = <S extends SheetSource>(
+	source: S,
+): Effect.Effect<LinkedSheets<SourceNames<S>>, StyleValidationError> =>
+	"graph" in source
+		? Effect.succeed(source as LinkedSheets<SourceNames<S>>)
+		: (assembleSheets(source, flattenRecipe) as Effect.Effect<
+				LinkedSheets<SourceNames<S>>,
+				StyleValidationError
+			>)
+
+/** Synchronous Result variant of `linkSheets`. */
+export const linkSheetsResult = <S extends SheetSource>(
+	source: S,
+): Result.Result<LinkedSheets<SourceNames<S>>, StyleValidationError> =>
+	"graph" in source
+		? Result.succeed(source as LinkedSheets<SourceNames<S>>)
+		: (assembleSheetsResult(source, flattenRecipe) as Result.Result<
+				LinkedSheets<SourceNames<S>>,
+				StyleValidationError
+			>)
 
 /** The data reader supplies precompiled layers. Both paths validate and index the same records. */
-export function assembleSheets(
+export function assembleSheetsResult(
 	source: StyleSystem,
 	compile: (recipe: AnyRecipe, surface?: string) => CompiledRecipe,
-): LinkedSheets {
-	const graph = resolveSurfaceGraph(source)
+	initialIssues: readonly StyleIssue[] = [],
+): Result.Result<LinkedSheets, StyleValidationError> {
+	const issues: StyleIssue[] = [...initialIssues]
+	let graph: ResolvedSurfaceGraph
+	try {
+		graph = resolveSurfaceGraph(source)
+	} catch (error) {
+		issues.push({ _tag: "GraphError", reason: error instanceof Error ? error.message : String(error) })
+		return Result.fail(new StyleValidationError({ issues }))
+	}
 	const scopes = new Map<string, ReadonlyMap<string, MotionTrack>>()
-	const tracks = linkTracks(source.tokens)
-	const track = (name: string) => {
+	const tracks = linkTracks(source.tokens, issues)
+	const track = (name: string, path: string): MotionTrack | undefined => {
 		const found = tracks.get(name)
-		if (!found) throw new Error(`Unknown motion ${name}`)
+		if (!found) {
+			issues.push({ _tag: "InvalidMotion", path, reason: `Unknown motion ${name}` })
+			return undefined
+		}
 		return found
 	}
-	// Inherited surfaces share the same recipe object. Only replacements need another table.
 	const compiled = new Map<AnyRecipe, LinkedSheet>()
 	function add(recipe: AnyRecipe, surface?: string) {
 		if (compiled.has(recipe)) return
-		const base = compile(recipe, surface)
-		validateNumbers(recipe.motion, targetKey(base.target) + ".motion")
+		let base: CompiledRecipe
+		try {
+			base = compile(recipe, surface)
+		} catch (error) {
+			issues.push({ _tag: "GraphError", reason: error instanceof Error ? error.message : String(error) })
+			return
+		}
+		const target = targetKey(base.target)
+		validateNumbers(recipe.motion, target + ".motion", issues)
 		const bindings: Binding[] = []
 		for (const [trigger, uses] of Object.entries(recipe.motion ?? {})) {
-			if (!motionTriggers.some((t) => t === trigger))
-				throw Error(targetKey(base.target) + ": invalid motion trigger " + trigger)
-			for (const use of uses ?? []) {
-				if (use.part && !base.parts[use.part])
-					throw Error(targetKey(base.target) + ": unknown motion part " + use.part)
-				for (const [k, v] of Object.entries(use.when ?? {}))
-					if (v !== undefined && !Object.hasOwn(recipe.options[k]?.values ?? {}, v))
-						throw Error(targetKey(base.target) + ": invalid motion option " + k + "=" + v)
-				bindings.push({
-					trigger: trigger as MotionTrigger,
-					use,
-					track: track(use.motion),
-					...(use.regular === undefined ? {} : { regular: track(use.regular) }),
+			if (!motionTriggers.some((t) => t === trigger)) {
+				issues.push({
+					_tag: "InvalidMotion",
+					path: target,
+					reason: `invalid motion trigger ${trigger}`,
 				})
+				continue
+			}
+			for (const use of uses ?? []) {
+				if (use.part && !base.parts[use.part]) {
+					issues.push({
+						_tag: "InvalidMotion",
+						path: target,
+						reason: `unknown motion part ${use.part}`,
+					})
+				}
+				for (const [k, v] of Object.entries(use.when ?? {})) {
+					if (v !== undefined && !Object.hasOwn(recipe.options[k]?.values ?? {}, v)) {
+						issues.push({
+							_tag: "InvalidMotion",
+							path: target,
+							reason: `invalid motion option ${k}=${v}`,
+						})
+					}
+				}
+				const primary = track(use.motion, target)
+				const regular = use.regular === undefined ? undefined : track(use.regular, target)
+				if (primary) {
+					bindings.push({
+						trigger: trigger as MotionTrigger,
+						use,
+						track: primary,
+						...(regular === undefined ? {} : { regular }),
+					})
+				}
 			}
 		}
 		compiled.set(recipe, { ...base, bindings })
@@ -158,22 +238,16 @@ export function assembleSheets(
 	for (const recipe of graph.rootRecipes.values()) add(recipe)
 	for (const surface of graph.surfaces.values())
 		for (const recipe of surface.recipes.values()) add(recipe, surface.name)
-	function lookup(target: RecipeTarget | string, surface?: string) {
-		const registry = surface === undefined ? graph.rootRecipes : graph.surfaces.get(surface)?.recipes
-		if (!registry) throw Error("Unknown surface " + surface)
-		const key = typeof target === "string" ? "primitive:" + target : targetKey(target)
-		const r = registry.get(key)
-		if (!r) throw Error("Unknown target " + key)
-		return compiled.get(r)!
-	}
+
 	function validate(registry: typeof graph.rootRecipes, tokens: Tokens, name: string) {
-		const check = validateTokens(tokens, name)
+		const check = validateTokens(tokens, name, issues)
 		for (const recipe of registry.values()) {
-			const sheet = compiled.get(recipe)!
+			const sheet = compiled.get(recipe)
+			if (!sheet) continue
 			check(sheet)
 			if (recipe.control) {
 				const control = registry.get("primitive:" + recipe.control)
-				validateControl(sheet, control && compiled.get(control))
+				validateControl(sheet, control && compiled.get(control), issues)
 			}
 		}
 	}
@@ -184,13 +258,39 @@ export function assembleSheets(
 			surface.colorScheme &&
 			typeof surface.colorScheme !== "string" &&
 			!Object.hasOwn(surface.tokens.hostScheme ?? {}, surface.colorScheme.hostScheme)
-		)
-			throw Error(surface.name + ": unknown host scheme " + surface.colorScheme.hostScheme)
-		scopes.set(surface.name, surface.overriddenDuration.size ? linkTracks(surface.tokens) : tracks)
+		) {
+			issues.push({
+				_tag: "UnknownHostScheme",
+				surface: surface.name,
+				hostScheme: surface.colorScheme.hostScheme,
+			})
+		}
+		scopes.set(surface.name, surface.overriddenDuration.size ? linkTracks(surface.tokens, issues) : tracks)
 	}
-	return {
+
+	if (issues.length > 0) {
+		return Result.fail(new StyleValidationError({ issues }))
+	}
+
+	function lookupResult(
+		target: RecipeTarget | string,
+		surface?: string,
+	): Result.Result<LinkedSheet, StyleLookupError> {
+		const registry = surface === undefined ? graph.rootRecipes : graph.surfaces.get(surface)?.recipes
+		if (!registry) return Result.fail(new StyleLookupError({ kind: "surface", target: String(surface) }))
+		const key = typeof target === "string" ? "primitive:" + target : targetKey(target)
+		const r = registry.get(key)
+		if (!r) return Result.fail(new StyleLookupError({ kind: "target", target: key }))
+		return Result.succeed(compiled.get(r)!)
+	}
+	function lookup(target: RecipeTarget | string, surface?: string): LinkedSheet {
+		return Result.getOrThrow(lookupResult(target, surface))
+	}
+
+	return Result.succeed({
 		kind: "tessera.program",
 		lookup,
+		lookupResult,
 		motion(
 			target,
 			trigger,
@@ -227,5 +327,22 @@ export function assembleSheets(
 			const result = compiled.get(recipe)
 			return result ?? lookup(targetOf(recipe))
 		},
-	}
+	})
+}
+
+export const assembleSheets = Effect.fn("tessera.style.assembleSheets")(
+	(
+		source: StyleSystem,
+		compile: (recipe: AnyRecipe, surface?: string) => CompiledRecipe,
+		initialIssues: readonly StyleIssue[] = [],
+	): Effect.Effect<LinkedSheets, StyleValidationError> =>
+		Effect.fromResult(assembleSheetsResult(source, compile, initialIssues)),
+)
+
+/** Effect service holding a linked `LinkedSheets` style program for emitters and runtimes. */
+export class StyleProgram extends Context.Service<StyleProgram, LinkedSheets>()(
+	"@mapletechlabs/tessera/StyleProgram",
+) {
+	static layer = (source: SheetSource): Layer.Layer<StyleProgram, StyleValidationError> =>
+		Layer.effect(StyleProgram, linkSheets(source))
 }

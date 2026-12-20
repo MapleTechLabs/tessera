@@ -4,6 +4,7 @@
  *
  *   bun run docs            # writes docs/site/out/index.html
  */
+import { Effect } from "effect"
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { generateCss } from "../../scripts/css.ts"
@@ -42,7 +43,7 @@ if (!built.success) {
 }
 const script = await built.outputs[0]!.text()
 
-const css = generateCss(hazelSystem)
+const css = Effect.runSync(generateCss(hazelSystem))
 const chrome = readFileSync(join(here, "docs.css"), "utf8")
 const data = JSON.stringify({ descriptions }).replaceAll("<", "\\u003c")
 const escapeScript = (source: string) => source.replaceAll("</script", "<\\/script")

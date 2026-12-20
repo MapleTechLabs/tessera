@@ -2,6 +2,7 @@ import { ui, hazelSystem, hazelBuilder as b, hazelTokens } from "@mapletechlabs/
 import {
 	linkSheets,
 	compileTheme,
+	compileLinkedTheme,
 	px,
 	defineTokens,
 	type CompiledTheme,
@@ -12,23 +13,27 @@ import { bindRune } from "@mapletechlabs/tessera/rune"
 import { generateJson, readJson } from "@mapletechlabs/tessera/json"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateSwift } from "@mapletechlabs/tessera/swift"
+import { Effect } from "effect"
+
 export const style = ui.styles("menu", "x", { parts: { panel: { material: "floating", padding: px(5) } } })
-export const p = linkSheets(ui.pack({ styles: [style] }))
-export const theme = compileTheme(p, { colorMode: "symbolic" })
+export const p = Effect.runSync(linkSheets(ui.pack({ styles: [style] })))
+export const theme = Effect.runSync(compileTheme(p, { colorMode: "symbolic" }))
 export const attrs = bindRune(theme).current(ui.query("menu", { styles: style, part: "panel" }))
-export const css = generateCss(readJson(generateJson(p)))
-export const swift = generateSwift(p)
+export const css = Effect.runSync(
+	generateJson(p).pipe(Effect.flatMap(readJson), Effect.flatMap((linked) => generateCss(linked))),
+)
+export const swift = Effect.runSync(generateSwift(p))
 
 const save = ui.styles("button", "save", { parts: { icon: { opacity: 0.3 } } })
 // @ts-expect-error Rune needs an explicitly symbolic theme
-bindRune(compileTheme(hazelSystem))
+bindRune(Effect.runSync(compileTheme(hazelSystem)))
 // @ts-expect-error contextual typing must not change the default
-const implicit: CompiledTheme<"symbolic"> = compileTheme(hazelSystem)
+const implicit: CompiledTheme<"symbolic"> = Effect.runSync(compileTheme(hazelSystem))
 // @ts-expect-error explicit type arguments must supply the matching mode
 compileTheme<"symbolic">(hazelSystem)
 declare const maybe: { colorMode?: "symbolic" }
 // @ts-expect-error the mode must be present
-bindRune(compileTheme(hazelSystem, maybe))
+bindRune(Effect.runSync(compileTheme(hazelSystem, maybe)))
 // @ts-expect-error motion option typo
 ui.recipe("sheet", { motion: { exit: [{ motion: "dropOut", part: "panel", when: { plcement: "top" } }] } })
 // @ts-expect-error no option axes on menu
@@ -65,20 +70,22 @@ pack.query("menu", { styles: style })
 // @ts-expect-error unknown extra size
 ui.variants("button", "size", { large: 1, regular: 1, small: 1, xsmall: 1, toolbar: 1, bogus: 2 }, () => ({}))
 // @ts-expect-error direct token lookup is closed
-compileTheme(hazelSystem).resolveColor("misspelled")
+Effect.runSync(compileTheme(hazelSystem)).resolveColor("misspelled")
 // @ts-expect-error linked packs retain token names
 theme.resolvePair("misspelled")
+// @ts-expect-error compileLinkedTheme retains token names too
+compileLinkedTheme(p).resolvePair("misspelled")
 const extra = extendSystem(hazelSystem, {
 	tokens: {
 		color: { extra: { light: { literal: "#fff" }, dark: { literal: "#000" } } },
 		material: { spark: { kind: "glass", variant: "clear", fallback: "extra" } },
 	},
 })
-compileTheme(extra).resolveColor("extra")
+Effect.runSync(compileTheme(extra)).resolveColor("extra")
 // @ts-expect-error an extension still has a closed color domain
-compileTheme(extra).resolveColor("absent")
+Effect.runSync(compileTheme(extra)).resolveColor("absent")
 const symbolicOptions: CompileThemeOptions<"symbolic"> = { colorMode: "symbolic" }
-bindRune(compileTheme(hazelSystem, symbolicOptions))
+bindRune(Effect.runSync(compileTheme(hazelSystem, symbolicOptions)))
 // @ts-expect-error a symbolic options object must provide a mode
 const missingMode: CompileThemeOptions<"symbolic"> = {}
 defineTokens({

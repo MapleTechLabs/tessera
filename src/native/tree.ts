@@ -2,6 +2,7 @@
  * A reference model of what Swift's `Tree` does with batches: the goldens' `tree` outlines are checked
  * against it here and against `TesseraUI/Tree` in Swift, so both apply ops the same way.
  */
+import { Effect, Result } from "effect"
 import { type Batch, describe, type Json, type Op, WireError } from "./wire.ts"
 
 interface Node {
@@ -31,10 +32,16 @@ export class Tree {
 		return this.nodes.has(id)
 	}
 
-	apply(batch: Batch): void {
+	applyResult(batch: Batch): Result.Result<void, WireError> {
 		// Isolate mutable arrays and prop dictionaries until the entire stream validates.
-		if (!Number.isSafeInteger(batch.seq) || batch.seq <= this.lastSeq)
-			throw new WireError("stale transaction")
+		if (!Number.isSafeInteger(batch.seq) || batch.seq <= this.lastSeq) {
+			return Result.fail(new WireError({ reason: "stale transaction" }))
+		}
+		if (!batch.reset && batch.seq !== this.lastSeq + 1) {
+			return Result.fail(
+				new WireError({ reason: `out of order: expected ${this.lastSeq + 1}, got ${batch.seq}` }),
+			)
+		}
 		const requests = new Set<number>()
 		const staged = new Tree()
 		if (!batch.reset) {
@@ -42,26 +49,35 @@ export class Tree {
 				staged.nodes.set(id, { ...n, props: { ...n.props }, children: [...n.children] })
 			for (const id of this.detached) staged.detached.add(id)
 		}
-		if (!batch.reset && batch.seq !== this.lastSeq + 1)
-			throw new WireError(`out of order: expected ${this.lastSeq + 1}, got ${batch.seq}`)
 		for (const op of batch.ops) {
-			if (batch.reset && op[0] === "remove") throw new WireError("remove in reset")
+			if (batch.reset && op[0] === "remove") {
+				return Result.fail(new WireError({ reason: "remove in reset" }))
+			}
 			if (op[0] === "command") {
-				if (requests.has(op[1])) throw new WireError("duplicate command")
+				if (requests.has(op[1])) {
+					return Result.fail(new WireError({ reason: "duplicate command" }))
+				}
 				requests.add(op[1])
 			}
-			staged.applyOp(op)
+			const applied = staged.applyOp(op)
+			if (Result.isFailure(applied)) return applied
 		}
 		this.nodes = staged.nodes
 		this.detached.clear()
 		for (const id of staged.detached) this.detached.add(id)
 		this.lastSeq = batch.seq
+		return Result.void
 	}
 
-	private lookup(id: number): Node {
+	apply(batch: Batch): Effect.Effect<void, WireError> {
+		return Effect.fromResult(this.applyResult(batch))
+	}
+
+	private lookup(id: number): Result.Result<Node, WireError> {
 		const node = this.nodes.get(id)
-		if (node === undefined) throw new WireError(`unknown node ${id}`)
-		return node
+		return node === undefined
+			? Result.fail(new WireError({ reason: `unknown node ${id}` }))
+			: Result.succeed(node)
 	}
 
 	private unlink(node: Node): void {
@@ -81,64 +97,84 @@ export class Tree {
 		this.detached.delete(node.id)
 	}
 
-	private applyOp(op: Op): void {
-		if ((op[0] === "remove" || op[0] === "detach") && op[1] === 0) throw new WireError("root")
+	private applyOp(op: Op): Result.Result<void, WireError> {
+		if ((op[0] === "remove" || op[0] === "detach") && op[1] === 0) {
+			return Result.fail(new WireError({ reason: "root" }))
+		}
 		switch (op[0]) {
 			case "create":
-				if (this.nodes.has(op[1])) throw new WireError(`duplicate node ${op[1]}`)
-				if (op[1] <= 0) throw new WireError("invalid id")
+				if (this.nodes.has(op[1])) {
+					return Result.fail(new WireError({ reason: `duplicate node ${op[1]}` }))
+				}
+				if (op[1] <= 0) {
+					return Result.fail(new WireError({ reason: "invalid id" }))
+				}
 				this.nodes.set(op[1], this.make(op[1], op[2]))
-				return
+				return Result.void
 			case "props": {
 				const node = this.lookup(op[1])
+				if (Result.isFailure(node)) return Result.fail(node.failure)
 				for (const [key, value] of Object.entries(op[2])) {
-					if (value === null) delete node.props[key]
-					else node.props[key] = value
+					if (value === null) delete node.success.props[key]
+					else node.success.props[key] = value
 				}
-				return
+				return Result.void
 			}
-			case "text":
-				this.lookup(op[1]).text = op[2]
-				return
+			case "text": {
+				const node = this.lookup(op[1])
+				if (Result.isFailure(node)) return Result.fail(node.failure)
+				node.success.text = op[2]
+				return Result.void
+			}
 			case "insert": {
-				if (op[2] === 0) throw new WireError("root")
-				const parent = this.lookup(op[1])
-				const child = this.lookup(op[2])
-				for (
-					let at: Node | undefined = parent;
-					at;
-					at = at.parent === undefined ? undefined : this.lookup(at.parent)
-				) {
-					if (at === child) throw new WireError("cycle")
+				if (op[2] === 0) return Result.fail(new WireError({ reason: "root" }))
+				const parentRes = this.lookup(op[1])
+				if (Result.isFailure(parentRes)) return Result.fail(parentRes.failure)
+				const childRes = this.lookup(op[2])
+				if (Result.isFailure(childRes)) return Result.fail(childRes.failure)
+				const parent = parentRes.success
+				const child = childRes.success
+				for (let at: Node | undefined = parent; at; ) {
+					if (at === child) return Result.fail(new WireError({ reason: "cycle" }))
+					if (at.parent === undefined) break
+					const next = this.lookup(at.parent)
+					if (Result.isFailure(next)) return Result.fail(next.failure)
+					at = next.success
 				}
-				if (op[3] != null && (op[3] === child.id || !parent.children.includes(op[3])))
-					throw new WireError("invalid sibling")
+				if (op[3] != null && (op[3] === child.id || !parent.children.includes(op[3]))) {
+					return Result.fail(new WireError({ reason: "invalid sibling" }))
+				}
 				this.unlink(child)
 				this.detached.delete(child.id)
 				const at = op[3] === null ? -1 : parent.children.indexOf(op[3])
 				parent.children.splice(at < 0 ? parent.children.length : at, 0, child.id)
 				child.parent = parent.id
-				return
+				return Result.void
 			}
 			case "remove": {
 				const node = this.lookup(op[1])
-				this.unlink(node)
-				this.free(node)
-				return
+				if (Result.isFailure(node)) return Result.fail(node.failure)
+				this.unlink(node.success)
+				this.free(node.success)
+				return Result.void
 			}
-			case "events":
-				this.lookup(op[1]).events = [...op[2]]
-				return
+			case "events": {
+				const node = this.lookup(op[1])
+				if (Result.isFailure(node)) return Result.fail(node.failure)
+				node.success.events = [...op[2]]
+				return Result.void
+			}
 			case "detach": {
 				const node = this.lookup(op[1])
-				this.unlink(node)
-				this.detached.add(node.id)
-				return
+				if (Result.isFailure(node)) return Result.fail(node.failure)
+				this.unlink(node.success)
+				this.detached.add(node.success.id)
+				return Result.void
 			}
-			case "command":
-				// Not a tree change: the host answers it with a `reply`.
-				this.lookup(op[2])
-				return
+			case "command": {
+				const node = this.lookup(op[2])
+				return Result.isFailure(node) ? Result.fail(node.failure) : Result.void
+			}
 		}
 	}
 

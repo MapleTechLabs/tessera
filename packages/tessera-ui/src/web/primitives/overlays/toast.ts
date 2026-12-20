@@ -14,7 +14,7 @@ import {
 	whenConnected,
 } from "../../focus/surface.ts"
 import { svg } from "../../icons.ts"
-import { onRemoved, play, playThen, stop } from "@mapletechlabs/tessera/web/motion"
+import { onRemoved, playThen, stop, triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { fire, textOf } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
@@ -91,7 +91,7 @@ export const primitive = definePrimitive("toast", ({ document, tag, outer }) => 
 			// from the place it last held.
 			if (!stacked) panel.style.setProperty("--ts-toast-offset", "0px")
 			showPanel(panel, { modal: false, inPlace })
-			void play(panel, "enter")
+			triggerMotion(panel, "enter")
 			if (!inPlace && !stacked) open.set(document, [...(open.get(document) ?? []), panel])
 		} else {
 			flag(node, "open", false)

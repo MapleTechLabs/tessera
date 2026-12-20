@@ -1,36 +1,56 @@
 /**
  * The web host: wraps `BrowserHost`'s host so `ts:*` tags get the DOM their primitive builds
  * (`primitives.ts`) while every other tag, and `Html.Host` with the document services, pass through.
+ *
+ * Scoped via `WebHost.layer`: acquires & releases `window` click listeners cleanly, binds
+ * `WebExtensions` to `document`, reads `WebPrimitives` from `Context`, and implements the
+ * unified `Tessera.Host` service with typed `HostCommandError`s.
  */
 import { Renderer, type View } from "@effect/ui"
 import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
-import { Context, Effect, Layer, Scheduler } from "effect"
+import { Context, Effect, Function as Fn, Layer, Result, Scheduler, type Scope } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
-import type { Plain } from "./primitives/define.ts"
+import { bindWebExtensions, WebExtensions } from "./extensions.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
-import { scrollTo, revealRow } from "./scroll.ts"
-import { makeRegistry, type Primitive, type Registry } from "./primitives.ts"
-import { primitivesWeb } from "./defaults.ts"
+import type { Plain } from "./primitives/define.ts"
+import { type Primitive, type Registry, WebPrimitives } from "./primitives.ts"
+import { revealRow, scrollTo } from "./scroll.ts"
 
 type Handlers = Readonly<Record<string, View.Handler<unknown, any>>>
 
 /** Semantic events to the DOM events that raise them. Extension events come through `send`. */
 const domEvent = new Map([["press", "click"]])
 
-/**
- * The target of the click being delivered, per document: a window capture listener runs before Effect
- * UI's container listener, which hands the host no target (`press-inner-controls`).
- */
-const clickTargets = new WeakMap<Document, { target: EventTarget | null }>()
-const watchClicks = (document: Document) => {
-	if (clickTargets.has(document)) return
-	const current = { target: null as EventTarget | null }
-	clickTargets.set(document, current)
-	const win = document.defaultView
-	win?.addEventListener("click", (event) => (current.target = event.target), { capture: true })
-	win?.addEventListener("click", () => (current.target = null))
+interface ClickTracker {
+	target: EventTarget | null
 }
+
+/**
+ * Acquires window click listeners for the duration of the host's `Scope`, ensuring zero listener
+ * leaks when hosts unmount or tests finish.
+ */
+const acquireClickTracker = (document: Document): Effect.Effect<ClickTracker, never, Scope.Scope> =>
+	Effect.acquireRelease(
+		Effect.sync(() => {
+			const tracker: ClickTracker = { target: null }
+			const win = document.defaultView
+			const onCapture = (event: Event) => {
+				tracker.target = event.target
+			}
+			const onBubble = () => {
+				tracker.target = null
+			}
+			win?.addEventListener("click", onCapture, { capture: true })
+			win?.addEventListener("click", onBubble)
+			return { tracker, win, onCapture, onBubble }
+		}),
+		({ win, onCapture, onBubble }) =>
+			Effect.sync(() => {
+				win?.removeEventListener("click", onCapture, { capture: true })
+				win?.removeEventListener("click", onBubble)
+			}),
+	).pipe(Effect.map(({ tracker }) => tracker))
 
 const INTERACTIVE =
 	'a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [role="checkbox"], [role="switch"]'
@@ -39,15 +59,13 @@ const INTERACTIVE =
  * A click from an inner control: one the renderer marked `data-ts-inner` (a statTile's definition
  * label), or an interactive control the view placed in one of the primitive's slots (`item`'s actions).
  */
-const fromInnerControl = (primitive: Primitive) => {
-	const target = clickTargets.get(primitive.outer.ownerDocument)?.target
+const fromInnerControl = (primitive: Primitive, tracker: ClickTracker) => {
+	const target = tracker.target
 	if (!(target instanceof Element)) return false
 	const inner = target.closest("[data-ts-inner]")
 	if (inner !== null && inner.parentElement?.closest("[data-ts]") === primitive.outer) return true
-	// Walk out through nested slots (a menu's trigger inside an item's actions) to one of ours.
 	let slot = target.closest(INTERACTIVE)?.closest("[data-ts-slot]") ?? null
 	while (slot !== null) {
-		// A slot is itself `data-ts="slot"`; its owner is the nearest primitive above it.
 		const owner = slot.parentElement?.closest('[data-ts]:not([data-ts="slot"])') ?? null
 		if (owner === primitive.outer) return true
 		slot = owner?.closest("[data-ts-slot]") ?? null
@@ -71,21 +89,17 @@ const isPlain = (payload: unknown) => {
 	return (click.button ?? 0) === 0 && !click.meta && !click.ctrl && !click.shift && !click.alt
 }
 
-/**
- * A press on a link the view handles is the view's: a plain click raises `press` and cancels the
- * browser's navigation, read before the press's flush can swap the link for a button; a modified click
- * (new tab, download) raises nothing and is left to the browser.
- */
 const pressDispatch =
-	(primitive: Primitive, dispatch: Parameters<Renderer.Host<Node>["setEvents"]>[2]) =>
+	(
+		primitive: Primitive,
+		tracker: ClickTracker,
+		dispatch: Parameters<Renderer.Host<Node>["setEvents"]>[2],
+	) =>
 	(...[event, handler, payload, onMessage]: Parameters<Renderer.Dispatch>) => {
 		if (event !== "click") return dispatch(event, handler, payload)
-		if (fromInnerControl(primitive)) return false
-		// `press` carries no payload (`spec.ts`), never the DOM click's.
+		if (fromInnerControl(primitive, tracker)) return false
 		if (ownLink(primitive) === null) return dispatch(event, handler, {})
 		if (!isPlain(payload)) return false
-		// The runtime fills `onMessage`'s options from the `ts:*` element's own, which hold no
-		// `click`: a link that sends cancels the browser's navigation here.
 		return dispatch(
 			event,
 			handler,
@@ -96,188 +110,255 @@ const pressDispatch =
 		)
 	}
 
-export const makeWebHost = ({ create, primitiveOf, release }: Registry = makeRegistry(primitivesWeb)) => {
-	const wrapHost = (inner: Renderer.Host<Node>, document: Document): Renderer.Host<Node> => {
-		const primitives = new WeakMap<Node, Primitive>()
-		// A primitive's content parent, back to its outer node: what `parentOf` reports.
-		const owners = new WeakMap<Node, Node>()
-		const contentOf = (node: Node) => primitives.get(node)?.content ?? node
-		watchClicks(document)
+export interface WebHostOptions {
+	readonly document?: Document | undefined
+}
 
-		return {
-			...inner,
-			createElement: (tag, props) => {
-				if (tag.startsWith("ts:") && props[Tessera.ANNOTATIONS_PROP]) {
-					Tessera.resolvePresentation(tag, props[Tessera.ANNOTATIONS_PROP], false)
-				}
-				const primitive = tag.startsWith("ts:") ? create(document, tag, props) : undefined
-				if (primitive === undefined) return inner.createElement(tag, props)
-				primitives.set(primitive.outer, primitive)
-				if (primitive.content !== primitive.outer) owners.set(primitive.content, primitive.outer)
-				return primitive.outer
-			},
-			setAttr: (node, name, value, previous) => {
-				if (!primitives.has(node)) inner.setAttr(node, name, value, previous)
-			},
-			normalizeAttrs: (node, attrs) =>
-				primitives.has(node) || inner.normalizeAttrs === undefined
-					? attrs
-					: inner.normalizeAttrs(node, attrs),
-			setProp: (node, name, value) => {
-				const primitive = primitives.get(node)
-				if (primitive === undefined) inner.setProp(node, name, value)
-				else if (name === Tessera.ANNOTATIONS_PROP) {
-					Tessera.resolvePresentation(primitive.tag, value, false)
-				} else if (name === Tessera.KEY_PROP) {
-					// Keys are used for rows, anchors and `scrollTo({key})`.
-					if (!(node instanceof Element)) return
-					if (typeof value === "string") node.setAttribute("data-ts-key", value)
-					else node.removeAttribute("data-ts-key")
-				} else if (name === Tessera.SURFACE_PROP) {
-					if (!(node instanceof Element)) return
-					if (typeof value === "string") node.setAttribute("data-ts-surface", value)
-					else node.removeAttribute("data-ts-surface")
-				} else if (name === Tessera.ROLE_PROP) {
-					if (!(node instanceof Element)) return
-					if (typeof value === "string") node.setAttribute("data-ts-role", value)
-					else node.removeAttribute("data-ts-role")
-				} else if (name === Tessera.HOVER_GROUP_PROP) {
-					if (!(node instanceof Element)) return
-					if (value === true) node.setAttribute("data-ts-hover-group", "")
-					else node.removeAttribute("data-ts-hover-group")
-				}
-				// SAFETY: `ts:*` props are plain data: `spec.ts` types every prop with a JSON schema.
-				else primitive.set(name, value as Plain)
-			},
-			insertBefore: (parent, node, ref) => inner.insertBefore(contentOf(parent), node, ref),
-			remove: (node) => {
-				release(node)
-				inner.remove(node)
-				afterRemoved(node)
-			},
-			parentOf: (node) => {
-				const parent = inner.parentOf(node)
-				return parent === undefined ? undefined : (owners.get(parent) ?? parent)
-			},
-			setEvents: (node, handlers: Handlers, dispatch, options) => {
-				const primitive = primitives.get(node)
-				if (primitive === undefined) return inner.setEvents(node, handlers, dispatch, options)
-				primitive.events = { handlers, dispatch }
-				const mapped: Record<string, View.Handler<unknown, any>> = {}
-				for (const [name, handler] of Object.entries(handlers)) {
-					const dom = primitive.handlesPress ? undefined : domEvent.get(name)
-					if (dom !== undefined) mapped[dom] = handler
-				}
-				const press: Record<string, View.EventOptions> =
-					mapped.click === undefined ? {} : { click: { preventDefault: true } }
-				inner.setEvents(node, mapped, pressDispatch(primitive, dispatch), press)
-			},
-			elements: [Tessera.name, ...(inner.elements === "any" ? [] : inner.elements)],
+export interface WebHostShape {
+	readonly document: Document
+	readonly host: Renderer.Host<Node>
+	readonly registry: Registry
+}
+
+const targetElement = (node: Tessera.HostNode): HTMLElement => {
+	const element = node as HTMLElement
+	return element.querySelector<HTMLElement>("[data-ts-focus]") ?? element
+}
+
+const makeCommands = ({ primitiveOf }: Registry): Tessera.Host["Service"] => ({
+	setFocus: Effect.fn("tessera.web.setFocus")(function* (node, focused) {
+		const command = focused ? "focus" : "blur"
+		const element = targetElement(node)
+		if (
+			!element.isConnected ||
+			(focused && (element.matches(":disabled") || element.closest("[inert]")))
+		) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command, reason: "focus unavailable" }),
+			)
 		}
-	}
+		try {
+			if (focused) element.focus()
+			else element.blur()
+		} catch (error) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command, reason: String(error) }),
+			)
+		}
+		if (!element.isConnected || (element.ownerDocument.activeElement === element) !== focused) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command, reason: "focus unavailable" }),
+			)
+		}
+		return { focused }
+	}),
 
-	/** The element a command acts on: a control's `data-ts-focus` part (its input), else the node. */
-	const target = (node: Tessera.HostNode): HTMLElement => {
-		const element = node as HTMLElement
-		return element.querySelector<HTMLElement>("[data-ts-focus]") ?? element
-	}
-	const commands: Tessera.Host["Service"] = {
-		focus: (node) => Effect.sync(() => target(node).focus()),
-		blur: (node) => Effect.sync(() => target(node).blur()),
-		focusChecked: (node, focused) =>
-			Effect.sync((): Tessera.Outcome<Tessera.FocusReceipt> => {
-				const refused = { kind: "refused", reason: "focus unavailable" } as const
-				const element = target(node)
+	select: Effect.fn("tessera.web.select")(function* (node, range) {
+		if (!Tessera.validRange(range)) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command: "select", reason: "invalid range" }),
+			)
+		}
+		const element = targetElement(node)
+		if (!element.isConnected) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command: "select", reason: "selection unavailable" }),
+			)
+		}
+		const primitive = primitiveOf(node as Node)
+		try {
+			if (primitive?.select) {
+				if (!primitive.readSelection) {
+					return yield* Effect.fail(
+						new Tessera.CommandRefusedError({
+							command: "select",
+							reason: "selection readback unavailable",
+						}),
+					)
+				}
+				primitive.select(range.start, range.end)
+				const observed = primitive.readSelection()
 				if (
 					!element.isConnected ||
-					(focused && (element.matches(":disabled") || element.closest("[inert]")))
-				)
-					return refused
-				try {
-					if (focused) element.focus()
-					else element.blur()
-					if (!element.isConnected || (element.ownerDocument.activeElement === element) !== focused)
-						return refused
-					return { kind: "applied", observed: { focused } }
-				} catch {
-					return refused
-				}
-			}),
-		selectChecked: (node, range) =>
-			Effect.sync((): Tessera.Outcome<Tessera.SelectionReceipt> => {
-				const refused = { kind: "refused", reason: "selection unavailable" } as const
-				if (!Tessera.validRange(range)) return refused
-				const element = target(node)
-				if (!element.isConnected) return refused
-				const primitive = primitiveOf(node as Node)
-				try {
-					if (primitive?.select) {
-						if (!primitive.readSelection) return refused
-						primitive.select(range.start, range.end)
-						const observed = primitive.readSelection()
-						if (
-							!element.isConnected ||
-							!element.contains(element.ownerDocument.activeElement) ||
-							!observed ||
-							observed.start !== range.start ||
-							observed.end !== range.end
-						)
-							return refused
-						return { kind: "applied", observed: { ...observed, focused: true } }
-					}
-					if (
-						!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) ||
-						element.disabled
+					!element.contains(element.ownerDocument.activeElement) ||
+					!observed ||
+					observed.start !== range.start ||
+					observed.end !== range.end
+				) {
+					return yield* Effect.fail(
+						new Tessera.CommandRefusedError({ command: "select", reason: "selection unavailable" }),
 					)
-						return refused
-					element.focus()
-					if (element.ownerDocument.activeElement !== element) return refused
-					element.setSelectionRange(range.start, range.end)
-					if (element.selectionStart !== range.start || element.selectionEnd !== range.end)
-						return refused
-					return {
-						kind: "applied",
-						observed: { focused: true, start: element.selectionStart, end: element.selectionEnd },
-					}
-				} catch {
-					return refused
 				}
-			}),
-		scrollToChecked: (node, to) => Effect.promise(() => revealRow(node, to)),
-		scrollTo: (node, to) => Effect.sync(() => scrollTo(node, to)),
-		measure: (node) => Effect.sync(() => measureNode(node as Node)),
-		// A2: focuses the field and selects `start..end` (clamped by the browser); a primitive that is
-		// not a native field (the composer's editor) maps the offsets itself.
-		select: (node, range) =>
-			Effect.sync(() => {
-				const own = primitiveOf(node as Node)?.select
-				if (own !== undefined) return own(range.start, range.end)
-				const field = target(node)
-				if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return
-				field.focus()
-				field.setSelectionRange(range.start, range.end)
-			}),
-	}
+				return { ...observed, focused: true as const }
+			}
+			if (
+				!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) ||
+				element.disabled
+			) {
+				return yield* Effect.fail(
+					new Tessera.CommandRefusedError({ command: "select", reason: "selection unavailable" }),
+				)
+			}
+			element.focus()
+			if (element.ownerDocument.activeElement !== element) {
+				return yield* Effect.fail(
+					new Tessera.CommandRefusedError({ command: "select", reason: "selection unavailable" }),
+				)
+			}
+			element.setSelectionRange(range.start, range.end)
+			if (element.selectionStart !== range.start || element.selectionEnd !== range.end) {
+				return yield* Effect.fail(
+					new Tessera.CommandRefusedError({ command: "select", reason: "selection unavailable" }),
+				)
+			}
+			return { focused: true as const, start: element.selectionStart, end: element.selectionEnd }
+		} catch (error) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command: "select", reason: String(error) }),
+			)
+		}
+	}),
 
+	scrollTo: Effect.fn("tessera.web.scrollTo")((node, to) => scrollTo(node, to)),
+	revealRow: Effect.fn("tessera.web.revealRow")((node, to) => revealRow(node, to)),
+	measure: Effect.fn("tessera.web.measure")(function* (node) {
+		if (!(node instanceof Node) || !node.isConnected) {
+			return yield* Effect.fail(
+				new Tessera.CommandRefusedError({ command: "measure", reason: "unmounted" }),
+			)
+		}
+		return measureNode(node)
+	}),
+})
+
+const wrapRendererHost = (
+	inner: Renderer.Host<Node>,
+	document: Document,
+	registry: Registry,
+	tracker: ClickTracker,
+): Renderer.Host<Node> => {
+	const { create, release } = registry
+	const primitives = new WeakMap<Node, Primitive>()
+	const owners = new WeakMap<Node, Node>()
+	const contentOf = (node: Node) => primitives.get(node)?.content ?? node
+
+	return {
+		...inner,
+		createElement: (tag, props) => {
+			if (tag.startsWith("ts:") && props[Tessera.ANNOTATIONS_PROP]) {
+				Result.getOrThrow(
+					Tessera.resolvePresentationResult(tag, props[Tessera.ANNOTATIONS_PROP], false),
+				)
+			}
+			const primitive = tag.startsWith("ts:") ? create(document, tag, props) : undefined
+			if (primitive === undefined) return inner.createElement(tag, props)
+			primitives.set(primitive.outer, primitive)
+			if (primitive.content !== primitive.outer) owners.set(primitive.content, primitive.outer)
+			return primitive.outer
+		},
+		setAttr: (node, name, value, previous) => {
+			if (!primitives.has(node)) inner.setAttr(node, name, value, previous)
+		},
+		normalizeAttrs: (node, attrs) =>
+			primitives.has(node) || inner.normalizeAttrs === undefined
+				? attrs
+				: inner.normalizeAttrs(node, attrs),
+		setProp: (node, name, value) => {
+			const primitive = primitives.get(node)
+			if (primitive === undefined) inner.setProp(node, name, value)
+			else if (name === Tessera.ANNOTATIONS_PROP) {
+				Result.getOrThrow(Tessera.resolvePresentationResult(primitive.tag, value, false))
+			} else if (name === Tessera.KEY_PROP) {
+				if (!(node instanceof Element)) return
+				if (typeof value === "string") node.setAttribute("data-ts-key", value)
+				else node.removeAttribute("data-ts-key")
+			} else if (name === Tessera.SURFACE_PROP) {
+				if (!(node instanceof Element)) return
+				if (typeof value === "string") node.setAttribute("data-ts-surface", value)
+				else node.removeAttribute("data-ts-surface")
+			} else if (name === Tessera.ROLE_PROP) {
+				if (!(node instanceof Element)) return
+				if (typeof value === "string") node.setAttribute("data-ts-role", value)
+				else node.removeAttribute("data-ts-role")
+			} else if (name === Tessera.HOVER_GROUP_PROP) {
+				if (!(node instanceof Element)) return
+				if (value === true) node.setAttribute("data-ts-hover-group", "")
+				else node.removeAttribute("data-ts-hover-group")
+			} else primitive.set(name, value as Plain)
+		},
+		insertBefore: (parent, node, ref) => inner.insertBefore(contentOf(parent), node, ref),
+		remove: (node) => {
+			release(node)
+			inner.remove(node)
+			afterRemoved(node)
+		},
+		parentOf: (node) => {
+			const parent = inner.parentOf(node)
+			return parent === undefined ? undefined : (owners.get(parent) ?? parent)
+		},
+		setEvents: (node, handlers: Handlers, dispatch, options) => {
+			const primitive = primitives.get(node)
+			if (primitive === undefined) return inner.setEvents(node, handlers, dispatch, options)
+			primitive.events = { handlers, dispatch }
+			const mapped: Record<string, View.Handler<unknown, any>> = {}
+			for (const [name, handler] of Object.entries(handlers)) {
+				const dom = primitive.handlesPress ? undefined : domEvent.get(name)
+				if (dom !== undefined) mapped[dom] = handler
+			}
+			const press: Record<string, View.EventOptions> =
+				mapped.click === undefined ? {} : { click: { preventDefault: true } }
+			inner.setEvents(node, mapped, pressDispatch(primitive, tracker, dispatch), press)
+		},
+		elements: [Tessera.name, ...(inner.elements === "any" ? [] : inner.elements)],
+	}
+}
+
+export type WebHostLayerOutput =
+	| WebHost
+	| Renderer.Renderer
+	| Tessera.Host
+	| Layer.Success<ReturnType<typeof BrowserHost.layer>>
+
+export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletechlabs/tessera/WebHost") {
 	/**
-	 * `BrowserHost.layer()` with its `Renderer` wrapped, plus `Tessera.Host` and the scheduler
-	 * `BrowserHost.mount` would have given (a Tessera root mounts with `Renderer.mount`).
+	 * Scoped web host layer. Override `WebPrimitives` or `WebExtensions` via `Layer.provide(...)`.
+	 * Automatically releases `window` click listeners and document bindings when the Scope closes.
 	 */
-	const layer = (options?: {
-		readonly document?: Document | undefined
-	}): Layer.Layer<Renderer.Renderer | Tessera.Host | Layer.Success<ReturnType<typeof BrowserHost.layer>>> =>
+	static layer = (options?: WebHostOptions): Layer.Layer<WebHostLayerOutput> =>
 		Layer.effectContext(
 			Effect.gen(function* () {
 				const document = options?.document ?? globalThis.document
+				const registry = yield* WebPrimitives
+				const extensions = yield* WebExtensions
+				yield* bindWebExtensions(document, extensions)
+				const tracker = yield* acquireClickTracker(document)
 				const context = yield* Layer.build(BrowserHost.layer({ document }))
 				const inner = Context.get(context, Renderer.Renderer).host as Renderer.Host<Node>
+				const host = wrapRendererHost(inner, document, registry, tracker)
+				const commands = makeCommands(registry)
 				return context.pipe(
-					Context.add(Renderer.Renderer, { host: wrapHost(inner, document) }),
+					Context.add(WebHost, { document, host, registry }),
+					Context.add(Renderer.Renderer, { host }),
 					Context.add(Tessera.Host, commands),
 					Context.add(Scheduler.Scheduler, HtmlScheduler.make()),
 				)
 			}),
 		)
-
-	return { wrapHost, layer }
 }
+
+/** Keep the web host alive for the lifetime of the mount, composable with `Layer.provide`. */
+export const withWebHost: {
+	(
+		options?: WebHostOptions,
+	): <A, E, R>(
+		mounting: Effect.Effect<A, E, R>,
+	) => Layer.Layer<never, E, Exclude<R, WebHostLayerOutput | Scope.Scope>>
+	<A, E, R>(
+		mounting: Effect.Effect<A, E, R>,
+		options?: WebHostOptions,
+	): Layer.Layer<never, E, Exclude<R, WebHostLayerOutput | Scope.Scope>>
+} = Fn.dual(
+	(args) => Effect.isEffect(args[0]),
+	<A, E, R>(mounting: Effect.Effect<A, E, R>, options?: WebHostOptions) =>
+		Layer.effectDiscard(mounting).pipe(Layer.provide(WebHost.layer(options))),
+)

@@ -3,10 +3,10 @@
  * echoes cross two in-order channels with random delays, so echoes arrive late and out of step.
  */
 import { Renderer } from "@effect/ui"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { describe, expect, it } from "vitest"
 import { tagsUpper, TextFieldDemo } from "../demo/TextFieldDemo.ts"
-import { makeNativeHost } from "./host.ts"
+import { NativeHost, nativeHostLayer, NativeTransport } from "./host.ts"
 import * as Revisions from "@mapletechlabs/tessera/native/revisions"
 import type { Batch, Json } from "@mapletechlabs/tessera/native/wire"
 
@@ -53,46 +53,46 @@ type Key = string | "Backspace" | "Submit"
 const run = (
 	keys: ReadonlyArray<Key>,
 	options: { readonly seed: number; readonly latencyMs: number; readonly naive?: boolean },
-) =>
-	Effect.gen(function* () {
-		const rand = random(options.seed)
-		let field = Revisions.initial
-		let fieldId: number | undefined
-		const shown: Array<string> = []
-		const native = makeNativeHost((batch) => toNative.send(batch))
-		const toJs = channel<readonly [string, Revisions.Change]>(
-			rand,
-			options.latencyMs,
-			([event, payload]) => native.fire(fieldId ?? -1, event, { ...payload }),
-		)
-		const show = (next: Revisions.Field) => {
-			field = next
-			if (shown.at(-1) !== field.text) shown.push(field.text)
+) => {
+	const rand = random(options.seed)
+	let field = Revisions.initial
+	let fieldId: number | undefined
+	const shown: Array<string> = []
+	let fireToJs: ((event: string, payload: Revisions.Change) => void) | undefined
+	const toJs = channel<readonly [string, Revisions.Change]>(
+		rand,
+		options.latencyMs,
+		([event, payload]) => fireToJs?.(event, payload),
+	)
+	const show = (next: Revisions.Field) => {
+		field = next
+		if (shown.at(-1) !== field.text) shown.push(field.text)
+	}
+	const toNative = channel<Batch>(rand, options.latencyMs, (batch) => {
+		for (const op of batch.ops) {
+			if (op[0] === "create" && op[2] === "ts:textField") fieldId = op[1]
+			if (op[0] !== "props" || op[1] !== fieldId || !("value" in op[2])) continue
+			const incoming = Revisions.decode(op[2].value)
+			if (incoming === undefined) continue
+			const next = options.naive
+				? { field: { ...field, text: incoming.text }, change: undefined }
+				: Revisions.receive(field, incoming)
+			show(next.field)
+			if (next.change !== undefined) toJs.send(["change", next.change])
 		}
-		// Swift's side: applies the field's `value` props by the revision rule.
-		const toNative = channel<Batch>(rand, options.latencyMs, (batch) => {
-			for (const op of batch.ops) {
-				if (op[0] === "create" && op[2] === "ts:textField") fieldId = op[1]
-				if (op[0] !== "props" || op[1] !== fieldId || !("value" in op[2])) continue
-				const incoming = Revisions.decode(op[2].value)
-				if (incoming === undefined) continue
-				// The control: a field that applies every value it is sent (what the Rune spike first did).
-				const next = options.naive
-					? { field: { ...field, text: incoming.text }, change: undefined }
-					: Revisions.receive(field, incoming)
-				show(next.field)
-				if (next.change !== undefined) toJs.send(["change", next.change])
-			}
-		})
-		const app = yield* Renderer.mount(TextFieldDemo, {}, native.container).pipe(
-			Effect.provide(native.layer),
-		)
+	})
+	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.make((batch) => toNative.send(batch))))
+	return Effect.gen(function* () {
+		const native = yield* NativeHost
+		fireToJs = (event, payload) => {
+			Effect.runSync(native.fire(fieldId ?? -1, event, { ...payload }))
+		}
+		const app = yield* Renderer.mount(TextFieldDemo, {}, native.container)
 		yield* Effect.promise(() => sleep(20))
 		expect(fieldId).toBeDefined()
 
 		yield* Effect.promise(async () => {
 			for (const key of keys) {
-				// Typing faster than the round trip: 0 to 3 ms between keys.
 				await sleep(rand() * 3)
 				if (key === "Submit") {
 					toJs.send(["submit", Revisions.current(field)])
@@ -103,14 +103,14 @@ const run = (
 				show(next.field)
 				if (next.change !== undefined) toJs.send(["change", next.change])
 			}
-			// Settled: both channels empty across a quiet period longer than a render.
-			for (let quiet = 0; quiet < 10;) {
+			for (let quiet = 0; quiet < 10; ) {
 				await sleep(10)
 				quiet = toJs.idle() && toNative.idle() ? quiet + 1 : 0
 			}
 		})
 		return { native: field.text, model: app.model()!, shown }
-	}).pipe(Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
+}
 
 const chars = (text: string): Array<Key> => [...text]
 const typed = "the quick brown fox jumps over the lazy dog, then types some more words fast"

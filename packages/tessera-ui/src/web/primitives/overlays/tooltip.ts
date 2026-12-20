@@ -17,7 +17,7 @@ import {
 	showPanel,
 	whenConnected,
 } from "../../focus/surface.ts"
-import { play, stop } from "@mapletechlabs/tessera/web/motion"
+import { stop, triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, part, type Primitive } from "../define.ts"
 import { textOf } from "./overlay.ts"
 import { uniqueId } from "../../unique-id.ts"
@@ -47,7 +47,7 @@ const showBubble = (bubble: HTMLElement, anchor: Element, warm: boolean) => {
 	showPanel(bubble, { modal: false, inPlace: false })
 	applyPlacement(bubble, measureNode(anchor), { side: "top", align: "center", gap: 6 })
 	if (warm) stop(bubble, "enter")
-	else if (!wasOpen) void play(bubble, "enter")
+	else if (!wasOpen) triggerMotion(bubble, "enter")
 }
 
 export const primitive = definePrimitive("tooltip", ({ document, tag, outer }) => {

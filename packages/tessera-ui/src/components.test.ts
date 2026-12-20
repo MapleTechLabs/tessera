@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema, View } from "@effect/ui"
 import { primitives } from "@mapletechlabs/tessera"
-import { makeNativeHost } from "@mapletechlabs/tessera/native/host"
-import type { Batch } from "@mapletechlabs/tessera/native/wire"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
+import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -123,7 +122,7 @@ it("keeps slots, actions, controlled inputs and event payloads on the plain web 
 			root.querySelector<HTMLButtonElement>("[aria-label=Reset]")!.click()
 			yield* pause
 			expect(root.textContent).toContain("reset")
-		}).pipe(Effect.provide(makeWebHost().layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	} finally {
 		root.remove()
 	}
@@ -131,19 +130,21 @@ it("keeps slots, actions, controlled inputs and event payloads on the plain web 
 
 it("runs the same settings view and toggle interaction through the SwiftUI fixture", async () => {
 	const path = resolve(import.meta.dirname, "../../../Tests/TesseraTests/Fixtures/settings.json")
-	const batches: Batch[] = []
-	const native = makeNativeHost((batch) => batches.push(batch))
 	await Effect.gen(function* () {
+		const native = yield* NativeHost
+		const harness = yield* NativeTestHarness
 		yield* Renderer.mount(Settings, {}, native.container)
 		yield* pause
-		const toggle = batches[0]!.ops.find((op) => op[0] === "props" && op[2].label === "Email")!
-		const press = ["fire", toggle[1], "press", {}, batches[0]!.seq]
-		native.receive(JSON.stringify(press))
+		const initialBatches = yield* harness.peekBatches
+		const toggle = initialBatches[0]!.ops.find((op) => op[0] === "props" && op[2].label === "Email")!
+		const press = ["fire", toggle[1], "press", {}, initialBatches[0]!.seq]
+		yield* native.receive(JSON.stringify(press))
 		yield* pause
+		const batches = yield* harness.peekBatches
 		const fixture = { initial: batches[0], press, updated: batches[1] }
 		expect(fixture).toEqual(JSON.parse(readFileSync(path, "utf8")))
 		expect(batches[1]!.ops).toContainEqual(["props", toggle[1], { selected: true }])
-	}).pipe(Effect.provide(native.layer), Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
 })
 
 const Actions = UiSchema.TaggedEnum({
@@ -225,7 +226,7 @@ it("routes slider, reorder, message and modal actions without product renderers"
 			click("Close")
 			yield* pause
 			expect(dialog.open).toBe(false)
-		}).pipe(Effect.provide(makeWebHost().layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	} finally {
 		root.remove()
 	}

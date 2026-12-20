@@ -3,10 +3,11 @@
  * children it holds, and how those read in the builder snippet under the preview. Tags missing here are
  * documented without a preview.
  */
+import { Effect } from "effect"
 import { primitives } from "../../packages/tessera-ui/src/web/defaults.ts"
 import { makeRegistry } from "../../src/web/primitives.ts"
 
-const registry = makeRegistry(primitives)
+const registry = Effect.runSync(makeRegistry(primitives))
 
 export type Props = Readonly<Record<string, unknown>>
 type Child = Node | string

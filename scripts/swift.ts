@@ -1,6 +1,8 @@
 /** Compile a linked style program to self-contained SwiftUI types and ordered writes. */
 import { type Rgba, toHex } from "../src/style/color.ts"
-import { linkSheets, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
+import { Effect } from "effect"
+import { StyleContractError, type StyleValidationError } from "../src/style/errors.ts"
+import { linkSheets, StyleProgram, type LinkedSheets, type SheetSource } from "../src/style/link.ts"
 import { normalizeShadowToken, targetKey, targetOf } from "../src/style/normalize.ts"
 import type {
 	AnyRecipe,
@@ -336,8 +338,38 @@ function writes(d: CanonicalDeclarations, tokens: Tokens, radiusScale: number) {
 			)
 	return "[" + result.join(", ") + "]"
 }
-export function generateSwift(source: SheetSource, options: SwiftGenerateOptions = {}): string {
-	const program = linkSheets(source)
+export const generateSwift: (
+	source: SheetSource,
+	options?: SwiftGenerateOptions,
+) => Effect.Effect<string, StyleValidationError | StyleContractError> = Effect.fn("tessera.swift.generate")(
+	function* (source: SheetSource, options: SwiftGenerateOptions = {}) {
+		const program = yield* linkSheets(source)
+		return yield* emitProgramSwift(program, options)
+	},
+)
+
+/** Emit Swift from the `StyleProgram` service in `Context`. */
+export const emitSwift = (
+	options: SwiftGenerateOptions = {},
+): Effect.Effect<string, StyleContractError, StyleProgram> =>
+	Effect.flatMap(StyleProgram, (program) => emitProgramSwift(program, options))
+
+const emitProgramSwift = (
+	program: LinkedSheets,
+	options: SwiftGenerateOptions = {},
+): Effect.Effect<string, StyleContractError> =>
+	Effect.try({
+		try: () => renderSwiftProgram(program, options),
+		catch: (error) =>
+			error instanceof StyleContractError
+				? error
+				: new StyleContractError({
+						target: program.name,
+						reason: error instanceof Error ? error.message : String(error),
+					}),
+	})
+
+function renderSwiftProgram(program: LinkedSheets, options: SwiftGenerateOptions = {}): string {
 	const { graph } = program
 	const namespace = options.namespace ?? `${pascal(program.name)}Theme`
 	const appleTarget = options.appleTarget ?? "compat"

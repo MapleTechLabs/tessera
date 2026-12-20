@@ -1,3 +1,4 @@
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { parseColor, toHex } from "@mapletechlabs/tessera/style/color"
 import { compileTheme } from "@mapletechlabs/tessera/style/resolve"
@@ -12,20 +13,20 @@ import { recipes } from "../src/style/recipes/index.ts"
 describe("ui:generate", () => {
 	it("resolves colours to the values the hybrid measured on the live page (Theme.swift seed)", () => {
 		// apps/ios/EffectUiSpike/Theme.swift: Row.label is fg-3, Row.selectedFg is sidebar-primary-fg.
-		const swift = generateSwift(hazelSystem)
+		const swift = Effect.runSync(generateSwift(hazelSystem))
 		expect(swift).toContain("/// `fg-3`: #424245ff / #b1b1b1ff")
 		expect(swift).toContain("/// `sidebar-primary-fg`: #5925dcff / #bdb4feff")
 		expect(toHex(parseColor("oklch(98.5% 0 none)"))).toBe("#fafafaff")
 	})
 
 	it("keeps the seeds' surfaces (styles.css `--overlay`, `--field`) in both themes", () => {
-		const swift = generateSwift(hazelSystem)
+		const swift = Effect.runSync(generateSwift(hazelSystem))
 		expect(swift).toContain("/// `overlay`: #ffffffff / #1e1e1eff")
 		expect(swift).toContain("/// `accent-fg`: #5925dcff / #bdb4feff")
 	})
 
 	it("scopes role metrics, including zero tracking and the mono family", () => {
-		const css = generateCss(hazelSystem)
+		const css = Effect.runSync(generateCss(hazelSystem))
 		expect(css).toContain("--ts-text-display-tracking: -0.48px;")
 		expect(css).toContain("--ts-text-body-tracking: -0.084px;")
 		expect(css).toContain("--ts-text-caption-tracking: 0px;")
@@ -35,7 +36,9 @@ describe("ui:generate", () => {
 		)
 		expect(css).toContain("--ts-text-code-family: var(--ts-font-mono);")
 		expect(code[0]?.lines).toContain("--ts-role-font-family: var(--ts-text-code-family);")
-		expect(generateSwift(hazelSystem)).toContain("TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48,")
+		expect(Effect.runSync(generateSwift(hazelSystem))).toContain(
+			"TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48,",
+		)
 	})
 
 	it("writes an alpha as a short percentage", () => {
@@ -117,7 +120,7 @@ describe("ui:generate", () => {
 
 	it("stops the Swift layers as the CSS does: hover and pressed off a `selected` styled beside them", () => {
 		const layersOf = (recipe: AnyRecipe<any, any>) =>
-			generateSwift({ ...hazelSystem, recipes: [recipe] })
+			Effect.runSync(generateSwift({ ...hazelSystem, recipes: [recipe] }))
 				.split("\n")
 				.filter((line) => line.trim().startsWith("Layer("))
 				.map((line) => {
@@ -181,7 +184,7 @@ describe("ui:generate", () => {
 			}),
 		).toEqual([".selected", ".hover", ".hover, .pressed"])
 		// The chip the rule is for: selected and pressed, its tint stays.
-		expect(generateSwift(hazelSystem)).toContain(
+		expect(Effect.runSync(generateSwift(hazelSystem))).toContain(
 			'Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.fg)], unless: [.selected]),',
 		)
 	})
@@ -215,7 +218,7 @@ describe("ui:generate", () => {
 	})
 
 	it("writes the motion layer: keyframes, uses per trigger, today's reduced-motion rule", () => {
-		const css = generateCss(hazelSystem)
+		const css = Effect.runSync(generateCss(hazelSystem))
 		expect(css).toContain("@keyframes ts-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
 		expect(css).toContain(
 			'[data-ts="toast"] [data-ts-part="panel"][data-motion~="exit"] {\n\tanimation: ts-toastOut var(--ts-duration-fast) var(--ts-ease-in) 0s 1 both;',
@@ -225,7 +228,7 @@ describe("ui:generate", () => {
 		expect(css).toContain("--ts-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
 		// A loop has no fill: Reduce Motion's one instant iteration leaves it at its own pose.
 		expect(motionAnimation(tokens, "progressSweep")).toMatch(/ infinite none$/)
-		const swift = generateSwift(hazelSystem)
+		const swift = Effect.runSync(generateSwift(hazelSystem))
 		expect(swift).toContain('public static let reduceMotion = "instant"')
 		expect(swift).toContain(
 			'.primitive("toast"): [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],',
@@ -233,23 +236,25 @@ describe("ui:generate", () => {
 	})
 
 	it("plays a sheet's own motion for its placement, and an exit before it goes", () => {
-		const css = generateCss(hazelSystem)
+		const css = Effect.runSync(generateCss(hazelSystem))
 		// The plain use, then the top one, which outranks it by its option.
 		expect(css).toContain('[data-ts="sheet"] [data-ts-part="panel"][data-motion~="enter"]')
 		const top = '[data-ts="sheet"][data-placement="top"] [data-ts-part="panel"][data-motion~="enter"]'
 		expect(css).toContain(`\t${top} {\n\t\tanimation: ts-drop `)
 		expect(css).toContain('[data-ts="sheet"] [data-ts-part="panel"][data-motion~="exit"]')
-		const swift = generateSwift(hazelSystem)
+		const swift = Effect.runSync(generateSwift(hazelSystem))
 		expect(swift).toContain('when: ["placement": "top"]')
 		expect(swift).toContain("public var when: [String: String] = [:]")
 	})
 
 	it("writes compiled data with semantic colors that resolve after decoding", () => {
 		// SAFETY: the generator writes a `ThemeJson`; the test reads it back.
-		const text = generateJson({ name: "hazel", tokens, recipes })
+		const text = Effect.runSync(generateJson({ name: "hazel", tokens, recipes }))
 		const theme = JSON.parse(text) as ThemeJson
 		expect(theme.version).toBe(JSON_VERSION)
-		const pair = compileTheme(readJson(text)).resolvePair("overlay")
+		const pair = Effect.runSync(
+			readJson(text).pipe(Effect.flatMap((program) => compileTheme(program))),
+		).resolvePair("overlay")
 		expect([toHex(pair.light), toHex(pair.dark)]).toEqual(["#ffffffff", "#1e1e1eff"])
 		expect(theme.tokens.motion["dropIn"]?.keyframes).toBe("drop")
 		expect(

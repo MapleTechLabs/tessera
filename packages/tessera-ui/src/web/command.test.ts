@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
-import { Effect, Schema } from "effect"
+import { Effect, Layer, Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { CommandDemo } from "../demo/CommandDemo.ts"
 import { Tessera, TesseraCommand, Spec, TextField } from "../vocabulary/index.ts"
 import { primitives } from "./defaults.ts"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
-import { makeRegistry } from "@mapletechlabs/tessera/web/primitives"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { webPrimitivesLayer } from "@mapletechlabs/tessera/web/primitives"
+
+const fullWebHost = WebHost.layer().pipe(Layer.provide(webPrimitivesLayer(primitives)))
 
 const settle = Effect.sleep("40 millis")
 const press = (target: Element | null, key: string, init: KeyboardEventInit = {}) =>
@@ -23,7 +25,6 @@ describe("a command palette from the core vocabulary", () => {
 	it("drives a listbox from its field: the row, the completion and the scope are the screen's", async () => {
 		const root = document.createElement("main")
 		document.body.append(root)
-		const host = makeWebHost(makeRegistry(primitives))
 		await Effect.gen(function* () {
 			yield* Renderer.mount(CommandDemo, {}, root)
 			yield* settle
@@ -83,7 +84,7 @@ describe("a command palette from the core vocabulary", () => {
 			press(input, "Backspace")
 			yield* settle
 			expect(token?.hasAttribute("hidden")).toBe(true)
-		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(fullWebHost), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
 
@@ -137,7 +138,6 @@ describe("a command palette from the core vocabulary", () => {
 		})
 		const root = document.createElement("main")
 		document.body.append(root)
-		const host = makeWebHost(makeRegistry(primitives))
 		await Effect.gen(function* () {
 			yield* Renderer.mount(Field, {}, root)
 			yield* settle
@@ -175,7 +175,7 @@ describe("a command palette from the core vocabulary", () => {
 			move(2)
 			yield* settle
 			expect(row?.querySelector('[data-ts-part="title"]')?.textContent).toContain("A 2")
-		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(fullWebHost), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
 
@@ -193,8 +193,8 @@ describe("a command palette from the core vocabulary", () => {
 				// The same update sets the text and selects it: the selection waits for the render.
 				Opened: ($) =>
 					$.evolve({ query: (query) => TextField.set(query, "example.com") }).run(
-						TesseraCommand.select(Query, { start: 0, end: "example.com".length }, ({ found }) =>
-							Message.Done({ found }),
+						TesseraCommand.select(Query, { start: 0, end: "example.com".length }, (result) =>
+							Message.Done({ found: Result.isSuccess(result) }),
 						),
 					),
 				Done: ($, { found }) => $.evolve({ found }),
@@ -207,7 +207,6 @@ describe("a command palette from the core vocabulary", () => {
 		})
 		const root = document.createElement("main")
 		document.body.append(root)
-		const host = makeWebHost(makeRegistry(primitives))
 		await Effect.gen(function* () {
 			yield* Renderer.mount(Field, {}, root)
 			yield* settle
@@ -217,7 +216,7 @@ describe("a command palette from the core vocabulary", () => {
 			expect(document.activeElement).toBe(input)
 			expect([input?.selectionStart, input?.selectionEnd]).toEqual([0, 11])
 			expect(root.querySelector("button")?.textContent).toContain("Selected")
-		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(fullWebHost), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
 
@@ -239,7 +238,9 @@ describe("a command palette from the core vocabulary", () => {
 				Escaped: ($) => $.evolve({ escaped: () => true }),
 				Measure: ($) =>
 					$.run(
-						TesseraCommand.measure(Btn, (rect) => Message.Measured({ found: rect._tag === "Some" })),
+						TesseraCommand.measure(Btn, (rect) =>
+							Message.Measured({ found: Result.isSuccess(rect) }),
+						),
 					),
 				Measured: ($, { found }) => $.evolve({ measured: () => found }),
 			},
@@ -257,7 +258,6 @@ describe("a command palette from the core vocabulary", () => {
 		})
 		const root = document.createElement("main")
 		document.body.append(root)
-		const host = makeWebHost(makeRegistry(primitives))
 		await Effect.gen(function* () {
 			yield* Renderer.mount(Inline, {}, root)
 			yield* settle
@@ -270,7 +270,7 @@ describe("a command palette from the core vocabulary", () => {
 			btn?.click()
 			yield* settle
 			expect(btn?.textContent).toContain("escaped:measured")
-		}).pipe(Effect.provide(host.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(fullWebHost), Effect.scoped, Effect.runPromise)
 		root.remove()
 	})
 })
