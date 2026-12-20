@@ -69,7 +69,12 @@ export interface Theme<S extends TokenSchema = TokenSchema> {
 	) => Theme<S>
 }
 
-export type AnyTheme = Theme<any>
+export interface AnyTheme {
+	readonly $theme: true
+	readonly id: string
+	readonly name: string
+	readonly colorScheme?: ThemeColorScheme<any> | undefined
+}
 
 export interface ThemeDelta {
 	readonly color?: Readonly<Record<string, ColorInput>> | undefined
@@ -99,10 +104,10 @@ export interface ThemeData {
 
 const themeDataMap = new WeakMap<object, ThemeData>()
 
-export const isTheme = (value: unknown): value is Theme<any> =>
-	typeof value === "object" && value !== null && "$theme" in value && (value as Theme<any>).$theme === true
+export const isTheme = (value: unknown): value is AnyTheme =>
+	typeof value === "object" && value !== null && "$theme" in value && (value as AnyTheme).$theme === true
 
-export const getThemeData = (theme: Theme<any>): ThemeData => {
+export const getThemeData = (theme: AnyTheme): ThemeData => {
 	const data = themeDataMap.get(theme)
 	if (!data) throw new Error("Invalid Theme handle")
 	return data

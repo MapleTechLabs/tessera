@@ -10,6 +10,8 @@ import { Renderer, type View } from "@effect/ui"
 import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
 import { Context, Effect, Function as Fn, Layer, Result, Scheduler, type Scope } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
+import type { AnyDesignSystem } from "../style/designSystem.ts"
+import { StyleContractError } from "../style/errors.ts"
 import { isStyle } from "../style/style.ts"
 import { isTheme } from "../style/theme.ts"
 import { createWebStyleSheet, type WebStyleSheet } from "../style/web.ts"
@@ -115,6 +117,14 @@ const pressDispatch =
 
 export interface WebHostOptions {
 	readonly document?: Document | undefined
+	/**
+	 * When set, strictly enforces that every rendered `ts:*` element's styles and themes belong to
+	 * this `DesignSystem`, and rejects raw numeric primitive props (`box.padding/gap/width/height`,
+	 * `text.size`, `image.width/height`). Catches `as any` bypasses at runtime in dev/test builds.
+	 */
+	readonly designSystem?: AnyDesignSystem | undefined
+	/** Optional observer invoked whenever a `designSystem` violation occurs before the host throws. */
+	readonly onStyleViolation?: ((error: StyleContractError) => void) | undefined
 }
 
 export interface WebHostShape {
@@ -234,12 +244,59 @@ const makeCommands = ({ primitiveOf }: Registry): Tessera.Host["Service"] => ({
 	}),
 })
 
+const STRICT_FORBIDDEN_PROPS: Readonly<Record<string, ReadonlySet<string>>> = {
+	"ts:box": new Set(["padding", "gap", "width", "height"]),
+	"ts:text": new Set(["size"]),
+	"ts:image": new Set(["width", "height"]),
+}
+
+const checkStrictProp = (
+	designSystem: AnyDesignSystem | undefined,
+	onViolation: ((error: StyleContractError) => void) | undefined,
+	tag: string,
+	name: string,
+	value: unknown,
+): void => {
+	if (!designSystem || value === undefined || value === null || value === false) return
+	const fail = (err: StyleContractError): never => {
+		onViolation?.(err)
+		throw err
+	}
+	if (name === Tessera.STYLE_PROP) {
+		try {
+			designSystem.assertStyle(value, `${tag}.style`)
+		} catch (e) {
+			if (e instanceof StyleContractError) fail(e)
+			throw e
+		}
+		return
+	}
+	if (name === Tessera.THEME_PROP) {
+		try {
+			designSystem.assertTheme(value, `${tag}.theme`)
+		} catch (e) {
+			if (e instanceof StyleContractError) fail(e)
+			throw e
+		}
+		return
+	}
+	if (STRICT_FORBIDDEN_PROPS[tag]?.has(name)) {
+		fail(
+			new StyleContractError({
+				reason: `[${designSystem.name}] ${tag}.${name}: raw numeric primitive prop is forbidden under strict design system enforcement; use ${designSystem.name}.style() / ${designSystem.name}.layout() with tokens instead`,
+			}),
+		)
+	}
+}
+
 const wrapRendererHost = (
 	inner: Renderer.Host<Node>,
 	document: Document,
 	registry: Registry,
 	tracker: ClickTracker,
 	styleSheet: WebStyleSheet,
+	designSystem?: AnyDesignSystem,
+	onStyleViolation?: (error: StyleContractError) => void,
 ): Renderer.Host<Node> => {
 	const { create, release } = registry
 	const primitives = new WeakMap<Node, Primitive>()
@@ -249,10 +306,17 @@ const wrapRendererHost = (
 	return {
 		...inner,
 		createElement: (tag, props) => {
-			if (tag.startsWith("ts:") && props[Tessera.ANNOTATIONS_PROP]) {
-				Result.getOrThrow(
-					Tessera.resolvePresentationResult(tag, props[Tessera.ANNOTATIONS_PROP], false),
-				)
+			if (tag.startsWith("ts:")) {
+				if (designSystem) {
+					for (const [k, v] of Object.entries(props)) {
+						checkStrictProp(designSystem, onStyleViolation, tag, k, v)
+					}
+				}
+				if (props[Tessera.ANNOTATIONS_PROP]) {
+					Result.getOrThrow(
+						Tessera.resolvePresentationResult(tag, props[Tessera.ANNOTATIONS_PROP], false),
+					)
+				}
 			}
 			const primitive = tag.startsWith("ts:") ? create(document, tag, props) : undefined
 			if (primitive === undefined) return inner.createElement(tag, props)
@@ -277,9 +341,11 @@ const wrapRendererHost = (
 				if (typeof value === "string") node.setAttribute("data-ts-key", value)
 				else node.removeAttribute("data-ts-key")
 			} else if (name === Tessera.STYLE_PROP) {
+				checkStrictProp(designSystem, onStyleViolation, primitive.tag, name, value)
 				if (!(node instanceof HTMLElement)) return
 				styleSheet.applyStyle(node, isStyle(value) ? value : undefined)
 			} else if (name === Tessera.THEME_PROP) {
+				checkStrictProp(designSystem, onStyleViolation, primitive.tag, name, value)
 				if (!(node instanceof HTMLElement)) return
 				styleSheet.applyTheme(node, isTheme(value) ? value : undefined)
 			} else if (name === Tessera.GROUP_PROP) {
@@ -287,7 +353,10 @@ const wrapRendererHost = (
 				if (value === true) node.setAttribute("data-ts-group", "")
 				else if (typeof value === "string") node.setAttribute("data-ts-group", value)
 				else node.removeAttribute("data-ts-group")
-			} else primitive.set(name, value as Plain)
+			} else {
+				checkStrictProp(designSystem, onStyleViolation, primitive.tag, name, value)
+				primitive.set(name, value as Plain)
+			}
 		},
 		insertBefore: (parent, node, ref) => inner.insertBefore(contentOf(parent), node, ref),
 		remove: (node) => {
@@ -341,7 +410,15 @@ export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletec
 				)
 				const context = yield* Layer.build(BrowserHost.layer({ document }))
 				const inner = Context.get(context, Renderer.Renderer).host as Renderer.Host<Node>
-				const host = wrapRendererHost(inner, document, registry, tracker, styleSheet)
+				const host = wrapRendererHost(
+					inner,
+					document,
+					registry,
+					tracker,
+					styleSheet,
+					options?.designSystem,
+					options?.onStyleViolation,
+				)
 				const commands = makeCommands(registry)
 				return context.pipe(
 					Context.add(WebHost, { document, host, registry }),

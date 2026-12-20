@@ -1,37 +1,106 @@
 /**
- * `@mapletechlabs/tessera-ui/hazel` — Hazel Design System built on `@mapletechlabs/tessera/style`.
+ * `@mapletechlabs/tessera-ui/hazel` — Strict, token-closed Hazel Design System built on `@mapletechlabs/tessera`.
  *
  * Exports:
- * - `hazelTokens` — strongly-typed semantic design tokens (`hazelTokens.color.primary`, `hazelTokens.space[2]`, ...)
+ * - `hazel`       — strict `DesignSystem<"hazel">` + bound `screen`, `component`, `compose` builders
+ *                   (rejects raw hex colors, raw px spacing/radii/font sizes, foreign tokens, and repaint overrides)
+ * - `hazelTokens` — raw `TokenSystem` (for compilers like `generateCss`, `generateSwift`, `generateJson`)
  * - `hazelThemes` — scoped theme presets (`dense`, `dark`, `light`)
- * - `hazelStyles` — composable styles & Tamagui-style `variants(...)` for Hazel screens & controls
+ * - `hazelStyles` — strict token-only styles & `hazel.variants(...)` for Hazel screens & controls
  * - `HazelToggle`, `HazelSheet`, `HazelMenu`, `HazelDatePicker` — idiomatic `@effect/ui` `HostComponent.Service` controls
  * - `HazelPortableLayer` (styled 5-primitive default) & `HazelAppleLayer` / `HazelAppleElements` (native SwiftUI mapping)
  */
-import { createStyles, createTheme, dynamic, variants } from "@mapletechlabs/tessera/style"
+import { bindDesignSystem } from "@mapletechlabs/tessera"
+import { createDesignSystem } from "@mapletechlabs/tessera/style"
 import { hazelTokens } from "../tokens.ts"
 
-const t = hazelTokens
+const hazelDesignSystem = createDesignSystem(hazelTokens, {
+	name: "hazel",
+	scales: {
+		size: {
+			hairline: 1,
+			progressTrack: 6,
+			dot: 8,
+			iconSm: 16,
+			iconMd: 20,
+			trackHeight: 22,
+			controlXs: 24,
+			controlToolbar: 28,
+			controlSm: 32,
+			controlMd: 36,
+			trackWidth: 40,
+			controlLg: 44,
+			avatarLg: 48,
+			avatarXl: 64,
+			fieldSm: 220,
+			fieldMd: 280,
+			sidebarCompact: 220,
+			sidebar: 260,
+			dialogMin: 320,
+			dialogMax: 520,
+			shellMinHeight: 560,
+			contentMax: 720,
+			shellMax: 1080,
+		},
+		opacity: {
+			disabled: 0.5,
+			muted: 0.8,
+			hover: 0.92,
+			full: 1,
+		},
+		scale: {
+			press: 0.98,
+			normal: 1,
+		},
+		zIndex: {
+			base: 0,
+			sticky: 10,
+			overlay: 20,
+			modal: 30,
+			toast: 40,
+		},
+		focusRing: {
+			default: { color: hazelTokens.color["focus-ring"], width: 2, offset: 2 },
+			tight: { color: hazelTokens.color["focus-ring"], width: 2, offset: 1 },
+		},
+	},
+})
+
+/**
+ * Strict Hazel design system handle. Use `hazel.tokens`, `hazel.size`, `hazel.opacity`,
+ * `hazel.scale`, `hazel.zIndex`, `hazel.focusRing`, `hazel.createStyles`, `hazel.layout`,
+ * `hazel.variants`, `hazel.screen`, and `hazel.component` to guarantee 100% token-closed UI.
+ */
+export const hazel = Object.freeze({
+	...hazelDesignSystem,
+	...bindDesignSystem(hazelDesignSystem),
+})
+
+const t = hazel.tokens
+const sz = hazel.size
+const op = hazel.opacity
+const sc = hazel.scale
+const fr = hazel.focusRing
 
 export { hazelTokens }
 
 export const hazelThemes = {
-	dense: createTheme(t, {
+	dense: hazel.createTheme({
 		name: "dense",
 		space: { 1: 3, 2: 5, 3: 8, 4: 12 },
 		duration: { fast: 75, normal: 120 },
 	}),
-	dark: createTheme(t, {
+	dark: hazel.createTheme({
 		name: "dark",
 		colorScheme: "dark",
 	}),
-	light: createTheme(t, {
+	light: hazel.createTheme({
 		name: "light",
 		colorScheme: "light",
 	}),
 } as const
 
-export const hazelStyles = createStyles({
+export const hazelStyles = hazel.createStyles({
 	surface: {
 		background: t.color.surface,
 		color: t.color.fg,
@@ -39,7 +108,7 @@ export const hazelStyles = createStyles({
 		borderWidth: "hairline",
 		borderColor: t.color.border,
 	},
-	frame: variants({
+	frame: hazel.variants({
 		base: {
 			layout: "column",
 			gap: t.space[3],
@@ -131,7 +200,7 @@ export const hazelStyles = createStyles({
 	},
 	divider: {
 		width: "full",
-		height: 1,
+		height: sz.hairline,
 		borderTop: { color: t.color.separator, width: "hairline" },
 	},
 	dividerRow: {
@@ -142,10 +211,10 @@ export const hazelStyles = createStyles({
 	},
 	dividerLine: {
 		grow: 1,
-		height: 1,
+		height: sz.hairline,
 		borderTop: { color: t.color.separator, width: "hairline" },
 	},
-	link: variants({
+	link: hazel.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -153,13 +222,13 @@ export const hazelStyles = createStyles({
 			text: t.text.body,
 			fontWeight: t.weight.strong,
 			transition: { property: ["colors", "opacity"], duration: t.duration.fast, easing: t.easing.out },
-			hover: { opacity: 0.8 },
-			focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 2 } },
+			hover: { opacity: op.muted },
+			focusVisible: { focusRing: fr.default },
 		},
 		variants: {
 			tone: {
 				accent: { color: t.color["accent-fg"] },
-				muted: { color: t.color["muted-fg"], hover: { color: t.color.fg, opacity: 1 } },
+				muted: { color: t.color["muted-fg"], hover: { color: t.color.fg, opacity: op.full } },
 				inline: { color: t.color["accent-fg"] },
 			},
 		},
@@ -204,8 +273,8 @@ export const hazelStyles = createStyles({
 		borderWidth: "hairline",
 		borderColor: t.color["overlay-border"],
 		shadow: t.shadow.lg,
-		minWidth: 320,
-		maxWidth: 520,
+		minWidth: sz.dialogMin,
+		maxWidth: sz.dialogMax,
 	},
 	scrim: {
 		background: t.color.scrim,
@@ -226,7 +295,7 @@ export const hazelStyles = createStyles({
 	input: {
 		layout: "row",
 		align: "center",
-		height: 36,
+		height: sz.controlMd,
 		paddingX: t.space[3],
 		background: t.color.field,
 		color: t.color.fg,
@@ -238,11 +307,11 @@ export const hazelStyles = createStyles({
 		text: t.text.body,
 		transition: { property: ["colors", "shadow"], duration: t.duration.fast, easing: t.easing.out },
 		hover: { background: t.color["field-hover"], borderColor: t.color["border-hover"] },
-		focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 1 } },
+		focusVisible: { focusRing: fr.tight },
 		focusWithin: { borderColor: t.color.ring },
-		disabled: { opacity: 0.5 },
+		disabled: { opacity: op.disabled },
 	},
-	listItem: variants({
+	listItem: hazel.variants({
 		base: {
 			layout: "row",
 			align: "center",
@@ -257,7 +326,7 @@ export const hazelStyles = createStyles({
 			hover: { background: t.color.wash },
 			press: { background: t.color["wash-strong"] },
 			selected: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"] },
-			disabled: { opacity: 0.5 },
+			disabled: { opacity: op.disabled },
 		},
 		variants: {
 			destructive: {
@@ -276,17 +345,17 @@ export const hazelStyles = createStyles({
 		paddingY: t.space[1],
 		color: t.color.fg,
 		text: t.text.label,
-		focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 2 } },
-		disabled: { opacity: 0.5 },
+		focusVisible: { focusRing: fr.default },
+		disabled: { opacity: op.disabled },
 	},
-	toggleTrack: variants({
+	toggleTrack: hazel.variants({
 		base: {
 			layout: "row",
 			align: "center",
 			shrink: 0,
-			width: 40,
-			height: 22,
-			padding: 2,
+			width: sz.trackWidth,
+			height: sz.trackHeight,
+			padding: t.space["0.5"],
 			radius: t.radius.full,
 			background: t.color["wash-strong"],
 			borderWidth: "hairline",
@@ -309,12 +378,12 @@ export const hazelStyles = createStyles({
 	}),
 	toggleThumb: {
 		shrink: 0,
-		size: 16,
+		size: sz.iconSm,
 		radius: t.radius.full,
-		background: "#ffffff",
+		background: t.color.thumb,
 		shadow: t.shadow.xs,
 	},
-	banner: variants({
+	banner: hazel.variants({
 		base: {
 			layout: "row",
 			align: "center",
@@ -329,15 +398,27 @@ export const hazelStyles = createStyles({
 			tone: {
 				neutral: { background: t.color.muted, color: t.color.fg, borderColor: t.color.border },
 				accent: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"], borderColor: t.color.ring },
-				success: { background: t.color["success-subtle"], color: t.color["success-subtle-fg"], borderColor: t.color.success },
-				warning: { background: t.color["warning-subtle"], color: t.color["warning-subtle-fg"], borderColor: t.color.warning },
-				danger: { background: t.color["danger-subtle"], color: t.color["danger-subtle-fg"], borderColor: t.color.danger },
+				success: {
+					background: t.color["success-subtle"],
+					color: t.color["success-subtle-fg"],
+					borderColor: t.color.success,
+				},
+				warning: {
+					background: t.color["warning-subtle"],
+					color: t.color["warning-subtle-fg"],
+					borderColor: t.color.warning,
+				},
+				danger: {
+					background: t.color["danger-subtle"],
+					color: t.color["danger-subtle-fg"],
+					borderColor: t.color.danger,
+				},
 				info: { background: t.color["info-subtle"], color: t.color["info-subtle-fg"], borderColor: t.color.border },
 			},
 		},
 		defaultVariants: { tone: "neutral" },
 	}),
-	avatar: variants({
+	avatar: hazel.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -351,15 +432,15 @@ export const hazelStyles = createStyles({
 		},
 		variants: {
 			size: {
-				xxsmall: { size: 16, text: t.text.micro },
-				xsmall: { size: 20, text: t.text.micro },
-				small: { size: 24, text: t.text.micro },
-				inline: { size: 16, text: t.text.micro },
-				regular: { size: 32, text: t.text.caption },
-				row: { size: 32, text: t.text.caption },
-				medium: { size: 40, text: t.text.label },
-				large: { size: 48, text: t.text.title },
-				xlarge: { size: 64, text: t.text.headline },
+				xxsmall: { size: sz.iconSm, text: t.text.micro },
+				xsmall: { size: sz.iconMd, text: t.text.micro },
+				small: { size: sz.controlXs, text: t.text.micro },
+				inline: { size: sz.iconSm, text: t.text.micro },
+				regular: { size: sz.controlSm, text: t.text.caption },
+				row: { size: sz.controlSm, text: t.text.caption },
+				medium: { size: sz.trackWidth, text: t.text.label },
+				large: { size: sz.avatarLg, text: t.text.title },
+				xlarge: { size: sz.avatarXl, text: t.text.headline },
 			},
 			corners: {
 				auto: { radius: t.radius.full },
@@ -382,9 +463,9 @@ export const hazelStyles = createStyles({
 		transition: { property: "colors", duration: t.duration.fast, easing: t.easing.out },
 		hover: { background: t.color.wash, color: t.color.fg },
 		selected: { background: t.color.surface, color: t.color.fg, shadow: t.shadow.xs },
-		disabled: { opacity: 0.5 },
+		disabled: { opacity: op.disabled },
 	},
-	button: variants({
+	button: hazel.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -396,9 +477,9 @@ export const hazelStyles = createStyles({
 			radius: t.radius.lg,
 			fontWeight: t.weight.strong,
 			transition: { property: ["colors", "transform", "opacity"], duration: t.duration.fast, easing: t.easing.out },
-			press: { scale: 0.98 },
-			focusVisible: { focusRing: { color: t.color["focus-ring"], width: 2, offset: 2 } },
-			disabled: { opacity: 0.5 },
+			press: { scale: sc.press },
+			focusVisible: { focusRing: fr.default },
+			disabled: { opacity: op.disabled },
 		},
 		variants: {
 			variant: {
@@ -445,7 +526,7 @@ export const hazelStyles = createStyles({
 				warning: {
 					background: t.color.warning,
 					color: t.color["warning-fg"],
-					hover: { opacity: 0.92 },
+					hover: { opacity: op.hover },
 				},
 				danger: {
 					background: t.color.danger,
@@ -480,11 +561,11 @@ export const hazelStyles = createStyles({
 				},
 			},
 			size: {
-				xsmall: { height: 24, paddingX: t.space[2], text: t.text.caption },
-				small: { height: 32, paddingX: t.space["2.5"], text: t.text.label },
-				toolbar: { height: 28, paddingX: t.space[2], text: t.text.caption },
-				regular: { height: 36, paddingX: t.space[3], text: t.text.label },
-				large: { height: 44, paddingX: t.space[4], text: t.text.body },
+				xsmall: { height: sz.controlXs, paddingX: t.space[2], text: t.text.caption },
+				small: { height: sz.controlSm, paddingX: t.space["2.5"], text: t.text.label },
+				toolbar: { height: sz.controlToolbar, paddingX: t.space[2], text: t.text.caption },
+				regular: { height: sz.controlMd, paddingX: t.space[3], text: t.text.label },
+				large: { height: sz.controlLg, paddingX: t.space[4], text: t.text.body },
 			},
 			iconOnly: {
 				true: { paddingX: t.space[0] },
@@ -498,14 +579,14 @@ export const hazelStyles = createStyles({
 			size: "regular",
 		},
 		compoundVariants: [
-			{ when: { size: "xsmall", iconOnly: true }, style: { width: 24 } },
-			{ when: { size: "toolbar", iconOnly: true }, style: { width: 28 } },
-			{ when: { size: "small", iconOnly: true }, style: { width: 32 } },
-			{ when: { size: "regular", iconOnly: true }, style: { width: 36 } },
-			{ when: { size: "large", iconOnly: true }, style: { width: 44 } },
+			{ when: { size: "xsmall", iconOnly: true }, style: { width: sz.controlXs } },
+			{ when: { size: "toolbar", iconOnly: true }, style: { width: sz.controlToolbar } },
+			{ when: { size: "small", iconOnly: true }, style: { width: sz.controlSm } },
+			{ when: { size: "regular", iconOnly: true }, style: { width: sz.controlMd } },
+			{ when: { size: "large", iconOnly: true }, style: { width: sz.controlLg } },
 		],
 	}),
-	badge: variants({
+	badge: hazel.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -548,11 +629,9 @@ export const hazelStyles = createStyles({
 			appearance: "solid",
 			size: "regular",
 		},
-		compoundVariants: [
-			{ when: { appearance: "plain" }, style: { paddingX: t.space[0] } },
-		],
+		compoundVariants: [{ when: { appearance: "plain" }, style: { paddingX: t.space[0] } }],
 	}),
-	stack: variants({
+	stack: hazel.variants({
 		base: { layout: "column" },
 		variants: {
 			axis: {
@@ -599,8 +678,8 @@ export const hazelStyles = createStyles({
 			density: "regular",
 		},
 	}),
-	text: variants({
-		base: { color: t.color.fg },
+	text: hazel.variants({
+		base: {},
 		variants: {
 			role: {
 				body: { text: t.text.body },
@@ -618,6 +697,11 @@ export const hazelStyles = createStyles({
 			},
 			tone: {
 				default: { color: t.color.fg },
+				inherit: {},
+				onPrimary: { color: t.color["primary-fg"] },
+				onDanger: { color: t.color["danger-fg"] },
+				onSuccess: { color: t.color["success-fg"] },
+				onWarning: { color: t.color["warning-fg"] },
 				muted: { color: t.color["muted-fg"] },
 				subtle: { color: t.color["fg-2"] },
 				accent: { color: t.color["accent-fg"] },
@@ -647,7 +731,7 @@ export const hazelStyles = createStyles({
 	},
 	choiceMark: {
 		shrink: 0,
-		size: 16,
+		size: sz.iconSm,
 		radius: t.radius.full,
 		borderWidth: "hairline",
 		borderColor: t.color.border,
@@ -660,17 +744,33 @@ export const hazelStyles = createStyles({
 	},
 	progressTrack: {
 		width: "full",
-		height: 6,
+		height: sz.progressTrack,
 		radius: t.radius.full,
 		background: t.color.muted,
 		overflow: "clip",
 	},
-	progressFill: dynamic((percent: number) => ({
-		width: `${Math.max(0, Math.min(100, percent))}%`,
-		height: "full",
-		radius: t.radius.full,
-		background: t.color.primary,
-	})),
+	progressFill: hazel.dynamic(
+		{
+			height: "full",
+			radius: t.radius.full,
+			background: t.color.primary,
+		},
+		(percent: number) => ({
+			width: `${Math.max(0, Math.min(100, percent))}%`,
+		}),
+	),
+})
+
+/** Reusable, module-interned `LayoutStyle<"hazel">` presets safe for `hazel.component` `style` props. */
+export const hazelLayouts = Object.freeze({
+	fullWidth: hazel.layout({ width: "full" }),
+	grow: hazel.layout({ grow: 1 }),
+	growFill: hazel.layout({ grow: 1, width: "full", minWidth: t.space[0] }),
+	shrink0: hazel.layout({ shrink: 0 }),
+	minW0: hazel.layout({ minWidth: t.space[0] }),
+	alignStart: hazel.layout({ alignSelf: "start" }),
+	alignCenter: hazel.layout({ alignSelf: "center" }),
+	alignEnd: hazel.layout({ alignSelf: "end" }),
 })
 
 export {

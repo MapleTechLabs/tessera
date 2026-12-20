@@ -232,6 +232,7 @@ export const hazelTokens = defineTokens({
 			scrim: { light: "oklch(0.2 0.01 286 / 0.2)", dark: "oklch(0 0 0 / 0.5)" },
 			ring: { light: p["brand-600"], dark: p["brand-400"] },
 			separator: { light: alpha(p["zinc-950"], 0.07), dark: alpha(p.white, 0.07) },
+			thumb: p.white,
 		},
 		motion: {
 			fadeIn: { keyframes: t.keyframes.fade, duration: t.duration.fast, easing: t.easing.out },

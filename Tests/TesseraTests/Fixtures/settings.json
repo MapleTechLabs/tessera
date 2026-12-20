@@ -8,7 +8,7 @@
         0,
         {
           "$themes": {
-            "1qak9fb": {
+            "7bdgez": {
               "color": {
                 "accent-fg": {
                   "dark": [
@@ -738,6 +738,20 @@
                     1
                   ]
                 },
+                "thumb": {
+                  "dark": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "light": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ]
+                },
                 "warning": {
                   "dark": [
                     1.000316,
@@ -862,7 +876,7 @@
                   1
                 ]
               },
-              "id": "1qak9fb",
+              "id": "7bdgez",
               "material": {
                 "elevated": {
                   "fallback": {
@@ -1508,12 +1522,10 @@
               {
                 "c": {},
                 "d": {
-                  "background": [
-                    1,
-                    1,
-                    1,
-                    1
-                  ],
+                  "background": {
+                    "$token": "color",
+                    "name": "thumb"
+                  },
                   "height": 16,
                   "radiusBottomEnd": {
                     "$token": "radius",
@@ -1540,7 +1552,7 @@
                 }
               }
             ],
-            "h": "12sdzus"
+            "h": "6kgbb8"
           }
         }
       ],
@@ -1572,10 +1584,22 @@
                   "height": 22,
                   "justify": "start",
                   "layout": "row",
-                  "paddingBottom": 2,
-                  "paddingEnd": 2,
-                  "paddingStart": 2,
-                  "paddingTop": 2,
+                  "paddingBottom": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
+                  "paddingEnd": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
+                  "paddingStart": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
+                  "paddingTop": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
                   "radiusBottomEnd": {
                     "$token": "radius",
                     "name": "full"
@@ -1608,7 +1632,7 @@
                 }
               }
             ],
-            "h": "1ibmuja"
+            "h": "ifakeu"
           }
         }
       ],
@@ -2698,10 +2722,22 @@
                   "height": 22,
                   "justify": "end",
                   "layout": "row",
-                  "paddingBottom": 2,
-                  "paddingEnd": 2,
-                  "paddingStart": 2,
-                  "paddingTop": 2,
+                  "paddingBottom": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
+                  "paddingEnd": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
+                  "paddingStart": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
+                  "paddingTop": {
+                    "$token": "space",
+                    "name": "0.5"
+                  },
                   "radiusBottomEnd": {
                     "$token": "radius",
                     "name": "full"
@@ -2734,7 +2770,7 @@
                 }
               }
             ],
-            "h": "lm4yc0"
+            "h": "4hlt8w"
           }
         }
       ],

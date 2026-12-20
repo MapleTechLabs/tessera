@@ -477,6 +477,24 @@ export const isStyleInput = (value: unknown): value is StyleInput =>
 /** Internal WeakMap storing discovered owning `TokenSystemData` sets for a `Style` (used by lazy hosts). */
 const styleOwnersMap = new WeakMap<Style, ReadonlySet<TokenSystemData>>()
 
+/** Internal WeakMap storing the owning `DesignSystem` runtime id (opaque object) for strict styles. */
+const styleSystemMap = new WeakMap<Style, object>()
+
+/** Internal WeakSet marking styles created exclusively as layout-only overrides (`ds.layout(...)`). */
+const layoutStyleSet = new WeakSet<Style>()
+
+export const registerStyleSystem = (s: Style, systemTag: object): void => {
+	styleSystemMap.set(s, systemTag)
+}
+
+export const getStyleSystem = (s: Style): object | undefined => styleSystemMap.get(s)
+
+export const registerLayoutStyle = (s: Style): void => {
+	layoutStyleSet.add(s)
+}
+
+export const isRegisteredLayoutStyle = (s: Style): boolean => layoutStyleSet.has(s)
+
 export const getStyleTokenOwners = (s: Style): ReadonlySet<TokenSystemData> =>
 	styleOwnersMap.get(s) ?? EMPTY_OWNER_SET
 
@@ -1102,6 +1120,14 @@ const mergeTwoStyles = (a: Style, b: Style): Style => {
 	}
 
 	const result = freezeStyle([...map.values()], mergedDyn as CanonicalDeclarations | undefined)
+	const sysA = styleSystemMap.get(a)
+	const sysB = styleSystemMap.get(b)
+	if (sysA !== undefined && sysA === sysB) {
+		styleSystemMap.set(result, sysA)
+		if (layoutStyleSet.has(a) && layoutStyleSet.has(b)) {
+			layoutStyleSet.add(result)
+		}
+	}
 	if (!inner) {
 		inner = new WeakMap()
 		mergeTwoCache.set(a, inner)
@@ -1173,8 +1199,12 @@ export interface VariantStyle<V extends VariantMap = VariantMap> {
 	readonly allStyles: () => readonly Style[]
 }
 
-/** Extract the typed variant props accepted by a `variants(...)` function. */
-export type VariantProps<T> = T extends VariantStyle<infer V> ? VariantSelection<V> : never
+/** Extract the typed variant props accepted by a `variants(...)` or `ds.variants(...)` function. */
+export type VariantProps<T> = T extends VariantStyle<infer V>
+	? VariantSelection<V>
+	: T extends { readonly $variants: true; (selection?: infer P): Style }
+		? NonNullable<P>
+		: never
 
 export const isVariantStyle = (value: unknown): value is VariantStyle =>
 	typeof value === "function" && "$variants" in value && (value as VariantStyle).$variants === true
@@ -1403,12 +1433,13 @@ export function createStyles<const M extends StyleSheetInput>(sheet: M): Compile
 	return Object.freeze(out) as CompiledStyleSheet<M>
 }
 
-/** Collect every static `Style` from a list of `Style`, `VariantStyle`, or `createStyles` maps (for static extraction). */
-export type StyleCollectionItem =
+type StyleCollectionEntry =
 	| Style
-	| VariantStyle<any>
-	| DynamicStyle<any>
-	| Readonly<Record<string, Style | VariantStyle<any> | DynamicStyle<any>>>
+	| { readonly $variants: true; readonly allStyles: () => readonly Style[] }
+	| { readonly $dynamic: true; readonly base?: Style | undefined }
+
+/** Collect every static `Style` from a list of `Style`, `VariantStyle`, or `createStyles` maps (for static extraction). */
+export type StyleCollectionItem = StyleCollectionEntry | Readonly<Record<string, StyleCollectionEntry>>
 
 export const collectStaticStyles = (items: readonly StyleCollectionItem[] | undefined): Style[] => {
 	if (!items) return []
@@ -1423,11 +1454,17 @@ export const collectStaticStyles = (items: readonly StyleCollectionItem[] | unde
 		if (isStyle(item)) push(item)
 		else if (isVariantStyle(item)) {
 			for (const s of item.allStyles()) push(s)
+		} else if (isDynamicStyle(item)) {
+			const base = (item as { readonly base?: unknown }).base
+			if (isStyle(base)) push(base)
 		} else if (item && typeof item === "object") {
 			for (const v of Object.values(item)) {
 				if (isStyle(v)) push(v)
 				else if (isVariantStyle(v)) {
 					for (const s of v.allStyles()) push(s)
+				} else if (isDynamicStyle(v)) {
+					const base = (v as { readonly base?: unknown }).base
+					if (isStyle(base)) push(base)
 				}
 			}
 		}

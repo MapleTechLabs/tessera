@@ -8,7 +8,7 @@
         0,
         {
           "$themes": {
-            "1qak9fb": {
+            "7bdgez": {
               "color": {
                 "accent-fg": {
                   "dark": [
@@ -738,6 +738,20 @@
                     1
                   ]
                 },
+                "thumb": {
+                  "dark": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "light": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ]
+                },
                 "warning": {
                   "dark": [
                     1.000316,
@@ -862,7 +876,7 @@
                   1
                 ]
               },
-              "id": "1qak9fb",
+              "id": "7bdgez",
               "material": {
                 "elevated": {
                   "fallback": {
