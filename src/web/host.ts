@@ -10,6 +10,9 @@ import { Renderer, type View } from "@effect/ui"
 import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
 import { Context, Effect, Function as Fn, Layer, Result, Scheduler, type Scope } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
+import { isStyle } from "../style/style.ts"
+import { isTheme } from "../style/theme.ts"
+import { createWebStyleSheet, type WebStyleSheet } from "../style/web.ts"
 import { bindWebExtensions, WebExtensions } from "./extensions.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
@@ -236,6 +239,7 @@ const wrapRendererHost = (
 	document: Document,
 	registry: Registry,
 	tracker: ClickTracker,
+	styleSheet: WebStyleSheet,
 ): Renderer.Host<Node> => {
 	const { create, release } = registry
 	const primitives = new WeakMap<Node, Primitive>()
@@ -272,18 +276,17 @@ const wrapRendererHost = (
 				if (!(node instanceof Element)) return
 				if (typeof value === "string") node.setAttribute("data-ts-key", value)
 				else node.removeAttribute("data-ts-key")
-			} else if (name === Tessera.SURFACE_PROP) {
+			} else if (name === Tessera.STYLE_PROP) {
+				if (!(node instanceof HTMLElement)) return
+				styleSheet.applyStyle(node, isStyle(value) ? value : undefined)
+			} else if (name === Tessera.THEME_PROP) {
+				if (!(node instanceof HTMLElement)) return
+				styleSheet.applyTheme(node, isTheme(value) ? value : undefined)
+			} else if (name === Tessera.GROUP_PROP) {
 				if (!(node instanceof Element)) return
-				if (typeof value === "string") node.setAttribute("data-ts-surface", value)
-				else node.removeAttribute("data-ts-surface")
-			} else if (name === Tessera.ROLE_PROP) {
-				if (!(node instanceof Element)) return
-				if (typeof value === "string") node.setAttribute("data-ts-role", value)
-				else node.removeAttribute("data-ts-role")
-			} else if (name === Tessera.HOVER_GROUP_PROP) {
-				if (!(node instanceof Element)) return
-				if (value === true) node.setAttribute("data-ts-hover-group", "")
-				else node.removeAttribute("data-ts-hover-group")
+				if (value === true) node.setAttribute("data-ts-group", "")
+				else if (typeof value === "string") node.setAttribute("data-ts-group", value)
+				else node.removeAttribute("data-ts-group")
 			} else primitive.set(name, value as Plain)
 		},
 		insertBefore: (parent, node, ref) => inner.insertBefore(contentOf(parent), node, ref),
@@ -332,9 +335,13 @@ export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletec
 				const extensions = yield* WebExtensions
 				yield* bindWebExtensions(document, extensions)
 				const tracker = yield* acquireClickTracker(document)
+				const styleSheet = yield* Effect.acquireRelease(
+					Effect.sync(() => createWebStyleSheet(document)),
+					(sheet) => Effect.sync(() => sheet.dispose()),
+				)
 				const context = yield* Layer.build(BrowserHost.layer({ document }))
 				const inner = Context.get(context, Renderer.Renderer).host as Renderer.Host<Node>
-				const host = wrapRendererHost(inner, document, registry, tracker)
+				const host = wrapRendererHost(inner, document, registry, tracker, styleSheet)
 				const commands = makeCommands(registry)
 				return context.pipe(
 					Context.add(WebHost, { document, host, registry }),

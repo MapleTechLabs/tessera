@@ -224,7 +224,7 @@ export const tags = {
 		web: "A4",
 		ios: "S5",
 		content: "elements",
-		props: { title: text, selected: flag, current: flag, group: flag, footer: flag, disabled: flag },
+		props: { title: text, selected: flag, current: flag, groupHeader: flag, footer: flag, disabled: flag },
 		slots: ["actions"],
 		events: { press: none, select: Schema.Struct({ selected: Schema.Boolean }) },
 	}),
@@ -367,7 +367,7 @@ export const tags = {
 		props: {
 			label: text,
 			tone: option(O.BadgeTone, "neutral"),
-			style: option(O.BadgeStyle, "solid"),
+			appearance: option(O.BadgeStyle, "solid"),
 			size: option(O.BadgeSize, "regular"),
 			pill: flag,
 			// A glyph, a mark's picture or the severity bars before the label; a
@@ -388,7 +388,7 @@ export const tags = {
 		ios: "S1",
 		content: "none",
 		// `value` 0 to 1; `indeterminate` when the amount is unknown; `spinner` an inline wait.
-		props: { value: count, indeterminate: flag, label: text, style: option(O.ProgressStyle, "bar") },
+		props: { value: count, indeterminate: flag, label: text, appearance: option(O.ProgressStyle, "bar") },
 	}),
 	emptyState: tag({
 		group: "content",
@@ -498,7 +498,7 @@ export const tags = {
 		content: "elements",
 		props: {
 			tone: option(O.BadgeTone, "info"),
-			style: option(O.BannerStyle, "callout"),
+			appearance: option(O.BannerStyle, "callout"),
 			title: text,
 			description: text,
 			icon: value(O.IconName),
@@ -712,7 +712,7 @@ export const tags = {
 			checked: flag,
 			disabled: flag,
 			// A checkbox look, and its mixed state (a header row's "select all").
-			style: option(O.ToggleStyle, "switch"),
+			appearance: option(O.ToggleStyle, "switch"),
 			indeterminate: flag,
 		},
 		events: { change: Schema.Struct({ checked: Schema.Boolean }) },
@@ -753,7 +753,7 @@ export const tags = {
 			shortcut: text,
 			// The keyboard's return key (`p5-submit-label`); a search field submits on `search`.
 			submitLabel: option(O.SubmitLabel, "search"),
-			style: option(O.SearchFieldStyle, "field"),
+			appearance: option(O.SearchFieldStyle, "field"),
 			// The rest of the suggestion the value begins, drawn after the caret in a fainter ink while
 			// the caret is at the end. Tab or the right arrow there raises `accept`; the screen sets the
 			// value. Typing over it is the screen's to recompute.
@@ -841,7 +841,7 @@ export const tags = {
 			options: value(Schema.Array(Content.ChoiceOption)),
 			selected: value(Schema.Array(Schema.String)),
 			multiple: flag,
-			style: option(O.ChoiceStyle, "list"),
+			appearance: option(O.ChoiceStyle, "list"),
 			columns: option(O.ChoiceColumns, "1"),
 			disabled: flag,
 			// The label names the group for assistive tech only (a range picker, `pk0-choice-name`).
@@ -946,7 +946,7 @@ export const tags = {
 		props: {
 			open: flag,
 			title: text,
-			style: option(O.SheetStyle, "panel"),
+			appearance: option(O.SheetStyle, "panel"),
 			detent: option(O.SheetDetent, "fit"),
 			persistent: flag,
 			// Its content has the sheet's whole height and scrolls itself (a call's view, with its
@@ -1139,7 +1139,7 @@ export const tags = {
 			tabs: value(Schema.Array(Content.Tab)),
 			selected: text,
 			// In-page tabs, and tabs the user drags to reorder (saved views).
-			style: option(O.TabBarStyle, "app"),
+			appearance: option(O.TabBarStyle, "app"),
 			reorderable: flag,
 			// Below today's `md` a `page` bar is a native select (`p4-mobile-select-tabs`); web only.
 			collapse: flag,
@@ -1192,7 +1192,7 @@ export const tags = {
 			collapsed: flag,
 			reorderable: flag,
 			// Its header's look (`section-style`): a sidebar's group, the channel tree's, a phone list's, the inbox's.
-			style: option(O.SectionStyle, "sidebar"),
+			appearance: option(O.SectionStyle, "sidebar"),
 		},
 		events: { toggle: Schema.Struct({ collapsed: Schema.Boolean }), move },
 	}),
@@ -1226,7 +1226,7 @@ export const tags = {
 			// `large`: a 40pt avatar or icon tile leads the row, top aligned.
 			leadingSize: option(O.ItemLeadingSize, "regular"),
 			// `switcher` and `account`: a sidebar's org switcher and account card (`p4-sidebar-account-card`).
-			style: option(O.ItemStyle, "row"),
+			appearance: option(O.ItemStyle, "row"),
 			// A keyboard shortcut hint at the row's end; web only, iOS ignores it.
 			shortcut: text,
 			href: text,
@@ -1252,7 +1252,7 @@ export const tags = {
 		ios: "S4",
 		content: "elements",
 		// `justified` (`pk0-facts`): one row, the value at its end (customers' evidence facts).
-		props: { label: text, description: text, style: option(O.PropertyStyle, "column") },
+		props: { label: text, description: text, appearance: option(O.PropertyStyle, "column") },
 	}),
 	// A header that shows or hides its children (`ui/thought-line.ts`, customers'
 	// `disclosure`, a reasoning step); `running` marks work in progress.

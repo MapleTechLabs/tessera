@@ -78,7 +78,7 @@ export const primitive = definePrimitive("toggle", ({ document, tag, outer }) =>
 				} else if (name === "indeterminate") {
 					indeterminate = value === true
 					flag(node, "indeterminate", value)
-				} else if (name === "style") {
+				} else if (name === "appearance" || name === "style") {
 					checkbox = value === "checkbox"
 					option(node, "style", value)
 				} else return

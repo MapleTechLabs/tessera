@@ -4,7 +4,7 @@
  * A renderer never names a motion, a duration or a curve: those are the recipe's.
  */
 import { Effect } from "effect"
-import type { MotionTrigger } from "../style/schema.ts"
+import type { MotionTrigger } from "../style/style.ts"
 
 const triggersOf = (element: HTMLElement) =>
 	new Set((element.dataset.motion ?? "").split(" ").filter((each) => each !== ""))

@@ -104,4 +104,185 @@ extension HostTests {
         XCTAssertFalse(field.receive(InputState(text: "stale", rev: 2, edit: 0)))
         XCTAssertEqual(field.current.text, "Hello!")
     }
+
+    @MainActor
+    func testDynamicWireStyleAndScopedTheme() async throws {
+        var sent = [String]()
+        let host = TesseraHost { sent.append($0) }
+        try host.apply(#"""
+        {"v":2,"seq":1,"ops":[
+          ["props",0,{"$themes":{
+            "root":{"id":"root","space":{"2":8},"radius":{"lg":8,"full":9999},"color":{"primary":{"light":[0.411765,0.219608,0.937255,1],"dark":[0.478431,0.352941,0.972549,1]},"secondary":{"light":[0.96,0.96,0.96,1],"dark":[0.2,0.2,0.2,1]}}},
+            "dense":{"id":"dense","parentId":"root","space":{"2":5}}
+          }}],
+          ["create",1,"ts:box"],["props",1,{"theme":"dense","group":"option"}],
+          ["create",2,"ts:pressable"],["props",2,{"label":"Save","style":{"h":"abc","e":[
+            {"c":{},"d":{"paddingStart":{"$token":"space","name":"2"},"background":{"$token":"color","name":"primary"},"radiusTopStart":{"$token":"radius","name":"lg"}}},
+            {"c":{"interaction":"hover"},"d":{"background":{"$token":"color","name":"secondary"}}},
+            {"c":{"state":"selected"},"d":{"opacity":0.9,"background":{"$token":"color","name":"primary"}}},
+            {"c":{"state":"disabled"},"d":{"opacity":0.5}}
+          ]}}],
+          ["create",3,"ts:text"],["create",4,"#text"],["text",4,"Save"],
+          ["insert",3,4,null],["insert",2,3,null],["insert",1,2,null],["insert",0,1,null]
+        ]}
+        """#)
+        let registry = TesseraThemeContext.parseRegistry(from: try XCTUnwrap(host.tree.nodes[0]))
+        let dense = registry.scoped(to: "dense")
+        let styleProp = host.tree.nodes[2]?.props["style"]
+
+        // Root vs dense space scoping
+        let rootResolved = resolveWireStyle(
+            styleProp, theme: registry, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
+        )
+        let denseResolved = resolveWireStyle(
+            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
+        )
+        XCTAssertEqual(rootResolved.paddingStart, 8)
+        XCTAssertEqual(denseResolved.paddingStart, 5)
+
+        // Hover applies when enabled, suppressed when disabled (inert), beaten by selected
+        let hovered = resolveWireStyle(
+            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: false, isSelected: false, isHovered: true, isPressed: false, isFocused: false, groups: [:]
+        )
+        let disabledHover = resolveWireStyle(
+            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: true, isSelected: false, isHovered: true, isPressed: false, isFocused: false, groups: [:]
+        )
+        let selectedHover = resolveWireStyle(
+            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: false, isSelected: true, isHovered: true, isPressed: false, isFocused: false, groups: [:]
+        )
+        XCTAssertEqual(hovered.background, registry.color("secondary", scheme: .light))
+        XCTAssertEqual(disabledHover.background, registry.color("primary", scheme: .light))
+        XCTAssertEqual(disabledHover.opacity, 0.5)
+        XCTAssertEqual(selectedHover.background, registry.color("primary", scheme: .light))
+
+        // Renders cleanly via SwiftUI ImageRenderer
+        let view = TesseraView(host: host).frame(width: 200, height: 60)
+        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+    }
+
+    @MainActor
+    func testOklabMixAndDynamicPrecedenceAndDarkTheme() async throws {
+        // 1. Oklab mix parity with TS `mix(fg, bg, 0.28)` (Hazel `fg-3` light)
+        let fg = WireRGBA(r: 0.035294, g: 0.035294, b: 0.043137, a: 1)
+        let bg = WireRGBA(r: 1, g: 1, b: 1, a: 1)
+        let mixed = WireRGBA.mixOklab(fg, bg, t: 0.28)
+        XCTAssertEqual(Int(round(mixed.r * 255)), 0x42, accuracy: 2)
+        XCTAssertEqual(Int(round(mixed.g * 255)), 0x42, accuracy: 2)
+        XCTAssertEqual(Int(round(mixed.b * 255)), 0x45, accuracy: 2)
+
+        // 2. Dynamic `d` beats base tier 0, disabled (tier 8) beats dynamic `d`, and `colorScheme: "dark"` forces `.dark`!
+        let host = TesseraHost { _ in }
+        try host.apply(#"""
+        {"v":2,"seq":1,"ops":[
+          ["props",0,{"$themes":{
+            "root":{"id":"root"},
+            "dark":{"id":"dark","parentId":"root","colorScheme":"dark"}
+          }}],
+          ["create",1,"ts:box"],["props",1,{"theme":"dark","style":{"h":"dyn","e":[
+            {"c":{},"d":{"opacity":1,"paddingStart":8}},
+            {"c":{"state":"disabled"},"d":{"opacity":0.4}}
+          ],"d":{"opacity":0.85}}}],
+          ["insert",0,1,null]
+        ]}
+        """#)
+        let registry = host.themeRegistry
+        XCTAssertEqual(registry.scoped(to: "dark").colorScheme, .dark)
+        let styleProp = host.tree.nodes[1]?.props["style"]
+
+        let active = resolveWireStyle(
+            styleProp, theme: registry, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
+        )
+        let disabled = resolveWireStyle(
+            styleProp, theme: registry, scheme: .light, isRegular: true, reduceMotion: false,
+            isDisabled: true, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
+        )
+        XCTAssertEqual(active.opacity ?? 0, 0.85, accuracy: 0.001)
+        XCTAssertEqual(disabled.opacity ?? 0, 0.4, accuracy: 0.001)
+
+        // 3. Nested `.theme(dark)` inside `.theme(dense)` inherits outer `dense` space BEFORE falling back to root!
+        let nestedHost = TesseraHost { _ in }
+        try nestedHost.apply(#"""
+        {"v":2,"seq":1,"ops":[
+          ["props",0,{"$themes":{
+            "root":{"id":"root","space":{"2":8}},
+            "dense":{"id":"dense","parentId":"root","space":{"2":5}},
+            "dark":{"id":"dark","parentId":"root","colorScheme":"dark"}
+          }}]
+        ]}
+        """#)
+        let nestedCtx = nestedHost.themeRegistry.scoped(to: "dense").scoped(to: "dark")
+        XCTAssertEqual(nestedCtx.space("2"), 5)
+        XCTAssertEqual(nestedCtx.colorScheme, .dark)
+    }
+
+    @MainActor
+    func testCustomRegisteredNativeSwiftUIComponent() async throws {
+        var sent = [String]()
+        var seenEmptySlot = true
+        var seenPrimaryColor = false
+        var seenSpace2: CGFloat? = nil
+        let host = TesseraHost { sent.append($0) }
+            .register("nativeCard") { ctx in
+                let _ = {
+                    seenEmptySlot = ctx.hasSlot("footer")
+                    seenPrimaryColor = ctx.color("primary") != nil
+                    seenSpace2 = ctx.space("2")
+                }()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(ctx.string("title")).font(.headline)
+                    if ctx.hasSlot("header") {
+                        ctx.slot("header")
+                    }
+                    ctx.children
+                }
+                .modifier(ctx.styleModifier)
+            }
+            .register("nativeToggle") { ctx in
+                Toggle(ctx.string("label"), isOn: Binding(
+                    get: { ctx.bool("checked") },
+                    set: { ctx.emit("change", ["checked": $0]) }
+                ))
+                .modifier(ctx.styleModifier)
+            }
+
+        try host.apply(#"""
+        {"v":2,"seq":1,"ops":[
+          ["props",0,{"$themes":{
+            "root":{"id":"root","space":{"2":8},"color":{"primary":{"light":[0.41,0.22,0.94,1],"dark":[0.48,0.35,0.97,1]}}}
+          }}],
+          ["create",1,"ts:nativeCard"],["props",1,{"title":"Preferences","style":{"h":"c","e":[{"c":{},"d":{"paddingTop":12,"paddingBottom":12,"borderTop":{"color":{"$token":"color","name":"primary"},"width":1,"style":"solid"}}}]}}],
+          ["create",2,"ts:slot"],["props",2,{"name":"header"}],
+          ["create",3,"ts:text"],["create",4,"#text"],["text",4,"Header Slot"],
+          ["create",5,"ts:nativeToggle"],["props",5,{"label":"Dark mode","checked":false}],["events",5,["change"]],
+          ["create",6,"ts:slot"],["props",6,{"name":"footer"}],
+          ["create",7,"#text"],["text",7,""],
+          ["create",8,"ts:box"],["props",8,{"style":{"h":"p","e":[{"c":{},"d":{"layout":"row","justify":"between","width":"50%","height":6,"background":{"$token":"color","name":"primary"}}}]}}],
+          ["insert",3,4,null],["insert",2,3,null],["insert",6,7,null],["insert",1,2,null],["insert",1,5,null],["insert",1,6,null],["insert",1,8,null],["insert",0,1,null]
+        ]}
+        """#)
+
+        XCTAssertEqual(host.tree.nodes[1]?.tag, .custom("ts:nativeCard"))
+        XCTAssertEqual(host.tree.nodes[5]?.tag, .custom("ts:nativeToggle"))
+
+        // Renders cleanly through SwiftUI ImageRenderer with real SwiftUI.Toggle + custom slot container + styleModifier + % width + borderTop!
+        let view = TesseraView(host: host).frame(width: 280, height: 180)
+        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+        XCTAssertFalse(seenEmptySlot)
+        XCTAssertTrue(seenPrimaryColor)
+        XCTAssertEqual(seenSpace2, 8)
+
+        // Firing event from native SwiftUI component emits wire v2 JSON back to JS!
+        host.fire(5, "change", ["checked": true], observed: host.tree.sequence)
+        let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
+        XCTAssertEqual(event?[0] as? String, "fire")
+        XCTAssertEqual(event?[1] as? Int, 5)
+        XCTAssertEqual(event?[2] as? String, "change")
+        XCTAssertEqual((event?[3] as? [String: Any])?["checked"] as? Bool, true)
+    }
 }

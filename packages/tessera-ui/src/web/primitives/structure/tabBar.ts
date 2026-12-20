@@ -260,7 +260,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 			} else if (name === "selected") {
 				selected = textOf(value)
 				mark()
-			} else if (name === "style") option(node, "style", value)
+			} else if (name === "appearance" || name === "style") option(node, "style", value)
 			else if (name === "collapse") flag(node, "collapse", value)
 			else if (name === "reorderable") {
 				reorderable = value === true

@@ -1,38 +1,37 @@
+/**
+ * Runtime theme color resolution helper over `@mapletechlabs/tessera/style`.
+ */
 import type { Rgba } from "./style/color.ts"
-import type { Tokens } from "./style/schema.ts"
-import { colorResolver } from "./style/resolve.ts"
-export { colorResolver }
+import { resolveColorExpr, type RuntimeColorOverrides } from "./style/theme.ts"
+import { getTokenData, type TokenSchema, type TokenSystem } from "./style/tokens.ts"
+import type { ColorScheme } from "./style/values.ts"
 
-/** What a customization replaces in the tokens: palette steps (both modes) and light-mode roles. */
-export interface ColorOverrides {
-	/** `brand-600`, `ink-1`, ...: CSS colours. */
-	readonly palette?: Readonly<Record<string, string>>
-	/** Colour roles in light mode only (`muted-fg`, ...): CSS colours. */
-	readonly light?: Readonly<Record<string, string>>
-}
-
-export type ColorTheme = "light" | "dark"
+export type ColorTheme = ColorScheme
+export type ColorOverrides = RuntimeColorOverrides
 
 export interface ThemedRgba {
 	readonly light: Rgba
 	readonly dark: Rgba
 }
 
-/** Every colour role, resolved in both modes. */
-export const resolveColors = (tokens: Tokens, overrides: ColorOverrides = {}): Record<string, ThemedRgba> => {
-	const resolve = colorResolver(tokens, overrides)
-	return Object.fromEntries(
-		Object.keys(tokens.color).map((name) => [
-			name,
-			{ light: resolve({ ref: name }, "light"), dark: resolve({ ref: name }, "dark") },
-		]),
-	)
+export interface ResolvedTheme {
+	readonly colors: Readonly<Record<string, ThemedRgba>>
+	readonly radiusScale: number
 }
 
-/** What a customization does to the tokens: the roles whose colour changes, and the radius scale. */
-export interface ResolvedTheme {
-	/** Only the roles that differ from the tokens' own. */
-	readonly colors: Readonly<Record<string, ThemedRgba>>
-	/** Every radius token times this (`--radius-lg` over its default). */
-	readonly radiusScale: number
+/** Resolve all semantic colors in a `TokenSystem` to light/dark RGBA pairs with optional live overrides. */
+export const resolveColors = <S extends TokenSchema>(
+	tokens: TokenSystem<S>,
+	overrides?: ColorOverrides,
+): Record<string, ThemedRgba> => {
+	const data = getTokenData(tokens)
+	const out: Record<string, ThemedRgba> = {}
+	for (const name of Object.keys(data.color)) {
+		const ref = { $token: "color" as const, name }
+		out[name] = {
+			light: resolveColorExpr(ref, "light", data, overrides),
+			dark: resolveColorExpr(ref, "dark", data, overrides),
+		}
+	}
+	return out
 }

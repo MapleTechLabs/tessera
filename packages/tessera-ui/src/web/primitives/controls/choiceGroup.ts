@@ -262,7 +262,7 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 				else if (name === "multiple") {
 					multiple = value === true
 					flag(node, "multiple", value)
-				} else if (name === "style") {
+				} else if (name === "appearance" || name === "style") {
 					style = stylesOf(value)
 					option(node, "style", value)
 				} else if (name === "disabled") {

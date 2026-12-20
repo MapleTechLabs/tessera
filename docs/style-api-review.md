@@ -1,6 +1,6 @@
 # Tessera style API review
 
-> Historical design notes. The [implemented API](style-language.md) uses `ui.styles` and `.styles()`. See [materials](materials.md) for the renderer contract.
+> Historical design notes from the pre-rewrite recipe engine. The [current API](style-language.md) uses `defineTokens`, `createTheme`, `style`, `variants`, `dynamic`, and `.style()` / `.theme()`. See [materials](materials.md) for the renderer contract.
 
 19 December 2026 · Tessera 0.4.0 · Reviewed at `3bf1a46`
 

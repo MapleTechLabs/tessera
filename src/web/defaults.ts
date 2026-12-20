@@ -19,10 +19,11 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	const dialog = node instanceof HTMLDialogElement ? node : undefined
 	const summary = props.disclosure ? document.createElement("summary") : undefined
 	const content = summary ? document.createElement("div") : node
-	if (summary) node.append(summary, content)
+	if (summary) {
+		content.dataset.tsContent = ""
+		node.append(summary, content)
+	}
 	const style = content.style
-	style.display = "flex"
-	style.flexDirection = "column"
 	let grid = false
 	const show = () => {
 		if (!dialog?.isConnected || dialog.hidden || dialog.open) return
@@ -31,7 +32,13 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	const primitive = self(node, (key, value) => {
 		switch (key) {
 			case "axis":
-				style.flexDirection = value === "horizontal" ? "row" : "column"
+				if (value === "horizontal") {
+					content.dataset.axis = "horizontal"
+					style.flexDirection = "row"
+				} else {
+					delete content.dataset.axis
+					style.flexDirection = ""
+				}
 				break
 			case "gap":
 			case "padding":
@@ -42,6 +49,8 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 			case "columns":
 				grid = typeof value === "number" && value > 0
 				style.gridTemplateColumns = grid ? `repeat(${value}, minmax(0, 1fr))` : ""
+				if (grid) content.dataset.grid = ""
+				else delete content.dataset.grid
 				break
 			case "label":
 				attribute(node, "aria-label", value)
@@ -67,11 +76,12 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 				break
 			case "hidden":
 				node.hidden = value === true
+				if (node.hidden) content.dataset.hidden = ""
+				else delete content.dataset.hidden
 				if (dialog?.open && node.hidden) dialog.close()
 				if (dialog && !node.hidden) queueMicrotask(show)
 				break
 		}
-		style.display = node.hidden ? "none" : grid ? "grid" : "flex"
 	})
 	if (dialog) {
 		dialog.oncancel = (event) => {
@@ -120,10 +130,16 @@ const pressable = definePrimitive("pressable", ({ outer, self, props = {} }) => 
 			disabled = value === true
 			if (node instanceof HTMLButtonElement) node.disabled = disabled
 			else attribute(node, "aria-disabled", disabled ? "true" : null)
+			if (disabled) node.dataset.disabled = ""
+			else delete node.dataset.disabled
 		}
 		if (node instanceof HTMLAnchorElement) attribute(node, "href", disabled ? null : href)
 		if (key === "label") attribute(node, "aria-label", value)
-		if (key === "selected") attribute(node, "aria-pressed", String(value === true))
+		if (key === "selected") {
+			attribute(node, "aria-pressed", String(value === true))
+			if (value === true) node.dataset.selected = ""
+			else delete node.dataset.selected
+		}
 	})
 	node.onpointerenter = () => {
 		if (!disabled) send(primitive, "hover", { active: true })
@@ -151,7 +167,6 @@ const image = definePrimitive("image", ({ outer, self, props = {} }) => {
 	const node = outer(props.template ? "span" : "img")
 	if (node instanceof HTMLImageElement) node.alt = ""
 	else {
-		node.style.display = "inline-block"
 		node.style.backgroundColor = "currentColor"
 		node.style.maskSize = "contain"
 		node.style.maskRepeat = "no-repeat"
@@ -209,7 +224,11 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 			attribute(node, key, typeof value === "number" ? String(value) : null)
 		if (key === "multiple") node.toggleAttribute("multiple", value === true)
 		if (key === "label") attribute(node, "aria-label", value)
-		if (key === "disabled") node.disabled = value === true
+		if (key === "disabled") {
+			node.disabled = value === true
+			if (node.disabled) node.dataset.disabled = ""
+			else delete node.dataset.disabled
+		}
 		if (key === "readOnly") node.readOnly = value === true
 	})
 	const files = (list?: FileList | null) => {

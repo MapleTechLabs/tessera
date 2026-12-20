@@ -172,7 +172,8 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 				text.receive(value)
 				syncShortcut()
 				syncCompletion()
-			} else if (name === "width" || name === "style") option(node, name, value)
+			} else if (name === "width") option(node, name, value)
+			else if (name === "appearance" || name === "style") option(node, "style", value)
 			else if (name === "submitLabel") submitLabel = enterKeyHint(input, value, "search")
 			else if (name === "shortcut") {
 				shortcut.textContent = typeof value === "string" ? value : ""

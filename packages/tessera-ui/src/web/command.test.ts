@@ -111,7 +111,7 @@ describe("a command palette from the core vocabulary", () => {
 			view: (h, model) =>
 				h.stack.children(
 					h.searchField
-						.style("bare")
+						.appearance("bare")
 						.placeholder("Search…")
 						.label("Search or enter address")
 						.value({ text: "yo", rev: 0, edit: 1 } satisfies TextField.State)

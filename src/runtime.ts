@@ -5,7 +5,7 @@
  */
 import { Subscription } from "@effect/ui"
 import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from "effect"
-import { sizeClasses } from "./style/schema.ts"
+import { sizeClasses } from "./style/values.ts"
 
 export const ViewportStateSchema = Schema.Struct({
 	sizeClass: Schema.Literals(sizeClasses),

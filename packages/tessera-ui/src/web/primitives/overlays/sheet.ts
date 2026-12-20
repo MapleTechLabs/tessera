@@ -80,7 +80,7 @@ export const primitive = modalPrimitive("sheet", ({ node, panel, header, dismiss
 	})
 
 	return (name, value) => {
-		if (name === "style") option(node, "style", value)
+		if (name === "appearance" || name === "style") option(node, "style", value)
 		else if (name === "detent") {
 			detent = typeof value === "string" ? value : "fit"
 			option(node, "detent", detent === "fit" ? undefined : detent)

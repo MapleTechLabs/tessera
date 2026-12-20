@@ -2,6 +2,8 @@ import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
 import { Context, Duration, type Effect, Schema } from "effect"
 import { ANNOTATIONS_PROP, type Annotation } from "./annotations.ts"
+import { composeStyles, isStyle, type Style, type StyleInput } from "../style/style.ts"
+import type { AnyTheme } from "../style/theme.ts"
 import type { HostCommandError } from "./errors.ts"
 import type { Platform } from "./options.ts"
 import {
@@ -90,19 +92,14 @@ export type Hz<Msg, R, K extends string, S extends TagSpec> = HzBuilder<Msg, R, 
  */
 export const KEY_PROP = "key"
 
-/** Universal styling scope prop (`data-ts-surface` on web, `@Environment(\.tesseraSurface)` on SwiftUI). */
-export const SURFACE_PROP = "styleSurface"
+/** Universal composable style prop (`Style` value compiled to atomic CSS on web and canonical wire IR on native). */
+export const STYLE_PROP = "style"
 
-/** Universal named semantic role prop (`data-ts-role` on web, role recipe overlay on native/GPU). */
-export const ROLE_PROP = "styleRole"
+/** Universal scoped theme prop (`data-ts-theme` on web, `@Environment(\.tesseraTheme)` on SwiftUI). */
+export const THEME_PROP = "theme"
 
-/** Universal structural hover/focus-within group boundary (`data-ts-hover-group` on web). */
-export const HOVER_GROUP_PROP = "hoverGroup"
-
-export type StyleSurfaceRef = string | { readonly name: string }
-export type StyleRoleRef =
-	| string
-	| { readonly control?: never; readonly target?: { readonly kind: "role"; readonly name: string } }
+/** Universal interaction group boundary (`data-ts-group` on web, `@Environment(\.tesseraGroups)` on SwiftUI). */
+export const GROUP_PROP = "group"
 
 const banned = (what: string) =>
 	new Error(`tessera elements take no raw ${what}: use the vocabulary's typed props`)
@@ -171,25 +168,21 @@ export class HzBuilder<Msg, R, K extends string, S extends TagSpec = TagSpec> ex
 		}
 		return merge(this, { [ANNOTATIONS_PROP]: annotations })
 	}
-	/** Scopes this subtree to a named Surface (cascading token remappings and recipe overrides). */
-	styleSurface(surface: StyleSurfaceRef | undefined): this {
-		const name = typeof surface === "string" ? surface : surface?.name
-		return merge(this, { [SURFACE_PROP]: name })
+	/** Compose one or more `Style` values onto this element. Chaining `.style(a).style(b)` composes too. */
+	style(...inputs: readonly StyleInput[]): this {
+		const prev = isStyle(this.elementProps[STYLE_PROP]) ? (this.elementProps[STYLE_PROP] as Style) : undefined
+		const next = composeStyles(prev, ...inputs)
+		return merge(this, { [STYLE_PROP]: next.entries.length > 0 || next.dynamic ? next : undefined })
 	}
-	/** Attach a control-bound style. Only its stable name crosses the wire. */
-	styles(value: import("../style/design.ts").ControlStyle<K> | undefined): this {
-		if (value && tagName(value.control) !== this.tag)
-			throw Error("Style target mismatch for " + this.tag)
-		return this.styleRole(value?.target.name)
+	/** Scope a `Theme` override to this element and its entire subtree (`false | null | undefined` clears). */
+	theme(theme: AnyTheme | false | null | undefined): this {
+		return merge(this, { [THEME_PROP]: theme ? theme : undefined })
 	}
-	/** Attaches a named semantic style Role recipe layered over this element's primitive recipe. */
-	styleRole(role: StyleRoleRef | undefined): this {
-		const name = typeof role === "string" ? role : role?.target?.name
-		return merge(this, { [ROLE_PROP]: name })
-	}
-	/** Marks this element structurally as a hover/focus-within group boundary (`groupHover`). */
-	hoverGroup(on = true): this {
-		return merge(this, { [HOVER_GROUP_PROP]: on ? true : undefined })
+	/** Mark this element as a default (`true`) or named (`"row"`) interaction group boundary. */
+	group<const Name extends string>(name?: (Name extends "" ? never : Name) | boolean | null | undefined): this {
+		if (typeof name === "string" && !name.trim()) throw new Error("Group name must not be empty")
+		const val = arguments.length === 0 ? true : !name ? undefined : name
+		return merge(this, { [GROUP_PROP]: val })
 	}
 	get [rules](): ContentRules & { content: TagSpec["content"] } {
 		return { name, content: "elements" }
@@ -332,19 +325,21 @@ export class HzExtension<
 	override prop(_name: never, _value: never): this {
 		throw banned("props")
 	}
-	/** Scopes this extension subtree to a named Surface. */
-	styleSurface(surface: StyleSurfaceRef | undefined): this {
-		const name = typeof surface === "string" ? surface : surface?.name
-		return merge(this, { [SURFACE_PROP]: name })
+	/** Compose one or more `Style` values onto this extension element. */
+	style(...inputs: readonly StyleInput[]): this {
+		const prev = isStyle(this.elementProps[STYLE_PROP]) ? (this.elementProps[STYLE_PROP] as Style) : undefined
+		const next = composeStyles(prev, ...inputs)
+		return merge(this, { [STYLE_PROP]: next.entries.length > 0 || next.dynamic ? next : undefined })
 	}
-	/** Attaches a named semantic style Role recipe layered over this extension's recipe. */
-	styleRole(role: StyleRoleRef | undefined): this {
-		const name = typeof role === "string" ? role : role?.target?.name
-		return merge(this, { [ROLE_PROP]: name })
+	/** Scope a `Theme` override to this extension subtree (`false | null | undefined` clears). */
+	theme(theme: AnyTheme | false | null | undefined): this {
+		return merge(this, { [THEME_PROP]: theme ? theme : undefined })
 	}
-	/** Marks this extension structurally as a hover/focus-within group boundary (`groupHover`). */
-	hoverGroup(on = true): this {
-		return merge(this, { [HOVER_GROUP_PROP]: on ? true : undefined })
+	/** Mark this extension as a default (`true`) or named interaction group boundary. */
+	group<const Name extends string>(name?: (Name extends "" ? never : Name) | boolean | null | undefined): this {
+		if (typeof name === "string" && !name.trim()) throw new Error("Group name must not be empty")
+		const val = arguments.length === 0 ? true : !name ? undefined : name
+		return merge(this, { [GROUP_PROP]: val })
 	}
 	children<
 		This extends HzExtension<Msg, R, Ev, C>,

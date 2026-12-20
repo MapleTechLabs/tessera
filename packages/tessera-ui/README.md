@@ -31,7 +31,7 @@ Use `UI.component`, `UI.core` or `UI.subset` for the fluent syntax. Pass the res
 
 The shared implementations have simpler presentation and interaction in several places. Charts use bars, context menus use disclosure controls, popovers use modal panels and list reordering uses move buttons. Rich composer editing, keyboard navigation, sheet motion and control-specific styling differ from the specialized hosts. SwiftUI uses the end of the draft for composer suggestions. Set `TesseraHost.onFiles` to receive file URLs on Apple platforms.
 
-If you depend on the specialized behavior, old wire tags, system presentation annotations or Hazel control recipes, import `Legacy as UI` from this package. Pair it with `withLegacyWebHost` or your existing product registry and native client. The SwiftUI host in the root package accepts only the shared primitives.
+If you depend on the specialized behavior, old wire tags, or system presentation annotations, import `Legacy as UI` from this package. Pair it with `withLegacyWebHost` or your existing product registry and native client. The SwiftUI host in the root package accepts only the shared primitives.
 
 ## Compose a screen
 
@@ -71,7 +71,7 @@ Compose a command palette from the shared controls, so the screen owns the query
 ```ts
 h.sheet.open().chrome("none").placement("top").width("wide").children(
 	h.searchField
-		.style("bare")
+		.appearance("bare")
 		.value(model.query)
 		.completion(rest)
 		.token(model.scope ?? undefined)
@@ -89,7 +89,7 @@ h.sheet.open().chrome("none").placement("top").width("wide").children(
 
 Use `TesseraCommand.SetFocusChecked`, `SelectChecked` and `RevealRow` after a render. Inspect the returned `kind` before updating selection, opening a follow-up action or highlighting a row. A host must read back the responder or the measured key and placement. If the ref disappeared, the operation was unsupported, or a reply was invalid, the command refuses. The legacy commands still report ref lookup only.
 
-Import `makeNativeHost`, `profileFrom`, and the conformance helpers from `@mapletechlabs/tessera-ui/native/host`. A native shell supplies `profileFrom(installedNames)` to `makeNativeHost` as its `profile`. Derive the names from the installed views. Never copy all keys from `obligations` into a production profile. The linker checks the features used by the changed nodes before sending wire data. A protected field requires an explicit secure binding even on a legacy host. Use `linkExtensions` before mounting to check the platform's providers and event names.
+Import `nativeHostLayer`, `NativeHost`, `NativeTransport`, `profileFrom`, and the conformance helpers from `@mapletechlabs/tessera-ui/native/host`. A native shell supplies `profileFrom(installedNames)` to `nativeHostLayer({ profile })` and provides `NativeTransport.make(...)`. Derive the names from the installed views. Never copy all keys from `obligations` into a production profile. The linker checks the features used by the changed nodes before sending wire data. A protected field requires an explicit secure binding even on a legacy host. Use `linkExtensions` before mounting to check the platform's providers and event names.
 
 For each required feature, supply the result of its independent host probe to `conformanceGaps`. Missing installations, absent probes, duplicates and skipped or failing observations block coverage. Native adapters must validate the complete batch before mutating live state, keep the last committed sequence on failure, and report event source and observed sequence. Wire version 2 remains in use.
 
@@ -120,35 +120,36 @@ h.screen.title("Appearance")
 | `"custom"` | Product control | Product skin |
 | `"system"` | View error | System if advertised, otherwise a view error |
 
-Pass `{ systemControls: ["navigation", "toggle"] }` as the second argument to `makeNativeHost` only when the installed client implements those controls. The bridge resolves explicit requests and sends `"system"` or `"custom"` in `props.annotations["tessera.presentation"]`. The client applies the chosen presentation. Unsupported required controls throw in the host, which Effect UI can report through its view error boundary. Prefer adaptive for shared screens.
+Pass `{ systemControls: ["navigation", "toggle"] }` to `nativeHostLayer(options)` only when the installed client implements those controls. The bridge resolves explicit requests and sends `"system"` or `"custom"` in `props.annotations["tessera.presentation"]`. The client applies the chosen presentation. Unsupported required controls throw in the host, which Effect UI can report through its view error boundary. Prefer adaptive for shared screens.
 
 `UI.annotation("example.badge", ["button"], Schema.String)` defines a typed Effect key. The builder checks the tag and validates the encoded JSON. Later writes to a key replace that hint on the same node. The `tessera.*` namespace is reserved. The optional Apple module exports keys for title display, toolbar background, switch symbols, sheet detents and drag indicators. Web ignores these hints. Native clients decode only the keys they support.
 
-See the [SwiftUI example](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/ios), [HazelUI integration test](https://github.com/MapleTechLabs/tessera/tree/v0.3.0/prototype/tests/hazel) and [styling and motion RFC](https://github.com/MapleTechLabs/tessera/blob/v0.3.0/docs/style-v3-rfc.md). The package ships the keys and host handling. The native views and experimental player are repository examples. Existing recipe-based styling continues to work.
+See the [styling guide](../../docs/style-language.md) and [materials guide](../../docs/materials.md) for the current token, theme, and atomic style API.
 
 ## Build a legacy host
 
-- Use `makeRegistry` from `@mapletechlabs/tessera/web/primitives` with individual renderers or combine `primitives` from `@mapletechlabs/tessera-ui/web/defaults` with app renderers. Pass that registry to `makeWebHost` from `@mapletechlabs/tessera/web/host`. Duplicate keys fail at startup.
-- Generate CSS in a build script and load it with the page. Select the recipes your host implements, including any nested parts. Override the resulting CSS custom properties with the app theme.
+- Use `webPrimitivesLayer` / `makeRegistry` from `@mapletechlabs/tessera/web/primitives` with individual renderers or combine `primitives` from `@mapletechlabs/tessera-ui/web/defaults` with app renderers, and provide it to `WebHost.layer()` from `@mapletechlabs/tessera/web/host`. Duplicate keys fail at startup.
+- Generate CSS in a build script with `@mapletechlabs/tessera/css` and load it with the page, or let `WebHost` inject atomic styles automatically at runtime.
 - The UI native host binds the core bridge to the control schemas and checks capabilities. The reference tree and wire protocol live in `@mapletechlabs/tessera/native/tree` and `@mapletechlabs/tessera/native/wire`. SwiftUI views and platform integration live in the host app.
 
 ```ts
-import { controls, ui } from "@mapletechlabs/tessera-ui/hazel"
-import { linkSheets, px } from "@mapletechlabs/tessera/style"
+import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { createStyles } from "@mapletechlabs/tessera/style"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateSwift } from "@mapletechlabs/tessera/swift"
 import { generateJson } from "@mapletechlabs/tessera/json"
+import { Effect } from "effect"
 
-const menu = ui.styles(controls.menu, "workspace.menu", {
-	parts: { panel: { material: "floating", radius: px(12), padding: px(5) } },
+const local = createStyles({
+	panel: { material: hazelTokens.material.floating, radius: 12, padding: 5 },
 })
-const program = linkSheets(ui.pack({ styles: [menu] }))
-await Bun.write("tokens.css", generateCss(program))
-await Bun.write("Theme.swift", generateSwift(program))
-await Bun.write("theme.json", generateJson(program))
+
+await Bun.write("tokens.css", Effect.runSync(generateCss({ tokens: hazelTokens, themes: [hazelThemes.dense], styles: [hazelStyles, local] })))
+await Bun.write("Theme.swift", Effect.runSync(generateSwift({ tokens: hazelTokens, themes: [hazelThemes.dense] })))
+await Bun.write("theme.json", Effect.runSync(generateJson({ tokens: hazelTokens, themes: [hazelThemes.dense], styles: { panel: local.panel } })))
 ```
 
-Attach the style to a legacy control with `h.menu.styles(menu)`. The JSON v3 program preserves semantic tokens and ordered writes. Pass `readJson(text)` from `@mapletechlabs/tessera/json` to `compileTheme` or any generator. See the [style guide](../../docs/style-language.md) and [materials guide](../../docs/materials.md).
+Attach styles and scoped themes directly to any element with `.style(hazelStyles.button({ variant: "primary" }), local.panel)` and `.theme(hazelThemes.dense)`. See the [style guide](../../docs/style-language.md) and [materials guide](../../docs/materials.md).
 
 ## Develop
 

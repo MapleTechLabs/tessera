@@ -46,6 +46,13 @@ export interface WebPrimitive {
 	readonly stub?: true
 }
 
+/** Dispatch a typed primitive event from a custom Web primitive back into `@effect/ui`. */
+export const send = (primitive: Primitive, event: string, payload: Plain = {}): boolean => {
+	const handler = primitive.events?.handlers[event]
+	if (handler === undefined) return false
+	return primitive.events!.dispatch(event, handler, payload)
+}
+
 export const definePrimitive = <K extends string>(
 	key: K,
 	create: (context: Context) => Primitive,

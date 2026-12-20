@@ -1,15 +1,16 @@
-import { generateSwift as compile, type SwiftGenerateOptions } from "@mapletechlabs/tessera/swift"
-import type { SheetSource } from "@mapletechlabs/tessera/style"
-import { hazelSystem, hazelVocabularyEnums } from "./style/hazel/index.ts"
-import { DEFAULT_THEME_CUSTOMIZATION, resolveTheme } from "./theme.ts"
+import { generateSwift as compile, type GenerateSwiftOptions } from "@mapletechlabs/tessera/swift"
+import { hazelThemes, hazelTokens } from "./style/hazel/index.ts"
+import { DEFAULT_THEME_CUSTOMIZATION, themeOverrides } from "./theme.ts"
 
-export type { SwiftGenerateOptions }
+export type { GenerateSwiftOptions }
 
-/** Generate the UI package's Swift theme with its vocabulary and default palette. */
-export function generateSwift(source: SheetSource = hazelSystem, options: SwiftGenerateOptions = {}) {
-	return compile(source, {
-		vocabularyEnums: hazelVocabularyEnums,
-		defaultPalette: resolveTheme(DEFAULT_THEME_CUSTOMIZATION),
+/** Generate the UI package's Swift theme with Hazel tokens and themes. */
+export function generateSwift(options: Partial<GenerateSwiftOptions> = {}) {
+	return compile({
+		tokens: hazelTokens,
+		themes: [hazelThemes.dense, hazelThemes.dark],
+		overrides: themeOverrides(DEFAULT_THEME_CUSTOMIZATION),
+		namespace: "HazelTheme",
 		...options,
 	})
 }

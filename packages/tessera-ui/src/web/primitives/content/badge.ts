@@ -95,7 +95,7 @@ export const primitive = definePrimitive("badge", ({ document, tag, outer }) => 
 				hover()
 			} else if (prop === "pill") flag(node, "pill", value)
 			else if (prop === "regularOnly") flag(node, "regular-only", value)
-			else if (prop === "style") {
+			else if (prop === "appearance" || prop === "style") {
 				option(node, prop, value)
 				plain = value === "plain"
 				lead()

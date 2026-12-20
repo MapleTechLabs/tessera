@@ -41,37 +41,126 @@ On the web, implement each element once. The registry handles slots and platform
 
 ```ts
 import { Renderer } from "@effect/ui"
-import { Effect } from "effect"
-import { makeWebHost } from "@mapletechlabs/tessera/web/host"
-import { definePrimitive, makeRegistry } from "@mapletechlabs/tessera/web/primitives"
+import { Effect, Layer } from "effect"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { definePrimitive, webPrimitivesLayer } from "@mapletechlabs/tessera/web/primitives"
 
-const web = makeWebHost(makeRegistry([
-	definePrimitive("caption", ({ outer, self }) => self(outer("span"), () => {})),
-	definePrimitive("row", ({ outer, self }) => self(outer("div"), () => {})),
-	definePrimitive("portrait", ({ outer, self }) => {
-		const node = outer("span")
-		return self(node, (key, value) => {
-			if (key === "label") node.textContent = String(value ?? "").slice(0, 1)
-		})
-	}),
-]))
+const webLayer = WebHost.layer().pipe(
+	Layer.provide(
+		webPrimitivesLayer([
+			definePrimitive("caption", ({ outer, self }) => self(outer("span"), () => {})),
+			definePrimitive("row", ({ outer, self }) => self(outer("div"), () => {})),
+			definePrimitive("portrait", ({ outer, self }) => {
+				const node = outer("span")
+				return self(node, (key, value) => {
+					if (key === "label") node.textContent = String(value ?? "").slice(0, 1)
+				})
+			}),
+		]),
+	),
+)
 
-const screen = Renderer.mount(Profile, { name: "Ada" }, document.body)
-	.pipe(Effect.provide(web.layer()))
+const screen = Renderer.mount(Profile, { name: "Ada" }, document.body).pipe(Effect.provide(webLayer))
 ```
 
 On native, pass the same definitions to the bridge. The client implements `ts:row`, `ts:caption`, and `ts:portrait`, applies wire batches, and returns events through `native.receive`. The bridge decodes events with the declared schemas.
 
 ```ts
-import { makeNativeHost } from "@mapletechlabs/tessera/native/host"
+import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
 import type { Batch } from "@mapletechlabs/tessera/native/wire"
 
-const mountProfile = (send: (batch: Batch) => void) => {
-	const native = makeNativeHost(send, { definitions: App.definitions })
-	const screen = Renderer.mount(Profile, { name: "Ada" }, native.container)
-		.pipe(Effect.provide(native.layer))
-	return { screen, receive: native.receive }
-}
+const mountProfile = (send: (batch: Batch) => void) =>
+	Effect.gen(function* () {
+		const native = yield* NativeHost
+		yield* Renderer.mount(Profile, { name: "Ada" }, native.container)
+		return native.receive
+	}).pipe(
+		Effect.provide(
+			NativeHost.layer.pipe(
+				Layer.provide(nativeCapabilitiesLayer({ definitions: App.definitions })),
+				Layer.provide(NativeTransport.make((batch) => Effect.sync(() => send(batch)))),
+			),
+		),
+	)
 ```
 
-Run the mount effect in a scope that lives as long as the screen. See the [cross-platform counter test](../test/vocabulary.test.ts) for a complete example with updates, slots, and events. The [styling guide](style-language.md) covers tokens, recipes, and CSS, Swift, and JSON generation.
+Run the mount effect in a scope that lives as long as the screen. See the [cross-platform counter test](../test/vocabulary.test.ts) for a complete example with updates, slots, and events, and [test/host-mapping.test.ts](../test/host-mapping.test.ts) for idiomatic `@effect/ui` host component swapping. The [styling guide](style-language.md) covers tokens, scoped themes, composable styles, and CSS, Swift, and JSON generation.
+
+## Extend the 5 core primitives & map native SwiftUI / Web components
+
+Tessera ships 5 universal primitives (`box`, `text`, `pressable`, `image`, `input`) that run everywhere, and lets you add as many additional primitives or native host controls as you want with `extendPrimitives(...)` and `HostComponent.Service`:
+
+```ts
+import { Component, Renderer, UiSchema } from "@effect/ui"
+import { defineElement, extendPrimitives, flag, HostComponent, screen, text } from "@mapletechlabs/tessera"
+import { StyleInputSchema } from "@mapletechlabs/tessera/style"
+import { Effect, Layer, Schema } from "effect"
+
+// 1. Declare the cross-platform component contract (props, events, optional slots)
+class Toggle extends HostComponent.Service<Toggle>()("Toggle", {
+	props: Schema.Struct({
+		label: Schema.String,
+		checked: Schema.Boolean,
+		style: Schema.optional(StyleInputSchema),
+	}),
+	events: UiSchema.TaggedEnum({ Changed: { checked: Schema.Boolean } }),
+}) {}
+
+// 2. Share host-independent state/update logic via `@effect/ui` `Component.define(...).logic(...)`
+const ToggleMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
+const ToggleLogic = Component.define({
+	name: "Toggle",
+	props: Toggle.props,
+	model: Schema.Struct({}),
+	message: ToggleMsg,
+	events: Toggle.events,
+}).logic({
+	init: () => ({}),
+	update: { Toggled: ($, { checked }) => $.emit(Toggle.events.Changed({ checked })) },
+})
+
+// 3a. Portable 5-primitive implementation (works on any host)
+const PortableToggle = screen(ToggleLogic).make({
+	view: (h) =>
+		h.pressable
+			.style(h.props.style)
+			.selected(h.props.checked)
+			.label(h.props.label)
+			.on("press", ToggleMsg.Toggled({ checked: !h.props.checked }))
+			.children(h.text(h.props.label)),
+})
+
+// 3b. Extended native SwiftUI implementation (`extendPrimitives` adds `nativeToggle` alongside the 5 core primitives)
+const AppleElements = extendPrimitives({
+	nativeToggle: defineElement({
+		props: { label: text, checked: flag },
+		events: { change: Schema.Struct({ checked: Schema.Boolean }) },
+	}),
+})
+
+const SwiftUIToggle = AppleElements.component(ToggleLogic).make({
+	view: (h) =>
+		h.nativeToggle
+			.style(h.props.style)
+			.label(h.props.label)
+			.checked(h.props.checked)
+			.on("change", ({ checked }) => ToggleMsg.Toggled({ checked })),
+})
+
+// 4. Write screens once against `Toggle.render(...)` and swap implementations purely via Effect `Layer`!
+//    Web:     Effect.provide(Toggle.toLayer(PortableToggle))
+//    SwiftUI: Effect.provide(Toggle.toLayer(SwiftUIToggle))
+```
+
+On SwiftUI, register any native SwiftUI view on `TesseraHost` with `host.register(...)` — `TesseraNodeContext` gives you typed props, `ctx.children`, `ctx.slot("name")`, `ctx.emit(...)`, and `.modifier(ctx.styleModifier)` for Tessera styles:
+
+```swift
+let host = TesseraHost(send: sendToJS)
+    .register("nativeToggle") { ctx in
+        SwiftUI.Toggle(ctx.string("label"), isOn: Binding(
+            get: { ctx.bool("checked") },
+            set: { ctx.emit("change", ["checked": $0]) }
+        ))
+        .modifier(ctx.styleModifier)
+    }
+```

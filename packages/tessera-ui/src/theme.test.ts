@@ -1,9 +1,11 @@
 import { Effect, Option } from "effect"
 import { describe, expect, it } from "vitest"
+import { createEngine, style } from "@mapletechlabs/tessera/style"
 import { toHex } from "@mapletechlabs/tessera/style/color"
 import { tokens as hazelTokens } from "./style/tokens.ts"
 import {
 	brandScale,
+	createHazelTheme,
 	DEFAULT_THEME_CUSTOMIZATION,
 	generateRgbShades,
 	lightGrayRoles,
@@ -12,6 +14,8 @@ import {
 	themeOverrides,
 	ThemeRuntime,
 } from "./theme.ts"
+
+const hazelStylesProbe = style({ radiusTopStart: hazelTokens.radius.lg, radiusBottomEnd: hazelTokens.radius.full })
 
 describe("theme", () => {
 	it("keeps zinc for the default gray palettes, and takes the scale's shades for the others", () => {
@@ -63,5 +67,15 @@ describe("theme", () => {
 			return yield* runtime.resolved
 		}).pipe(Effect.provide(ThemeRuntime.layer()), Effect.runPromise)
 		expect(resolved.radiusScale).toBe(1.5)
+	})
+
+	it("builds a scoped Theme via createHazelTheme usable directly with createEngine and .theme()", () => {
+		const rose = createHazelTheme({ primary: "#e11d48", radius: "round" }, { name: "rose" })
+		const engine = createEngine(hazelTokens)
+		expect(toHex(engine.resolveColor("primary", { theme: rose }))).not.toBe("#6938efff")
+		expect(engine.resolve(hazelStylesProbe, { theme: rose })).toMatchObject({
+			radiusTopStart: 12,
+			radiusBottomEnd: 9999,
+		})
 	})
 })

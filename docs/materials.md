@@ -1,60 +1,39 @@
 # Materials
 
-A material selects the paint for one box. Hazel provides `floating` (regular glass over the
-`overlay` fallback) and `elevated` (regular glass with the `surface` fallback). Both use the
-same semantic colors as ordinary surfaces, so they follow the active theme.
+A material selects translucent backdrop paint for an element. Hazel provides `hazelTokens.material.floating` (regular glass over the `overlay` fallback) and `hazelTokens.material.elevated` (regular glass over the `surface` fallback). Both derive from semantic colors, so they follow active light/dark color schemes and scoped themes automatically.
 
 ```ts
-import { controls, ui } from "@mapletechlabs/tessera-ui/hazel"
+import { hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
 import { bindRune } from "@mapletechlabs/tessera/rune"
-import { compileTheme, px } from "@mapletechlabs/tessera/style"
+import { createEngine, createStyles, createTheme } from "@mapletechlabs/tessera/style"
 
-const menu = ui.styles(controls.menu, "workspace.menu", {
-	parts: { panel: { material: "floating", radius: px(12), padding: px(5) } },
+const t = hazelTokens
+
+const workspace = createStyles({
+	menuPanel: { material: t.material.floating, radius: 12, padding: 5 },
+	palette: { material: t.material.floating, radius: t.radius.xl },
+	sidebar: { material: t.material.elevated },
+	find: { material: t.material.floating, radius: t.radius.full },
 })
-const palette = ui.styles(controls.frame, "workspace.palette", {
-	root: { material: "floating", radius: "xl" },
+
+const compact = createTheme(t, {
+	name: "compact",
+	material: {
+		floating: { kind: "glass", variant: "clear", fallback: t.color.surface },
+	},
 })
-const sidebar = ui.styles(controls.frame, "workspace.sidebar", {
-	root: { material: "elevated" },
-})
-const find = ui.styles(controls.frame, "workspace.find", {
-	root: { material: "floating", radius: "full" },
-})
-const compact = ui.surface("compact", {
-	material: { floating: { kind: "glass", variant: "clear", fallback: "surface" } },
-})
-const system = ui.pack({ styles: [menu, palette, sidebar, find], surfaces: [compact] })
-const theme = compileTheme(system, { colorMode: "symbolic" })
-const panel = system.query("menu", { styles: menu, part: "panel" })
-const fallback = bindRune(theme).attributes(panel)
+
+const symbolic = createEngine(t, { colorMode: "symbolic" })
+const rune = bindRune(symbolic, { glass: true })
+const panelAttrs = rune.current(workspace.menuPanel, { theme: compact })
 ```
 
-Attach the style to its control with `h.menu.styles(menu)` or `h.frame.styles(find)`.
-The menu panel inherits the control's ordinary border and shadow. Its items keep their own
-hover and pressed overlays. No global input or URL field style changes.
+Attach the style to any element with `.style(workspace.menuPanel)` and scope overrides with `.theme(compact)`.
 
-Define additional keys under `tokens.material` in a design pack. Each value specifies
-`kind: "glass"`, `variant: "regular" | "clear"` and a fallback color. Use an opaque color
-for Reduce Transparency. A rule can switch tokens or set `material: null` to restore the
-cascaded solid background. Shape, clipping, color scheme and overlay paints remain independent.
+Define additional keys under `material` in `defineTokens(...)` / `.extend((t, p) => ...)`. Each value specifies `kind: "glass"`, `variant: "regular" | "clear" | "tinted"`, a `fallback` color, and an optional `tint` color. Use an opaque `fallback` color for Reduce Transparency. A composed style or state block can switch material tokens or set `material: null` to clear the material and reveal the cascaded solid `background`.
 
 ## Renderer contract
 
-- CSS starts with the fallback. Browsers that support backdrop filtering, color mixing and
-  the transparency preference get a tinted backdrop on the same element when transparency
-  is allowed and forced colors are off. Border radius shapes that backdrop.
-- Generated SwiftUI exposes `.tesseraPaint(style, in: shape)`. With a compatible SDK and
-  OS it uses native glass on macOS 26 or iOS 26 when enabled. Other hosts and Reduce
-  Transparency use the themed fallback. Pass `nativeGlass: false` to disable glass.
-- Rune bindings always send `materialToken`, `materialVariant` and `materialFallback`
-  for a requested material. The default supplies `fill`. Enable
-  `bindRune(theme, undefined, { glass: true, reduceTransparency })` only after the
-  renderer supports `material: "glass"`. Native mode omits `fill`. Rebind on preference
-  or capability changes. For rules switching materials by interaction state, use
-  `binding.current(query)` with active states and replace the old attribute set.
-
-The native Rune renderer still needs to implement the glass operation. Give the panel and
-its contents one owner for clipping, stacking, opacity and removal. Animate the complete
-surface through exit and dispose of it once the fade finishes. A separate cutout can
-expose stale content during the transition.
+- **Web (`WebHost` & `@mapletechlabs/tessera/css`)**: Starts with the solid `fallback` background. Under `@supports (backdrop-filter: blur(1px))` when `prefers-reduced-transparency` and `forced-colors` are inactive (coordinated via CSS space-toggle variables `--ts-glass-on`/`--ts-glass-off`), applies a tinted `color-mix(...)` backdrop filter on the same element. Corner radii clip the backdrop automatically.
+- **SwiftUI (`Sources/Tessera` & `@mapletechlabs/tessera/swift`)**: `TesseraStyleModifier` renders `.regularMaterial` / `.ultraThinMaterial` / tinted glass (with the themed fallback when Reduce Transparency is enabled or on fallback paths). Generated Swift exposes `HazelTheme.material("floating", theme: .dense)` with typed `variant`, `fallback`, and optional `tint`.
+- **Rune (`@mapletechlabs/tessera/rune`)**: `bindRune(symbolicEngine, { glass, reduceTransparency })` always emits `materialToken`, `materialVariant`, and `materialFallback` (plus `materialTint` when configured). With `glass: false` (the default) or `reduceTransparency: true`, `fill` receives the fallback color. With `glass: true` and transparency enabled, `material: "glass"` is emitted and `fill` is omitted. Call `rune.current(style, context)` when interaction states switch materials.

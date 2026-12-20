@@ -1,7 +1,6 @@
 /**
- * The closed option sets a view chooses from (`docs/hazel-ui.md`, "Design language"). Style sets come
- * from the style layer's lists (`src/style/schema.ts`), which the recipes key on. Changes are design
- * decisions the user reviews (`packages/ui/CONTRACTS.md`).
+ * The closed option sets a view chooses from (`docs/hazel-ui.md`, "Design language"). Style sets
+ * come from `sets.ts` and are shared between vocabulary props and Hazel style variants.
  */
 import { Schema } from "effect"
 import * as Sets from "./sets.ts"

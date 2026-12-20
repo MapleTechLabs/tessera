@@ -88,7 +88,8 @@ export const primitive = definePrimitive("tableRow", ({ document, tag, outer }) 
 				check.set("disabled", disabled)
 				if (disabled) node.setAttribute("aria-disabled", "true")
 				else node.removeAttribute("aria-disabled")
-			} else if (prop === "current" || prop === "group" || prop === "footer") flag(node, prop, value)
+			} else if (prop === "current" || prop === "groupHeader" || prop === "footer")
+				flag(node, prop === "groupHeader" ? "group" : prop, value)
 		},
 		// A row the view presses points and joins the table's keyboard (`data-pressable`).
 		get events() {

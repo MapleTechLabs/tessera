@@ -47,7 +47,7 @@ export const primitive = definePrimitive("banner", ({ document, tag, outer }) =>
 			} else if (name === "tone") {
 				option(node, "tone", value)
 				node.setAttribute("role", value === "danger" ? "alert" : "status")
-			} else if (name === "style") option(node, "style", value)
+			} else if (name === "appearance" || name === "style") option(node, "style", value)
 		},
 		events: undefined,
 	}
