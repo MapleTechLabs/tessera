@@ -439,7 +439,7 @@ export const emitThemeCss = (theme: ThemeData): string => {
 					: theme.effective.hostScheme[theme.colorScheme.name]?.fallback
 
 	// If a theme forces `colorScheme: "dark"` or `"light"`, emit its full scheme-dependent tokens directly
-	// so `.theme(hazelThemes.dark)` works inside a light page AND a light theme works inside `.dark`!
+	// so `.theme(darkTheme)` works inside a light page AND a light theme works inside `.dark`!
 	const isSchemeVar = (l: string) =>
 		l.startsWith("--ts-color-") || l.startsWith("--ts-material-") || l.startsWith("--ts-shadow-") || l.startsWith("--ts-host-")
 	if (staticScheme === "dark") {

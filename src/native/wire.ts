@@ -1,5 +1,5 @@
 /**
- * The native wire, v2 (`docs/hazel-ui.md` "Native host and the wire"): the single source,
+ * The native wire, v2 ("Native host and the wire"): the single source,
  * backed by Effect `Schema` codecs and typed `WireError`.
  */
 import { Effect, Result, Schema } from "effect"

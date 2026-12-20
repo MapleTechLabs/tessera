@@ -1,5 +1,5 @@
 /**
- * The native runtime's Effect `Scheduler` (`docs/hazel-ui.md`): fiber tasks drain on microtasks in JS,
+ * The native runtime's Effect `Scheduler`: fiber tasks drain on microtasks in JS,
  * so a yield never crosses into Swift. A burst that runs past its budget gives the JS thread's run loop
  * one turn (`yieldToHost`, a `setTimeout(0)` by default), so presses and timers get in.
  */

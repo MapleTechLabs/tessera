@@ -10,7 +10,7 @@ import {
 import { Effect, Exit, Layer, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { Legacy as UI } from "../index.ts"
-import { hazelThemes, hazelTokens } from "../style/hazel/index.ts"
+import { uiThemes, uiTokens } from "../style/default/index.ts"
 import { style } from "@mapletechlabs/tessera/style"
 import { primitives } from "./defaults.ts"
 import { primitive as text } from "./primitives/content/text.ts"
@@ -93,8 +93,8 @@ describe("web renderers", () => {
 	})
 
 	it("applies universal style, theme, and group attributes and injects atomic CSS on mounted elements", async () => {
-		const primary = style({ paddingX: hazelTokens.space[2], press: { scale: 0.98 } })
-		const containerStyle = style({ layout: "column", gap: hazelTokens.space[2] })
+		const primary = style({ paddingX: uiTokens.space[2], press: { scale: 0.98 } })
+		const containerStyle = style({ layout: "column", gap: uiTokens.space[2] })
 		const Styled = UI.subset(["stack", "button"])({
 			name: "Styled",
 			props: Schema.Struct({}),
@@ -105,7 +105,7 @@ describe("web renderers", () => {
 			update: { Add: (m) => m },
 			view: (h) =>
 				h.stack
-					.theme(hazelThemes.dense)
+					.theme(uiThemes.dense)
 					.style(containerStyle)
 					.group("row")
 					.children(h.button.label("Save").style(primary)),
@@ -117,7 +117,7 @@ describe("web renderers", () => {
 			yield* Renderer.mount(Styled, {}, root)
 			yield* Effect.sleep("30 millis")
 			const container = root.querySelector("[data-ts=stack]")
-			expect(container?.getAttribute("data-ts-theme")).toBe(hazelThemes.dense.id)
+			expect(container?.getAttribute("data-ts-theme")).toBe(uiThemes.dense.id)
 			expect(container?.getAttribute("data-ts-group")).toBe("row")
 			expect(container?.classList.length).toBeGreaterThan(0)
 			const btn = root.querySelector("[data-ts=button]")

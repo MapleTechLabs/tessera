@@ -1,11 +1,11 @@
-import { hazelStyles } from "../style/hazel/index.ts"
+import { uiStyles } from "../style/default/index.ts"
 import { control } from "./control.ts"
 import { masks } from "./masks.ts"
 
 export const Text = control("text", (h, p) =>
 	h.text
 		.style(
-			hazelStyles.text({
+			uiStyles.text({
 				role: p.role ?? "body",
 				tone: p.tone ?? "default",
 				...(p.strong ? { strong: true } : {}),
@@ -17,7 +17,7 @@ export const Text = control("text", (h, p) =>
 export const Heading = control("heading", (h, p) =>
 	h.text
 		.style(
-			hazelStyles.text({
+			uiStyles.text({
 				role: p.level === "3" ? "title" : p.level === "2" ? "headline" : "display",
 				strong: true,
 			}),
@@ -61,14 +61,14 @@ export const Avatar = control("avatar", (h, p, on) => {
 			.join("")
 			.toUpperCase()
 	const face = h.box
-		.style(hazelStyles.avatar({ size: p.size ?? "regular", corners: p.corners ?? "auto" }))
+		.style(uiStyles.avatar({ size: p.size ?? "regular", corners: p.corners ?? "auto" }))
 		.label(p.name)
 		.children(
 			p.src
 				? h.image.src(p.src).alt(p.name).width(size).height(size)
 				: h.text(initials || "?"),
-			!!p.presence && p.presence !== "none" && h.text.style(hazelStyles.text({ role: "micro" })).children(p.presence),
-			!!p.mark && p.mark !== "none" && h.text.style(hazelStyles.text({ role: "micro" })).children(p.mark),
+			!!p.presence && p.presence !== "none" && h.text.style(uiStyles.text({ role: "micro" })).children(p.presence),
+			!!p.mark && p.mark !== "none" && h.text.style(uiStyles.text({ role: "micro" })).children(p.mark),
 		)
 	return on.press ? h.pressable.label(p.name).on("press", on.press).children(face) : face
 })
@@ -82,45 +82,10 @@ export const IconTile = control("iconTile", (h, p, on) => {
 		.children(p.image ? h.image.src(p.image).alt(p.label).width(28).height(28) : Icon({ name: p.name }))
 	return on.press ? h.pressable.label(p.label).on("press", on.press).children(tile) : tile
 })
-export const ChannelIcon = control("channelIcon", (h, p) =>
-	h.box.axis("horizontal").children(
-		p.customer
-			? Avatar(p.customer)
-			: p.emoji
-				? h.text(p.emoji)
-				: Icon({ name: p.private ? "lock" : "hashtag" }),
-		p.partners?.map((logo) => Avatar(logo)),
-		!!p.sync && p.sync !== "none" && h.text(p.sync),
-	),
-)
-export const PeopleStrip = control("peopleStrip", (h, p, on) =>
-	h.box
-		.axis("horizontal")
-		.scroll("horizontal")
-		.gap(8)
-		.children(
-			p.people?.map((person) =>
-				h.pressable
-					.key(person.id)
-					.label(person.name)
-					.href(person.href)
-					.on("press", () => on.press?.({ id: person.id }))
-					.children(
-						Avatar({
-							name: person.name,
-							initials: person.initials,
-							src: person.src,
-							presence: person.presence,
-						}),
-						h.text.strong(!!person.emphasized).children(person.label),
-					),
-			),
-		),
-)
 export const Badge = control("badge", (h, p) =>
 	h.box
 		.style(
-			hazelStyles.badge({
+			uiStyles.badge({
 				tone: p.tone ?? "neutral",
 				appearance: p.appearance ?? "solid",
 				size: p.size ?? "regular",
@@ -131,63 +96,63 @@ export const Badge = control("badge", (h, p) =>
 		.children(
 			!!p.image && h.image.src(p.image).width(16).height(16),
 			!!p.icon && Icon({ name: p.icon }),
-			h.text.style(hazelStyles.text({ role: "caption", ...(p.truncate ? { truncate: true } : {}) })).children(p.label),
-			!!p.detail && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
+			h.text.style(uiStyles.text({ role: "caption", ...(p.truncate ? { truncate: true } : {}) })).children(p.label),
+			!!p.detail && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
 		),
 )
 export const Progress = control("progress", (h, p) => {
 	const value = Math.min(1, Math.max(0, p.value ?? 0))
 	const pct = Math.round(value * 100)
 	return h.box
-		.style(hazelStyles.stack({ density: "snug" }))
+		.style(uiStyles.stack({ density: "snug" }))
 		.label(p.label)
 		.children(
 			!!p.label &&
 				h.box
-					.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
+					.style(uiStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
 					.children(
-						h.text.style(hazelStyles.text({ role: "label" })).children(p.label),
+						h.text.style(uiStyles.text({ role: "label" })).children(p.label),
 						!p.indeterminate &&
-							h.text.style(hazelStyles.text({ role: "caption", tone: "muted", numeric: true })).children(`${pct}%`),
+							h.text.style(uiStyles.text({ role: "caption", tone: "muted", numeric: true })).children(`${pct}%`),
 					),
 			h.box
-				.style(hazelStyles.progressTrack)
-				.children(h.box.style(hazelStyles.progressFill(p.indeterminate ? 35 : pct))),
+				.style(uiStyles.progressTrack)
+				.children(h.box.style(uiStyles.progressFill(p.indeterminate ? 35 : pct))),
 		)
 })
 export const EmptyState = control("emptyState", (h, p) =>
 	h.box
-		.style(hazelStyles.emptyState)
+		.style(uiStyles.emptyState)
 		.children(
 			!!p.icon && Icon({ name: p.icon }),
-			h.text.style(hazelStyles.text({ role: "title" })).children(p.title),
-			!!p.description && h.text.style(hazelStyles.text({ role: "body", tone: "muted" })).children(p.description),
+			h.text.style(uiStyles.text({ role: "title" })).children(p.title),
+			!!p.description && h.text.style(uiStyles.text({ role: "body", tone: "muted" })).children(p.description),
 			p.action,
 		),
 )
 export const CodeBlock = control("codeBlock", (h, p, on) =>
 	h.box
-		.style(hazelStyles.codeBlock)
+		.style(uiStyles.codeBlock)
 		.children(
 			(!!p.title || !!p.language || !!p.copyable) &&
 				h.box
-					.style(hazelStyles.stack({ axis: "horizontal", justify: "between", align: "center", density: "compact" }))
+					.style(uiStyles.stack({ axis: "horizontal", justify: "between", align: "center", density: "compact" }))
 					.children(
 						h.box
-							.style(hazelStyles.stack({ axis: "horizontal", align: "center", density: "compact" }))
+							.style(uiStyles.stack({ axis: "horizontal", align: "center", density: "compact" }))
 							.children(
-								!!p.title && h.text.style(hazelStyles.text({ role: "label", strong: true })).children(p.title),
-								!!p.language && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.language),
+								!!p.title && h.text.style(uiStyles.text({ role: "label", strong: true })).children(p.title),
+								!!p.language && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.language),
 							),
 						!!p.copyable &&
 							h.pressable
-								.style(hazelStyles.button({ variant: "ghost", size: "xsmall" }))
+								.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
 								.on("press", () => on.copy?.({}))
 								.children(h.text("Copy")),
 					),
 			h.box
 				.scroll(p.wrap ? "none" : "horizontal")
-				.children(h.text.style(hazelStyles.text({ role: "code" })).children(p.code)),
+				.children(h.text.style(uiStyles.text({ role: "code" })).children(p.code)),
 		),
 )
 export const RichText = control("richText", (h, p, on) => {
@@ -226,35 +191,35 @@ export const RichText = control("richText", (h, p, on) => {
 })
 export const Banner = control("banner", (h, p, on) =>
 	h.box
-		.style(hazelStyles.banner({ tone: p.tone ?? "neutral" }))
+		.style(uiStyles.banner({ tone: p.tone ?? "neutral" }))
 		.children(
 			!!p.icon && Icon({ name: p.icon }),
 			h.box
-				.style(hazelStyles.stack({ density: "tight" }))
+				.style(uiStyles.stack({ density: "tight" }))
 				.grow()
 				.children(
-					!!p.title && h.text.style(hazelStyles.text({ role: "label", strong: true })).children(p.title),
-					!!p.description && h.text.style(hazelStyles.text({ role: "body" })).children(p.description),
+					!!p.title && h.text.style(uiStyles.text({ role: "label", strong: true })).children(p.title),
+					!!p.description && h.text.style(uiStyles.text({ role: "body" })).children(p.description),
 					p.children,
 				),
 			p.actions,
 			!!p.dismissible &&
 				h.pressable
-					.style(hazelStyles.button({ variant: "quiet", size: "xsmall" }))
+					.style(uiStyles.button({ variant: "quiet", size: "xsmall" }))
 					.on("press", () => on.dismiss?.({}))
 					.children(h.text("Dismiss")),
 		),
 )
 export const StatTile = control("statTile", (h, p, on) => {
 	const title = h.box
-		.style(hazelStyles.stack({ density: "tight" }))
+		.style(uiStyles.stack({ density: "tight" }))
 		.hint(p.definition)
 		.children(
-			h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.label),
-			h.text.style(hazelStyles.text({ role: "stat", numeric: true })).children(p.loading ? "…" : p.value),
+			h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.label),
+			h.text.style(uiStyles.text({ role: "stat", numeric: true })).children(p.loading ? "…" : p.value),
 		)
 	return h.box
-		.style(hazelStyles.card)
+		.style(uiStyles.card)
 		.children(
 			on.press || p.href
 				? h.pressable
@@ -262,10 +227,10 @@ export const StatTile = control("statTile", (h, p, on) => {
 						.on("press", () => on.press?.({}))
 						.children(title)
 				: title,
-			!!p.detail && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
+			!!p.detail && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
 			!!p.delta &&
 				h.text
-					.style(hazelStyles.text({ role: "caption", tone: p.deltaTone === "success" ? "success" : p.deltaTone === "danger" ? "danger" : "muted" }))
+					.style(uiStyles.text({ role: "caption", tone: p.deltaTone === "success" ? "success" : p.deltaTone === "danger" ? "danger" : "muted" }))
 					.children([p.delta, p.comparison].filter(Boolean).join(" ")),
 			p.chart,
 			p.action,

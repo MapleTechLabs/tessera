@@ -1,4 +1,4 @@
-/** A small `hazel` fixture for the wire goldens and DOM tests: select, reorder and remove keyed rows. */
+/** A small Tessera UI fixture for the wire goldens and DOM tests: select, reorder and remove keyed rows. */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
 import { Tessera } from "../vocabulary/index.ts"

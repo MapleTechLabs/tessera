@@ -167,7 +167,7 @@ extension HostTests {
 
     @MainActor
     func testOklabMixAndDynamicPrecedenceAndDarkTheme() async throws {
-        // 1. Oklab mix parity with TS `mix(fg, bg, 0.28)` (Hazel `fg-3` light)
+        // 1. Oklab mix parity with TS `mix(fg, bg, 0.28)` (`fg-3` light)
         let fg = WireRGBA(r: 0.035294, g: 0.035294, b: 0.043137, a: 1)
         let bg = WireRGBA(r: 1, g: 1, b: 1, a: 1)
         let mixed = WireRGBA.mixOklab(fg, bg, t: 0.28)

@@ -11,7 +11,7 @@
 		"src/hostComponent.ts",
 		"src/primitives.ts",
 		"src/style/index.ts",
-		"packages/tessera-ui/src/style/hazel/index.ts",
+		"packages/tessera-ui/src/style/default/index.ts",
 		"packages/tessera-ui/src/style-consumer.typetest.ts"
 	]
 }

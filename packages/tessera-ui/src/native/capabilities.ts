@@ -14,12 +14,10 @@ type Member = {
 export const obligations = {
 	"textField.secret": "protectedEntry",
 	"textField.copyable": "explicitCopy",
-	"composer.context": "cancelContext",
 	"dialog.secondaryActions": "secondaryAction",
 	"contextMenu.change": "adjustRange",
 	"select.footer": "searchAndCreate",
 	"tabBar.move": "reorder",
-	"attachmentGrid.pressMore": "mediaOverflow",
 	"toggle.indeterminate": "mixedSelection",
 	"list.scrollTo": "measuredJump",
 } as const satisfies Partial<Record<Member, string>>
@@ -67,8 +65,6 @@ export const requirements = (node: NativeNode): Feature[] => {
 				...(prop("secret") ? ["textField.secret" as const] : []),
 				...(prop("copyable") ? ["textField.copyable" as const] : []),
 			]
-		case "ts:composer":
-			return prop("context") ? ["composer.context"] : []
 		case "ts:dialog":
 			return slot("secondaryActions") ? ["dialog.secondaryActions"] : []
 		case "ts:select":
@@ -79,8 +75,6 @@ export const requirements = (node: NativeNode): Feature[] => {
 			return node.events?.handlers.move ? ["tabBar.move"] : []
 		case "ts:toggle":
 			return prop("indeterminate") ? ["toggle.indeterminate"] : []
-		case "ts:attachmentGrid":
-			return prop("more") ? ["attachmentGrid.pressMore"] : []
 		default:
 			return []
 	}

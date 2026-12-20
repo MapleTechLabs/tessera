@@ -1,7 +1,7 @@
 /**
- * Closed option sets for the Tessera / Hazel vocabulary (`src/vocabulary/options.ts` derives Effect
- * Schemas from these lists; Hazel's preset recipes key on them). Kept as a zero-import leaf module so
- * the generic styling engine (`src/style/`) has zero product-specific vocabulary dependencies.
+ * Closed option sets for the Tessera UI vocabulary (`src/vocabulary/options.ts` derives Effect
+ * Schemas from these lists; default UI styles key on them). Kept as a zero-import leaf module so
+ * the generic styling engine (`src/style/`) has zero vocabulary dependencies.
  */
 
 /** `overline` is the kit's uppercase group label (Today, Older); `kbd` a key cap inside a line of text. */
@@ -209,12 +209,6 @@ export type GridColumns = (typeof gridColumns)[number]
 export const gridCompactColumns = ["1", "2", "4"] as const
 export type GridCompactColumns = (typeof gridCompactColumns)[number]
 
-export const callStageLayouts = ["gallery", "spotlight"] as const
-export type CallStageLayout = (typeof callStageLayouts)[number]
-
-export const callTileKinds = ["person", "screen"] as const
-export type CallTileKind = (typeof callTileKinds)[number]
-
 export const choiceStyles = ["list", "cards", "segmented", "chips", "swatches"] as const
 export type ChoiceStyle = (typeof choiceStyles)[number]
 
@@ -269,21 +263,3 @@ export type StatTrend = (typeof statTrends)[number]
 
 export const statDeltaTones = ["neutral", "success", "danger"] as const
 export type StatDeltaTone = (typeof statDeltaTones)[number]
-
-export const attachmentLayouts = ["mosaic", "grid", "masonry", "list"] as const
-export type AttachmentLayout = (typeof attachmentLayouts)[number]
-
-/** Hazel recipe-only text steps (never a view's `text.role`). */
-export const recipeTextSteps = [
-	"tiny",
-	"micro",
-	"reading",
-	"snug",
-	"headline",
-	"hero",
-	"stat",
-	"modalTitle",
-	"modalText",
-] as const
-export type RecipeTextStep = (typeof recipeTextSteps)[number]
-export type TextStep = TextRole | RecipeTextStep

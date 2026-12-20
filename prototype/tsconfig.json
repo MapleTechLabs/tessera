@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["app/**/*.ts", "web/pack.ts", "ios/*.ts", "tests/hazel/*.ts", "tests/shell.ts"],
+  "include": ["app/**/*.ts", "web/pack.ts", "ios/*.ts", "tests/shell.ts"],
   "compilerOptions": { "types": ["node"], "typeRoots": ["./node_modules/@types"] }
 }

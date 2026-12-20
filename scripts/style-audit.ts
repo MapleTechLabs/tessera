@@ -20,15 +20,15 @@ import {
 } from "../src/style/index.ts"
 import { compileDynamicInline, compileStyleAtoms } from "../src/style/internal.ts"
 import { bindRune } from "../src/style/rune.ts"
-import { hazelStyles, hazelThemes, hazelTokens } from "../packages/tessera-ui/src/style/hazel/index.ts"
+import { uiStyles, uiThemes, uiTokens } from "../packages/tessera-ui/src/style/default/index.ts"
 
-const t = hazelTokens
-const dense = hazelThemes.dense
-const dark = hazelThemes.dark
+const t = uiTokens
+const dense = uiThemes.dense
+const dark = uiThemes.dark
 
 const probeStyles = {
-	plainPill: hazelStyles.badge({ tone: "accent", appearance: "plain", pill: true }),
-	solidPill: hazelStyles.badge({ tone: "accent", appearance: "solid", pill: true }),
+	plainPill: uiStyles.badge({ tone: "accent", appearance: "plain", pill: true }),
+	solidPill: uiStyles.badge({ tone: "accent", appearance: "solid", pill: true }),
 	denseBox: style({ paddingX: t.space[2], transition: t.duration.fast }),
 	unclampedRow: composeStyles(
 		style({ layout: "row", lineClamp: 2 }),
@@ -81,7 +81,7 @@ assertEq("unclampedRow layout", engine.resolve(probeStyles.unclampedRow).layout,
 assertEq("unclampedRow lineClamp", engine.resolve(probeStyles.unclampedRow).lineClamp, undefined)
 assertEq("restoredText regular fontSize", engine.resolve(probeStyles.restoredText, { sizeClass: "regular" }).fontSize, 14)
 assertEq("revealedBg material", engine.resolve(probeStyles.revealedBg).material, undefined)
-assertEq("revealedBg background", toHex(engine.resolve(probeStyles.revealedBg).background!), "#6938efff")
+assertEq("revealedBg background", toHex(engine.resolve(probeStyles.revealedBg).background!), "#2563ebff")
 assertEq("darkSurface bg under dark theme", toHex(engine.resolve(probeStyles.darkSurface, { theme: dark }).background!), "#131313ff")
 assertEq("dynDisabled active opacity", engine.resolve(probeStyles.dynDisabled).opacity, 0.85)
 assertEq("dynDisabled disabled opacity", engine.resolve(probeStyles.dynDisabled, { states: ["disabled"] }).opacity, 0.4)
@@ -94,18 +94,18 @@ const decoded = Effect.runSync(readJson(json))
 assertEq("json version", decoded.version, 4)
 
 // 3. Rune symbolic snapshot check
-const runeMenu = rune.current(hazelStyles.menuPanel)
+const runeMenu = rune.current(uiStyles.menuPanel)
 assertEq("rune glass material", runeMenu.material, "glass")
 
 // 4. CSS + Swift generation
 const cssPlain = Effect.runSync(
-	generateCss({ tokens: t, themes: [dense, dark], styles: [hazelStyles, probeStyles], layers: false }),
+	generateCss({ tokens: t, themes: [dense, dark], styles: [uiStyles, probeStyles], layers: false }),
 )
 const cssLayered = Effect.runSync(
-	generateCss({ tokens: t, themes: [dense, dark], styles: [hazelStyles, probeStyles], layers: true }),
+	generateCss({ tokens: t, themes: [dense, dark], styles: [uiStyles, probeStyles], layers: true }),
 )
 const swift = Effect.runSync(
-	generateSwift({ tokens: t, themes: [dense, dark], namespace: "HazelTheme" }),
+	generateSwift({ tokens: t, themes: [dense, dark], namespace: "TesseraTheme" }),
 )
 
 console.log(
@@ -115,7 +115,7 @@ console.log(
 if (process.argv.includes("--apple")) {
 	const dir = mkdtempSync(resolve(tmpdir(), "tessera-audit-"))
 	try {
-		const themeFile = resolve(dir, "HazelTheme.swift")
+		const themeFile = resolve(dir, "TesseraTheme.swift")
 		const harnessFile = resolve(import.meta.dirname, "style-audit.swift")
 		const binFile = resolve(dir, "audit")
 		const classAndVars = (s: (typeof probeStyles)[keyof typeof probeStyles]) => {

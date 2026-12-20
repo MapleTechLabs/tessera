@@ -104,7 +104,7 @@ export interface NativeHostShape {
 	readonly nodes: ReadonlyMap<number, NativeNode>
 	/** An event from Swift on node `id`: its own handler, else the nearest ancestor's. */
 	readonly fire: (id: number, event: string, payload?: Json) => Effect.Effect<boolean>
-	/** `__hazel.receive(json)`: one inbound message (`["fire", ...]` or `["reply", ...]`). */
+	/** Inbound bridge hook: one inbound message (`["fire", ...]` or `["reply", ...]`). */
 	readonly receive: (json: string) => Effect.Effect<void, WireError>
 	/** Many inbound messages in one turn as one JSON array; invalid items are skipped. */
 	readonly receiveMany: (json: string) => Effect.Effect<void, WireError>

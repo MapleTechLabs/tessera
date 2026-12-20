@@ -1,21 +1,20 @@
 /**
- * `@mapletechlabs/tessera-ui/hazel` — Strict, token-closed Hazel Design System built on `@mapletechlabs/tessera`.
+ * `@mapletechlabs/tessera-ui/style` — Default token-closed Tessera UI Design System.
  *
  * Exports:
- * - `hazel`       — strict `DesignSystem<"hazel">` + bound `screen`, `component`, `compose` builders
- *                   (rejects raw hex colors, raw px spacing/radii/font sizes, foreign tokens, and repaint overrides)
- * - `hazelTokens` — raw `TokenSystem` (for compilers like `generateCss`, `generateSwift`, `generateJson`)
- * - `hazelThemes` — scoped theme presets (`dense`, `dark`, `light`)
- * - `hazelStyles` — strict token-only styles & `hazel.variants(...)` for Hazel screens & controls
- * - `HazelToggle`, `HazelSheet`, `HazelMenu`, `HazelDatePicker` — idiomatic `@effect/ui` `HostComponent.Service` controls
- * - `HazelPortableLayer` (styled 5-primitive default) & `HazelAppleLayer` / `HazelAppleElements` (native SwiftUI mapping)
+ * - `ui`       — strict `DesignSystem<"tessera-ui">` + bound `screen`, `component`, `compose` builders
+ * - `uiTokens` — default `TokenSystem` (for compilers like `generateCss`, `generateSwift`, `generateJson`)
+ * - `uiThemes` — scoped theme presets (`dense`, `dark`, `light`)
+ * - `uiStyles` — strict token-only styles & `ui.variants(...)` for built-in Tessera UI controls
+ * - `UiToggle`, `UiSheet`, `UiMenu`, `UiMenuEntry`, `UiDatePicker` — host-mapped `@effect/ui` controls
+ * - `UiPortableLayer` (styled 5-primitive default) & `UiAppleLayer` / `UiAppleElements` (native SwiftUI mapping)
  */
 import { bindDesignSystem } from "@mapletechlabs/tessera"
 import { createDesignSystem } from "@mapletechlabs/tessera/style"
-import { hazelTokens } from "../tokens.ts"
+import { uiTokens } from "../tokens.ts"
 
-const hazelDesignSystem = createDesignSystem(hazelTokens, {
-	name: "hazel",
+const uiDesignSystem = createDesignSystem(uiTokens, {
+	name: "tessera-ui",
 	scales: {
 		size: {
 			hairline: 1,
@@ -60,47 +59,45 @@ const hazelDesignSystem = createDesignSystem(hazelTokens, {
 			toast: 40,
 		},
 		focusRing: {
-			default: { color: hazelTokens.color["focus-ring"], width: 2, offset: 2 },
-			tight: { color: hazelTokens.color["focus-ring"], width: 2, offset: 1 },
+			default: { color: uiTokens.color["focus-ring"], width: 2, offset: 2 },
+			tight: { color: uiTokens.color["focus-ring"], width: 2, offset: 1 },
 		},
 	},
 })
 
 /**
- * Strict Hazel design system handle. Use `hazel.tokens`, `hazel.size`, `hazel.opacity`,
- * `hazel.scale`, `hazel.zIndex`, `hazel.focusRing`, `hazel.createStyles`, `hazel.layout`,
- * `hazel.variants`, `hazel.screen`, and `hazel.component` to guarantee 100% token-closed UI.
+ * Strict default Tessera UI design system handle.
  */
-export const hazel = Object.freeze({
-	...hazelDesignSystem,
-	...bindDesignSystem(hazelDesignSystem),
+export const ui = Object.freeze({
+	...uiDesignSystem,
+	...bindDesignSystem(uiDesignSystem),
 })
 
-const t = hazel.tokens
-const sz = hazel.size
-const op = hazel.opacity
-const sc = hazel.scale
-const fr = hazel.focusRing
+const t = ui.tokens
+const sz = ui.size
+const op = ui.opacity
+const sc = ui.scale
+const fr = ui.focusRing
 
-export { hazelTokens }
+export { uiTokens }
 
-export const hazelThemes = {
-	dense: hazel.createTheme({
+export const uiThemes = {
+	dense: ui.createTheme({
 		name: "dense",
 		space: { 1: 3, 2: 5, 3: 8, 4: 12 },
 		duration: { fast: 75, normal: 120 },
 	}),
-	dark: hazel.createTheme({
+	dark: ui.createTheme({
 		name: "dark",
 		colorScheme: "dark",
 	}),
-	light: hazel.createTheme({
+	light: ui.createTheme({
 		name: "light",
 		colorScheme: "light",
 	}),
 } as const
 
-export const hazelStyles = hazel.createStyles({
+export const uiStyles = ui.createStyles({
 	surface: {
 		background: t.color.surface,
 		color: t.color.fg,
@@ -108,7 +105,7 @@ export const hazelStyles = hazel.createStyles({
 		borderWidth: "hairline",
 		borderColor: t.color.border,
 	},
-	frame: hazel.variants({
+	frame: ui.variants({
 		base: {
 			layout: "column",
 			gap: t.space[3],
@@ -214,7 +211,7 @@ export const hazelStyles = hazel.createStyles({
 		height: sz.hairline,
 		borderTop: { color: t.color.separator, width: "hairline" },
 	},
-	link: hazel.variants({
+	link: ui.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -311,7 +308,7 @@ export const hazelStyles = hazel.createStyles({
 		focusWithin: { borderColor: t.color.ring },
 		disabled: { opacity: op.disabled },
 	},
-	listItem: hazel.variants({
+	listItem: ui.variants({
 		base: {
 			layout: "row",
 			align: "center",
@@ -348,7 +345,7 @@ export const hazelStyles = hazel.createStyles({
 		focusVisible: { focusRing: fr.default },
 		disabled: { opacity: op.disabled },
 	},
-	toggleTrack: hazel.variants({
+	toggleTrack: ui.variants({
 		base: {
 			layout: "row",
 			align: "center",
@@ -383,7 +380,7 @@ export const hazelStyles = hazel.createStyles({
 		background: t.color.thumb,
 		shadow: t.shadow.xs,
 	},
-	banner: hazel.variants({
+	banner: ui.variants({
 		base: {
 			layout: "row",
 			align: "center",
@@ -418,7 +415,7 @@ export const hazelStyles = hazel.createStyles({
 		},
 		defaultVariants: { tone: "neutral" },
 	}),
-	avatar: hazel.variants({
+	avatar: ui.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -465,7 +462,7 @@ export const hazelStyles = hazel.createStyles({
 		selected: { background: t.color.surface, color: t.color.fg, shadow: t.shadow.xs },
 		disabled: { opacity: op.disabled },
 	},
-	button: hazel.variants({
+	button: ui.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -586,7 +583,7 @@ export const hazelStyles = hazel.createStyles({
 			{ when: { size: "large", iconOnly: true }, style: { width: sz.controlLg } },
 		],
 	}),
-	badge: hazel.variants({
+	badge: ui.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -631,7 +628,7 @@ export const hazelStyles = hazel.createStyles({
 		},
 		compoundVariants: [{ when: { appearance: "plain" }, style: { paddingX: t.space[0] } }],
 	}),
-	stack: hazel.variants({
+	stack: ui.variants({
 		base: { layout: "column" },
 		variants: {
 			axis: {
@@ -678,7 +675,7 @@ export const hazelStyles = hazel.createStyles({
 			density: "regular",
 		},
 	}),
-	text: hazel.variants({
+	text: ui.variants({
 		base: {},
 		variants: {
 			role: {
@@ -749,7 +746,7 @@ export const hazelStyles = hazel.createStyles({
 		background: t.color.muted,
 		overflow: "clip",
 	},
-	progressFill: hazel.dynamic(
+	progressFill: ui.dynamic(
 		{
 			height: "full",
 			radius: t.radius.full,
@@ -761,26 +758,25 @@ export const hazelStyles = hazel.createStyles({
 	),
 })
 
-/** Reusable, module-interned `LayoutStyle<"hazel">` presets safe for `hazel.component` `style` props. */
-export const hazelLayouts = Object.freeze({
-	fullWidth: hazel.layout({ width: "full" }),
-	grow: hazel.layout({ grow: 1 }),
-	growFill: hazel.layout({ grow: 1, width: "full", minWidth: t.space[0] }),
-	shrink0: hazel.layout({ shrink: 0 }),
-	minW0: hazel.layout({ minWidth: t.space[0] }),
-	alignStart: hazel.layout({ alignSelf: "start" }),
-	alignCenter: hazel.layout({ alignSelf: "center" }),
-	alignEnd: hazel.layout({ alignSelf: "end" }),
+/** Reusable, module-interned `LayoutStyle<"tessera-ui">` presets safe for `ui.component` `style` props. */
+export const uiLayouts = Object.freeze({
+	fullWidth: ui.layout({ width: "full" }),
+	grow: ui.layout({ grow: 1 }),
+	growFill: ui.layout({ grow: 1, width: "full", minWidth: t.space[0] }),
+	shrink0: ui.layout({ shrink: 0 }),
+	minW0: ui.layout({ minWidth: t.space[0] }),
+	alignStart: ui.layout({ alignSelf: "start" }),
+	alignCenter: ui.layout({ alignSelf: "center" }),
+	alignEnd: ui.layout({ alignSelf: "end" }),
 })
 
 export {
-	HazelAppleElements,
-	HazelAppleLayer,
-	HazelDatePicker,
-	HazelMenu,
-	HazelMenuEntry,
-	HazelPortableLayer,
-	HazelSheet,
-	HazelToggle,
+	UiAppleElements,
+	UiAppleLayer,
+	UiDatePicker,
+	UiMenu,
+	UiMenuEntry,
+	UiPortableLayer,
+	UiSheet,
+	UiToggle,
 } from "./controls.ts"
-export { createHazelTheme } from "../../theme.ts"

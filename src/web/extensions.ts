@@ -1,5 +1,5 @@
 /**
- * Effect-native, scoped web extension registry (`docs/hazel-ui.md`, "Platform extensions"):
+ * Effect-native, scoped web extension registry ("Platform extensions"):
  * zero module-global mutable state. Composed via `WebExtensions.layer([...])` and bound to
  * a host's `Document` for the lifetime of its `Scope`.
  */

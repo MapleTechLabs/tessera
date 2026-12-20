@@ -15,11 +15,11 @@ export const ToolbarBackground = annotation(
 )
 export const Detents = annotation(
 	"apple.detents",
-	["sheet", "dialog", "commandPalette"],
+	["sheet", "dialog"],
 	Schema.NonEmptyArray(Schema.Literals(["medium", "large"])),
 )
 export const DragIndicator = annotation(
 	"apple.dragIndicator",
-	["sheet", "dialog", "commandPalette"],
+	["sheet", "dialog"],
 	Schema.Literals(["automatic", "visible", "hidden"]),
 )
