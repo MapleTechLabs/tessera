@@ -15,11 +15,9 @@ const press = (target: Element | null, key: string, init: KeyboardEventInit = {}
 	target?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }))
 
 describe("a command palette from the core vocabulary", () => {
-	it("leaves Hazel's product tags out of the core", () => {
-		expect(Tessera.coreKeys).not.toContain("commandPalette")
+	it("exposes all public UI tags in the core vocabulary", () => {
 		expect(Tessera.coreKeys).toContain("searchField")
-		for (const key of Spec.hazelKeys) expect(Tessera.coreKeys).not.toContain(key)
-		expect(Tessera.coreKeys.length + Spec.hazelKeys.length + 3).toBe(Spec.tagKeys.length)
+		expect(Tessera.coreKeys.length + 3).toBe(Spec.tagKeys.length)
 	})
 
 	it("drives a listbox from its field: the row, the completion and the scope are the screen's", async () => {

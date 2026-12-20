@@ -6,7 +6,7 @@ import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
 import { MeshBackground } from "../demo/extensions.ts"
 import { style } from "@mapletechlabs/tessera/style"
-import { hazelThemes, hazelTokens } from "../style/hazel/index.ts"
+import { uiThemes, uiTokens } from "../style/default/index.ts"
 import { actionMenu, core, extension, type H } from "./Tessera.ts"
 
 const ContainerExtension = extension({
@@ -57,15 +57,9 @@ export const closed = (h: H<"m">) => [
 export const contract = (h: H<"m">) => [
 	h.stack.axis("horizontal").density("compact").align("center").children(h.spacer, h.divider),
 	h.button.label("Save").icon("plus").variant("ghost").size("xsmall").iconOnly().on("press", "m"),
-	h.message
-		.row({
-			time: "14:05",
-			body: [[0, ["hi ", [1, "@Ada", "u1"]]]],
-			reactions: [{ emoji: "👍", count: 2, mine: true }],
-		})
-		.grouped()
-		.pinned()
-		.on("action", ({ action }) => (action === "reply" ? "m" : "m")),
+	h.richText
+		.blocks([[0, ["hi ", [1, "@Ada", "u1"]]]])
+		.on("pressMention", ({ userId }) => (userId === "u1" ? "m" : "m")),
 	h.list.anchor("end").stickToBottom().on("reachStart", "m").children(h.listDivider.kind("unread")),
 	h.textField.value({ text: "", rev: 0, edit: 0 }).on("change", ({ rev }) => (rev > 0 ? "m" : "m")),
 	h.menu.entries([{ entries: [{ id: "a", label: "A" }] }]).trigger(h.button.label("Open")),
@@ -86,16 +80,14 @@ export const contract = (h: H<"m">) => [
 		.on("move", () => "m"),
 	h.progress.value(0.4),
 	h.emptyState.title("Nothing here").illustration("squirrel").action(h.button.label("Join")),
-	h.emojiPicker.open().on("select", ({ emoji }) => (emoji === "" ? "m" : "m")),
-	h.composer.on("key", ({ key }) => (key === "up" ? "m" : "m")).on("files", () => "m"),
 	h.popover.anchorTo({ key: "m1", run: 2 }),
 	h.textField.required().monospace().maxLength(80).on("escape", "m"),
 	h.splitView.resizable().on("resetEdge", "m"),
 	// Universal styling hooks work on primitives & extensions without colliding with `frame.surface`/`screen.surface`/`list.role`/`text.role`
-	h.frame.surface("card").theme(hazelThemes.dense).style(style({ padding: hazelTokens.space[2] })).group("card"),
-	h.screen.surface("page").theme(hazelThemes.dark),
-	h.list.role("listbox").style(style({ gap: hazelTokens.space[1] })),
-	h.extension(ContainerExtension, { label: "box" }).theme(hazelThemes.dense).style(style({ padding: 8 })).group(),
+	h.frame.surface("card").theme(uiThemes.dense).style(style({ padding: uiTokens.space[2] })).group("card"),
+	h.screen.surface("page").theme(uiThemes.dark),
+	h.list.role("listbox").style(style({ gap: uiTokens.space[1] })),
+	h.extension(ContainerExtension, { label: "box" }).theme(uiThemes.dense).style(style({ padding: 8 })).group(),
 	// @ts-expect-error `frame.surface` remains strictly closed to FrameSurface
 	h.frame.surface("settings"),
 	// @ts-expect-error `screen.surface` remains strictly closed to ScreenSurface
@@ -106,10 +98,8 @@ export const contract = (h: H<"m">) => [
 	h.stack.density("dense"),
 	// @ts-expect-error button variants are closed
 	h.button.variant("link"),
-	// @ts-expect-error structured props are typed: a reaction is [emoji, count, mine]
-	h.reactionBar.reactions([["👍", "2", 1]]),
-	// @ts-expect-error message actions are a closed set
-	h.message.on("action", ({ action }) => (action === "explode" ? "m" : "m")),
+	// @ts-expect-error structured props are typed
+	h.richText.blocks([["bad"]]),
 	// @ts-expect-error slots belong to their tag
 	h.button.leading(h.icon.name("plus")),
 	// @ts-expect-error internal tags are not named in a screen
@@ -118,7 +108,7 @@ export const contract = (h: H<"m">) => [
 	h.textField.value("text"),
 ]
 
-/** The core vocabulary has every design-system tag and none of Hazel's product ones. */
+/** The core vocabulary exposes generic UI tags and composes a command palette from primitives. */
 export const coreOnly = core({
 	name: "CoreOnly",
 	props: Schema.Struct({}),
@@ -129,11 +119,9 @@ export const coreOnly = core({
 	update: { Moved: ($) => $.evolve({ at: (at) => at + 1 }) },
 	view: (h) =>
 		h.stack.children(
-		h.list.role("listbox").children(h.item.title("GitHub").detail("github.com").current()),
-		h.searchField.appearance("bare").completion("hub").token("Tabs").keys(["ctrl+j"]),
-		// @ts-expect-error Hazel's sealed palette is not in the core
-		h.commandPalette,
-		// @ts-expect-error a key is a chord's text, not a code
-		h.searchField.keys([1]),
+			h.list.role("listbox").children(h.item.title("GitHub").detail("github.com").current()),
+			h.searchField.appearance("bare").completion("hub").token("Tabs").keys(["ctrl+j"]),
+			// @ts-expect-error a key is a chord's text, not a code
+			h.searchField.keys([1]),
 		),
 })

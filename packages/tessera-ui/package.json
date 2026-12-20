@@ -13,7 +13,7 @@
 	],
 	"exports": {
 		".": "./src/index.ts",
-		"./hazel": "./src/style/hazel/index.ts",
+		"./style": "./src/style/default/index.ts",
 		"./*": "./src/*.ts"
 	},
 	"peerDependencies": {

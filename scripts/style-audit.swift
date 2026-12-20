@@ -121,17 +121,17 @@ final class Runner: NSObject, WKNavigationDelegate {
 enum StyleAudit {
     @MainActor
     static func main() {
-        // 1. Verify compiled Swift 6 HazelTheme token lookups & scoped theme deltas
-        assertEq("Swift root space 2", HazelTheme.space("2"), 8)
-        assertEq("Swift dense space 2", HazelTheme.space("2", theme: .dense), 5)
-        assertEq("Swift root duration fast", HazelTheme.duration("fast"), 150)
-        assertEq("Swift dense duration fast", HazelTheme.duration("fast", theme: .dense), 75)
-        assertEq("Swift dark theme colorScheme", HazelTheme.colorScheme(for: .dark), .dark)
-        assertEq("Swift body regular size", HazelTheme.text("body")?.size(for: .regular), 14)
-        assertEq("Swift body compact size", HazelTheme.text("body")?.size(for: .compact), 16)
-        assertEq("Swift radius pill unscaled", HazelTheme.radius("full", scale: 1.5), 9999)
-        assertEq("Swift radius lg scaled", HazelTheme.radius("lg", scale: 1.5), 12)
-        assertEq("Swift floating material variant", HazelTheme.material("floating")?.variant, .regular)
+        // 1. Verify compiled Swift 6 TesseraTheme token lookups & scoped theme deltas
+        assertEq("Swift root space 2", TesseraTheme.space("2"), 8)
+        assertEq("Swift dense space 2", TesseraTheme.space("2", theme: .dense), 5)
+        assertEq("Swift root duration fast", TesseraTheme.duration("fast"), 150)
+        assertEq("Swift dense duration fast", TesseraTheme.duration("fast", theme: .dense), 75)
+        assertEq("Swift dark theme colorScheme", TesseraTheme.colorScheme(for: .dark), .dark)
+        assertEq("Swift body regular size", TesseraTheme.text("body")?.size(for: .regular), 14)
+        assertEq("Swift body compact size", TesseraTheme.text("body")?.size(for: .compact), 16)
+        assertEq("Swift radius pill unscaled", TesseraTheme.radius("full", scale: 1.5), 9999)
+        assertEq("Swift radius lg scaled", TesseraTheme.radius("lg", scale: 1.5), 12)
+        assertEq("Swift floating material variant", TesseraTheme.material("floating")?.variant, .regular)
 
         // 2. Verify live computed CSS styles in offscreen 1100px WKWebView (default & @layer modes)
         guard CommandLine.arguments.count >= 2 else {
@@ -166,7 +166,7 @@ enum StyleAudit {
                     assertEq("\(label) denseDur", got["denseDur"], "0.075s")
                     assertEq("\(label) unclampedDisplay", got["unclampedDisplay"], "flex")
                     assertEq("\(label) restoredFontSize", got["restoredFontSize"], "14px")
-                    assertEq("\(label) revealedBg", got["revealedBg"], "rgb(105, 56, 239)")
+                    assertEq("\(label) revealedBg", got["revealedBg"], "rgb(37, 99, 235)")
                     assertEq("\(label) darkBg", got["darkBg"], "oklch(0.185 0 0)")
                     assertEq("\(label) dashedStyle", got["dashedStyle"], "dashed")
                     assertEq("\(label) dynActiveOpacity", got["dynActiveOpacity"], "0.85")
@@ -178,7 +178,7 @@ enum StyleAudit {
                         fputs("WebKit glass parity failure (\(label)): expected blur backdropFilter, got \(got["glassBackdrop"] ?? "nil")\n", stderr)
                         exit(1)
                     }
-                    if got["glassBg"] == "rgb(105, 56, 239)" || got["glassBg"] == "rgb(255, 255, 255)" {
+                    if got["glassBg"] == "rgb(37, 99, 235)" || got["glassBg"] == "rgb(255, 255, 255)" {
                         fputs("WebKit glass tint clobbered (\(label)): expected translucent glass tint, got \(got["glassBg"] ?? "nil")\n", stderr)
                         exit(1)
                     }

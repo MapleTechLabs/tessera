@@ -1,8 +1,8 @@
 /**
- * The web's overlay stack: every open `hazel` overlay is a layer, topmost last. The top layer
+ * The web's overlay stack: every open Tessera overlay is a layer, topmost last. The top layer
  * takes Escape, an outside press and (when modal) traps Tab; closing it returns focus to where it came
- * from. Overlays that are not hazel layers (`data-overlay-root`, native dialogs) form a separate stack:
- * a key or press inside one that does not hold the hazel layer belongs to it, so the two never dismiss
+ * from. Overlays that are not Tessera layers (`data-overlay-root`, native dialogs) form a separate stack:
+ * a key or press inside one that does not hold the Tessera layer belongs to it, so the two never dismiss
  * each other's overlays.
  */
 import { focusElement, focusFirst, tabbables } from "./focusable.ts"
@@ -52,7 +52,7 @@ interface State {
 
 const states = new WeakMap<Document, State>()
 
-/** Roots of the app's overlays. A hazel layer's own elements carry `data-ts-layer` and are skipped. */
+/** Roots of the app's overlays. A Tessera layer's own elements carry `data-ts-layer` and are skipped. */
 const foreignRoots = "[data-overlay-root], dialog[open]"
 
 const elementOf = (target: EventTarget | null): Element | null =>

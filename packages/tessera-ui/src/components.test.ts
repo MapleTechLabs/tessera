@@ -179,8 +179,8 @@ const Panel = UI.component({
 				.reorderable()
 				.on("move", (e) => Actions.Move(e))
 				.children(h.item.key("a").title("Alpha"), h.item.key("b").title("Bravo")),
-			h.message
-				.row({ time: "12:00", body: [[0, ["Hi ", [1, "Ada", "ada"]]]] })
+			h.richText
+				.blocks([[0, ["Hi ", [1, "Ada", "ada"]]]])
 				.on("pressMention", ({ userId }) => Actions.Mention({ userId })),
 			h.button.label("Open").on("press", Actions.Open()),
 			h.dialog
@@ -191,7 +191,7 @@ const Panel = UI.component({
 			h.text(m.status),
 		),
 })
-it("routes slider, reorder, message and modal actions without product renderers", async () => {
+it("routes slider, reorder, richText and modal actions without product renderers", async () => {
 	const root = document.createElement("main")
 	document.body.append(root)
 	const click = (label: string) => {

@@ -1,12 +1,12 @@
 # Tessera UI
 
-Tessera UI provides ready-made controls, layout, web renderers, icons, and the Hazel theme for [Tessera](../../README.md). Use the same typed screens with the web host or a native client that implements the corresponding views.
+Tessera UI provides ready-made controls, layout, web renderers, icons, and a default theme for [Tessera](../../README.md). Use the same typed screens with the web host or a native client that implements the corresponding views.
 
 Install both workspace packages as described in the [repository guide](../../README.md#install). The examples use Effect 4 and `@effect/ui`.
 
 ## Use a component
 
-All 68 controls are TypeScript functions. Use them in a Tessera `screen` or combine them with your own components. The same view runs on the default web host and SwiftUI host. Both receive only `box`, `text`, `image`, `input` and `pressable`.
+All 56 controls are TypeScript functions. Use them in a Tessera `screen` or combine them with your own components. The same view runs on the default web host and SwiftUI host. Both receive only `box`, `text`, `image`, `input` and `pressable`.
 
 ```ts
 import { Button, Stack, Text, Toggle } from "@mapletechlabs/tessera-ui"
@@ -62,9 +62,7 @@ const app = withWebHost(Renderer.mount(Counter, {}, document.body))
 
 Launch the returned Layer for the life of the screen. `UI.component` exposes the full vocabulary. `UI.subset` restricts the builders available to a screen.
 
-## Use the shared controls without chat
-
-`UI.component` includes Hazel's product tags: chat, calls and Hazel's own `commandPalette`, whose results are a fixed shape it filters and highlights itself. A product outside chat uses `UI.core`, which has every other tag (`Spec.hazelKeys` lists the ones it leaves out).
+## Compose a command palette
 
 Compose a command palette from the shared controls, so the screen owns the query, the scope, the suggestion and the keyboard's row ([`demo/CommandDemo.ts`](src/demo/CommandDemo.ts)):
 
@@ -133,7 +131,7 @@ See the [styling guide](../../docs/style-language.md) and [materials guide](../.
 - The UI native host binds the core bridge to the control schemas and checks capabilities. The reference tree and wire protocol live in `@mapletechlabs/tessera/native/tree` and `@mapletechlabs/tessera/native/wire`. SwiftUI views and platform integration live in the host app.
 
 ```ts
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera-ui/style"
 import { createStyles } from "@mapletechlabs/tessera/style"
 import { generateCss } from "@mapletechlabs/tessera/css"
 import { generateSwift } from "@mapletechlabs/tessera/swift"
@@ -141,15 +139,15 @@ import { generateJson } from "@mapletechlabs/tessera/json"
 import { Effect } from "effect"
 
 const local = createStyles({
-	panel: { material: hazelTokens.material.floating, radius: 12, padding: 5 },
+	panel: { material: uiTokens.material.floating, radius: 12, padding: 5 },
 })
 
-await Bun.write("tokens.css", Effect.runSync(generateCss({ tokens: hazelTokens, themes: [hazelThemes.dense], styles: [hazelStyles, local] })))
-await Bun.write("Theme.swift", Effect.runSync(generateSwift({ tokens: hazelTokens, themes: [hazelThemes.dense] })))
-await Bun.write("theme.json", Effect.runSync(generateJson({ tokens: hazelTokens, themes: [hazelThemes.dense], styles: { panel: local.panel } })))
+await Bun.write("tokens.css", Effect.runSync(generateCss({ tokens: uiTokens, themes: [uiThemes.dense], styles: [uiStyles, local] })))
+await Bun.write("Theme.swift", Effect.runSync(generateSwift({ tokens: uiTokens, themes: [uiThemes.dense] })))
+await Bun.write("theme.json", Effect.runSync(generateJson({ tokens: uiTokens, themes: [uiThemes.dense], styles: { panel: local.panel } })))
 ```
 
-Attach styles and scoped themes directly to any element with `.style(hazelStyles.button({ variant: "primary" }), local.panel)` and `.theme(hazelThemes.dense)`. See the [style guide](../../docs/style-language.md) and [materials guide](../../docs/materials.md).
+Attach styles and scoped themes directly to any element with `.style(uiStyles.button({ variant: "primary" }), local.panel)` and `.theme(uiThemes.dense)`. See the [style guide](../../docs/style-language.md) and [materials guide](../../docs/materials.md).
 
 ## Develop
 

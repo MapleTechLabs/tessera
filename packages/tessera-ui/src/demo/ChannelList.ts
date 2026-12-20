@@ -1,5 +1,5 @@
 /**
- * The spike's channel list in the `hazel` vocabulary: one component that the web host draws as DOM and
+ * Example channel list in the Tessera UI vocabulary: one component that the web host draws as DOM and
  * the native host sends to SwiftUI.
  */
 import { Subscription, UiSchema } from "@effect/ui"

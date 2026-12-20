@@ -1,5 +1,5 @@
 import { buttonBody } from "../Button.ts"
-import { hazelStyles } from "../style/hazel/index.ts"
+import { uiStyles } from "../style/default/index.ts"
 import { control } from "./control.ts"
 import { Icon } from "./content.ts"
 
@@ -24,7 +24,7 @@ export const FluentButton = control("button", (h, p, on) => {
 		return buttonBody(h, p.label ?? "", disabled, press)
 	const button = h.pressable
 		.style(
-			hazelStyles.button({
+			uiStyles.button({
 				variant: p.variant ?? "primary",
 				size: p.size ?? "regular",
 				...(p.iconOnly ? { iconOnly: true } : {}),
@@ -38,15 +38,15 @@ export const FluentButton = control("button", (h, p, on) => {
 		.children(
 			p.loading ? h.text("…") : !!p.icon && Icon({ name: p.icon }),
 			!p.iconOnly && h.text(p.label),
-			!!p.detail && h.text.style(hazelStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
+			!!p.detail && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
 			!!p.trailingIcon && Icon({ name: p.trailingIcon }),
-			!!p.shortcut && h.text.style(hazelStyles.text({ role: "kbd", tone: "muted" })).children(p.shortcut),
+			!!p.shortcut && h.text.style(uiStyles.text({ role: "kbd", tone: "muted" })).children(p.shortcut),
 		)
 	return p.removable
-		? h.box.style(hazelStyles.stack({ axis: "horizontal", density: "tight", align: "center" })).children(
+		? h.box.style(uiStyles.stack({ axis: "horizontal", density: "tight", align: "center" })).children(
 				button,
 				h.pressable
-					.style(hazelStyles.button({ variant: "quiet", size: "xsmall", iconOnly: true, circle: true }))
+					.style(uiStyles.button({ variant: "quiet", size: "xsmall", iconOnly: true, circle: true }))
 					.label("Remove")
 					.disabled(disabled)
 					.on("press", () => on.remove?.({}))

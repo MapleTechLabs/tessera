@@ -634,7 +634,7 @@ export interface DesignSystemConfig<
 	S extends TokenSchema,
 	ScIn extends DesignSystemScalesInput<S> | undefined = undefined,
 > {
-	/** Nominal system name (e.g. `"hazel"`). Prevents mixing tokens/styles across design systems. */
+	/** Nominal system name (e.g. `"acme"`). Prevents mixing tokens/styles across design systems. */
 	readonly name: Brand extends "" ? never : Brand
 	/** Named scales (`size`, `opacity`, `scale`, `zIndex`, `focusRing`) replacing magic numbers. */
 	readonly scales?: ScIn | undefined

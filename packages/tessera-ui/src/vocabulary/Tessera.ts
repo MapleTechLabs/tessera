@@ -22,17 +22,14 @@ export const { tag, textParents, vocabulary, component, composite, subset } = Te
 	Spec.tags,
 )
 
-/** The design system without Hazel's product tags (`Spec.hazelKeys`): what a product outside chat uses. */
-export type CoreKey = Exclude<PublicKey, Spec.HazelKey>
+/** Every public UI tag key. */
+export type CoreKey = PublicKey
 
 const isCoreKey = (key: Spec.TagKey): key is CoreKey =>
-	key !== "slot" &&
-	key !== "ext" &&
-	key !== "action" &&
-	!(Spec.hazelKeys as ReadonlyArray<string>).includes(key)
+	key !== "slot" && key !== "ext" && key !== "action"
 
-/** Every core tag, in the vocabulary's order. */
+/** Every public UI tag, in the vocabulary's order. */
 export const coreKeys: ReadonlyArray<CoreKey> = Spec.tagKeys.filter(isCoreKey)
 
-/** `Component.define` with the core vocabulary: every tag but Hazel's product ones. */
+/** `Component.define` with the Tessera UI vocabulary. */
 export const core: Component.Define<Subset<CoreKey>> = subset(coreKeys)

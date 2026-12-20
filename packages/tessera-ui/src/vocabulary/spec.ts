@@ -47,7 +47,6 @@ export const groups = [
 	"layout",
 	"collections",
 	"content",
-	"chat",
 	"controls",
 	"overlays",
 	"structure",
@@ -55,7 +54,7 @@ export const groups = [
 ] as const
 export type Group = (typeof groups)[number]
 
-/** Phase 2 lanes (`docs/hazel-ui.md`, "Phase 2: lanes") that own a tag's renderer on each platform. */
+/** Renderer ownership lanes on each platform. */
 export type WebLane = "A1" | "A2" | "A3" | "A4" | "A5"
 export type IosLane = "S0" | "S1" | "S2" | "S3" | "S4" | "S5"
 
@@ -136,22 +135,9 @@ export const tags = {
 		props: {
 			columns: option(O.GridColumns, "auto"),
 			density: option(O.StackDensity, "regular"),
-			// The columns on the compact size class (`2`: a call's participant tiles on a phone; `4`: custom emojis).
+			// The columns on the compact size class.
 			compact: option(O.GridCompactColumns, "1"),
 		},
-	}),
-	// A call's full view (`voice/VoiceStage.ts`): its bars and its tiles, filling the surface it is
-	// in. Everything is a slot, so each has its own box: `header` over the `tiles`, the `strip` (the
-	// tiles a `spotlight` does not show large) and the `controls` under them. `gallery` draws `tiles`
-	// at one size, as large as the stage holds them all; `spotlight` gives `tiles` (one, or two
-	// shares side by side) the whole stage. The renderer sizes the tiles; a view never does.
-	callStage: tag({
-		group: "layout",
-		web: "A1",
-		ios: "S1",
-		content: "none",
-		props: { label: text, layout: option(O.CallStageLayout, "gallery") },
-		slots: ["header", "tiles", "strip", "controls"],
 	}),
 
 	// Collections
@@ -331,34 +317,6 @@ export const tags = {
 		},
 		events: { press: none },
 	}),
-	// A channel's icon with its marks, as today's `channelIcon`: the emoji, `#` or a lock; a customer's
-	// logo (a lock mark when private); up to two Connect partners' logos; the sync provider's mark.
-	channelIcon: tag({
-		group: "content",
-		web: "A1",
-		ios: "S1",
-		content: "none",
-		props: {
-			emoji: text,
-			private: flag,
-			customer: value(Content.Logo),
-			partners: value(Schema.Array(Content.Logo)),
-			sync: option(O.ProviderMark, "none"),
-			// On a 40pt secondary tile, the header's size (`p4-channel-settings-header`).
-			tile: flag,
-			// With `tile`: the neutral `iconTile`'s hairline border (the chat index cards).
-			tileBorder: flag,
-		},
-	}),
-	// A snapping, edge-to-edge horizontal row of avatar-over-label tiles (`people-strip`).
-	peopleStrip: tag({
-		group: "content",
-		web: "A1",
-		ios: "S1",
-		content: "none",
-		props: { people: value(Schema.Array(Content.StripPerson)) },
-		events: { press: ids },
-	}),
 	badge: tag({
 		group: "content",
 		web: "A1",
@@ -507,102 +465,6 @@ export const tags = {
 		slots: ["actions"],
 		events: { dismiss: none },
 	}),
-	// One tile of a call: a person or a screen someone shares. Its children are what stands in for
-	// a picture (an avatar), centred; `media` is the picture (a platform's video), drawn over them
-	// once `video` says there is one. `label` (a name) and `detail` (a word for their state) sit in a
-	// corner chip, `marks` (mic off, deafened) in the other; `actions` show on hover or focus (always
-	// on touch). `kind` `screen` is never cropped. `speaking` rings the tile; `press` makes it a
-	// button (a strip's tile, shown large when pressed).
-	callTile: tag({
-		group: "content",
-		web: "A1",
-		ios: "S1",
-		content: "elements",
-		props: {
-			label: text,
-			detail: text,
-			kind: option(O.CallTileKind, "person"),
-			speaking: flag,
-			video: flag,
-		},
-		slots: ["media", "marks", "actions"],
-		events: { press: none },
-	}),
-
-	// Chat
-	message: tag({
-		group: "chat",
-		web: "A5",
-		ios: "S5",
-		content: "none",
-		props: {
-			row: value(Content.MessageRow),
-			grouped: flag,
-			pinned: flag,
-			highlighted: flag,
-			entering: flag,
-			pending: flag,
-			failed: flag,
-		},
-		events: {
-			press: none,
-			longPress: none,
-			// `image`: the url of the attachment under the pointer (`copyImage`, `copyImageUrl`).
-			action: Schema.Struct({ action: O.MessageAction, image: Schema.optional(Schema.String) }),
-			pressAuthor: none,
-			pressReaction: Schema.Struct({ emoji: Schema.String }),
-			addReaction: none,
-			pressMention: mention,
-			pressLink: Schema.Struct({ url: Schema.String }),
-			pressAttachment: ids,
-			pressReply: none,
-			pressThread: none,
-			/** The call card's button (`MessageRow.call`): join the call, or open the one the viewer is in. */
-			pressCall: none,
-			retry: none,
-			copyCode,
-		},
-	}),
-	reactionBar: tag({
-		group: "chat",
-		web: "A5",
-		ios: "S5",
-		content: "none",
-		props: { reactions: value(Schema.Array(Content.Reaction)), addable: flag },
-		events: { pressReaction: Schema.Struct({ emoji: Schema.String }), add: none },
-	}),
-	attachmentGrid: tag({
-		group: "chat",
-		web: "A5",
-		ios: "S5",
-		content: "none",
-		props: {
-			attachments: value(Schema.Array(Content.Attachment)),
-			removable: flag,
-			// The files page's grid, masonry and list; a message keeps the mosaic.
-			layout: option(O.AttachmentLayout, "mosaic"),
-			// How many more there are; the last tile reads "+N See all"
-			// and raises `pressMore`.
-			more: count,
-		},
-		// `download`: a tile's or row's own download button (`p4-media-download`), drawn when handled.
-		events: { press: ids, remove: ids, retry: ids, download: ids, pressMore: none },
-	}),
-	embed: tag({
-		group: "chat",
-		web: "A5",
-		ios: "S5",
-		content: "none",
-		props: { embed: value(Content.Embed) },
-		events: { press: none },
-	}),
-	typingIndicator: tag({
-		group: "chat",
-		web: "A5",
-		ios: "S5",
-		content: "none",
-		props: { names: value(Schema.Array(Schema.String)) },
-	}),
 
 	// Controls
 	button: tag({
@@ -669,7 +531,7 @@ export const tags = {
 			required: flag,
 			monospace: flag,
 			// The keyboard and hints; a masked value with a reveal button; a copy button
-			// (`copy`); fixed text before or after the value (`hazel.app/`, `minutes`).
+			// (`copy`); fixed text before or after the value (`example.com/`, `minutes`).
 			inputKind: option(O.InputKind, "text"),
 			secret: flag,
 			copyable: flag,
@@ -778,51 +640,6 @@ export const tags = {
 			key: Schema.Struct({ chord: O.KeyChord }),
 			accept: none,
 			clearToken: none,
-		},
-		commands: ["focus", "blur", "select"],
-	}),
-	composer: tag({
-		group: "controls",
-		web: "A2",
-		ios: "S2",
-		content: "none",
-		props: {
-			placeholder: text,
-			value: controlled(TextField.State),
-			disabled: flag,
-			canSend: flag,
-			// The open trigger's suggestions, drawn above the field with `activeSuggestion`
-			// highlighted; the reply or edit bar.
-			suggestions: value(Schema.Array(Content.Suggestion)),
-			activeSuggestion: text,
-			context: value(Content.ComposerContext),
-			// What an open trigger with no suggestions says ("No users found"); the names of the
-			// mentions a draft holds, for atoms the composer never suggested.
-			emptyText: text,
-			mentions: value(Schema.Array(Content.MentionName)),
-		},
-		slots: ["above", "actions"],
-		events: {
-			...textFieldEvents,
-			// `@`, `#`, `/` or `:` typed at the caret and the query after it; `query` null when it closes.
-			trigger: Schema.Struct({
-				kind: Schema.Literals(["@", "#", "/", ":"]),
-				query: Schema.NullOr(Schema.String),
-			}),
-			// Only while a trigger is open: these keys drive the suggestions, not the text.
-			key: Schema.Struct({ key: O.ComposerKey }),
-			// Files dropped or pasted; the host hands them to `Files` and reports the count.
-			files: Schema.Struct({ count: Schema.Finite, transfer: Schema.optional(Schema.String) }),
-			// A suggestion pressed; Up in an empty composer (edit the last message); the
-			// context bar's close.
-			pressSuggestion: ids,
-			editLast: none,
-			cancelContext: none,
-			// The pointer over a suggestion (today it moves the active row); Escape with no context and
-			// no trigger open; Shift+Tab out of the field (today focus goes to the messages).
-			hoverSuggestion: ids,
-			escape: none,
-			leave: none,
 		},
 		commands: ["focus", "blur", "select"],
 	}),
@@ -1019,49 +836,7 @@ export const tags = {
 		events: { dismiss: none },
 	}),
 	tooltip: tag({ group: "overlays", web: "A3", ios: "S3", content: "elements", props: { label: text } }),
-	// The system-like emoji picker; the GIF picker is a web extension (`extensions/GifPicker.ts`).
-	emojiPicker: tag({
-		group: "overlays",
-		web: "A3",
-		ios: "S3",
-		content: "none",
-		// The screen's set (custom emojis with their images, the recently used first); none draws a
-		// small built-in set. `loading` shows a spinner, `error` says why with a retry (`retry`).
-		props: {
-			open: flag,
-			categories: value(Schema.Array(Content.EmojiCategory)),
-			loading: flag,
-			error: text,
-		},
-		events: { select: Schema.Struct({ emoji: Schema.String }), dismiss: none, retry: none },
-	}),
-
-	// The command palette (`overlay/command-palette`): a query field over grouped results.
-	// The screen filters; the palette moves the highlight and reports the pick. `back` leaves a
-	// form page; the page's own content is the children.
-	commandPalette: tag({
-		group: "overlays",
-		web: "A3",
-		ios: "S3",
-		content: "elements",
-		props: {
-			open: flag,
-			placeholder: text,
-			query: controlled(TextField.State),
-			groups: value(Content.PaletteGroups),
-			loading: flag,
-			empty: text,
-			title: text,
-		},
-		events: {
-			change: TextField.ChangePayload,
-			select: ids,
-			back: none,
-			dismiss: none,
-		},
-		commands: ["focus"],
-	}),
-	// The full-screen image and video viewer (`chat/image-viewer.ts`): zoom, pan, swipe and
+	// The full-screen image and video viewer: zoom, pan, swipe and
 	// the thumbnail strip are the renderer's; `entries` is its menu (download, copy, open).
 	lightbox: tag({
 		group: "overlays",
@@ -1323,28 +1098,6 @@ export const tags = {
 		commands: ["focus", "blur", "select", "measure", "scrollTo"],
 	}),
 } as const satisfies Readonly<Record<string, TagSpec>>
-
-/**
- * The tags that are Hazel's product, not the design system's: chat, calls and Hazel's own command
- * palette, whose results are a fixed shape it filters and highlights itself. A product outside chat
- * builds from the rest (`coreKeys`, `UI.core`), and composes a palette from `sheet`, `searchField`,
- * `list` and `item`.
- */
-export const hazelKeys = [
-	"callStage",
-	"callTile",
-	"channelIcon",
-	"peopleStrip",
-	"message",
-	"reactionBar",
-	"attachmentGrid",
-	"embed",
-	"typingIndicator",
-	"composer",
-	"emojiPicker",
-	"commandPalette",
-] as const satisfies ReadonlyArray<keyof typeof tags>
-export type HazelKey = (typeof hazelKeys)[number]
 
 export type Tags = typeof tags
 export type TagKey = keyof Tags
