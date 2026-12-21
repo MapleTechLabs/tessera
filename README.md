@@ -127,4 +127,4 @@ This split changes imports. Existing UI components keep their builder syntax and
 
 Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
 
-Run `bun run docs` to build the Hazel style reference at `docs/site/out/index.html`, a self-contained HTML page built by [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`.
+Run `bun run docs` to build Tessera's static documentation site (Main Docs + Hazel Components Reference) into `docs/site/out/` via [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`, `/swift`, and `/json`.

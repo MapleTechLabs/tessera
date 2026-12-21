@@ -1,0 +1,363 @@
+/**
+ * Main Docs — Host Component Mapping Guide (`host-mapping.html`).
+ */
+import { renderPage, type TocItem } from "../layout.ts"
+import { cls, hazelStyles } from "../theme-data.ts"
+import { apiTable, callout, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
+
+const toc: TocItem[] = [
+	{ id: "contract", label: "HostComponent.Service" },
+	{ id: "shared-logic", label: "Shared State Machines & Layer Kits" },
+	{ id: "extend-primitives", label: "extendPrimitives & Web Extensions" },
+	{ id: "swiftui-register", label: "SwiftUI TesseraHost.register(...)" },
+	{ id: "node-context", label: "TesseraNodeContext Reference" },
+	{ id: "hazel-apple", label: "HazelPortableLayer vs HazelAppleLayer" },
+]
+
+export const buildDocsHostMapping = (): string => {
+	const contractSection = section(
+		"contract",
+		"HostComponent.Service",
+		"Built directly on <code class=\"ic\">@effect/ui</code>'s <code class=\"ic\">Feature.Service</code> and Effect <code class=\"ic\">Layer</code> DI, <code class=\"ic\">HostComponent.Service</code> lets you declare a cross-platform component contract once — with Effect Schema <code class=\"ic\">props</code>, typed <code class=\"ic\">events</code>, optional typed <code class=\"ic\">slots</code>, and universal <code class=\"ic\">stylePropsFields</code>.",
+		codeTabs([
+			{
+				label: "Contract (TypeScript)",
+				lang: "ts",
+				code: `import { UiSchema } from "@effect/ui"
+import { HostComponent } from "@mapletechlabs/tessera"
+import { stylePropsFields } from "@mapletechlabs/tessera/style"
+import { Schema } from "effect"
+
+export class HazelToggle extends HostComponent.Service<HazelToggle>()("HazelToggle", {
+  props: Schema.Struct({
+    label: Schema.String,
+    checked: Schema.Boolean,
+    disabled: Schema.optional(Schema.Boolean),
+    ...stylePropsFields, // adds optional style, theme, and group props!
+  }),
+  events: UiSchema.TaggedEnum({
+    Changed: { checked: Schema.Boolean },
+  }),
+}) {}
+
+export class HazelSheet extends HostComponent.Service<HazelSheet>()("HazelSheet", {
+  props: Schema.Struct({
+    open: Schema.Boolean,
+    title: Schema.optional(Schema.String),
+    persistent: Schema.optional(Schema.Boolean),
+    ...stylePropsFields,
+  }),
+  events: UiSchema.TaggedEnum({
+    Dismissed: {},
+  }),
+  slots: ["body", "footer"] as const, // typed NoTextInput slots (optional at call site)
+}) {}`,
+			},
+		]) +
+			callout(
+				"success",
+				"Compile-time guardrails built in",
+				`<code class="ic">HostComponent.Service.render(h, ...)</code> rejects raw unboxed text in slots (<code class="ic">NoTextInput</code>), forbids dead <code class="ic">onEmit</code> handlers when <code class="ic">events</code> is omitted, and automatically defaults <code class="ic">fallback</code> to <code class="ic">null</code> when provided synchronously via <code class="ic">Layer</code>.`,
+			),
+	)
+
+	const sharedLogicSection = section(
+		"shared-logic",
+		"Shared State Machines & Layer Kits",
+		"Share update logic across hosts with <code class=\"ic\">@effect/ui</code>'s <code class=\"ic\">Component.define(...).logic(...)</code>, then bind either a portable 5-primitive view or a native extended-primitive view via <code class=\"ic\">toLayer(...)</code> and compose entire host kits with <code class=\"ic\">HostComponent.layer(...)</code>.",
+		codeTabs([
+			{
+				label: "Shared Logic + Portable Layer",
+				lang: "ts",
+				code: `import { Component, UiSchema } from "@effect/ui"
+import { HostComponent, screen } from "@mapletechlabs/tessera"
+import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+import { Schema } from "effect"
+
+// 1. Write the state machine once (host-independent)
+const ToggleMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
+const ToggleLogic = Component.define({
+  name: "HazelToggle",
+  props: HazelToggle.props,
+  model: Schema.Struct({}),
+  message: ToggleMsg,
+  events: HazelToggle.events,
+}).logic({
+  init: () => ({}),
+  update: {
+    Toggled: ($, { checked }) => $.emit(HazelToggle.events.Changed({ checked })),
+  },
+})
+
+// 2. Portable 5-primitive implementation (works on Web & SwiftUI out of the box)
+const PortableToggle = screen(ToggleLogic).make({
+  view: (h) =>
+    h.pressable
+      .theme(h.props.theme)
+      .group(h.props.group)
+      .style(hazelStyles.toggleRow, h.props.style)
+      .disabled(h.props.disabled ?? false)
+      .selected(h.props.checked)
+      .label(h.props.label)
+      .on("press", ToggleMsg.Toggled({ checked: !h.props.checked }))
+      .children(
+        h.text.style(hazelStyles.text({ role: "label" })).children(h.props.label),
+        h.box
+          .style(hazelStyles.toggleTrack({ checked: h.props.checked }))
+          .children(h.box.style(hazelStyles.toggleThumb)),
+      ),
+})
+
+// 3. Compose a complete host kit Layer
+export const PortableKit = HostComponent.layer(
+  HazelToggle.toLayer(PortableToggle),
+  HazelSheet.toLayer(PortableSheet),
+)`,
+			},
+		]),
+	)
+
+	const extendSection = section(
+		"extend-primitives",
+		"extendPrimitives & extendWebPrimitives",
+		"Keep all 5 core primitives intact while adding custom native or DOM tags using <code class=\"ic\">extendPrimitives(...)</code>. On Web, pair them with <code class=\"ic\">extendWebPrimitives([...])</code> so custom renderers compose cleanly without mutating any globals.",
+		codeTabs([
+			{
+				label: "Extended Vocabulary (TS)",
+				lang: "ts",
+				code: `import { defineElement, extendPrimitives, flag, text, value } from "@mapletechlabs/tessera"
+import { Schema } from "effect"
+
+// Adds appleToggle, appleSheet, appleMenu & appleDatePicker alongside box/text/pressable/image/input
+export const HazelAppleElements = extendPrimitives({
+  appleToggle: defineElement({
+    props: { label: text, checked: flag, disabled: flag },
+    events: { change: Schema.Struct({ checked: Schema.Boolean }) },
+  }),
+  appleSheet: defineElement({
+    content: "elements",
+    slots: ["footer"],
+    props: { open: flag, title: text, persistent: flag },
+    events: { dismiss: Schema.Struct({}) },
+  }),
+  appleDatePicker: defineElement({
+    props: { label: text, value: text, min: text, max: text, disabled: flag },
+    events: { change: Schema.Struct({ value: Schema.String }) },
+  }),
+})
+
+// Attach the exact same shared ToggleLogic to the native tag!
+const AppleToggle = HazelAppleElements.component(ToggleLogic).make({
+  view: (h) =>
+    h.appleToggle
+      .theme(h.props.theme)
+      .style(h.props.style)
+      .label(h.props.label)
+      .checked(h.props.checked)
+      .disabled(h.props.disabled ?? false)
+      .on("change", ({ checked }) => ToggleMsg.Toggled({ checked })),
+})`,
+			},
+			{
+				label: "Custom Web Primitive",
+				lang: "ts",
+				code: `import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { definePrimitive, extendWebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
+import { Layer } from "effect"
+
+const webNativeToggle = definePrimitive("nativeToggle", ({ outer, self }) => {
+  const wrap = outer("label")
+  const input = document.createElement("input")
+  input.type = "checkbox"
+  input.setAttribute("role", "switch")
+  const span = document.createElement("span")
+  wrap.append(input, span)
+
+  const prim = self(wrap, (key, val) => {
+    if (key === "label") span.textContent = String(val ?? "")
+    if (key === "checked") input.checked = Boolean(val)
+  })
+  input.addEventListener("change", () => send(prim, "change", { checked: input.checked }))
+  return prim
+})
+
+// Layer-scoped: overrides or extends the 5 built-in Web primitives with zero globals
+const webLayer = WebHost.layer().pipe(
+  Layer.provide(extendWebPrimitives([webNativeToggle])),
+)`,
+			},
+		]),
+	)
+
+	const swiftSection = section(
+		"swiftui-register",
+		"SwiftUI TesseraHost.register(...)",
+		"On iOS 17+ and macOS 14+, chain <code class=\"ic\">host.register(\"tag\") { ctx in ... }</code> on your <code class=\"ic\">TesseraHost</code> to render any custom or built-in tag with genuine SwiftUI controls while preserving Tessera's scoped themes, styles, slots, and wire v2 events.",
+		codeTabs([
+			{
+				label: "SwiftUI Registration",
+				lang: "swift",
+				code: `import SwiftUI
+import Tessera
+
+let host = TesseraHost(send: sendToJS)
+  .register("appleToggle") { ctx in
+    SwiftUI.Toggle(ctx.string("label"), isOn: Binding(
+      get: { ctx.bool("checked") },
+      set: { ctx.emit("change", ["checked": $0]) }
+    ))
+    .disabled(ctx.isDisabled)
+    .modifier(ctx.styleModifier)
+  }
+  .register("appleSheet") { ctx in
+    Color.clear.frame(width: 0, height: 0)
+      .sheet(isPresented: Binding(
+        get: { ctx.bool("open") },
+        set: { if !$0 && !ctx.bool("persistent") { ctx.emit("dismiss") } }
+      )) {
+        VStack(alignment: .leading, spacing: ctx.space("3") ?? 12) {
+          if !ctx.string("title").isEmpty {
+            Text(ctx.string("title")).font(.headline)
+          }
+          ctx.children
+          if ctx.hasSlot("footer") {
+            Divider()
+            ctx.slot("footer")
+          }
+        }
+        .padding(ctx.space("4") ?? 16)
+        .interactiveDismissDisabled(ctx.bool("persistent"))
+        .modifier(ctx.styleModifier)
+      }
+  }
+  .register("appleDatePicker") { ctx in
+    SwiftUI.DatePicker(
+      ctx.string("label"),
+      selection: dateBinding(ctx.string("value")) { iso in
+        ctx.emit("change", ["value": iso])
+      },
+      displayedComponents: .date
+    )
+    .disabled(ctx.isDisabled)
+    .modifier(ctx.styleModifier)
+  }`,
+			},
+		]),
+	)
+
+	const contextSection = section(
+		"node-context",
+		"TesseraNodeContext Reference",
+		"Every <code class=\"ic\">host.register(...)</code> closure receives a <code class=\"ic\">@MainActor TesseraNodeContext</code> with typed accessors for props, active scoped theme tokens, child/slot views, wire events, and Tessera's style modifiers.",
+		apiTable(
+			["Member", "Type", "Purpose"],
+			[
+				[inlineCode("ctx.string(key) / bool(key) / number(key) / int(key)"), "Typed accessors", "Read decoded wire v2 props from `node.props` safely."],
+				[inlineCode("ctx.isDisabled / ctx.isSelected / ctx.isHovered"), inlineCode("Bool"), "Canonical primitive & pointer states synced with the host."],
+				[inlineCode("ctx.color(name) / space(name) / radius(name) / duration(name)"), "Scoped theme lookups", "Resolve active scoped theme tokens (including nested `.theme(...)` overrides)."],
+				[inlineCode("ctx.children"), inlineCode("TesseraChildListView"), "Renders all direct non-slot children inside your SwiftUI container."],
+				[inlineCode("ctx.slot(name) / ctx.hasSlot(name)"), "Named slots", "Conditionally check and render named `ts:slot` children (`body`, `footer`, etc.)."],
+				[inlineCode("ctx.emit(event, payload)"), inlineCode("Void"), "Fires a wire v2 event back to `native.receive` with `observed: tree.sequence`."],
+				[inlineCode("ctx.styleModifier"), inlineCode("TesseraAppliedStyleModifier"), "Applies any Tessera `.style(...)` attached to the element onto a native SwiftUI view."],
+				[inlineCode("ctx.buttonStyle"), inlineCode("TesseraButtonStyle"), "Exposes Tessera's 120fps `ButtonStyle` (including `press:` animations) for custom buttons."],
+			],
+		),
+	)
+
+	const livePreview = `<div data-ts="box" class="${cls(hazelStyles.card)}" style="max-width:480px">
+	<div class="row" style="justify-content:space-between">
+		<span data-ts="text" class="${cls(hazelStyles.text({ role: "headline" }))}">Hazel Settings</span>
+		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", pill: true, size: "small" }))}">Layer Swappable</span>
+	</div>
+	<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
+	<button type="button" data-ts="pressable" data-toggle-row="" data-toggle-status="hm-toggle-state" aria-pressed="true" class="${cls(hazelStyles.toggleRow)}" style="width:100%">
+		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Native SwiftUI Toggle on iOS (<span id="hm-toggle-state">On</span>)</span>
+		<span data-ts="box" data-toggle-track="" class="${cls(hazelStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(hazelStyles.toggleThumb)}"></span></span>
+	</button>
+	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
+		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Reminder date (<span id="hm-date-out">2026-12-20</span>)</span>
+		<input type="date" data-ts="input" data-date-input="" data-date-out="hm-date-out" class="${cls(hazelStyles.input)}" value="2026-12-20">
+	</div>
+	<div class="row">
+		<button type="button" data-ts="pressable" data-open-modal="hm-sheet-demo" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Open HazelSheet</button>
+	</div>
+</div>
+<dialog id="hm-sheet-demo" class="hazel-sheet">
+	<div data-ts="box" class="${cls(hazelStyles.dialog)}" style="max-width:100%;border-bottom-left-radius:0;border-bottom-right-radius:0">
+		<div class="row" style="justify-content:space-between">
+			<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">About HazelSheet</span>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
+		</div>
+		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">On Web this renders via the portable 5-primitive HazelPortableLayer; on iOS it maps directly to SwiftUI .sheet via HazelAppleLayer.</span>
+		<div class="row" style="justify-content:flex-end">
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Done</button>
+		</div>
+	</div>
+</dialog>`
+
+	const hazelAppleSection = section(
+		"hazel-apple",
+		"HazelPortableLayer vs HazelAppleLayer",
+		"Hazel ships four ready-made <code class=\"ic\">HostComponent.Service</code> controls (<code class=\"ic\">HazelToggle</code>, <code class=\"ic\">HazelSheet</code>, <code class=\"ic\">HazelMenu</code>, <code class=\"ic\">HazelDatePicker</code>) with both layers included out of the box.",
+		demoCard({
+			title: "One Screen, Two Host Layers",
+			subtitle: "Interact with the portable controls below, then inspect how a single Layer swap targets native SwiftUI",
+			badge: "HazelAppleLayer",
+			preview: livePreview,
+			tabs: [
+				{
+					label: "Same Screen",
+					lang: "ts",
+					code: `import {
+  HazelAppleElements,
+  HazelAppleLayer,
+  HazelDatePicker,
+  HazelPortableLayer,
+  HazelSheet,
+  HazelToggle,
+} from "@mapletechlabs/tessera-ui/hazel"
+
+// Inside your screen view — zero platform imports or conditionals:
+HazelToggle.render(h, {
+  key: "dark",
+  props: { label: "Dark appearance", checked: m.dark },
+  onEmit: { Changed: ({ checked }) => Msg.SetDark({ checked }) },
+})
+HazelDatePicker.render(h, {
+  key: "reminder",
+  props: { label: "Reminder date", value: m.date },
+  onEmit: { Changed: ({ value }) => Msg.SetDate({ value }) },
+})
+HazelSheet.render(h, {
+  key: "about",
+  props: { open: m.sheetOpen, title: "About Hazel" },
+  slots: { body: h.text("Powered by Tessera.") },
+  onEmit: { Dismissed: () => Msg.CloseSheet() },
+})
+
+// Web:     Effect.provide(WebHost.layer()), Effect.provide(HazelPortableLayer)
+// SwiftUI: Effect.provide(NativeHost.layer.pipe(Layer.provide(nativeCapabilitiesLayer({
+//            definitions: HazelAppleElements.definitions
+//          })))), Effect.provide(HazelAppleLayer)`,
+				},
+			],
+		}),
+	)
+
+	return renderPage({
+		path: "host-mapping.html",
+		title: "Host Component Mapping",
+		eyebrow: "Main Docs · Core Guides",
+		description:
+			"Declare cross-platform component contracts with HostComponent.Service, share Effect UI state machines, extend the 5 core primitives, and map controls to real native SwiftUI or Web DOM via Layer DI.",
+		section: "docs",
+		toc,
+		content:
+			contractSection +
+			sharedLogicSection +
+			extendSection +
+			swiftSection +
+			contextSection +
+			hazelAppleSection,
+	})
+}
