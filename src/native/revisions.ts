@@ -1,6 +1,5 @@
 /**
- * Controlled text revisions: the field that owns the text while editing (Swift's `HzTextField`, the
- * web's `ts:textField` input) runs this; TesseraUI's `HzTextField.swift` mirrors it line by line.
+ * Controlled drafts on web and native. Sources/Tessera/Editing.swift mirrors this algorithm.
  *
  * Two counters: `rev` counts the field's own edits, `edit` counts the Model's edits (clear, transform).
  * - Field edit: `rev = n + 1`, `history[rev] = text`, send `change {value, rev, edit: e}` where `e` is
@@ -81,10 +80,13 @@ export const receive = (field: Field, incoming: Incoming): Step => {
 	// A Model edit against revision `r` while the user typed on.
 	const history = new Map([...field.history].filter(([rev]) => rev >= r))
 	const base = history.get(r)
-	const merged =
-		base !== undefined && field.text.startsWith(base) && boundary(field.text, base.length)
-			? text + field.text.slice(base.length)
-			: field.text
+	let merged = field.text
+	if (base !== undefined && field.text.startsWith(base) && boundary(field.text, base.length)) {
+		merged = text + field.text.slice(base.length)
+		// The model can replace this same revision again before acknowledging our change.
+		// Only the suffix is local. Never replay a previous model replacement as user input.
+		history.set(r, text)
+	}
 	const next = field.rev + 1
 	history.set(next, merged)
 	return {

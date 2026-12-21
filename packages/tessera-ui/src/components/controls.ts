@@ -1,4 +1,4 @@
-import { uiStyles } from "../style/default/index.ts"
+import { uiStyles } from "../style.ts"
 import { control, type Listeners, type Props } from "./control.ts"
 import { Icon } from "./content.ts"
 import * as Field from "../vocabulary/TextField.ts"
@@ -22,7 +22,9 @@ function field<M>(
 	const state = p.value ?? Field.empty
 	const input = h.input
 		.style(uiStyles.input)
-		.label(p.label)
+		.label(p.label ?? p.placeholder)
+		.hint([p.description, p.error].filter(Boolean).join(". ") || undefined)
+		.invalid(!!p.error)
 		.placeholder(p.placeholder)
 		.state(state)
 		.autofocus(!!p.autofocus)
@@ -74,6 +76,7 @@ export const Toggle = control("toggle", (h, p, on) =>
 		.label(p.label)
 		.disabled(!!p.disabled)
 		.selected(!!p.checked)
+		.mixed(!!p.indeterminate)
 		.on("press", () => on.change?.({ checked: !p.checked || !!p.indeterminate }))
 		.children(
 			h.box
@@ -82,9 +85,11 @@ export const Toggle = control("toggle", (h, p, on) =>
 					!!p.label && h.text.style(uiStyles.text({ role: "label" })).children(p.label),
 					!!p.description && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.description),
 				),
-			h.box
-				.style(uiStyles.toggleTrack({ checked: !!p.checked }))
-				.children(h.box.style(uiStyles.toggleThumb)),
+			p.indeterminate || p.appearance === "checkbox"
+				? h.text(p.indeterminate ? "−" : p.checked ? "☑" : "☐")
+				: h.box
+						.style(uiStyles.toggleTrack({ checked: !!p.checked }))
+						.children(h.box.style(uiStyles.toggleThumb)),
 		),
 )
 export const Select = control("select", (h, p, on) =>
@@ -98,6 +103,7 @@ export const Select = control("select", (h, p, on) =>
 				.disabled(!!p.disabled)
 				.on("change", ({ value }) => on.query?.({ text: value })),
 		h.box
+			.choices()
 			.disclosure(p.options?.find((item) => item.value === p.value)?.label ?? p.placeholder ?? "Select")
 			.children(
 				h.box
@@ -159,7 +165,7 @@ export const ChoiceGroup = control("choiceGroup", (h, p, on) => {
 	return h.box.style(uiStyles.stack({ density: "snug" })).children(
 		!p.labelHidden && !!p.label && h.text.style(uiStyles.text({ role: "label", strong: true })).children(p.label),
 		!!p.description && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.description),
-		h.box.columns(Number(p.columns) || 1).children(
+		h.box.role("group").label(p.label).columns(Number(p.columns) || 1).children(
 			p.options?.map((item) => {
 				const active = selected.includes(item.value)
 				return h.pressable
@@ -216,7 +222,9 @@ export const DatePicker = control("datePicker", (h, p, on) =>
 		h.input
 			.style(uiStyles.input)
 			.kind(p.granularity ?? "date")
-			.label(p.label)
+			.label(p.label ?? p.placeholder)
+			.hint([p.description, p.error].filter(Boolean).join(". ") || undefined)
+			.invalid(!!p.error)
 			.placeholder(p.placeholder)
 			.value(p.value)
 			.min(p.min)

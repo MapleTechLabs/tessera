@@ -1,6 +1,6 @@
 import { component, type Builders } from "@mapletechlabs/tessera"
 import { Schema } from "effect"
-import { uiStyles } from "./style/default/index.ts"
+import { uiStyles } from "./style.ts"
 
 export function buttonBody<M>(h: Builders<M>, label: string, disabled: boolean, press: () => M | undefined) {
 	return h.pressable

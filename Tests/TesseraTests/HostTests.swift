@@ -286,3 +286,23 @@ extension HostTests {
         XCTAssertEqual((event?[3] as? [String: Any])?["checked"] as? Bool, true)
     }
 }
+
+extension HostTests {
+    func testRepeatedModelReplacements() throws {
+        struct Scenario: Decodable {
+            let initial, typed: String
+            let replacements, expected: [String]
+        }
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "edits", withExtension: "json", subdirectory: "Fixtures"))
+        for scenario in try JSONDecoder().decode([Scenario].self, from: Data(contentsOf: url)) {
+            var field = Editing(InputState(text: scenario.initial, rev: 0, edit: 0))
+            field.change(scenario.typed)
+            for (i, text) in scenario.replacements.enumerated() {
+                let replacement = InputState(text: text, rev: 0, edit: i + 1)
+                XCTAssertTrue(field.receive(replacement))
+                XCTAssertEqual(field.current, InputState(text: scenario.expected[i], rev: i + 2, edit: i + 1))
+                XCTAssertFalse(field.receive(replacement))
+            }
+        }
+    }
+}

@@ -136,6 +136,7 @@ export const styles = ui.createStyles({
 				[inlineCode("ds.tokens"), "`BrandedTokenSystem<Brand, S>`", "Branded token refs (`color`, `space`, `radius`, `text`, `shadow`, `material`, `duration`, `easing`, `weight`, `motion`)."],
 				[inlineCode("ds.style(def)"), "`StrictStyleDef => BrandedStyle<Brand>`", "Token-closed style constructor; rejects raw literals & foreign tokens at compile + runtime."],
 				[inlineCode("ds.variants(def)"), "`StrictVariantsDef => (props?) => BrandedStyle<Brand>`", "Token-closed Tamagui-style variants & `compoundVariants`."],
+				[inlineCode("new MeasuredLength(n)"), "Finite non-negative number", "Use for dynamic width or height from content dimensions, chart data or a resize gesture. Fixed sizes still require tokens or named scales."],
 				[inlineCode("ds.dynamic(base, fn)"), "`(StrictStyleDef, (...args) => GeometryOnly) => (...args) => BrandedStyle<Brand>`", "Closed static base paired with geometry-only dynamic callback (e.g. `width`, `translateX`)."],
 				[inlineCode("ds.createStyles(map)"), "Co-located strict stylesheet", "Validates every entry belongs to `ds`."],
 				[inlineCode("ds.layout(def)"), "`LayoutDeclarations => LayoutStyle<Brand>`", "Layout-only overrides (`width`, `height`, `grow`, `shrink`, `margin*`, `alignSelf`, `pin`, `zIndex`). Forbids paint/typography."],
@@ -234,7 +235,9 @@ import { Effect } from "effect"
 const app = Renderer.mount(MyScreen, {}, document.body).pipe(
   Effect.provide(WebHost.layer({ designSystem: ui })),
   Effect.provide(UiPortableLayer),
+  Effect.andThen(Effect.never),
   Effect.scoped,
+  Effect.runFork,
 )
 
 // Also inspect or assert styles directly in unit tests:

@@ -196,6 +196,7 @@ const PortableSheet = screen(SheetLogic).make({
 const PortableMenu = screen(MenuLogic).make({
 	view: (h) =>
 		h.box
+			.choices()
 			.disclosure(h.props.label)
 			.theme(h.props.theme)
 			.group(h.props.group)

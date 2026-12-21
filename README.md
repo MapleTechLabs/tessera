@@ -2,8 +2,19 @@
 
 Build cross-platform [Effect UI](https://github.com/Effect-TS/ui) apps from one TypeScript codebase. Define the elements your app understands, then share the model, update logic, and views between web and native hosts.
 
-- **`@mapletechlabs/tessera`** provides typed element builders, component composition, commands, web and native hosts, and a styling engine. It ships without a control catalog.
-- **[`@mapletechlabs/tessera-ui`](packages/tessera-ui/README.md)** uses those APIs to provide controls, layout, renderers, icons, and themes. Start here for ready-made screens.
+## Where to start
+
+Use `@mapletechlabs/tessera/ui` for ready-made controls and `@mapletechlabs/tessera/ui/style` for the default design system. The root entry point loads the framework without importing the catalog. The [host support matrix](docs/host-support.md) covers all 56 controls.
+
+| Goal | API |
+| --- | --- |
+| Build a screen with the default design system | `ui.screen` and the component functions |
+| Define your own vocabulary or design system | Core `screen`, `component`, `extendPrimitives` and `createDesignSystem` |
+| Swap an implementation by platform | `HostComponent.Service` with a portable or Apple layer |
+| Maintain a fluent screen | `UI.component` or `UI.subset` |
+| Keep older specialized renderers and wire tags | `Legacy` with `withLegacyWebHost` or your native registry |
+
+Run the [preferences screen](docs/examples/Preferences.ts) with its [web entry point](docs/examples/web.ts) or [native bridge](docs/examples/native.ts). CI compiles these files against packed packages and mounts the screen on both TypeScript hosts.
 
 ## Define a button once
 
@@ -40,7 +51,7 @@ const Save = screen({
 })
 ```
 
-You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera-ui`. All 56 [Tessera UI components](packages/tessera-ui/README.md) run on these same hosts, including the fluent builders in `UI.component`. Both versions of Button render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
+You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera/ui`. All 56 [Tessera UI components](packages/tessera-ui/README.md) run on these same hosts, including the fluent builders in `UI.component`. Both versions of Button render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
 
 ## Shared primitives
 
@@ -59,12 +70,15 @@ Use `screen` for stateful Effect UI components. Compose views by calling them in
 ## Mount on the web
 
 ```ts
-import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { withWebHost } from "@mapletechlabs/tessera/web/host"
+import { Fiber, Layer } from "effect"
 
-const web = Renderer.mount(Save, {}, document.body).pipe(Effect.provide(WebHost.layer()))
+const app = withWebHost(Renderer.mount(Save, {}, document.body))
+const fiber = Effect.runFork(Layer.launch(app))
+const unmount = () => Effect.runPromise(Fiber.interrupt(fiber))
 ```
 
-Run the mount effect in a scope that lives as long as the screen.
+Call `unmount()` when the screen closes. Scoping just the mount effect releases the host as soon as the mount returns.
 
 ## Mount on iOS
 
@@ -72,23 +86,21 @@ Add the Swift package from this checkout to an iOS 17+ or macOS 14+ app. The app
 
 ```ts
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
-import { Layer } from "effect"
+import { Context, Layer } from "effect"
 
 const mountNative = (sendToSwift: (json: string) => void) =>
 	Effect.gen(function* () {
-		const native = yield* NativeHost
-		yield* Renderer.mount(Save, {}, native.container)
+		const host = NativeHost.layer.pipe(
+			Layer.provide(NativeTransport.make((batch) => Effect.sync(() => sendToSwift(JSON.stringify(batch))))),
+		)
+		const services = yield* Layer.build(host)
+		const native = Context.get(services, NativeHost)
+		yield* Renderer.mount(Save, {}, native.container).pipe(Effect.provide(services))
 		return native.receive
-	}).pipe(
-		Effect.provide(
-			NativeHost.layer.pipe(
-				Layer.provide(NativeTransport.make((batch) => Effect.sync(() => sendToSwift(JSON.stringify(batch))))),
-			),
-		),
-	)
+	})
 ```
 
-In Swift, retain one host for the mount. Deliver batches in order to `try host.apply(json)` on the main actor. Connect `sendToJS` to the returned `receive` before running the mount effect.
+In Swift, retain one host for the mount. Deliver batches in order to `try host.apply(json)` on the main actor. Keep the mount scope alive. Once the mount returns, forward each string from `sendToJS` to `receive` and run the resulting Effect.
 
 ```swift
 import Tessera
@@ -103,7 +115,7 @@ For new host capabilities, see [custom elements](docs/custom-elements.md). The [
 
 ## Install
 
-The repository root is the core package. Tessera UI is a private Bun workspace under `packages/tessera-ui`. Use Effect 4 and `@effect/ui` (tested with build `9a74c82`). The UI peer is optional for standalone style generation. For an external app, pack the packages from the same checkout and add the resulting local tarballs. Skip the second pack command for a core-only app.
+The repository root is the core package. Tessera UI is a private Bun workspace under `packages/tessera-ui`. Use Effect 4 and `@effect/ui` (tested with build `9a74c82`). The UI peer is optional for standalone style generation. For a new app, pack the root package and install its tarball with both peers. The root tarball includes the UI subpaths. Pack the second package from the same checkout only if your app imports `@mapletechlabs/tessera-ui` directly.
 
 ```sh
 bun install --frozen-lockfile
@@ -125,6 +137,6 @@ This split changes imports. Existing UI components keep their builder syntax and
 
 ## Develop
 
-Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
+Run `bun run check` at the repository root to verify generated icons, type-check both packages, run their TypeScript tests, build the docs and exercise the quickstart in a temporary consumer project. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
 
 Run `bun run docs` to build Tessera's static documentation site (Main Docs, API References & Tessera UI Components Reference) into `docs/site/out/` via [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`, `/swift`, and `/json`.

@@ -103,7 +103,7 @@ export const buildComponentsActions = (): string => {
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { Button } from "@mapletechlabs/tessera-ui"
+					code: `import { Button } from "@mapletechlabs/tessera/ui"
 import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 // Ready-made component (automatically forwards caller style/theme/group)
@@ -162,7 +162,7 @@ h.pressable
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { TextField } from "@mapletechlabs/tessera-ui"
+					code: `import { TextField } from "@mapletechlabs/tessera/ui"
 
 // In model: url: TextField.State (initialized with TextField.of("app.tessera.dev"))
 TextField(
@@ -275,7 +275,7 @@ UiToggle.render(h, {
 				{
 					label: "Toggle Control",
 					lang: "ts",
-					code: `import { Toggle } from "@mapletechlabs/tessera-ui"
+					code: `import { Toggle } from "@mapletechlabs/tessera/ui"
 
 Toggle(
   {
@@ -330,7 +330,7 @@ Toggle(
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { ChoiceGroup } from "@mapletechlabs/tessera-ui"
+					code: `import { ChoiceGroup } from "@mapletechlabs/tessera/ui"
 
 ChoiceGroup(
   {

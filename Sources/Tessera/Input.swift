@@ -137,5 +137,6 @@ struct Input: View {
             }
             .disabled(node.flag("disabled") || node.flag("readOnly"))
             .accessibilityLabelIfPresent(node.string("label"))
+            .accessibilityHint(Text(verbatim: node.string("hint")))
     }
 }

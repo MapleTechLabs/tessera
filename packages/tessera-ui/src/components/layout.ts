@@ -1,17 +1,5 @@
-import { uiStyles } from "../style/default/index.ts"
+import { uiStyles } from "../style.ts"
 import { control, rows } from "./control.ts"
-import type { StackDensity } from "../vocabulary/options.ts"
-
-const gaps = {
-	tight: 2,
-	snug: 6,
-	compact: 8,
-	cozy: 12,
-	regular: 16,
-	relaxed: 24,
-	none: 0,
-	loose: 20,
-} satisfies Record<StackDensity, number>
 
 export const Stack = control("stack", (h, p) =>
 	h.box
@@ -49,7 +37,7 @@ export const Divider = control("divider", (h, p) =>
 export const Grid = control("grid", (h, p) =>
 	h.box
 		.columns(Number(p.columns) || 2)
-		.gap(gaps[p.density ?? "regular"])
+		.style(uiStyles.spacing({ density: p.density ?? "regular" }))
 		.children(p.children),
 )
 export const List = control("list", (h, p, on) =>
@@ -86,60 +74,69 @@ export const ListDivider = control("listDivider", (h, p) =>
 )
 export const Table = control("table", (h, p, on) =>
 	h.box
+		.role("table")
 		.label(p.label)
 		.scroll("horizontal")
 		.style(uiStyles.stack({ density: "tight" }))
 		.children(
 			h.box
+				.role("row")
 				.style(uiStyles.stack({ axis: "horizontal", density: "compact", align: "center" }))
 				.children(
 					p.selectable &&
-						h.pressable
-							.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
-							.on("press", () => on.selectAll?.({ selected: true }))
-							.children(h.text("Select all")),
+						h.box.role("columnheader").children(
+							h.pressable
+								.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
+								.on("press", () => on.selectAll?.({ selected: true }))
+								.children(h.text("Select all")),
+						),
 					p.columns?.map((column) => {
-						const sort =
-							p.sort?.column === column.key
-								? p.sort.direction === "ascending"
-									? " ↑"
-									: " ↓"
-								: ""
+						const direction = p.sort?.column === column.key ? p.sort.direction : undefined
+						const arrow = direction === "ascending" ? " ↑" : direction === "descending" ? " ↓" : ""
 						const label = h.text
 							.style(uiStyles.text({ role: "caption", tone: "muted", strong: true }))
-							.children(column.label + sort)
-						return column.sortable
-							? h.pressable
-									.key(column.key)
-									.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
-									.on("press", () => on.sort?.({ column: column.key }))
-									.children(label)
-							: label.key(column.key)
+							.children(column.label + arrow)
+						return h.box.key(column.key).role("columnheader").sort(direction).grow().children(
+							column.sortable
+								? h.pressable
+										.label(column.label)
+										.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
+										.on("press", () => on.sort?.({ column: column.key }))
+										.children(label)
+								: label,
+						)
 					}),
 				),
-			p.loading && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children("Loading…"),
+			p.loading && h.box.role("row").children(h.box.role("cell").children(h.text("Loading…"))),
 			p.children,
 		),
 )
 export const TableRow = control("tableRow", (h, p, on) =>
 	h.box
+		.role("row")
 		.style(uiStyles.listItem())
 		.children(
 			on.select &&
-				h.pressable
-					.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
-					.disabled(!!p.disabled)
-					.selected(!!p.selected)
-					.on("press", () => on.select?.({ selected: !p.selected }))
-					.children(h.text(p.selected ? "Deselect" : "Select")),
-			on.press
-				? h.pressable
-						.label(p.title)
+				h.box.role("cell").children(
+					h.pressable
+						.style(uiStyles.button({ variant: "ghost", size: "xsmall" }))
 						.disabled(!!p.disabled)
-						.on("press", () => on.press?.({}))
-						.children(h.box.style(uiStyles.stack({ axis: "horizontal", density: "compact" })).children(p.children))
+						.selected(!!p.selected)
+						.on("press", () => on.select?.({ selected: !p.selected }))
+						.children(h.text(p.selected ? "Deselect" : "Select")),
+				),
+			on.press
+				? h.box.role("cell").grow().children(
+						h.pressable
+							.label(p.title)
+							.disabled(!!p.disabled)
+							.on("press", on.press)
+							.children(h.box.style(uiStyles.stack({ axis: "horizontal", density: "compact" })).children(p.children)),
+					)
 				: p.children,
-			p.actions,
+			p.actions && h.box.role("cell").children(p.actions),
 		),
 )
-export const TableCell = control("tableCell", (h, p) => h.box.grow().label(p.column).children(p.children))
+export const TableCell = control("tableCell", (h, p) =>
+	h.box.role("cell").grow().label(p.column).children(p.children),
+)

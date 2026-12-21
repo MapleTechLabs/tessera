@@ -149,7 +149,7 @@ UiMenu.render(h, {
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { Button, Dialog } from "@mapletechlabs/tessera-ui"
+					code: `import { Button, Dialog } from "@mapletechlabs/tessera/ui"
 
 Dialog(
   {
@@ -289,7 +289,7 @@ UiSheet.render(h, {
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { TabBar } from "@mapletechlabs/tessera-ui"
+					code: `import { TabBar } from "@mapletechlabs/tessera/ui"
 
 TabBar(
   {

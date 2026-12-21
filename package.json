@@ -6,6 +6,18 @@
 	"repository": "github:MapleTechLabs/tessera",
 	"files": [
 		"src",
+		"packages/tessera-ui/src",
+		"packages/tessera-ui/LICENSE",
+		"packages/tessera-ui/README.md",
+		"docs/host-support.md",
+		"docs/examples/Preferences.ts",
+		"docs/examples/web.ts",
+		"docs/examples/native.ts",
+		"packages/tessera-ui/NOTICE",
+		"!packages/tessera-ui/src/**/*.test.ts",
+		"!packages/tessera-ui/src/**/*.typetest.ts",
+		"!packages/tessera-ui/src/native/__goldens__",
+		"!packages/tessera-ui/src/demo",
 		"scripts/css.ts",
 		"scripts/swift.ts",
 		"scripts/json.ts",
@@ -33,7 +45,8 @@
 		"docs": "bun docs/site/build.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.sheets.json",
-		"check": "bun run icons --check && bun run typecheck && bun run test"
+		"check:consumer": "bun scripts/check-consumer.ts",
+		"check": "bun run icons --check && bun run typecheck && bun run test && bun run docs && bun run check:consumer"
 	},
 	"devDependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",

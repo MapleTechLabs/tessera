@@ -54,7 +54,9 @@ const webLayer = WebHost.layer({
 const run = Renderer.mount(MyApp, {}, document.body).pipe(
   Effect.provide(webLayer),
   Effect.provide(UiPortableLayer),
+  Effect.andThen(Effect.never),
   Effect.scoped,
+  Effect.runFork,
 )`,
 				},
 			]),

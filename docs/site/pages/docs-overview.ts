@@ -2,9 +2,13 @@
  * Main Docs — Introduction (`index.html`).
  * Open shadcn/ui × Tailwind v4 hero, 5 core primitives, quickstart, and updated PR #16/#17 package map.
  */
+import { readFileSync } from "node:fs"
 import { renderPage, type TocItem } from "../layout.ts"
 import { cls, compilerExcerpts, uiStyles } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, demoCard, inlineCode, linkCard, section } from "../ui.ts"
+
+const example = (name: string) =>
+	readFileSync(new URL(`../../examples/${name}.ts`, import.meta.url), "utf8").trimEnd()
 
 const toc: TocItem[] = [
 	{ id: "philosophy", label: "Core Philosophy" },
@@ -129,81 +133,17 @@ export const buildDocsOverview = (notices: string): string => {
 				{
 					label: "Screen (TS)",
 					lang: "ts",
-					code: `import { UiSchema } from "@effect/ui"
-import { ui, UiToggle, uiStyles } from "@mapletechlabs/tessera/ui/style"
-import { Schema } from "effect"
-
-const Msg = UiSchema.TaggedEnum({
-  SetSync: { checked: Schema.Boolean },
-  Save: {},
-})
-
-export const Preferences = ui.screen({
-  name: "Preferences",
-  props: Schema.Struct({}),
-  model: Schema.Struct({ sync: Schema.Boolean, saved: Schema.Boolean }),
-  message: Msg,
-}).make({
-  init: () => ({ sync: true, saved: false }),
-  update: {
-    SetSync: ($, { checked }) => $.evolve({ sync: checked, saved: false }),
-    Save: ($) => $.evolve({ saved: true }),
-  },
-  view: (h, m) =>
-    h.box.style(uiStyles.card).children(
-      h.text.style(uiStyles.text({ role: "title" })).children("Workspace Preferences"),
-      UiToggle.render(h, {
-        key: "sync",
-        props: { label: "Sync across devices", checked: m.sync },
-        onEmit: { Changed: ({ checked }) => Msg.SetSync({ checked }) },
-      }),
-      h.pressable
-        .style(uiStyles.button({ variant: "primary", size: "small" }))
-        .disabled(m.saved)
-        .on("press", Msg.Save())
-        .children(h.text(m.saved ? "Saved" : "Save changes")),
-    ),
-})`,
+					code: example("Preferences"),
 				},
 				{
 					label: "Web Mount",
 					lang: "ts",
-					code: `import { Renderer } from "@effect/ui"
-import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { ui, UiPortableLayer } from "@mapletechlabs/tessera/ui/style"
-import { Effect } from "effect"
-import { Preferences } from "./Preferences.ts"
-
-// Shares one Document-scoped WebStyleSheet automatically; optional designSystem auditing.
-const program = Renderer.mount(Preferences, {}, document.body).pipe(
-  Effect.provide(WebHost.layer({ designSystem: ui })),
-  Effect.provide(UiPortableLayer),
-  Effect.scoped,
-)`,
+					code: example("web"),
 				},
 				{
 					label: "iOS / macOS Bridge",
 					lang: "ts",
-					code: `import { Renderer } from "@effect/ui"
-import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
-import { UiAppleElements, UiAppleLayer } from "@mapletechlabs/tessera/ui/style"
-import { Effect, Layer } from "effect"
-import { Preferences } from "./Preferences.ts"
-
-const mountNative = (sendToSwift: (json: string) => void) =>
-  Effect.gen(function* () {
-    const native = yield* NativeHost
-    yield* Renderer.mount(Preferences, {}, native.container)
-    return native.receive
-  }).pipe(
-    Effect.provide(
-      NativeHost.layer.pipe(
-        Layer.provide(nativeCapabilitiesLayer({ definitions: UiAppleElements.definitions })),
-        Layer.provide(NativeTransport.make((batch) => Effect.sync(() => sendToSwift(JSON.stringify(batch))))),
-      ),
-    ),
-    Effect.provide(UiAppleLayer),
-  )`,
+					code: example("native"),
 				},
 				{
 					label: "SwiftUI Host",
@@ -233,7 +173,7 @@ struct PreferencesRoot: View {
 	const packagesSection = section(
 		"packages",
 		"Subpath Exports & Packages",
-		"Import everything cleanly from <code class=\"ic\">@mapletechlabs/tessera</code> — including the unified <code class=\"ic\">/ui</code> and <code class=\"ic\">/ui/style</code> subpaths — or consume <code class=\"ic\">@mapletechlabs/tessera-ui</code> directly.",
+		"Start with <code class=\"ic\">@mapletechlabs/tessera</code> and use the <code class=\"ic\">/ui</code> and <code class=\"ic\">/ui/style</code> subpaths for controls. Existing apps can also use <code class=\"ic\">@mapletechlabs/tessera-ui</code> directly.",
 		apiTable(
 			["Import Subpath", "Purpose", "Key Exports"],
 			[

@@ -34,6 +34,8 @@ export const buildDocsPrimitives = (): string => {
 				[inlineCode(".scroll(v)"), "`\"vertical\" | \"horizontal\" | \"none\"`", "Default `\"none\"`. Emits `reachStart` / `reachEnd` on vertical scroll."],
 				[inlineCode(".modal(flag?)"), "`boolean`", "Renders `<dialog>` on Web and `.sheet` on SwiftUI. Pair with `.hidden(!open)` & `.on(\"dismiss\", ...)`."],
 				[inlineCode(".persistent(flag?)"), "`boolean`", "Disables backdrop/swipe dismissal (`interactiveDismissDisabled` on SwiftUI)."],
+				[inlineCode(".choices()"), "`boolean`", "Enable arrow keys, Home, End and Escape for web disclosure choices."],
+				[inlineCode(".role(v) / .sort(v)"), "Role / sort direction", "Web table, row, columnheader, cell, group and status roles. Set sort direction on the active header."],
 				[inlineCode(".disclosure(title)"), "`string`", "Renders `<details><summary>` on Web and `DisclosureGroup` on SwiftUI."],
 				[inlineCode(".hidden(flag?)"), "`boolean`", "Hides the subtree (or closes a `.modal()`)."],
 				[inlineCode(".grow(flag?)"), "`boolean`", "Expands to fill available main-axis space (`Spacer` when empty on SwiftUI)."],
@@ -52,6 +54,7 @@ export const buildDocsPrimitives = (): string => {
 		apiTable(
 			["Method", "Signature", "Notes"],
 			[
+				[inlineCode(".heading(level)"), "String from 1 to 6", "Sets the web heading level and the SwiftUI header trait."],
 				[inlineCode(".strong(flag?)"), "`boolean`", "Bold text weight (`.bold()` on SwiftUI)."],
 				[inlineCode(".mono(flag?)"), "`boolean`", "Monospace font family (`.monospaced()` on SwiftUI)."],
 				[inlineCode(".italic(flag?)"), "`boolean`", "Italic style."],
@@ -70,6 +73,7 @@ export const buildDocsPrimitives = (): string => {
 			["Method / Event", "Signature", "Notes"],
 			[
 				[inlineCode(".disabled(flag?)"), "`boolean`", "Disables interaction and activates the inert `disabled` style tier across all hosts."],
+				[inlineCode(".expanded(bool) / .mixed(flag?)"), "`boolean`", "Expose disclosure or mixed selection state to assistive technology."],
 				[inlineCode(".selected(bool)"), "`boolean`", "Sets `[data-selected]` / `aria-pressed` on Web and `.isSelected` accessibility trait on SwiftUI."],
 				[inlineCode(".label(text)"), "`string`", "Accessible name (`aria-label` / `accessibilityLabel`)."],
 				[inlineCode(".href(url)"), "`string`", "Switches element to a link (`<a>` on Web, `openURL` fallback on SwiftUI). Change `.key()` if toggling between button and link."],
@@ -105,6 +109,7 @@ export const buildDocsPrimitives = (): string => {
 				[inlineCode(".kind(k)"), "`\"text\" | \"email\" | \"url\" | \"number\" | \"password\" | \"multiline\" | \"range\" | \"date\" | \"time\" | \"dateTime\" | \"file\"`", "Default `\"text\"`. Change `.key()` if switching between single-line and `multiline` on Web."],
 				[inlineCode(".value(str)"), "`string`", "Simple uncontrolled-echo value paired with `change` and `submit` events."],
 				[inlineCode(".state(s)"), "`{ text: string, rev: number, edit: number }` (`InputState`)", "Controlled revision state (`controlled` prop). Hosts rebase local keystrokes cleanly against model edits."],
+				[inlineCode(".hint(text) / .invalid(flag?)"), "String / boolean", "Describe the field on both hosts and mark invalid input on web."],
 				[inlineCode(".placeholder(str) / .label(str)"), "`string`", "Placeholder hint and accessible label."],
 				[inlineCode(".disabled() / .readOnly() / .required() / .autofocus() / .mono()"), "`boolean`", "Standard input behavior & monospace flags."],
 				[inlineCode(".maxLength(n) / .submitLabel(str)"), "`number` / `string`", "Character cap and mobile keyboard return-key label (e.g. `\"search\"`, `\"send\"`)."],

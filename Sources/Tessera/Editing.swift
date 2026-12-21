@@ -49,6 +49,8 @@ struct Editing {
         var text = current.text
         if let base = history[state.rev], text.hasPrefix(base) {
             text = state.text + text.dropFirst(base.count)
+            // A second replacement at this revision must preserve only the local suffix.
+            history[state.rev] = state.text
         }
         current = InputState(text: text, rev: current.rev + 1, edit: state.edit)
         history[current.rev] = text

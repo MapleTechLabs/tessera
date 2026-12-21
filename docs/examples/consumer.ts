@@ -1,0 +1,55 @@
+// @vitest-environment happy-dom
+import { Button, Icon } from "@mapletechlabs/tessera/ui"
+import * as components from "@mapletechlabs/tessera/ui/components"
+import { Spec } from "@mapletechlabs/tessera/ui/vocabulary"
+import { ui, uiTokens } from "@mapletechlabs/tessera/ui/style"
+import { ui as standalone } from "@mapletechlabs/tessera-ui/style"
+import { tokens } from "@mapletechlabs/tessera-ui/style/tokens"
+import { Badge } from "@mapletechlabs/tessera-ui"
+import { type Batch } from "@mapletechlabs/tessera/native/wire"
+import { View } from "@effect/ui"
+import { Effect } from "effect"
+import { expect, it, vi } from "vitest"
+import { mountNative } from "./native.ts"
+
+it("resolves UI subpaths and shares one design system across package names", () => {
+	expect(components.Button).toBe(Button)
+	expect(Spec.tagKeys).toContain("button")
+	expect(standalone).toBe(ui)
+	expect(tokens).toBe(uiTokens)
+	for (const control of [Icon({ name: "grid" }), Badge({ label: "New" })]) {
+		const node = View.toNode(control)
+		expect(node._tag === "Element" && ui.isStyle(node.props.style)).toBe(true)
+	}
+})
+
+it("runs the documented web app until explicitly unmounted", async () => {
+	const { unmount } = await import("./web.ts")
+	try {
+		await vi.waitFor(() => expect(document.body.textContent).toContain("Save changes"))
+		document.querySelector<HTMLButtonElement>('[aria-label="Sync across devices"]')!.click()
+		await vi.waitFor(() =>
+			expect(document.querySelector('[aria-label="Sync across devices"]')?.getAttribute("aria-pressed")).toBe("false"),
+		)
+		expect(document.querySelectorAll("style[data-ts-bucket]")).toHaveLength(12)
+	} finally {
+		await unmount()
+	}
+	expect(document.body.textContent).toBe("")
+	expect(document.querySelectorAll("style[data-ts-bucket]")).toHaveLength(0)
+})
+
+it("mounts the same documented screen with Apple controls", async () => {
+	const batches: Batch[] = []
+	await Effect.gen(function* () {
+		const receive = yield* mountNative((json) => batches.push(JSON.parse(json)))
+		yield* Effect.promise(() => vi.waitFor(() => expect(batches.length).toBeGreaterThan(0)))
+		const initial = batches[0]!
+		const toggle = initial.ops.find((op) => op[0] === "create" && op[2] === "ts:appleToggle")
+		expect(toggle).toBeDefined()
+		yield* receive(JSON.stringify(["fire", toggle![1], "change", { checked: false }, initial.seq]))
+		yield* Effect.promise(() => vi.waitFor(() =>
+			expect(batches.slice(1).flatMap((b) => b.ops)).toContainEqual(["props", toggle![1], { checked: null }]),
+		))
+	}).pipe(Effect.scoped, Effect.runPromise)
+})

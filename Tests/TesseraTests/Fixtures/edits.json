@@ -1,0 +1,18 @@
+[
+  {
+    "initial": "", "typed": "x",
+    "replacements": ["A", "B", ""], "expected": ["Ax", "Bx", "x"]
+  },
+  {
+    "initial": "old", "typed": "old!",
+    "replacements": ["new", "next"], "expected": ["new!", "next!"]
+  },
+  {
+    "initial": "abc", "typed": "ac",
+    "replacements": ["first", "second"], "expected": ["ac", "ac"]
+  },
+  {
+    "initial": "e", "typed": "é",
+    "replacements": ["A", "B"], "expected": ["é", "é"]
+  }
+]
