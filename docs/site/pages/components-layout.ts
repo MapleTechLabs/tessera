@@ -52,7 +52,7 @@ export const buildComponentsLayout = (): string => {
 				{
 					label: "Tessera UI Control & Style",
 					lang: "ts",
-					code: `import { Frame } from "@mapletechlabs/tessera-ui"
+					code: `import { Frame } from "@mapletechlabs/tessera/ui"
 import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 Frame({
@@ -111,7 +111,7 @@ h.box.style(uiStyles.card).children(/* ... */)`,
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { Stack } from "@mapletechlabs/tessera-ui"
+					code: `import { Stack } from "@mapletechlabs/tessera/ui"
 import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 Stack({
@@ -160,7 +160,7 @@ h.box.style(uiStyles.stack({ axis: "horizontal", justify: "between", density: "c
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { Divider } from "@mapletechlabs/tessera-ui"
+					code: `import { Divider } from "@mapletechlabs/tessera/ui"
 
 Divider({})
 Divider({ label: "Or continue with" })`,

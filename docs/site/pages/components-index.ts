@@ -2,15 +2,28 @@
  * Components Reference — All Components Directory (`components/index.html`).
  * shadcn/ui-style clean component directory + live ui.createTheme switcher.
  */
+import { readFileSync } from "node:fs"
+import * as controls from "../../../packages/tessera-ui/src/components/index.ts"
 import { renderPage, type TocItem } from "../layout.ts"
 import { brandPresets, cls, dynAttrs, uiStyles } from "../theme-data.ts"
-import { linkCard, section } from "../ui.ts"
+import { apiTable, linkCard, section } from "../ui.ts"
+
+const support = readFileSync(new URL("../../host-support.md", import.meta.url), "utf8")
+	.split("\n")
+	.filter((line) => line.startsWith("| "))
+	.slice(2)
+	.map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()))
+if (support.some((row) => row.length !== 4) ||
+	support.map(([name]) => name).sort().join() !== Object.keys(controls).sort().join()) {
+	throw new Error("Update docs/host-support.md for each exported Tessera UI component")
+}
 
 const toc: TocItem[] = [
 	{ id: "directory", label: "Component Directory" },
 	{ id: "theme-bar", label: "Live Brand Themes" },
 	{ id: "quick-gallery", label: "Interactive Preview" },
 	{ id: "host-mapped", label: "Apple Host-Mapped Controls" },
+	{ id: "support", label: "Host support" },
 ]
 
 export const buildComponentsIndex = (): string => {
@@ -114,6 +127,13 @@ export const buildComponentsIndex = (): string => {
 </div>`,
 	)
 
+	const supportSection = section(
+		"support",
+		"Host support",
+		"Compare default controls and their interaction limits. Verify keyboard and screen-reader behavior in your own screens.",
+		apiTable(["Component", "Web", "SwiftUI", "Interaction and accessibility"], support),
+	)
+
 	return renderPage({
 		path: "components/index.html",
 		title: "Components",
@@ -122,6 +142,6 @@ export const buildComponentsIndex = (): string => {
 			"Token-closed cross-platform controls built on @mapletechlabs/tessera/ui and @mapletechlabs/tessera/ui/style.",
 		section: "components",
 		toc,
-		content: directorySection + themeBarSection + quickGallerySection + hostMappedSection,
+		content: directorySection + themeBarSection + quickGallerySection + hostMappedSection + supportSection,
 	})
 }

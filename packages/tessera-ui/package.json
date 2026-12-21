@@ -7,13 +7,20 @@
 	"type": "module",
 	"files": [
 		"src",
+		"!src/**/*.test.ts",
+		"!src/**/*.typetest.ts",
+		"!src/native/__goldens__",
+		"!src/demo",
 		"LICENSE",
 		"NOTICE",
 		"README.md"
 	],
 	"exports": {
 		".": "./src/index.ts",
-		"./style": "./src/style/default/index.ts",
+		"./style": "./src/style.ts",
+		"./style/tokens": "./src/publicTokens.ts",
+		"./components": "./src/components/index.ts",
+		"./vocabulary": "./src/vocabulary/index.ts",
 		"./*": "./src/*.ts"
 	},
 	"peerDependencies": {

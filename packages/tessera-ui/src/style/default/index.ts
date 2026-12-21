@@ -10,7 +10,7 @@
  * - `UiPortableLayer` (styled 5-primitive default) & `UiAppleLayer` / `UiAppleElements` (native SwiftUI mapping)
  */
 import { bindDesignSystem } from "@mapletechlabs/tessera"
-import { createDesignSystem } from "@mapletechlabs/tessera/style"
+import { createDesignSystem, MeasuredLength } from "@mapletechlabs/tessera/style"
 import { uiTokens } from "../tokens.ts"
 
 const uiDesignSystem = createDesignSystem(uiTokens, {
@@ -21,6 +21,7 @@ const uiDesignSystem = createDesignSystem(uiTokens, {
 			progressTrack: 6,
 			dot: 8,
 			iconSm: 16,
+			icon: 18,
 			iconMd: 20,
 			trackHeight: 22,
 			controlXs: 24,
@@ -97,7 +98,31 @@ export const uiThemes = {
 	}),
 } as const
 
+const spacing = {
+	none: { gap: t.space[0] },
+	tight: { gap: t.space["0.5"] },
+	snug: { gap: t.space["1.5"] },
+	compact: { gap: t.space[2] },
+	cozy: { gap: t.space[3] },
+	regular: { gap: t.space[4] },
+	loose: { gap: t.space[5] },
+	relaxed: { gap: t.space[6] },
+}
+
 export const uiStyles = ui.createStyles({
+	spacing: ui.variants({ variants: { density: spacing }, defaultVariants: { density: "regular" } }),
+	icon: { size: sz.icon },
+	iconTile: { padding: t.space["1.5"] },
+	tileImage: { size: sz.controlToolbar },
+	badgeImage: { size: sz.iconSm },
+	avatarImage: { width: "full", height: "full" },
+	richText: { gap: t.space[1] },
+	chartBars: { gap: t.space[1] },
+	chartBar: ui.dynamic({ width: t.space[3] }, (height: number) => ({ height: new MeasuredLength(height) })),
+	dimensions: ui.dynamic((width?: number, height?: number) => ({
+		width: width === undefined ? undefined : new MeasuredLength(Math.max(0, width)),
+		height: height === undefined ? undefined : new MeasuredLength(Math.max(0, height)),
+	})),
 	surface: {
 		background: t.color.surface,
 		color: t.color.fg,
@@ -636,16 +661,7 @@ export const uiStyles = ui.createStyles({
 				horizontal: { layout: "row", align: "center" },
 				reflow: { layout: "column", regular: { layout: "row", align: "center" } },
 			},
-			density: {
-				none: { gap: t.space[0] },
-				tight: { gap: t.space["0.5"] },
-				snug: { gap: t.space["1.5"] },
-				compact: { gap: t.space[2] },
-				cozy: { gap: t.space[3] },
-				regular: { gap: t.space[4] },
-				loose: { gap: t.space[5] },
-				relaxed: { gap: t.space[6] },
-			},
+			density: spacing,
 			align: {
 				start: { align: "start" },
 				center: { align: "center" },

@@ -134,8 +134,8 @@ enum StyleAudit {
         assertEq("Swift floating material variant", TesseraTheme.material("floating")?.variant, .regular)
 
         // 2. Verify live computed CSS styles in offscreen 1100px WKWebView (default & @layer modes)
-        guard CommandLine.arguments.count >= 2 else {
-            fputs("Usage: audit <fixture.json>\n", stderr)
+        guard CommandLine.arguments.count >= 3 else {
+            fputs("Usage: audit <fixture.json> <preferences.js>\n", stderr)
             exit(1)
         }
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])),
@@ -150,8 +150,43 @@ enum StyleAudit {
 
         func runNext() {
             guard !modes.isEmpty else {
-                print("style-audit --apple: Swift 6 + WKWebView (default & @layer) parity verified!")
-                exit(0)
+                // Mount the same TypeScript entry point shown on the docs site in real WebKit.
+                guard let script = try? String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8) else {
+                    fputs("Unable to read the quickstart bundle\n", stderr)
+                    exit(1)
+                }
+                let check = """
+                document.body.replaceChildren()
+                document.head.replaceChildren();
+                \(script)
+                async function waitFor(read) {
+                  for (let i = 0; i < 100; i++) {
+                    if (read()) return
+                    await new Promise(resolve => setTimeout(resolve, 25))
+                  }
+                  throw new Error("Missing UI update: " + document.body.textContent)
+                }
+                const toggle = () => document.querySelector('[aria-label="Sync across devices"]')
+                await waitFor(() => toggle()?.getAttribute('aria-pressed') === 'true')
+                toggle().click()
+                await waitFor(() => toggle()?.getAttribute('aria-pressed') === 'false')
+                const save = [...document.querySelectorAll('button')].find(el => el.textContent === 'Save changes')
+                save.click()
+                await waitFor(() => save.disabled && save.textContent === 'Saved')
+                return document.head.querySelectorAll('style[data-ts-bucket]').length
+                """
+                runner.webView.callAsyncJavaScript(check, arguments: [:], in: nil, in: .page) { result in
+                    switch result {
+                    case .failure(let error):
+                        fputs("Quickstart failed in WebKit: \(error)\n", stderr)
+                        exit(1)
+                    case .success(let value):
+                        assertEq("Quickstart style buckets", value as? Int, 12)
+                        print("style-audit --apple: Swift 6, WKWebView styles and quickstart interactions verified!")
+                        exit(0)
+                    }
+                }
+                return
             }
             let (label, css) = modes.removeFirst()
             runner.run(css: css) { result in

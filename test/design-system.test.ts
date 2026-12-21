@@ -6,6 +6,7 @@ import {
 	createDesignSystem,
 	createTheme,
 	defineTokens,
+	MeasuredLength,
 	style,
 	StyleContractError,
 	variants,
@@ -117,6 +118,15 @@ describe("createDesignSystem strict token enforcement", () => {
 				rogue: variants({ variants: { a: { x: { background: "#f00" } } } }) as any,
 			}),
 		).toThrow(StyleContractError)
+	})
+
+	it("limits measured dimensions to dynamic width and height", () => {
+		const length = new MeasuredLength(93.5)
+		expect(ui.dynamic(() => ({ width: length }))().dynamic?.width).toBe(93.5)
+		for (const n of [-1, NaN, Infinity]) expect(() => new MeasuredLength(n)).toThrow(StyleContractError)
+		expect(() => ui.style({ height: length } as any)).toThrow(StyleContractError)
+		expect(() => ui.dynamic(() => ({ width: 83 } as any))()).toThrow(StyleContractError)
+		expect(() => ui.dynamic(() => ({ height: { value: 83 } } as any))()).toThrow(StyleContractError)
 	})
 
 	it("forbids paint/typography in ds.layout() and ds.dynamic()", () => {

@@ -211,6 +211,7 @@ export {
 // Strict Token-Closed Design Systems
 export {
 	createDesignSystem,
+	MeasuredLength,
 	type AnyDesignSystem,
 	type BrandedDynamicStyle,
 	type BrandedLinearGradient,

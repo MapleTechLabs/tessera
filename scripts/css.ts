@@ -15,7 +15,7 @@ import {
 	emitRootTokensCss,
 	emitThemeCss,
 	type CompiledAtom,
-} from "../src/style/web.ts"
+} from "../src/style/webCompiler.ts"
 
 export interface GenerateCssOptions {
 	readonly tokens: TokenSystem<any>

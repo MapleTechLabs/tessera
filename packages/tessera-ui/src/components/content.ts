@@ -1,4 +1,4 @@
-import { uiStyles } from "../style/default/index.ts"
+import { uiStyles } from "../style.ts"
 import { control } from "./control.ts"
 import { masks } from "./masks.ts"
 
@@ -16,9 +16,10 @@ export const Text = control("text", (h, p) =>
 )
 export const Heading = control("heading", (h, p) =>
 	h.text
+		.heading(p.level ?? "2")
 		.style(
 			uiStyles.text({
-				role: p.level === "3" ? "title" : p.level === "2" ? "headline" : "display",
+				role: p.level === "1" ? "display" : p.level === "3" ? "title" : "headline",
 				strong: true,
 			}),
 		)
@@ -31,26 +32,13 @@ export const Icon = control("icon", (h, p) =>
 				.template()
 				.src(p.name && masks[p.name])
 				.alt("")
-				.width(18)
-				.height(18),
+				.style(uiStyles.icon),
 )
 export const Image = control("image", (h, p, on) => {
-	const image = h.image.src(p.src).alt(p.alt).width(p.width).height(p.height)
+	const image = h.image.src(p.src).alt(p.alt).style(uiStyles.dimensions(p.width, p.height))
 	return on.press ? h.pressable.label(p.alt).on("press", on.press).children(image) : image
 })
-const sizes = {
-	xxsmall: 16,
-	xsmall: 20,
-	small: 24,
-	regular: 32,
-	medium: 40,
-	large: 48,
-	xlarge: 64,
-	inline: 16,
-	row: 32,
-}
 export const Avatar = control("avatar", (h, p, on) => {
-	const size = sizes[p.size ?? "regular"]
 	const initials =
 		p.initials ??
 		p.name
@@ -65,7 +53,7 @@ export const Avatar = control("avatar", (h, p, on) => {
 		.label(p.name)
 		.children(
 			p.src
-				? h.image.src(p.src).alt(p.name).width(size).height(size)
+				? h.image.src(p.src).alt(p.name).style(uiStyles.avatarImage)
 				: h.text(initials || "?"),
 			!!p.presence && p.presence !== "none" && h.text.style(uiStyles.text({ role: "micro" })).children(p.presence),
 			!!p.mark && p.mark !== "none" && h.text.style(uiStyles.text({ role: "micro" })).children(p.mark),
@@ -78,8 +66,8 @@ export const AvatarStack = control("avatarStack", (h, p) =>
 export const IconTile = control("iconTile", (h, p, on) => {
 	const tile = h.box
 		.label(p.label)
-		.padding(6)
-		.children(p.image ? h.image.src(p.image).alt(p.label).width(28).height(28) : Icon({ name: p.name }))
+		.style(uiStyles.iconTile)
+		.children(p.image ? h.image.src(p.image).alt(p.label).style(uiStyles.tileImage) : Icon({ name: p.name }))
 	return on.press ? h.pressable.label(p.label).on("press", on.press).children(tile) : tile
 })
 export const Badge = control("badge", (h, p) =>
@@ -94,7 +82,7 @@ export const Badge = control("badge", (h, p) =>
 		)
 		.hint(p.title)
 		.children(
-			!!p.image && h.image.src(p.image).width(16).height(16),
+			!!p.image && h.image.src(p.image).style(uiStyles.badgeImage),
 			!!p.icon && Icon({ name: p.icon }),
 			h.text.style(uiStyles.text({ role: "caption", ...(p.truncate ? { truncate: true } : {}) })).children(p.label),
 			!!p.detail && h.text.style(uiStyles.text({ role: "caption", tone: "muted" })).children(p.detail),
@@ -157,7 +145,7 @@ export const CodeBlock = control("codeBlock", (h, p, on) =>
 )
 export const RichText = control("richText", (h, p, on) => {
 	let index = 0
-	return h.box.gap(4).children(
+	return h.box.style(uiStyles.richText).children(
 		p.blocks?.map((block, at) => {
 			if (block[0] === 1)
 				return CodeBlock(
@@ -246,7 +234,7 @@ export const Chart = control("chart", (h, p, on) => {
 	const height = p.size === "small" ? 44 : p.size === "large" ? 160 : 96
 	return h.box
 		.label(p.label)
-		.gap(6)
+		.style(uiStyles.spacing({ density: "snug" }))
 		.children(
 			!!p.label && h.text.strong().children(p.label),
 			p.loading
@@ -255,7 +243,7 @@ export const Chart = control("chart", (h, p, on) => {
 						.axis("horizontal")
 						.align("end")
 						.scroll("horizontal")
-						.gap(4)
+						.style(uiStyles.chartBars)
 						.children(
 							Array.from({ length }, (_, index) => {
 								const label = p.labels?.[index] ?? String(index + 1)
@@ -277,15 +265,12 @@ export const Chart = control("chart", (h, p, on) => {
 													v == null
 														? null
 														: h.box
-																.width(12)
-																.height(
-																	Math.max(1, (height * Math.abs(v)) / max),
-																)
+																.style(uiStyles.chartBar(Math.max(1, (height * Math.abs(v)) / max)))
 																.fill()
 																.children(),
 												),
 											),
-										h.text.size(11).children(label),
+										h.text.style(uiStyles.text({ role: "tiny" })).children(label),
 									)
 							}),
 						),
@@ -296,7 +281,7 @@ export const Heatmap = control("heatmap", (h, p, on) =>
 	h.box
 		.label(p.label)
 		.columns(7)
-		.gap(2)
+		.style(uiStyles.spacing({ density: "tight" }))
 		.children(
 			p.days?.map((day) =>
 				h.pressable

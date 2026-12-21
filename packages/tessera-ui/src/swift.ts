@@ -1,5 +1,5 @@
 import { generateSwift as compile, type GenerateSwiftOptions } from "@mapletechlabs/tessera/swift"
-import { uiThemes, uiTokens } from "./style/default/index.ts"
+import { uiThemes, uiTokens } from "./style.ts"
 
 export type { GenerateSwiftOptions }
 

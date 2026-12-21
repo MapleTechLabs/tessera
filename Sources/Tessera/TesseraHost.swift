@@ -306,10 +306,12 @@ private struct Element: View {
                 if allLiterals {
                     Text(verbatim: literalChildren.map(\.text).joined())
                         .modifier(LegacyTextModifier(node: node, hasStyle: hasStyle))
+                        .accessibilityAddTraits(node.props["heading"] == nil ? [] : .isHeader)
                         .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
                 } else {
                     HStack(spacing: 0) { children }
                         .modifier(LegacyTextModifier(node: node, hasStyle: hasStyle))
+                        .accessibilityAddTraits(node.props["heading"] == nil ? [] : .isHeader)
                         .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
                 }
             case .literal:
@@ -332,6 +334,7 @@ private struct Element: View {
                 .disabled(node.flag("disabled"))
                 .accessibilityLabelIfPresent(node.string("label"))
                 .accessibilityAddTraits(node.flag("selected") ? .isSelected : [])
+                .modifier(PressableValue(node: node))
                 .onHover { hovering in
                     isHovered = hovering
                     emit("hover", ["active": hovering])
@@ -383,6 +386,16 @@ extension View {
     @ViewBuilder fileprivate func longPressIfPresent(_ enabled: Bool, perform: @escaping () -> Void) -> some View {
         if enabled { simultaneousGesture(LongPressGesture().onEnded { _ in perform() }) }
         else { self }
+    }
+}
+
+private struct PressableValue: ViewModifier {
+    let node: Node
+    func body(content: Content) -> some View {
+        if node.flag("mixed") { content.accessibilityValue("Mixed") }
+        else if case .bool(let open) = node.props["expanded"] {
+            content.accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
+        } else { content }
     }
 }
 

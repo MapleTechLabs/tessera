@@ -1,4 +1,4 @@
-import { uiStyles } from "../style/default/index.ts"
+import { uiStyles } from "../style.ts"
 import { control, type Listeners } from "./control.ts"
 import type { Builders } from "@mapletechlabs/tessera"
 import type { MenuGroups } from "../vocabulary/content.ts"
@@ -18,12 +18,12 @@ function entries<M>(h: Builders<M>, groups: MenuGroups = [], on: Listeners<"menu
 							{ change: ({ value }) => on.change?.({ id: item.id, value }) },
 						)
 					if (item.entries)
-						return h.box.disclosure(item.label).children(
+						return h.box.choices().disclosure(item.label).children(
 							h.box.style(uiStyles.menuPanel).children(
 								item.entries.map((sub) =>
 									h.pressable
 										.style(uiStyles.listItem({ dense: true }))
-										.disabled(!!sub.disabled)
+										.disabled(!!item.disabled || !!sub.disabled)
 										.selected(sub.checked)
 										.on("press", () => on.select?.({ id: sub.id }))
 										.children(h.text(sub.label)),
@@ -43,10 +43,10 @@ function entries<M>(h: Builders<M>, groups: MenuGroups = [], on: Listeners<"menu
 }
 
 export const Menu = control("menu", (h, p, on) =>
-	h.box.disclosure(p.label ?? "Menu").children(p.trigger, entries(h, p.entries, on)),
+	h.box.choices().disclosure(p.label ?? "Menu").children(p.trigger, entries(h, p.entries, on)),
 )
 export const ContextMenu = control("contextMenu", (h, p, on) =>
-	h.box.children(p.children, h.box.disclosure("Actions").children(entries(h, p.entries, on))),
+	h.box.children(p.children, h.box.choices().disclosure("Actions").children(entries(h, p.entries, on))),
 )
 export const Sheet = control("sheet", (h, p, on) =>
 	h.box
@@ -107,6 +107,7 @@ export const Popover = control("popover", (h, p, on) =>
 )
 export const Toast = control("toast", (h, p, on) =>
 	h.box
+		.role("status")
 		.style(uiStyles.toast)
 		.hidden(!p.open)
 		.children(

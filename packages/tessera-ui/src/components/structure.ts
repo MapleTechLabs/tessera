@@ -1,4 +1,4 @@
-import { uiStyles } from "../style/default/index.ts"
+import { uiStyles } from "../style.ts"
 import { control, rows } from "./control.ts"
 import { Icon } from "./content.ts"
 
@@ -105,7 +105,7 @@ export const SplitView = control("splitView", (h, p, on) =>
 				.children(h.text("Reset")),
 		!!p.detail &&
 			h.box
-				.width(p.detailWidth)
+				.style(uiStyles.dimensions(p.detailWidth))
 				.children(
 					on.dismissDetail &&
 						h.pressable
@@ -123,6 +123,7 @@ export const Section = control("section", (h, p, on) =>
 			p.collapsible
 				? h.pressable
 						.style(uiStyles.button({ variant: "quiet", size: "small" }))
+						.expanded(!p.collapsed)
 						.on("press", () => on.toggle?.({ collapsed: !p.collapsed }))
 						.children(h.text((p.collapsed ? "▸ " : "▾ ") + (p.title ?? "")))
 				: !!p.title && h.text.style(uiStyles.text({ role: "overline", tone: "muted" })).children(p.title),
@@ -190,6 +191,7 @@ export const Disclosure = control("disclosure", (h, p, on) =>
 			.children(
 				h.pressable
 					.style(uiStyles.listItem({ ...(p.tone === "danger" ? { destructive: true } : {}) }))
+					.expanded(!!p.open)
 					.on("press", () => on.toggle?.({ open: !p.open }))
 					.children(
 						!!p.icon && Icon({ name: p.icon }),

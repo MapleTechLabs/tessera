@@ -2,7 +2,7 @@
 
 Tessera UI provides ready-made controls, layout, web renderers, icons, and a default theme for [Tessera](../../README.md). Use the same typed screens with the web host or a native client that implements the corresponding views.
 
-Install both workspace packages as described in the [repository guide](../../README.md#install). The examples use Effect 4 and `@effect/ui`.
+New apps can import the same controls from `@mapletechlabs/tessera/ui`. For the standalone imports below, install both packages from the same checkout as described in the [repository guide](../../README.md#install). See the [host support matrix](../../docs/host-support.md) for per-control behavior. The examples use Effect 4 and `@effect/ui`.
 
 ## Use a component
 

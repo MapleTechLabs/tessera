@@ -58,7 +58,7 @@ export const buildComponentsFeedback = (): string => {
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { Badge } from "@mapletechlabs/tessera-ui"
+					code: `import { Badge } from "@mapletechlabs/tessera/ui"
 
 Badge({ label: "Shipped", tone: "success", pill: true })
 Badge({ label: "Beta", tone: "accent", appearance: "outline", size: "small" })
@@ -178,7 +178,7 @@ Banner(
 				{
 					label: "Tessera UI Control",
 					lang: "ts",
-					code: `import { Progress } from "@mapletechlabs/tessera-ui"
+					code: `import { Progress } from "@mapletechlabs/tessera/ui"
 
 // Value in [0, 1]
 Progress({ label: "Bundle compilation", value: 0.68 })
@@ -292,7 +292,7 @@ Avatar({ name: "Tessera Studio", initials: "TS", size: "medium", corners: "squar
 				{
 					label: "Tessera UI Text & Style",
 					lang: "ts",
-					code: `import { Text } from "@mapletechlabs/tessera-ui"
+					code: `import { Text } from "@mapletechlabs/tessera/ui"
 import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 Text({ role: "headline", strong: true, children: "Release Summary" })

@@ -33,11 +33,19 @@ export const InputChange = Schema.Struct({
 })
 const inputValue = Schema.Struct({ value: Schema.String })
 
+const boxSemantics = {
+	role: value(Schema.Literals(["table", "row", "columnheader", "cell", "group", "status"])),
+	sort: value(Schema.Literals(["ascending", "descending"])),
+	choices: flag,
+}
+const heading = value(Schema.Literals(["1", "2", "3", "4", "5", "6"]))
+
 /** The shared rendering contract. A component expands into these elements before either host sees it. */
 export const primitives = {
 	box: defineElement({
 		content: "elements",
 		props: {
+			...boxSemantics,
 			axis: option(Schema.Literals(["vertical", "horizontal"]), "vertical"),
 			gap: count,
 			padding: count,
@@ -59,17 +67,26 @@ export const primitives = {
 	}),
 	text: defineElement({
 		content: "text",
-		props: { strong: flag, size: count, mono: flag, truncate: flag, italic: flag, strike: flag },
+		props: { heading, strong: flag, size: count, mono: flag, truncate: flag, italic: flag, strike: flag },
 	}),
 	pressable: defineElement({
 		content: "elements",
-		props: { disabled: flag, label: text, selected: value(Schema.Boolean), href: text },
+		props: {
+			disabled: flag,
+			label: text,
+			selected: value(Schema.Boolean),
+			mixed: flag,
+			expanded: value(Schema.Boolean),
+			href: text,
+		},
 		events: { press: empty, longPress: empty, hover: Schema.Struct({ active: Schema.Boolean }) },
 	}),
 	image: defineElement({ props: { src: text, alt: text, width: count, height: count, template: flag } }),
 	input: defineElement({
 		props: {
 			state: controlled(InputState),
+			hint: text,
+			invalid: flag,
 			autofocus: flag,
 			required: flag,
 			mono: flag,
@@ -232,6 +249,7 @@ export const strictPrimitives = {
 	box: defineElement({
 		content: "elements",
 		props: {
+			...boxSemantics,
 			axis: option(Schema.Literals(["vertical", "horizontal"]), "vertical"),
 			fill: flag,
 			grow: flag,
@@ -248,7 +266,7 @@ export const strictPrimitives = {
 	}),
 	text: defineElement({
 		content: "text",
-		props: { strong: flag, mono: flag, truncate: flag, italic: flag, strike: flag },
+		props: { heading, strong: flag, mono: flag, truncate: flag, italic: flag, strike: flag },
 	}),
 	pressable: primitives.pressable,
 	image: defineElement({ props: { src: text, alt: text, template: flag } }),

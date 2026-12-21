@@ -1,5 +1,5 @@
 import { buttonBody } from "../Button.ts"
-import { uiStyles } from "../style/default/index.ts"
+import { uiStyles } from "../style.ts"
 import { control } from "./control.ts"
 import { Icon } from "./content.ts"
 

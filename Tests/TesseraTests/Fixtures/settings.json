@@ -2524,6 +2524,7 @@
         "props",
         22,
         {
+          "choices": true,
           "disclosure": "More"
         }
       ],

@@ -116,6 +116,11 @@ if (process.argv.includes("--apple")) {
 	const dir = mkdtempSync(resolve(tmpdir(), "tessera-audit-"))
 	try {
 		const themeFile = resolve(dir, "TesseraTheme.swift")
+		const exampleFile = resolve(dir, "preferences.js")
+		execFileSync("bun", [
+			"build", resolve(import.meta.dirname, "../docs/examples/web.ts"),
+			"--target", "browser", "--format", "iife", "--outfile", exampleFile,
+		])
 		const harnessFile = resolve(import.meta.dirname, "style-audit.swift")
 		const binFile = resolve(dir, "audit")
 		const classAndVars = (s: (typeof probeStyles)[keyof typeof probeStyles]) => {
@@ -162,7 +167,7 @@ if (process.argv.includes("--apple")) {
 			["-framework", "SwiftUI", "-framework", "AppKit", "-framework", "WebKit", themeFile, harnessFile, "-o", binFile],
 			{ stdio: "inherit" },
 		)
-		execFileSync(binFile, [fixtureFile], { stdio: "inherit" })
+		execFileSync(binFile, [fixtureFile, exampleFile], { stdio: "inherit", timeout: 60_000 })
 	} finally {
 		rmSync(dir, { recursive: true, force: true })
 	}

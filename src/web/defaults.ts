@@ -1,3 +1,4 @@
+import { bindDisclosureKeys } from "./disclosure.ts"
 import { definePrimitive, type Plain, type Primitive } from "./primitives/define.ts"
 import type { primitives } from "../primitives.ts"
 import * as Revisions from "../native/revisions.ts"
@@ -22,8 +23,10 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	if (summary) {
 		content.dataset.tsContent = ""
 		node.append(summary, content)
+		if (node instanceof HTMLDetailsElement) bindDisclosureKeys(node, summary)
 	}
 	const style = content.style
+	let persistent = props.persistent === true
 	let grid = false
 	const show = () => {
 		if (!dialog?.isConnected || dialog.hidden || dialog.open) return
@@ -31,6 +34,15 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	}
 	const primitive = self(node, (key, value) => {
 		switch (key) {
+			case "role":
+				attribute(node, "role", value)
+				break
+			case "sort":
+				attribute(node, "aria-sort", value)
+				break
+			case "choices":
+				node.toggleAttribute("data-choices", value === true)
+				break
 			case "axis":
 				if (value === "horizontal") {
 					content.dataset.axis = "horizontal"
@@ -74,6 +86,9 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 			case "disclosure":
 				if (summary) summary.textContent = String(value ?? "")
 				break
+			case "persistent":
+				persistent = value === true
+				break
 			case "hidden":
 				node.hidden = value === true
 				if (node.hidden) content.dataset.hidden = ""
@@ -86,7 +101,7 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	if (dialog) {
 		dialog.oncancel = (event) => {
 			event.preventDefault()
-			send(primitive, "dismiss")
+			if (!persistent) send(primitive, "dismiss")
 		}
 		queueMicrotask(show)
 	}
@@ -106,6 +121,10 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 const text = definePrimitive("text", ({ outer, self }) => {
 	const node = outer("span")
 	return self(node, (key, value) => {
+		if (key === "heading") {
+			attribute(node, "role", value ? "heading" : null)
+			attribute(node, "aria-level", value)
+		}
 		if (key === "strong") node.style.fontWeight = value === true ? "bold" : ""
 		if (key === "italic") node.style.fontStyle = value ? "italic" : ""
 		if (key === "strike") node.style.textDecoration = value ? "line-through" : ""
@@ -124,6 +143,8 @@ const pressable = definePrimitive("pressable", ({ outer, self, props = {} }) => 
 	if (node instanceof HTMLButtonElement) node.type = "button"
 	let disabled = false
 	let href: Plain = null
+	let selected: Plain = null
+	let mixed = false
 	const primitive = self(node, (key, value) => {
 		if (key === "href") href = value
 		if (key === "disabled") {
@@ -135,10 +156,12 @@ const pressable = definePrimitive("pressable", ({ outer, self, props = {} }) => 
 		}
 		if (node instanceof HTMLAnchorElement) attribute(node, "href", disabled ? null : href)
 		if (key === "label") attribute(node, "aria-label", value)
-		if (key === "selected") {
-			attribute(node, "aria-pressed", String(value === true))
-			if (value === true) node.dataset.selected = ""
-			else delete node.dataset.selected
+		if (key === "expanded") attribute(node, "aria-expanded", typeof value === "boolean" ? String(value) : null)
+		if (key === "selected" || key === "mixed") {
+			if (key === "selected") selected = value
+			else mixed = value === true
+			attribute(node, "aria-pressed", mixed ? "mixed" : typeof selected === "boolean" ? String(selected) : null)
+			node.toggleAttribute("data-selected", selected === true)
 		}
 	})
 	node.onpointerenter = () => {
@@ -207,6 +230,8 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 			if (incoming) apply(Revisions.receive(state ?? Revisions.initial, incoming))
 			else state = undefined
 		}
+		if (key === "hint") attribute(node, "aria-description", value)
+		if (key === "invalid") attribute(node, "aria-invalid", value ? "true" : null)
 		if (key === "required") node.required = value === true
 		if (key === "mono") node.style.fontFamily = value ? "monospace" : ""
 		if (key === "submitLabel") attribute(node, "enterkeyhint", value)
@@ -275,10 +300,10 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 	node.onkeydown = (event) => {
 		if (node.disabled || event.isComposing) return
 		const chord = [
-			event.metaKey && "meta",
 			event.ctrlKey && "ctrl",
 			event.altKey && "alt",
 			event.shiftKey && "shift",
+			event.metaKey && "meta",
 			event.key,
 		]
 			.filter(Boolean)
