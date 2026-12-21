@@ -285,6 +285,37 @@ extension HostTests {
         XCTAssertEqual(event?[2] as? String, "change")
         XCTAssertEqual((event?[3] as? [String: Any])?["checked"] as? Bool, true)
     }
+
+    @MainActor
+    func testTesseraKitCrossPlatformScreen() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "kit", withExtension: "json", subdirectory: "Fixtures"))
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        func json(_ name: String) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(fixture[name])), as: UTF8.self)
+        }
+        var sent = [String]()
+        let host = TesseraHost { sent.append($0) }
+        try host.apply(json("initial"))
+
+        let toggle = try XCTUnwrap(host.tree.nodes.values.first { $0.string("label") == "Dark mode" })
+        XCTAssertEqual(toggle.tag, .pressable)
+        XCTAssertFalse(toggle.flag("selected"))
+        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "Tessera UI" })
+        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "60%" })
+
+        let view = TesseraView(host: host).frame(width: 360, height: 320)
+        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+
+        host.fire(toggle.id, "press", [:], observed: host.tree.sequence)
+        let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
+        XCTAssertEqual(event, fixture["press"] as? NSArray)
+
+        try host.apply(json("updated"))
+        XCTAssertEqual(host.tree.nodes[toggle.id]?.flag("selected"), true)
+        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "Dark" })
+        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "100%" })
+        XCTAssertNotNil(ImageRenderer(content: TesseraView(host: host).frame(width: 360, height: 320)).cgImage)
+    }
 }
 
 extension HostTests {

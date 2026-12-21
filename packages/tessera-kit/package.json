@@ -1,0 +1,25 @@
+{
+	"name": "@mapletechlabs/tessera-kit",
+	"version": "0.1.0",
+	"private": true,
+	"license": "FSL-1.1-ALv2",
+	"repository": "github:MapleTechLabs/tessera",
+	"type": "module",
+	"files": [
+		"src",
+		"README.md"
+	],
+	"exports": {
+		".": "./src/index.ts",
+		"./style": "./src/style/index.ts",
+		"./tokens": "./src/style/tokens.ts",
+		"./components": "./src/components/index.ts",
+		"./host": "./src/host.ts",
+		"./*": "./src/*.ts"
+	},
+	"peerDependencies": {
+		"@mapletechlabs/tessera": "workspace:*",
+		"@effect/ui": "*",
+		"effect": "^4.2.1"
+	}
+}

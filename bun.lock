@@ -21,6 +21,15 @@
         "@effect/ui",
       ],
     },
+    "packages/tessera-kit": {
+      "name": "@mapletechlabs/tessera-kit",
+      "version": "0.1.0",
+      "peerDependencies": {
+        "@effect/ui": "*",
+        "@mapletechlabs/tessera": "workspace:*",
+        "effect": "^4.2.1",
+      },
+    },
     "packages/tessera-ui": {
       "name": "@mapletechlabs/tessera-ui",
       "version": "0.4.0",
@@ -45,6 +54,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@mapletechlabs/tessera": ["@mapletechlabs/tessera@root:", {}],
+
+    "@mapletechlabs/tessera-kit": ["@mapletechlabs/tessera-kit@workspace:packages/tessera-kit"],
 
     "@mapletechlabs/tessera-ui": ["@mapletechlabs/tessera-ui@workspace:packages/tessera-ui"],
 

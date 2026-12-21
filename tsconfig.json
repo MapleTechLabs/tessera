@@ -1,5 +1,5 @@
 {
-	"include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "packages/tessera-ui/src/**/*.ts", "packages/tessera-ui/scripts/**/*.ts"],
+	"include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "packages/tessera-ui/src/**/*.ts", "packages/tessera-ui/scripts/**/*.ts", "packages/tessera-kit/src/**/*.ts", "packages/tessera-kit/docs/**/*.ts"],
 	"compilerOptions": {
 		"target": "ES2022",
 		"lib": ["ES2023", "DOM", "DOM.Iterable"],

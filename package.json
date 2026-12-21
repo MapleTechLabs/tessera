@@ -38,11 +38,18 @@
 		"./ui/components": "./packages/tessera-ui/src/components/index.ts",
 		"./ui/vocabulary": "./packages/tessera-ui/src/vocabulary/index.ts",
 		"./ui/*": "./packages/tessera-ui/src/*.ts",
+		"./kit": "./packages/tessera-kit/src/index.ts",
+		"./kit/style": "./packages/tessera-kit/src/style/index.ts",
+		"./kit/components": "./packages/tessera-kit/src/components/index.ts",
+		"./kit/host": "./packages/tessera-kit/src/host.ts",
+		"./kit/*": "./packages/tessera-kit/src/*.ts",
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
 		"icons": "bun packages/tessera-ui/scripts/icons.ts",
 		"docs": "bun docs/site/build.ts",
+		"docs:kit": "bun packages/tessera-kit/docs/build.ts",
+		"dev:kit": "bun packages/tessera-kit/docs/dev.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.sheets.json",
 		"check:consumer": "bun scripts/check-consumer.ts",

@@ -12,6 +12,7 @@
 		"src/primitives.ts",
 		"src/style/index.ts",
 		"packages/tessera-ui/src/style/default/index.ts",
-		"packages/tessera-ui/src/style-consumer.typetest.ts"
+		"packages/tessera-ui/src/style-consumer.typetest.ts",
+		"packages/tessera-kit/src/index.ts"
 	]
 }
