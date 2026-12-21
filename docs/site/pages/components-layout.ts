@@ -3,7 +3,7 @@
  * Covers: Card / Frame, Stack, Divider, and Frosted Glass Materials.
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, hazelStyles } from "../theme-data.ts"
+import { cls, uiStyles } from "../theme-data.ts"
 import { apiTable, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -28,12 +28,12 @@ export const buildComponentsLayout = (): string => {
 	const framePreview = `<div class="two-col">
 	${surfaces
 		.map(
-			([surface, desc]) => `<div data-ts="box" class="${cls(hazelStyles.frame({ surface }))}">
+			([surface, desc]) => `<div data-ts="box" class="${cls(uiStyles.frame({ surface }))}">
 		<div class="row" style="justify-content:space-between;width:100%">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">${surface}</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">${surface}</span>
 			<code class="ic" style="font-size:11px">surface: "${surface}"</code>
 		</div>
-		${surface === "row" ? "" : `<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">${desc}</span>`}
+		${surface === "row" ? "" : `<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">${desc}</span>`}
 	</div>`,
 		)
 		.join("\n")}
@@ -42,18 +42,18 @@ export const buildComponentsLayout = (): string => {
 	const frameSection = section(
 		"frame",
 		"Card & Frame Surfaces",
-		"<code class=\"ic\">Frame</code> (powered by <code class=\"ic\">hazelStyles.frame({ surface })</code>) provides 10 semantic surface presets, while <code class=\"ic\">hazelStyles.card</code> is the ergonomic shorthand for standard card containers.",
+		"<code class=\"ic\">Frame</code> (powered by <code class=\"ic\">uiStyles.frame({ surface })</code>) provides 10 semantic surface presets, while <code class=\"ic\">uiStyles.card</code> is the ergonomic shorthand for standard card containers.",
 		demoCard({
 			title: "Frame Surface Variants",
 			subtitle: "Switch between Light/Dark and Brand presets in the header to inspect surface layering",
-			badge: "hazelStyles.frame",
+			badge: "uiStyles.frame",
 			preview: framePreview,
 			tabs: [
 				{
-					label: "Hazel Control & Style",
+					label: "Tessera UI Control & Style",
 					lang: "ts",
 					code: `import { Frame } from "@mapletechlabs/tessera-ui"
-import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 Frame({
   surface: "card",
@@ -66,7 +66,7 @@ Frame({
 })
 
 // Or use the card style directly on h.box
-h.box.style(hazelStyles.card).children(/* ... */)`,
+h.box.style(uiStyles.card).children(/* ... */)`,
 				},
 			],
 		}) +
@@ -80,20 +80,20 @@ h.box.style(hazelStyles.card).children(/* ... */)`,
 	)
 
 	const stackPreview = `<div class="two-col">
-	<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "inset" }))}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">axis: "vertical" · density: "compact"</span>
-		<div data-ts="box" class="${cls(hazelStyles.stack({ axis: "vertical", density: "compact" }))}">
-			<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "tile" }))}">Item 1</div>
-			<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "tile" }))}">Item 2</div>
-			<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "tile" }))}">Item 3</div>
+	<div data-ts="box" class="${cls(uiStyles.frame({ surface: "inset" }))}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">axis: "vertical" · density: "compact"</span>
+		<div data-ts="box" class="${cls(uiStyles.stack({ axis: "vertical", density: "compact" }))}">
+			<div data-ts="box" class="${cls(uiStyles.frame({ surface: "tile" }))}">Item 1</div>
+			<div data-ts="box" class="${cls(uiStyles.frame({ surface: "tile" }))}">Item 2</div>
+			<div data-ts="box" class="${cls(uiStyles.frame({ surface: "tile" }))}">Item 3</div>
 		</div>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "inset" }))}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">axis: "reflow" (column → row at 768px)</span>
-		<div data-ts="box" class="${cls(hazelStyles.stack({ axis: "reflow", density: "cozy" }))}">
-			<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "tile" }))}" style="flex:1">Leading</div>
-			<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "tile" }))}" style="flex:1">Center</div>
-			<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "tile" }))}" style="flex:1">Trailing</div>
+	<div data-ts="box" class="${cls(uiStyles.frame({ surface: "inset" }))}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">axis: "reflow" (column → row at 768px)</span>
+		<div data-ts="box" class="${cls(uiStyles.stack({ axis: "reflow", density: "cozy" }))}">
+			<div data-ts="box" class="${cls(uiStyles.frame({ surface: "tile" }))}" style="flex:1">Leading</div>
+			<div data-ts="box" class="${cls(uiStyles.frame({ surface: "tile" }))}" style="flex:1">Center</div>
+			<div data-ts="box" class="${cls(uiStyles.frame({ surface: "tile" }))}" style="flex:1">Trailing</div>
 		</div>
 	</div>
 </div>`
@@ -101,27 +101,27 @@ h.box.style(hazelStyles.card).children(/* ... */)`,
 	const stackSection = section(
 		"stack",
 		"Stack",
-		"Flex container supporting <code class=\"ic\">vertical</code>, <code class=\"ic\">horizontal</code>, and responsive <code class=\"ic\">reflow</code> axes plus 8 semantic density gaps that scale automatically inside <code class=\"ic\">hazelThemes.dense</code>.",
+		"Flex container supporting <code class=\"ic\">vertical</code>, <code class=\"ic\">horizontal</code>, and responsive <code class=\"ic\">reflow</code> axes plus 8 semantic density gaps that scale automatically inside <code class=\"ic\">uiThemes.dense</code>.",
 		demoCard({
 			title: "Vertical & Responsive Reflow Stacks",
 			subtitle: "Toggle Dense in the top bar to watch Stack gaps scale via scoped space tokens",
-			badge: "hazelStyles.stack",
+			badge: "uiStyles.stack",
 			preview: stackPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Stack } from "@mapletechlabs/tessera-ui"
-import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 Stack({
   axis: "reflow",     // column on compact, row on regular (>= 768px / iPad)
-  density: "cozy",    // t.space[3] (12px normal, 8px in hazelThemes.dense)
+  density: "cozy",    // t.space[3] (12px normal, 8px in uiThemes.dense)
   align: "center",
   children: [/* ... */],
 })
 
-h.box.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))`,
+h.box.style(uiStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))`,
 				},
 			],
 		}) +
@@ -137,14 +137,14 @@ h.box.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density:
 			),
 	)
 
-	const dividerPreview = `<div data-ts="box" class="${cls(hazelStyles.card)}">
-	<span data-ts="text" class="${cls(hazelStyles.text({ role: "body" }))}">Hairline separator between sibling sections</span>
-	<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
-	<span data-ts="text" class="${cls(hazelStyles.text({ role: "body" }))}">Labeled divider with centered caption</span>
-	<div data-ts="box" class="${cls(hazelStyles.dividerRow)}">
-		<div data-ts="box" class="${cls(hazelStyles.dividerLine)}"></div>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Or continue with</span>
-		<div data-ts="box" class="${cls(hazelStyles.dividerLine)}"></div>
+	const dividerPreview = `<div data-ts="box" class="${cls(uiStyles.card)}">
+	<span data-ts="text" class="${cls(uiStyles.text({ role: "body" }))}">Hairline separator between sibling sections</span>
+	<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
+	<span data-ts="text" class="${cls(uiStyles.text({ role: "body" }))}">Labeled divider with centered caption</span>
+	<div data-ts="box" class="${cls(uiStyles.dividerRow)}">
+		<div data-ts="box" class="${cls(uiStyles.dividerLine)}"></div>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Or continue with</span>
+		<div data-ts="box" class="${cls(uiStyles.dividerLine)}"></div>
 	</div>
 </div>`
 
@@ -158,7 +158,7 @@ h.box.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density:
 			preview: dividerPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Divider } from "@mapletechlabs/tessera-ui"
 
@@ -176,24 +176,24 @@ Divider({ label: "Or continue with" })`,
 	)
 
 	const materialsPreview = `<div class="glass-stage">
-	<div data-ts="box" class="${cls(hazelStyles.toast)}" style="max-width:340px">
-		<div data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}" style="flex:1">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">hazelStyles.toast</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Translucent t.material.floating backdrop</span>
+	<div data-ts="box" class="${cls(uiStyles.toast)}" style="max-width:340px">
+		<div data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}" style="flex:1">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">uiStyles.toast</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Translucent t.material.floating backdrop</span>
 		</div>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "quiet", size: "xsmall" }))}">Undo</button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "quiet", size: "xsmall" }))}">Undo</button>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.menuPanel)}" style="width:240px">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">Floating Material</span>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.listItem({ dense: true }))}"><span>Inspector</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘I</span></button>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.listItem({ dense: true }))}"><span>Command Palette</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘K</span></button>
+	<div data-ts="box" class="${cls(uiStyles.menuPanel)}" style="width:240px">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">Floating Material</span>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.listItem({ dense: true }))}"><span>Inspector</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘I</span></button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.listItem({ dense: true }))}"><span>Command Palette</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘K</span></button>
 	</div>
 </div>`
 
 	const materialsSection = section(
 		"materials",
 		"Frosted Glass Materials",
-		"Both <code class=\"ic\">hazelStyles.toast</code> and <code class=\"ic\">hazelStyles.menuPanel</code> use <code class=\"ic\">hazelTokens.material.floating</code>, automatically degrading to opaque <code class=\"ic\">t.color.overlay</code> when Reduce Transparency or Forced Colors is active.",
+		"Both <code class=\"ic\">uiStyles.toast</code> and <code class=\"ic\">uiStyles.menuPanel</code> use <code class=\"ic\">uiTokens.material.floating</code>, automatically degrading to opaque <code class=\"ic\">t.color.overlay</code> when Reduce Transparency or Forced Colors is active.",
 		demoCard({
 			title: "Floating Toast & Menu Glass Surfaces",
 			badge: "t.material.floating",
@@ -203,12 +203,12 @@ Divider({ label: "Or continue with" })`,
 				{
 					label: "TypeScript",
 					lang: "ts",
-					code: `import { hazelStyles, hazelTokens as t } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { uiStyles, uiTokens as t } from "@mapletechlabs/tessera/ui/style"
 
 // Built-in glass material tokens:
 // t.material.floating -> { kind: "glass", variant: "regular", fallback: t.color.overlay }
 // t.material.elevated -> { kind: "glass", variant: "regular", fallback: t.color.surface }
-h.box.style(hazelStyles.toast).children(/* ... */)`,
+h.box.style(uiStyles.toast).children(/* ... */)`,
 				},
 			],
 		}),
@@ -217,7 +217,7 @@ h.box.style(hazelStyles.toast).children(/* ... */)`,
 	return renderPage({
 		path: "components/layout.html",
 		title: "Layout & Surfaces",
-		eyebrow: "Components Reference · Hazel Controls",
+		eyebrow: "Components Reference · Tessera UI Controls",
 		description:
 			"Cards, semantic Frame surfaces, responsive Stack containers, hairline Dividers, and frosted glass material overlays.",
 		section: "components",

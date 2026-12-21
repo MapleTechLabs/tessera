@@ -40,7 +40,7 @@ const Save = screen({
 })
 ```
 
-You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera-ui`. All 68 [Tessera UI components](packages/tessera-ui/README.md) run on these same hosts, including the fluent builders in `UI.component`. Both versions of Button render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
+You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera-ui`. All 56 [Tessera UI components](packages/tessera-ui/README.md) run on these same hosts, including the fluent builders in `UI.component`. Both versions of Button render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
 
 ## Shared primitives
 
@@ -120,11 +120,11 @@ This split changes imports. Existing UI components keep their builder syntax and
 | `UI`, `Spec`, `Content`, `TextField`, control options | `@mapletechlabs/tessera-ui` |
 | `withWebHost`, default renderers, icons | `@mapletechlabs/tessera-ui/web/mount`, `/web/defaults`, `/web/icons`, `/web/tabler` |
 | Native host with UI capability checks, Apple annotations | `@mapletechlabs/tessera-ui/native/host`, `/apple` |
-| Hazel preset, tokens, themes, styles, Swift defaults | `@mapletechlabs/tessera-ui/hazel`, `/style/tokens`, `/theme`, `/swift` |
+| Default UI preset, tokens, themes, styles, Swift defaults | `@mapletechlabs/tessera-ui/style`, `/style/tokens`, `/swift` |
 | `TesseraCommand`, custom hosts, wire protocol, styling engine and compilers | Keep the corresponding `@mapletechlabs/tessera` imports |
 
 ## Develop
 
 Run `bun run check` at the repository root to verify generated icons, type-check both packages, and run their TypeScript tests. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
 
-Run `bun run docs` to build Tessera's static documentation site (Main Docs + Hazel Components Reference) into `docs/site/out/` via [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`, `/swift`, and `/json`.
+Run `bun run docs` to build Tessera's static documentation site (Main Docs, API References & Tessera UI Components Reference) into `docs/site/out/` via [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`, `/swift`, and `/json`.

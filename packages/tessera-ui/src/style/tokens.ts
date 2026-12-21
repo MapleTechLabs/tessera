@@ -17,13 +17,13 @@ const sh = (
 })
 
 /**
- * Hazel Design System tokens built with `defineTokens(...).extend((t, p) => ...)`.
+ * Default Tessera UI tokens built with `defineTokens(...).extend((t, p) => ...)`.
  *
- * Raw Tailwind 4.3 + ink palette values live in `palette` (usable only inside `.extend()`),
+ * Raw palette values live in `palette` (usable only inside `.extend()`),
  * while semantic light/dark colors, spacing, radii, typography, shadows, glass materials,
- * and motion live as strongly-typed `TokenRef`s (`hazelTokens.color.primary`, `hazelTokens.space[2]`).
+ * and motion live as strongly-typed `TokenRef`s (`uiTokens.color.primary`, `uiTokens.space[2]`).
  */
-export const hazelTokens = defineTokens({
+export const uiTokens = defineTokens({
 	palette: {
 		white: "#ffffff",
 		black: "#000000",
@@ -57,22 +57,22 @@ export const hazelTokens = defineTokens({
 		"sky-300": "oklch(82.8% 0.111 230.318)",
 		"sky-500": "oklch(68.5% 0.169 237.323)",
 		"sky-700": "oklch(50% 0.134 242.749)",
-		"brand-100": "rgb(235 233 254)",
-		"brand-200": "rgb(217 214 254)",
-		"brand-300": "rgb(189 180 254)",
-		"brand-400": "rgb(155 138 251)",
-		"brand-500": "rgb(122 90 248)",
-		"brand-600": "rgb(105 56 239)",
-		"brand-700": "rgb(89 37 220)",
-		"brand-900": "rgb(62 28 150)",
-		"ink-0": "oklch(0.16 0 0)",
-		"ink-1": "oklch(0.185 0 0)",
-		"ink-2": "oklch(0.212 0 0)",
-		"ink-3": "oklch(0.22 0 0)",
-		"ink-4": "oklch(0.235 0 0)",
-		"ink-5": "oklch(0.25 0 0)",
-		"ink-6": "oklch(0.27 0 0)",
-		"ink-7": "oklch(0.3 0 0)",
+		"accent-100": "rgb(219 234 254)",
+		"accent-200": "rgb(191 219 254)",
+		"accent-300": "rgb(147 197 253)",
+		"accent-400": "rgb(96 165 250)",
+		"accent-500": "rgb(59 130 246)",
+		"accent-600": "rgb(37 99 235)",
+		"accent-700": "rgb(29 78 216)",
+		"accent-900": "rgb(30 58 138)",
+		"surface-0": "oklch(0.16 0 0)",
+		"surface-1": "oklch(0.185 0 0)",
+		"surface-2": "oklch(0.212 0 0)",
+		"surface-3": "oklch(0.22 0 0)",
+		"surface-4": "oklch(0.235 0 0)",
+		"surface-5": "oklch(0.25 0 0)",
+		"surface-6": "oklch(0.27 0 0)",
+		"surface-7": "oklch(0.3 0 0)",
 	},
 	font: {
 		sans: '"Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"',
@@ -186,12 +186,12 @@ export const hazelTokens = defineTokens({
 })
 	.extend((t, p) => ({
 		color: {
-			bg: { light: p.white, dark: p["ink-1"] },
-			surface: { light: p.white, dark: p["ink-2"] },
-			overlay: { light: p.white, dark: p["ink-4"] },
+			bg: { light: p.white, dark: p["surface-1"] },
+			surface: { light: p.white, dark: p["surface-2"] },
+			overlay: { light: p.white, dark: p["surface-4"] },
 			"overlay-fg": { light: p["zinc-950"], dark: p["zinc-50"] },
 			fg: { light: p["zinc-950"], dark: p["zinc-50"] },
-			muted: { light: p["zinc-100"], dark: p["ink-3"] },
+			muted: { light: p["zinc-100"], dark: p["surface-3"] },
 			"muted-fg": { light: p["zinc-600"], dark: p["zinc-400"] },
 			border: { light: p["zinc-200"], dark: "oklch(1 0 0 / 0.085)" },
 			"border-hover": { light: p["zinc-300"], dark: "oklch(1 0 0 / 0.14)" },
@@ -200,11 +200,11 @@ export const hazelTokens = defineTokens({
 			"field-hover": { light: "oklch(0 0 0 / 0.065)", dark: "oklch(1 0 0 / 0.08)" },
 			wash: { light: "oklch(0 0 0 / 0.035)", dark: "oklch(1 0 0 / 0.045)" },
 			"wash-strong": { light: "oklch(0 0 0 / 0.06)", dark: "oklch(1 0 0 / 0.08)" },
-			primary: p["brand-600"],
+			primary: p["accent-600"],
 			"primary-fg": "oklch(1 0 0)",
-			"primary-subtle": alpha(p["brand-500"], 0.15),
-			"primary-subtle-fg": { light: p["brand-700"], dark: p["brand-300"] },
-			secondary: { light: p["zinc-100"], dark: p["ink-6"] },
+			"primary-subtle": alpha(p["accent-500"], 0.15),
+			"primary-subtle-fg": { light: p["accent-700"], dark: p["accent-300"] },
+			secondary: { light: p["zinc-100"], dark: p["surface-6"] },
 			"secondary-fg": { light: p["zinc-950"], dark: p["zinc-50"] },
 			success: p["emerald-600"],
 			"success-fg": p.white,
@@ -220,17 +220,17 @@ export const hazelTokens = defineTokens({
 			"danger-subtle-fg": { light: p["red-700"], dark: p["red-400"] },
 			"info-subtle": { light: alpha(p["sky-500"], 0.15), dark: alpha(p["sky-500"], 0.1) },
 			"info-subtle-fg": { light: p["sky-700"], dark: p["sky-300"] },
-			navbar: { light: "oklch(0.988 0 0)", dark: p["ink-1"] },
+			navbar: { light: "oklch(0.988 0 0)", dark: p["surface-1"] },
 			"navbar-fg": { light: p["zinc-950"], dark: p["zinc-50"] },
-			sidebar: { light: "oklch(0.985 0 0)", dark: p["ink-0"] },
+			sidebar: { light: "oklch(0.985 0 0)", dark: p["surface-0"] },
 			"sidebar-fg": { light: p["zinc-950"], dark: p["zinc-50"] },
-			"sidebar-primary": { light: alpha(p["brand-500"], 0.15), dark: alpha(p["brand-500"], 0.2) },
-			"sidebar-primary-fg": { light: p["brand-700"], dark: p["brand-300"] },
+			"sidebar-primary": { light: alpha(p["accent-500"], 0.15), dark: alpha(p["accent-500"], 0.2) },
+			"sidebar-primary-fg": { light: p["accent-700"], dark: p["accent-300"] },
 			"sidebar-accent": { light: p["zinc-200"], dark: "oklch(1 0 0 / 0.07)" },
 			"sidebar-accent-fg": { light: p["zinc-950"], dark: p["zinc-50"] },
 			"sidebar-border": { light: "oklch(0.901 0.006 286.286)", dark: "oklch(1 0 0 / 0.07)" },
 			scrim: { light: "oklch(0.2 0.01 286 / 0.2)", dark: "oklch(0 0 0 / 0.5)" },
-			ring: { light: p["brand-600"], dark: p["brand-400"] },
+			ring: { light: p["accent-600"], dark: p["accent-400"] },
 			separator: { light: alpha(p["zinc-950"], 0.07), dark: alpha(p.white, 0.07) },
 			thumb: p.white,
 		},
@@ -265,4 +265,4 @@ export const hazelTokens = defineTokens({
 		},
 	}))
 
-export const tokens = hazelTokens
+export const tokens = uiTokens

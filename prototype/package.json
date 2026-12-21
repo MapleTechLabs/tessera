@@ -9,7 +9,6 @@
     "rune": "bun run link && cargo run --manifest-path rune/Cargo.toml --",
     "native": "bun run link && cargo build --manifest-path player/Cargo.toml --release",
     "ios": "bash ios/build.sh",
-    "check:hazel": "bash tests/hazel/check.sh",
     "swift": "bun run native && bash swift/build.sh && out/Tessera",
     "compose": "bun run native && bash compose/run.sh",
     "build": "bun run web && bun run native && bash swift/build.sh && cargo build --manifest-path rune/Cargo.toml",

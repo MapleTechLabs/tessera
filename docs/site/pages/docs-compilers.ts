@@ -2,7 +2,7 @@
  * Main Docs — Compilers & Targets (`compilers.html`).
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, compilerExcerpts, hazelStyles } from "../theme-data.ts"
+import { cls, compilerExcerpts, uiStyles } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -52,7 +52,7 @@ export const buildDocsCompilers = (): string => {
 	)
 
 	const cssPreview = `<div class="row" style="justify-content:space-between;gap:12px">
-	<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary" }))}">Primary Button</button>
+	<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary" }))}">Primary Button</button>
 	<code class="ic" style="font-size:11.5px;overflow-x:auto;max-width:100%">class="${compilerExcerpts.primaryButtonClasses}"</code>
 </div>`
 
@@ -62,7 +62,7 @@ export const buildDocsCompilers = (): string => {
 		"Static CSS generation emits the exact same FNV-1a32 atomic classes and CSS custom properties as runtime <code class=\"ic\">WebHost.layer()</code>, optionally wrapped in CSS <code class=\"ic\">@layer ts.reset, ..., ts.disabled</code>.",
 		demoCard({
 			title: "Real Compiled CSS Output",
-			subtitle: `Compiled live during docs build from hazelTokens + hazelThemes.dense + hazelStyles (${compilerExcerpts.totalCssKb} KB full Hazel sheet)`,
+			subtitle: `Compiled live during docs build from uiTokens + uiThemes.dense + uiStyles (${compilerExcerpts.totalCssKb} KB full Tessera UI sheet)`,
 			badge: "@layer ts.*",
 			preview: cssPreview,
 			tabs: [
@@ -70,14 +70,14 @@ export const buildDocsCompilers = (): string => {
 					label: "Compiler Usage",
 					lang: "ts",
 					code: `import { generateCss } from "@mapletechlabs/tessera/css"
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
 import { Effect } from "effect"
 
 const css = Effect.runSync(
   generateCss({
-    tokens: hazelTokens,
-    themes: [hazelThemes.dense, hazelThemes.dark, hazelThemes.light],
-    styles: [hazelStyles],
+    tokens: uiTokens,
+    themes: [uiThemes.dense, uiThemes.dark, uiThemes.light],
+    styles: [uiStyles],
     layers: true, // wraps all 12 buckets in @layer ts.reset .. ts.disabled
   }),
 )`,
@@ -100,14 +100,14 @@ const css = Effect.runSync(
 				label: "Compiler Usage (TS)",
 				lang: "ts",
 				code: `import { generateSwift } from "@mapletechlabs/tessera/swift"
-import { hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
 import { Effect } from "effect"
 
 const swiftSource = Effect.runSync(
   generateSwift({
-    tokens: hazelTokens,
-    themes: [hazelThemes.dense, hazelThemes.dark],
-    namespace: "HazelTokens",
+    tokens: uiTokens,
+    themes: [uiThemes.dense, uiThemes.dark],
+    namespace: "TesseraUiTokens",
   }),
 )`,
 			},
@@ -128,14 +128,14 @@ const swiftSource = Effect.runSync(
 				label: "Generate & Decode (TS)",
 				lang: "ts",
 				code: `import { generateJson, readJson } from "@mapletechlabs/tessera/json"
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
 import { Effect } from "effect"
 
 const json = Effect.runSync(
   generateJson({
-    tokens: hazelTokens,
-    themes: [hazelThemes.dense],
-    styles: { primaryButton: hazelStyles.button({ variant: "primary" }) },
+    tokens: uiTokens,
+    themes: [uiThemes.dense],
+    styles: { primaryButton: uiStyles.button({ variant: "primary" }) },
     pretty: true,
   }),
 )
@@ -161,15 +161,15 @@ const artifact = Effect.runSync(readJson(json))`,
 				lang: "ts",
 				code: `import { bindRune } from "@mapletechlabs/tessera/rune"
 import { createEngine } from "@mapletechlabs/tessera/style"
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
 
 // Strictly typed & runtime-checked for colorMode: "symbolic"
-const engine = createEngine(hazelTokens, { colorMode: "symbolic" })
+const engine = createEngine(uiTokens, { colorMode: "symbolic" })
 const rune = bindRune(engine, { glass: true, reduceTransparency: false })
 
 // Full resolved attribute snapshot for the active state & scoped theme
-const panelAttrs = rune.current(hazelStyles.menuPanel, {
-  theme: hazelThemes.dense,
+const panelAttrs = rune.current(uiStyles.menuPanel, {
+  theme: uiThemes.dense,
   scheme: "dark",
   sizeClass: "regular",
 })
@@ -185,15 +185,15 @@ const livePalette = rune.palette.evaluateAll({ primary: "#E11D48" }, "dark")`,
 		"Zero-Config Runtime Hosts",
 		"You never need a bundler plugin to use Tessera styles. Both Web and Native hosts handle style delivery automatically as part of Effect resource management.",
 		`<div class="two-col">
-	<div data-ts="box" class="${cls(hazelStyles.card)}">
+	<div data-ts="box" class="${cls(uiStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">Web Runtime</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">WebHost.layer()</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Shares one reference-counted <code class="ic">WebStyleSheet</code> per <code class="ic">Document</code> across concurrent mounts (12 fixed <code class="ic">&lt;style data-ts-bucket="0..11"&gt;</code> tags), deduplicates FNV-1a32 atoms lazily, optionally enforces <code class="ic">{ designSystem }</code>, and cleans up automatically when the last <code class="ic">Scope</code> closes.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">WebHost.layer()</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Shares one reference-counted <code class="ic">WebStyleSheet</code> per <code class="ic">Document</code> across concurrent mounts (12 fixed <code class="ic">&lt;style data-ts-bucket="0..11"&gt;</code> tags), deduplicates FNV-1a32 atoms lazily, optionally enforces <code class="ic">{ designSystem }</code>, and cleans up automatically when the last <code class="ic">Scope</code> closes.</span>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.card)}">
+	<div data-ts="box" class="${cls(uiStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">SwiftUI Runtime</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">NativeHost + TesseraHost</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Lazily registers pre-resolved <code class="ic">WireTheme</code> tables on <code class="ic">#root</code> (replayed automatically on <code class="ic">resync()</code>) and sends canonical <code class="ic">style</code>, <code class="ic">theme</code>, and <code class="ic">group</code> props rendered by <code class="ic">TesseraStyleModifier</code> &amp; <code class="ic">TesseraButtonStyle</code>.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">NativeHost + TesseraHost</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Lazily registers pre-resolved <code class="ic">WireTheme</code> tables on <code class="ic">#root</code> (replayed automatically on <code class="ic">resync()</code>) and sends canonical <code class="ic">style</code>, <code class="ic">theme</code>, and <code class="ic">group</code> props rendered by <code class="ic">TesseraStyleModifier</code> &amp; <code class="ic">TesseraButtonStyle</code>.</span>
 	</div>
 </div>` +
 			callout(

@@ -1,8 +1,8 @@
 /**
- * Idiomatic `@effect/ui` host-mapped Hazel controls (`HostComponent.Service` + `Component.logic` + `Layer`).
+ * Idiomatic `@effect/ui` host-mapped Tessera UI controls (`HostComponent.Service` + `Component.logic` + `Layer`).
  *
- * - Provide `HazelPortableLayer` to render every control with styled Hazel 5-primitive views (Web & SwiftUI).
- * - Provide `HazelAppleLayer` (with `HazelAppleElements.definitions` in `nativeCapabilitiesLayer` and
+ * - Provide `UiPortableLayer` to render every control with styled 5-primitive views (Web & SwiftUI).
+ * - Provide `UiAppleLayer` (with `UiAppleElements.definitions` in `nativeCapabilitiesLayer` and
  *   `host.register(...)` in SwiftUI) to map the exact same screens to real native SwiftUI controls
  *   (`SwiftUI.Toggle`, `.sheet`, `SwiftUI.Menu`, `SwiftUI.DatePicker`).
  */
@@ -18,20 +18,20 @@ import {
 } from "@mapletechlabs/tessera"
 import { stylePropsFields } from "@mapletechlabs/tessera/style"
 import { Schema } from "effect"
-import { hazelStyles } from "./index.ts"
+import { uiStyles } from "./index.ts"
 
 // ---------------------------------------------------------------------------
 // 1. Host-Agnostic Component Contracts (pure @effect/ui Feature.Service style)
 // ---------------------------------------------------------------------------
 
-export const HazelMenuEntry = Schema.Struct({
+export const UiMenuEntry = Schema.Struct({
 	id: Schema.String,
 	label: Schema.String,
 	destructive: Schema.optional(Schema.Boolean),
 	disabled: Schema.optional(Schema.Boolean),
 })
 
-export class HazelToggle extends HostComponent.Service<HazelToggle>()("HazelToggle", {
+export class UiToggle extends HostComponent.Service<UiToggle>()("UiToggle", {
 	props: Schema.Struct({
 		label: Schema.String,
 		checked: Schema.Boolean,
@@ -43,7 +43,7 @@ export class HazelToggle extends HostComponent.Service<HazelToggle>()("HazelTogg
 	}),
 }) {}
 
-export class HazelSheet extends HostComponent.Service<HazelSheet>()("HazelSheet", {
+export class UiSheet extends HostComponent.Service<UiSheet>()("UiSheet", {
 	props: Schema.Struct({
 		open: Schema.Boolean,
 		title: Schema.optional(Schema.String),
@@ -56,10 +56,10 @@ export class HazelSheet extends HostComponent.Service<HazelSheet>()("HazelSheet"
 	slots: ["body", "footer"] as const,
 }) {}
 
-export class HazelMenu extends HostComponent.Service<HazelMenu>()("HazelMenu", {
+export class UiMenu extends HostComponent.Service<UiMenu>()("UiMenu", {
 	props: Schema.Struct({
 		label: Schema.String,
-		entries: Schema.Array(HazelMenuEntry),
+		entries: Schema.Array(UiMenuEntry),
 		disabled: Schema.optional(Schema.Boolean),
 		...stylePropsFields,
 	}),
@@ -68,7 +68,7 @@ export class HazelMenu extends HostComponent.Service<HazelMenu>()("HazelMenu", {
 	}),
 }) {}
 
-export class HazelDatePicker extends HostComponent.Service<HazelDatePicker>()("HazelDatePicker", {
+export class UiDatePicker extends HostComponent.Service<UiDatePicker>()("UiDatePicker", {
 	props: Schema.Struct({
 		label: Schema.String,
 		value: Schema.String,
@@ -88,63 +88,63 @@ export class HazelDatePicker extends HostComponent.Service<HazelDatePicker>()("H
 
 const ToggleMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
 const ToggleLogic = Component.define({
-	name: "HazelToggle",
-	props: HazelToggle.props,
+	name: "UiToggle",
+	props: UiToggle.props,
 	model: Schema.Struct({}),
 	message: ToggleMsg,
-	events: HazelToggle.events,
+	events: UiToggle.events,
 }).logic({
 	init: () => ({}),
 	update: {
-		Toggled: ($, { checked }) => $.emit(HazelToggle.events.Changed({ checked })),
+		Toggled: ($, { checked }) => $.emit(UiToggle.events.Changed({ checked })),
 	},
 })
 
 const SheetMsg = UiSchema.TaggedEnum({ Dismiss: {} })
 const SheetLogic = Component.define({
-	name: "HazelSheet",
-	props: HazelSheet.props,
+	name: "UiSheet",
+	props: UiSheet.props,
 	model: Schema.Struct({}),
 	message: SheetMsg,
-	events: HazelSheet.events,
-	slots: HazelSheet.slots,
+	events: UiSheet.events,
+	slots: UiSheet.slots,
 }).logic({
 	init: () => ({}),
 	update: {
-		Dismiss: ($) => $.emit(HazelSheet.events.Dismissed()),
+		Dismiss: ($) => $.emit(UiSheet.events.Dismissed()),
 	},
 })
 
 const MenuMsg = UiSchema.TaggedEnum({ Pick: { id: Schema.String } })
 const MenuLogic = Component.define({
-	name: "HazelMenu",
-	props: HazelMenu.props,
+	name: "UiMenu",
+	props: UiMenu.props,
 	model: Schema.Struct({}),
 	message: MenuMsg,
-	events: HazelMenu.events,
+	events: UiMenu.events,
 }).logic({
 	init: () => ({}),
 	update: {
-		Pick: ($, { id }) => $.emit(HazelMenu.events.Selected({ id })),
+		Pick: ($, { id }) => $.emit(UiMenu.events.Selected({ id })),
 	},
 })
 
 const DateMsg = UiSchema.TaggedEnum({ Changed: { value: Schema.String } })
 const DateLogic = Component.define({
-	name: "HazelDatePicker",
-	props: HazelDatePicker.props,
+	name: "UiDatePicker",
+	props: UiDatePicker.props,
 	model: Schema.Struct({}),
 	message: DateMsg,
-	events: HazelDatePicker.events,
+	events: UiDatePicker.events,
 }).logic({
 	init: () => ({}),
 	update: {
-		Changed: ($, { value }) => $.emit(HazelDatePicker.events.Changed({ value })),
+		Changed: ($, { value }) => $.emit(UiDatePicker.events.Changed({ value })),
 	},
 })
 
 // ---------------------------------------------------------------------------
-// 3. Portable 5-Primitive Hazel Implementations (styled with `hazelStyles`)
+// 3. Portable 5-Primitive Implementations (styled with `uiStyles`)
 // ---------------------------------------------------------------------------
 
 const PortableToggle = screen(ToggleLogic).make({
@@ -152,16 +152,16 @@ const PortableToggle = screen(ToggleLogic).make({
 		h.pressable
 			.theme(h.props.theme)
 			.group(h.props.group)
-			.style(hazelStyles.toggleRow, h.props.style)
+			.style(uiStyles.toggleRow, h.props.style)
 			.disabled(h.props.disabled ?? false)
 			.selected(h.props.checked)
 			.label(h.props.label)
 			.on("press", ToggleMsg.Toggled({ checked: !h.props.checked }))
 			.children(
-				h.text.style(hazelStyles.text({ role: "label" })).children(h.props.label),
+				h.text.style(uiStyles.text({ role: "label" })).children(h.props.label),
 				h.box
-					.style(hazelStyles.toggleTrack({ checked: h.props.checked }))
-					.children(h.box.style(hazelStyles.toggleThumb)),
+					.style(uiStyles.toggleTrack({ checked: h.props.checked }))
+					.children(h.box.style(uiStyles.toggleThumb)),
 			),
 })
 
@@ -173,22 +173,22 @@ const PortableSheet = screen(SheetLogic).make({
 			.persistent(h.props.persistent ?? false)
 			.theme(h.props.theme)
 			.group(h.props.group)
-			.style(hazelStyles.dialog, h.props.style)
+			.style(uiStyles.dialog, h.props.style)
 			.on("dismiss", SheetMsg.Dismiss())
 			.children(
 				!!h.props.title &&
 					h.box
-						.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
+						.style(uiStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
 						.children(
-							h.text.style(hazelStyles.text({ role: "title" })).children(h.props.title),
+							h.text.style(uiStyles.text({ role: "title" })).children(h.props.title),
 							!h.props.persistent &&
 								h.pressable
 									.label("Close")
-									.style(hazelStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))
+									.style(uiStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))
 									.on("press", SheetMsg.Dismiss())
 									.children(h.text("×")),
 						),
-				h.box.style(hazelStyles.stack({ density: "compact" })).children(h.slots.body),
+				h.box.style(uiStyles.stack({ density: "compact" })).children(h.slots.body),
 				h.box.children(h.slots.footer),
 			),
 })
@@ -200,13 +200,13 @@ const PortableMenu = screen(MenuLogic).make({
 			.theme(h.props.theme)
 			.group(h.props.group)
 			.children(
-				h.box.style(hazelStyles.menuPanel, h.props.style).children(
+				h.box.style(uiStyles.menuPanel, h.props.style).children(
 					h.props.entries.map((entry) =>
 						h.pressable
 							.key(entry.id)
 							.label(entry.label)
 							.disabled(Boolean(h.props.disabled || entry.disabled))
-							.style(hazelStyles.listItem({ destructive: entry.destructive }))
+							.style(uiStyles.listItem({ destructive: entry.destructive }))
 							.on("press", MenuMsg.Pick({ id: entry.id }))
 							.children(h.text(entry.label)),
 					),
@@ -219,9 +219,9 @@ const PortableDatePicker = screen(DateLogic).make({
 		h.box
 			.theme(h.props.theme)
 			.group(h.props.group)
-			.style(hazelStyles.stack({ density: "snug" }))
+			.style(uiStyles.stack({ density: "snug" }))
 			.children(
-				h.text.style(hazelStyles.text({ role: "label" })).children(h.props.label),
+				h.text.style(uiStyles.text({ role: "label" })).children(h.props.label),
 				h.input
 					.kind("date")
 					.label(h.props.label)
@@ -229,24 +229,24 @@ const PortableDatePicker = screen(DateLogic).make({
 					.min(h.props.min)
 					.max(h.props.max)
 					.disabled(h.props.disabled ?? false)
-					.style(hazelStyles.input, h.props.style)
+					.style(uiStyles.input, h.props.style)
 					.on("change", ({ value }) => DateMsg.Changed({ value })),
 			),
 })
 
-/** Default portable Hazel controls Layer (styled 5-primitive implementations; works on Web & SwiftUI). */
-export const HazelPortableLayer = HostComponent.layer(
-	HazelToggle.toLayer(PortableToggle),
-	HazelSheet.toLayer(PortableSheet),
-	HazelMenu.toLayer(PortableMenu),
-	HazelDatePicker.toLayer(PortableDatePicker),
+/** Default portable controls Layer (styled 5-primitive implementations; works on Web & SwiftUI). */
+export const UiPortableLayer = HostComponent.layer(
+	UiToggle.toLayer(PortableToggle),
+	UiSheet.toLayer(PortableSheet),
+	UiMenu.toLayer(PortableMenu),
+	UiDatePicker.toLayer(PortableDatePicker),
 )
 
 // ---------------------------------------------------------------------------
 // 4. Apple / SwiftUI Native Vocabulary & Layer (`host.register(...)` in Swift)
 // ---------------------------------------------------------------------------
 
-export const HazelAppleElements = extendPrimitives({
+export const UiAppleElements = extendPrimitives({
 	appleToggle: defineElement({
 		props: { label: text, checked: flag, disabled: flag },
 		events: { change: Schema.Struct({ checked: Schema.Boolean }) },
@@ -258,7 +258,7 @@ export const HazelAppleElements = extendPrimitives({
 		events: { dismiss: Schema.Struct({}) },
 	}),
 	appleMenu: defineElement({
-		props: { label: text, entries: value(Schema.Array(HazelMenuEntry)), disabled: flag },
+		props: { label: text, entries: value(Schema.Array(UiMenuEntry)), disabled: flag },
 		events: { select: Schema.Struct({ id: Schema.String }) },
 	}),
 	appleDatePicker: defineElement({
@@ -267,7 +267,7 @@ export const HazelAppleElements = extendPrimitives({
 	}),
 })
 
-const AppleToggle = HazelAppleElements.component(ToggleLogic).make({
+const AppleToggle = UiAppleElements.component(ToggleLogic).make({
 	view: (h) =>
 		h.appleToggle
 			.theme(h.props.theme)
@@ -279,7 +279,7 @@ const AppleToggle = HazelAppleElements.component(ToggleLogic).make({
 			.on("change", ({ checked }) => ToggleMsg.Toggled({ checked })),
 })
 
-const AppleSheet = HazelAppleElements.component(SheetLogic).make({
+const AppleSheet = UiAppleElements.component(SheetLogic).make({
 	view: (h) =>
 		h.appleSheet
 			.theme(h.props.theme)
@@ -293,7 +293,7 @@ const AppleSheet = HazelAppleElements.component(SheetLogic).make({
 			.children(h.slots.body),
 })
 
-const AppleMenu = HazelAppleElements.component(MenuLogic).make({
+const AppleMenu = UiAppleElements.component(MenuLogic).make({
 	view: (h) =>
 		h.appleMenu
 			.theme(h.props.theme)
@@ -305,7 +305,7 @@ const AppleMenu = HazelAppleElements.component(MenuLogic).make({
 			.on("select", ({ id }) => MenuMsg.Pick({ id })),
 })
 
-const AppleDatePicker = HazelAppleElements.component(DateLogic).make({
+const AppleDatePicker = UiAppleElements.component(DateLogic).make({
 	view: (h) =>
 		h.appleDatePicker
 			.theme(h.props.theme)
@@ -319,10 +319,10 @@ const AppleDatePicker = HazelAppleElements.component(DateLogic).make({
 			.on("change", ({ value }) => DateMsg.Changed({ value })),
 })
 
-/** Native SwiftUI Hazel controls Layer (pair with `HazelAppleElements.definitions` & Swift `host.register(...)`). */
-export const HazelAppleLayer = HostComponent.layer(
-	HazelToggle.toLayer(AppleToggle),
-	HazelSheet.toLayer(AppleSheet),
-	HazelMenu.toLayer(AppleMenu),
-	HazelDatePicker.toLayer(AppleDatePicker),
+/** Native SwiftUI controls Layer (pair with `UiAppleElements.definitions` & Swift `host.register(...)`). */
+export const UiAppleLayer = HostComponent.layer(
+	UiToggle.toLayer(AppleToggle),
+	UiSheet.toLayer(AppleSheet),
+	UiMenu.toLayer(AppleMenu),
+	UiDatePicker.toLayer(AppleDatePicker),
 )

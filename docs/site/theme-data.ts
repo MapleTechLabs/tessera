@@ -1,25 +1,25 @@
 /**
- * Compiles Hazel tokens, themes, and styles via `@mapletechlabs/tessera/css`, `/swift`, and `/json`
+ * Compiles Tessera UI tokens, themes, and styles via `@mapletechlabs/tessera/css`, `/swift`, and `/json`
  * so every live preview and compiler output snippet on the docs site is 100% real and never drifts.
  */
 import { Effect } from "effect"
 import { generateCss } from "../../scripts/css.ts"
 import { generateJson } from "../../scripts/json.ts"
 import { generateSwift } from "../../scripts/swift.ts"
+import { alpha } from "../../src/style/index.ts"
 import { compileDynamicInline, compileStyleAtoms, getTokenData } from "../../src/style/internal.ts"
 import {
-	createHazelTheme,
-	hazelStyles,
-	hazelThemes,
-	hazelTokens,
-} from "../../packages/tessera-ui/src/style/hazel/index.ts"
+	ui,
+	uiStyles,
+	uiThemes,
+	uiTokens,
+} from "../../packages/tessera-ui/src/style/default/index.ts"
 
 export const brandPresets = [
 	{
-		key: "violet",
-		label: "Violet",
-		swatch: "#6938EF",
-		grayPalette: "gray-neutral",
+		key: "blue",
+		label: "Blue",
+		swatch: "#2563EB",
 		radiusLabel: "normal",
 		theme: null,
 	},
@@ -27,53 +27,92 @@ export const brandPresets = [
 		key: "rose",
 		label: "Rose",
 		swatch: "#E11D48",
-		grayPalette: "gray-warm",
 		radiusLabel: "round",
-		theme: createHazelTheme({ primary: "#E11D48", grayPalette: "gray-warm", radius: "round" }, { name: "rose" }),
+		theme: ui.createTheme({
+			name: "rose",
+			color: {
+				primary: "#E11D48",
+				"primary-subtle": alpha("#E11D48", 0.15),
+				"primary-subtle-fg": { light: "#BE123C", dark: "#FDA4AF" },
+				"accent-fg": { light: "#BE123C", dark: "#FDA4AF" },
+				ring: { light: "#E11D48", dark: "#FB7185" },
+				"focus-ring": { light: "#E11D48", dark: "#FB7185" },
+			},
+			radius: { sm: 6, md: 9, lg: 12, xl: 18 },
+		}),
 	},
 	{
 		key: "emerald",
 		label: "Emerald",
 		swatch: "#059669",
-		grayPalette: "gray-cool",
 		radiusLabel: "normal",
-		theme: createHazelTheme({ primary: "#059669", grayPalette: "gray-cool", radius: "normal" }, { name: "emerald" }),
+		theme: ui.createTheme({
+			name: "emerald",
+			color: {
+				primary: "#059669",
+				"primary-subtle": alpha("#059669", 0.15),
+				"primary-subtle-fg": { light: "#047857", dark: "#6EE7B7" },
+				"accent-fg": { light: "#047857", dark: "#6EE7B7" },
+				ring: { light: "#059669", dark: "#34D399" },
+				"focus-ring": { light: "#059669", dark: "#34D399" },
+			},
+		}),
 	},
 	{
 		key: "amber",
 		label: "Amber",
 		swatch: "#D97706",
-		grayPalette: "gray-warm",
 		radiusLabel: "tight",
-		theme: createHazelTheme({ primary: "#D97706", grayPalette: "gray-warm", radius: "tight" }, { name: "amber" }),
+		theme: ui.createTheme({
+			name: "amber",
+			color: {
+				primary: "#D97706",
+				"primary-subtle": alpha("#D97706", 0.15),
+				"primary-subtle-fg": { light: "#B45309", dark: "#FCD34D" },
+				"accent-fg": { light: "#B45309", dark: "#FCD34D" },
+				ring: { light: "#D97706", dark: "#FBBF24" },
+				"focus-ring": { light: "#D97706", dark: "#FBBF24" },
+			},
+			radius: { sm: 2, md: 3, lg: 4, xl: 6 },
+		}),
 	},
 	{
-		key: "sky",
-		label: "Sky",
-		swatch: "#0284C7",
-		grayPalette: "gray-blue",
+		key: "indigo",
+		label: "Indigo",
+		swatch: "#4F46E5",
 		radiusLabel: "full",
-		theme: createHazelTheme({ primary: "#0284C7", grayPalette: "gray-blue", radius: "full" }, { name: "sky" }),
+		theme: ui.createTheme({
+			name: "indigo",
+			color: {
+				primary: "#4F46E5",
+				"primary-subtle": alpha("#4F46E5", 0.15),
+				"primary-subtle-fg": { light: "#4338CA", dark: "#A5B4FC" },
+				"accent-fg": { light: "#4338CA", dark: "#A5B4FC" },
+				ring: { light: "#4F46E5", dark: "#818CF8" },
+				"focus-ring": { light: "#4F46E5", dark: "#818CF8" },
+			},
+			radius: { sm: 8, md: 12, lg: 16, xl: 24 },
+		}),
 	},
 ] as const
 
 export const allThemes = [
-	hazelThemes.dense,
-	hazelThemes.dark,
-	hazelThemes.light,
+	uiThemes.dense,
+	uiThemes.dark,
+	uiThemes.light,
 	...brandPresets.flatMap((p) => (p.theme ? [p.theme] : [])),
 ]
 
-export const compiledHazelCss = Effect.runSync(
+export const compiledUiCss = Effect.runSync(
 	generateCss({
-		tokens: hazelTokens,
+		tokens: uiTokens,
 		themes: allThemes,
-		styles: [hazelStyles],
+		styles: [uiStyles],
 		layers: true,
 	}),
 )
 
-export const tokenData = getTokenData(hazelTokens)
+export const tokenData = getTokenData(uiTokens)
 
 export const cls = (s: Parameters<typeof compileStyleAtoms>[0]): string =>
 	compileStyleAtoms(s, tokenData.regularBreakpoint)
@@ -94,9 +133,9 @@ export const dynAttrs = (s: Parameters<typeof compileStyleAtoms>[0]): string => 
 export const compilerExcerpts = (() => {
 	const sampleCss = Effect.runSync(
 		generateCss({
-			tokens: hazelTokens,
-			themes: [hazelThemes.dense],
-			styles: [hazelStyles.button({ variant: "primary" }), hazelStyles.progressFill],
+			tokens: uiTokens,
+			themes: [uiThemes.dense],
+			styles: [uiStyles.button({ variant: "primary" }), uiStyles.progressFill],
 			layers: true,
 		}),
 	)
@@ -108,7 +147,7 @@ export const compilerExcerpts = (() => {
 	const cssExcerpt = [
 		layerDecl,
 		"",
-		"/* Generated directly from hazelStyles.button({ variant: \"primary\" }) */",
+		'/* Generated directly from uiStyles.button({ variant: "primary" }) */',
 		...cssLines.slice(baseIdx, baseIdx + 8),
 		"  /* ... */",
 		"}",
@@ -119,9 +158,9 @@ export const compilerExcerpts = (() => {
 
 	const sampleSwift = Effect.runSync(
 		generateSwift({
-			tokens: hazelTokens,
-			themes: [hazelThemes.dense, hazelThemes.dark],
-			namespace: "HazelTokens",
+			tokens: uiTokens,
+			themes: [uiThemes.dense, uiThemes.dark],
+			namespace: "TesseraUiTokens",
 		}),
 	)
 	const swiftLines = sampleSwift.split("\n")
@@ -138,10 +177,10 @@ export const compilerExcerpts = (() => {
 
 	const sampleJson = Effect.runSync(
 		generateJson({
-			tokens: hazelTokens,
-			themes: [hazelThemes.dense],
+			tokens: uiTokens,
+			themes: [uiThemes.dense],
 			styles: {
-				primaryButton: hazelStyles.button({ variant: "primary" }),
+				primaryButton: uiStyles.button({ variant: "primary" }),
 			},
 			pretty: true,
 		}),
@@ -179,8 +218,8 @@ export const compilerExcerpts = (() => {
 		css: cssExcerpt,
 		swift: swiftExcerpt,
 		json: compactJson,
-		primaryButtonClasses: cls(hazelStyles.button({ variant: "primary" })),
-		totalCssKb: Math.round(compiledHazelCss.length / 1024),
+		primaryButtonClasses: cls(uiStyles.button({ variant: "primary" })),
+		totalCssKb: Math.round(compiledUiCss.length / 1024),
 		colorCount: Object.keys(tokenData.color).length,
 		spaceCount: Object.keys(tokenData.space).length,
 		radiusCount: Object.keys(tokenData.radius).length,
@@ -188,4 +227,4 @@ export const compilerExcerpts = (() => {
 	}
 })()
 
-export { hazelStyles, hazelThemes, hazelTokens }
+export { ui, uiStyles, uiThemes, uiTokens }

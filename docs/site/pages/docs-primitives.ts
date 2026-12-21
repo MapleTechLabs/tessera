@@ -19,7 +19,7 @@ export const buildDocsPrimitives = (): string => {
 	const universalNote = callout(
 		"info",
 		"Universal builder chain methods on every element",
-		`Every Tessera element builder supports <code class="ic">.key(id)</code>, <code class="ic">.ref(ref)</code>, <code class="ic">.style(...inputs)</code>, <code class="ic">.theme(theme | false | null)</code>, <code class="ic">.group(name | true)</code>, <code class="ic">.on(event, handler)</code>, and <code class="ic">.children(...nodes)</code> (for container/text tags). Under a strict <code class="ic">DesignSystem</code> (<code class="ic">hazel.screen</code> / <code class="ic">hazel.component</code>), raw pixel props (<code class="ic">box.padding/gap/width/height/columns</code>, <code class="ic">text.size</code>, <code class="ic">image.width/height</code>) are removed at compile time so all styling flows through tokens.`,
+		`Every Tessera element builder supports <code class="ic">.key(id)</code>, <code class="ic">.ref(ref)</code>, <code class="ic">.style(...inputs)</code>, <code class="ic">.theme(theme | false | null)</code>, <code class="ic">.group(name | true)</code>, <code class="ic">.on(event, handler)</code>, and <code class="ic">.children(...nodes)</code> (for container/text tags). Under a strict <code class="ic">DesignSystem</code> (<code class="ic">ui.screen</code> / <code class="ic">ui.component</code>), raw pixel props (<code class="ic">box.padding/gap/width/height/columns</code>, <code class="ic">text.size</code>, <code class="ic">image.width/height</code>) are removed at compile time so all styling flows through tokens.`,
 	)
 
 	const boxSection = section(
@@ -174,7 +174,7 @@ export const DraftForm = screen({
 					label: "Stateless Component with Typed Events",
 					lang: "ts",
 					code: `import { component } from "@mapletechlabs/tessera"
-import { hazelStyles } from "@mapletechlabs/tessera/ui/hazel"
+import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 import { Schema } from "effect"
 
 export const ActionChip = component({
@@ -188,14 +188,14 @@ export const ActionChip = component({
   view: (h, props, emit) =>
     h.pressable
       .selected(props.selected ?? false)
-      .style(hazelStyles.button({ variant: "chip", size: "small" }))
+      .style(uiStyles.button({ variant: "chip", size: "small" }))
       .on("press", () => emit.toggle({ label: props.label }))
       .children(h.text(props.label)),
 })
 
 // Callers can pass key, style, theme, and group automatically:
 ActionChip(
-  { key: "rust", label: "SwiftUI", selected: true, theme: hazelThemes.dense },
+  { key: "rust", label: "SwiftUI", selected: true, theme: uiThemes.dense },
   { toggle: ({ label }) => Msg.ToggleFilter({ label }) },
 )`,
 				},

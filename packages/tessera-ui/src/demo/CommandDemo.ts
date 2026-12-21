@@ -1,5 +1,5 @@
 /**
- * A command palette composed from the core vocabulary (`UI.core`), not Hazel's sealed `commandPalette`:
+ * A command palette composed from the core vocabulary (`UI.core`):
  * the screen owns the query, the scope, the suggestion and the keyboard's row. A top-placed sheet with
  * no chrome holds a bare search field over a listbox of items; the field takes the keys that move the
  * row and pick it, Tab or → accepts the completion, Backspace on an empty field leaves the scope.

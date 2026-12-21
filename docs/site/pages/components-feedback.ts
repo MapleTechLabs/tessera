@@ -3,7 +3,7 @@
  * Covers: Badge, Banner, Progress, Avatar, Typography (Text).
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, dynAttrs, hazelStyles } from "../theme-data.ts"
+import { cls, dynAttrs, uiStyles } from "../theme-data.ts"
 import { apiTable, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -18,30 +18,30 @@ const tones = ["neutral", "accent", "success", "warning", "danger", "info"] as c
 
 export const buildComponentsFeedback = (): string => {
 	const badgesSolid = tones
-		.map((tone) => `<span data-ts="box" class="${cls(hazelStyles.badge({ tone, pill: true }))}">${tone}</span>`)
+		.map((tone) => `<span data-ts="box" class="${cls(uiStyles.badge({ tone, pill: true }))}">${tone}</span>`)
 		.join("\n")
 	const badgesOutline = tones
 		.map(
 			(tone) =>
-				`<span data-ts="box" class="${cls(hazelStyles.badge({ tone, appearance: "outline" }))}">${tone}</span>`,
+				`<span data-ts="box" class="${cls(uiStyles.badge({ tone, appearance: "outline" }))}">${tone}</span>`,
 		)
 		.join("\n")
 	const badgesQuiet = tones
 		.map(
 			(tone) =>
-				`<span data-ts="box" class="${cls(hazelStyles.badge({ tone, appearance: "quietOutline" }))}">${tone}</span>`,
+				`<span data-ts="box" class="${cls(uiStyles.badge({ tone, appearance: "quietOutline" }))}">${tone}</span>`,
 		)
 		.join("\n")
 
-	const badgePreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "compact" }))}">
+	const badgePreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "compact" }))}">
 	<div class="row">${badgesSolid}</div>
 	<div class="row">${badgesOutline}</div>
 	<div class="row">${badgesQuiet}</div>
 	<div class="row">
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", size: "small" }))}">small</span>
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", size: "regular" }))}">regular</span>
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", size: "large" }))}">large</span>
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "success", appearance: "plain" }))}">plain</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", size: "small" }))}">small</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", size: "regular" }))}">regular</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", size: "large" }))}">large</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "success", appearance: "plain" }))}">plain</span>
 	</div>
 </div>`
 
@@ -56,7 +56,7 @@ export const buildComponentsFeedback = (): string => {
 			preview: badgePreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Badge } from "@mapletechlabs/tessera-ui"
 
@@ -67,10 +67,10 @@ Badge({ label: "Needs review", tone: "warning", appearance: "quietOutline" })`,
 				{
 					label: "Style Variant",
 					lang: "ts",
-					code: `import { hazelStyles } from "@mapletechlabs/tessera/ui/hazel"
+					code: `import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 h.box
-  .style(hazelStyles.badge({ tone: "accent", appearance: "solid", size: "regular", pill: true }))
+  .style(uiStyles.badge({ tone: "accent", appearance: "solid", size: "regular", pill: true }))
   .children(h.text("Active"))`,
 				},
 			],
@@ -97,10 +97,10 @@ h.box
 				danger: ["Destructive action required", "Danger ink and subtle washes automatically adapt in light and dark schemes."],
 				info: ["Wire protocol v2", "Theme registries attach lazily to #root and replay automatically on resync()."],
 			}[tone]
-			return `<div data-ts="box" class="${cls(hazelStyles.banner({ tone }))}">
-		<div data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}" style="flex:1">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">${title}</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption" }))}" style="opacity:0.86">${desc}</span>
+			return `<div data-ts="box" class="${cls(uiStyles.banner({ tone }))}">
+		<div data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}" style="flex:1">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">${title}</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption" }))}" style="opacity:0.86">${desc}</span>
 		</div>
 	</div>`
 		})
@@ -112,12 +112,12 @@ h.box
 		"Inline callouts and alert strips across all 6 semantic tones, with optional icon, actions slot, and dismiss handler.",
 		demoCard({
 			title: "Semantic Banner Tones",
-			subtitle: "Built on hazelStyles.banner({ tone })",
+			subtitle: "Built on uiStyles.banner({ tone })",
 			badge: "6 tones",
-			preview: `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "compact" }))}">${bannersHtml}</div>`,
+			preview: `<div data-ts="box" class="${cls(uiStyles.stack({ density: "compact" }))}">${bannersHtml}</div>`,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Banner, Button } from "@mapletechlabs/tessera/ui"
 
@@ -144,23 +144,23 @@ Banner(
 			),
 	)
 
-	const progressPreview = `<div data-ts="box" class="${cls(hazelStyles.card)}" style="max-width:500px">
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
+	const progressPreview = `<div data-ts="box" class="${cls(uiStyles.card)}" style="max-width:500px">
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Bundle compilation (<span id="fb-prog-lbl">68%</span>)</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Bundle compilation (<span id="fb-prog-lbl">68%</span>)</span>
 			<input type="range" min="0" max="100" value="68" data-progress-slider="" data-progress-fill="fb-prog-fill" data-progress-label="fb-prog-lbl" aria-label="Bundle compilation percentage">
 		</div>
-		<div data-ts="box" class="${cls(hazelStyles.progressTrack)}">
-			<div id="fb-prog-fill" data-ts="box" ${dynAttrs(hazelStyles.progressFill(68))}></div>
+		<div data-ts="box" class="${cls(uiStyles.progressTrack)}">
+			<div id="fb-prog-fill" data-ts="box" ${dynAttrs(uiStyles.progressFill(68))}></div>
 		</div>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Syncing native bridge</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Indeterminate</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Syncing native bridge</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Indeterminate</span>
 		</div>
-		<div data-ts="box" class="${cls(hazelStyles.progressTrack)}">
-			<div data-ts="box" ${dynAttrs(hazelStyles.progressFill(35))}></div>
+		<div data-ts="box" class="${cls(uiStyles.progressTrack)}">
+			<div data-ts="box" ${dynAttrs(uiStyles.progressFill(35))}></div>
 		</div>
 	</div>
 </div>`
@@ -168,7 +168,7 @@ Banner(
 	const progressSection = section(
 		"progress",
 		"Progress",
-		"Powered by <code class=\"ic\">hazelStyles.progressFill(percent)</code> — a <code class=\"ic\">dynamic(...)</code> style that sets <code class=\"ic\">--ts-dyn-w</code> inline on Web (never generating unbounded CSS rules) and applies fractional width directly on SwiftUI.",
+		"Powered by <code class=\"ic\">uiStyles.progressFill(percent)</code> — a <code class=\"ic\">dynamic(...)</code> style that sets <code class=\"ic\">--ts-dyn-w</code> inline on Web (never generating unbounded CSS rules) and applies fractional width directly on SwiftUI.",
 		demoCard({
 			title: "Dynamic Progress Bar",
 			subtitle: "Drag the slider to drive --ts-dyn-w directly in real time",
@@ -176,7 +176,7 @@ Banner(
 			preview: progressPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Progress } from "@mapletechlabs/tessera-ui"
 
@@ -187,10 +187,10 @@ Progress({ label: "Syncing native bridge", indeterminate: true })`,
 				{
 					label: "Dynamic Style",
 					lang: "ts",
-					code: `import { hazelStyles } from "@mapletechlabs/tessera/ui/hazel"
+					code: `import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
-h.box.style(hazelStyles.progressTrack).children(
-  h.box.style(hazelStyles.progressFill(68)),
+h.box.style(uiStyles.progressTrack).children(
+  h.box.style(uiStyles.progressFill(68)),
 )`,
 				},
 			],
@@ -198,7 +198,7 @@ h.box.style(hazelStyles.progressTrack).children(
 			apiTable(
 				["Prop", "Type", "Notes"],
 				[
-					[inlineCode("value"), "`number` (`0..1`)", "Clamped to `[0, 1]` and converted to `0..100%` for `hazelStyles.progressFill(pct)`."],
+					[inlineCode("value"), "`number` (`0..1`)", "Clamped to `[0, 1]` and converted to `0..100%` for `uiStyles.progressFill(pct)`."],
 					[inlineCode("label"), "`string`", "Renders label + tabular numeric percentage readout above the track."],
 					[inlineCode("indeterminate"), "`boolean`", "Hides percentage text and displays indeterminate fill width."],
 				],
@@ -206,21 +206,21 @@ h.box.style(hazelStyles.progressTrack).children(
 	)
 
 	const avatarSizes = ["xxsmall", "xsmall", "small", "regular", "medium", "large", "xlarge"] as const
-	const avatarPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "cozy" }))}">
+	const avatarPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "cozy" }))}">
 	<div class="row" style="gap:12px;align-items:center">
 		${avatarSizes
 			.map(
-				(size) => `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "tight", align: "center" }))}">
-			<span data-ts="box" class="${cls(hazelStyles.avatar({ size }))}">HZ</span>
+				(size) => `<div data-ts="box" class="${cls(uiStyles.stack({ density: "tight", align: "center" }))}">
+			<span data-ts="box" class="${cls(uiStyles.avatar({ size }))}">HZ</span>
 			<code class="ic" style="font-size:10.5px">${size}</code>
 		</div>`,
 			)
 			.join("")}
 	</div>
 	<div class="row" style="gap:12px">
-		<span data-ts="box" class="${cls(hazelStyles.avatar({ size: "medium", corners: "round" }))}">MK</span>
-		<span data-ts="box" class="${cls(hazelStyles.avatar({ size: "medium", corners: "square" }))}">TS</span>
-		<span data-ts="box" class="${cls(hazelStyles.avatar({ size: "large", corners: "square" }))}">UI</span>
+		<span data-ts="box" class="${cls(uiStyles.avatar({ size: "medium", corners: "round" }))}">MK</span>
+		<span data-ts="box" class="${cls(uiStyles.avatar({ size: "medium", corners: "square" }))}">TS</span>
+		<span data-ts="box" class="${cls(uiStyles.avatar({ size: "large", corners: "square" }))}">UI</span>
 	</div>
 </div>`
 
@@ -230,12 +230,12 @@ h.box.style(hazelStyles.progressTrack).children(
 		"Renders circular or rounded-square user/workspace identities with automatic initial extraction and 9 size steps (<code class=\"ic\">xxsmall</code> through <code class=\"ic\">xlarge</code>, plus <code class=\"ic\">inline</code> and <code class=\"ic\">row</code> aliases).",
 		demoCard({
 			title: "Avatar Sizes & Corner Shapes",
-			subtitle: "Uses hazelStyles.avatar({ size, corners })",
+			subtitle: "Uses uiStyles.avatar({ size, corners })",
 			badge: "9 sizes",
 			preview: avatarPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Avatar } from "@mapletechlabs/tessera/ui"
 
@@ -264,15 +264,15 @@ Avatar({ name: "Tessera Studio", initials: "TS", size: "medium", corners: "squar
 		["label", "Label · 14px / 20px"],
 		["caption", "Caption · 12px / 16px"],
 		["overline", "Overline · 12px Uppercase Tracked"],
-		["code", "const style = hazelStyles.text({ role: \"code\" })"],
+		["code", "const style = uiStyles.text({ role: \"code\" })"],
 		["kbd", "⌘K"],
 	] as const
 
-	const typoPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "compact" }))}">
+	const typoPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "compact" }))}">
 	${textRoles
 		.map(
 			([role, sample]) => `<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--ts-color-separator)">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role }))}">${sample}</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role }))}">${sample}</span>
 		<code class="ic">${role}</code>
 	</div>`,
 		)
@@ -284,22 +284,22 @@ Avatar({ name: "Tessera Studio", initials: "TS", size: "medium", corners: "squar
 		"Typography (Text)",
 		"Semantic text roles scale cleanly across <code class=\"ic\">compact</code> and <code class=\"ic\">regular</code> size classes (768px breakpoint on Web, <code class=\"ic\">horizontalSizeClass</code> on SwiftUI).",
 		demoCard({
-			title: "Hazel Text Roles",
+			title: "Tessera UI Text Roles",
 			subtitle: "Supports role, tone, strong, numeric (tabular-nums), and truncate variants",
 			badge: "12 roles · 8 tones",
 			preview: typoPreview,
 			tabs: [
 				{
-					label: "Hazel Text & Style",
+					label: "Tessera UI Text & Style",
 					lang: "ts",
 					code: `import { Text } from "@mapletechlabs/tessera-ui"
-import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 Text({ role: "headline", strong: true, children: "Release Summary" })
 Text({ role: "caption", tone: "muted", children: "Compiled in 14ms" })
 
 // Direct primitive style
-h.text.style(hazelStyles.text({ role: "stat", numeric: true })).children("12,480")`,
+h.text.style(uiStyles.text({ role: "stat", numeric: true })).children("12,480")`,
 				},
 			],
 		}) +
@@ -316,7 +316,7 @@ h.text.style(hazelStyles.text({ role: "stat", numeric: true })).children("12,480
 	return renderPage({
 		path: "components/feedback.html",
 		title: "Feedback & Display",
-		eyebrow: "Components Reference · Hazel Controls",
+		eyebrow: "Components Reference · Tessera UI Controls",
 		description:
 			"Status badges, semantic banners, dynamic progress bars, avatars, and responsive typography roles.",
 		section: "components",

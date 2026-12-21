@@ -1,6 +1,6 @@
 /**
  * Lightweight, zero-dependency syntax highlighter for TypeScript, Swift, CSS, JSON, and Shell.
- * Produces semantic `<span class="tok-*">` elements styled with Hazel Light/Dark tokens.
+ * Produces semantic `<span class="tok-*">` elements styled with Tessera UI Light/Dark tokens.
  */
 
 export type CodeLanguage = "ts" | "swift" | "css" | "json" | "sh"

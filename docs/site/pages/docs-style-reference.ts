@@ -146,7 +146,7 @@ export const buildDocsStyleReference = (): string => {
 				label: "Value Expressions (TS)",
 				lang: "ts",
 				code: `import { alpha, linearGradient, mix, neg, offset, spring, style } from "@mapletechlabs/tessera/style"
-import { hazelTokens as t } from "@mapletechlabs/tessera/ui/hazel"
+import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
 
 const heroPill = style({
   // alpha(color, 0..1): multiplies alpha channel in sRGB
@@ -191,18 +191,18 @@ const heroPill = style({
 					label: "Inspecting Resolved Styles (TS)",
 					lang: "ts",
 					code: `import { createEngine } from "@mapletechlabs/tessera/style"
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera/ui/hazel"
+import { uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
 
-const engine = createEngine(hazelTokens)
+const engine = createEngine(uiTokens)
 
-const resolved = engine.resolve(hazelStyles.button({ variant: "primary" }), {
-  theme: hazelThemes.dense,
+const resolved = engine.resolve(uiStyles.button({ variant: "primary" }), {
+  theme: uiThemes.dense,
   scheme: "dark",
   hovered: true,
 })
 
 // Debug why a specific property won in the 12-bucket cascade:
-const report = engine.inspect(hazelStyles.button({ variant: "primary" }), {
+const report = engine.inspect(uiStyles.button({ variant: "primary" }), {
   scheme: "dark",
   pressed: true,
 })`,

@@ -1,39 +1,39 @@
 /**
  * Components Reference — Overlays & Navigation (`components/overlays.html`).
- * Covers: Menu / HazelMenu, Dialog, Sheet / HazelSheet, TabBar.
+ * Covers: Menu / UiMenu, Dialog, Sheet / UiSheet, TabBar.
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, hazelStyles } from "../theme-data.ts"
+import { cls, uiStyles } from "../theme-data.ts"
 import { apiTable, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
-	{ id: "menu", label: "Menu & HazelMenu" },
+	{ id: "menu", label: "Menu & UiMenu" },
 	{ id: "dialog", label: "Dialog" },
-	{ id: "sheet", label: "Sheet & HazelSheet" },
+	{ id: "sheet", label: "Sheet & UiSheet" },
 	{ id: "tabbar", label: "TabBar" },
 ]
 
 export const buildComponentsOverlays = (): string => {
-	const menuPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "compact" }))}">
+	const menuPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "compact" }))}">
 	<div class="row" style="justify-content:space-between">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Click any menu item to fire a selection event</span>
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "info", size: "small" }))}">Last selected: <span id="menu-last-out">mark-unread</span></span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Click any menu item to fire a selection event</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "info", size: "small" }))}">Last selected: <span id="menu-last-out">mark-unread</span></span>
 	</div>
 	<div class="glass-stage" style="min-height:210px">
-		<div data-ts="box" data-menu-list="" class="${cls(hazelStyles.menuPanel)}" style="width:270px">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">Channel Actions</span>
-			<button type="button" data-ts="pressable" data-menu-item="pin" data-menu-output="menu-last-out" class="${cls(hazelStyles.listItem({ dense: true }))}">
-				<span>Pin to sidebar</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘P</span>
+		<div data-ts="box" data-menu-list="" class="${cls(uiStyles.menuPanel)}" style="width:270px">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">Channel Actions</span>
+			<button type="button" data-ts="pressable" data-menu-item="pin" data-menu-output="menu-last-out" class="${cls(uiStyles.listItem({ dense: true }))}">
+				<span>Pin to sidebar</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘P</span>
 			</button>
-			<button type="button" data-ts="pressable" data-menu-item="mark-unread" data-menu-output="menu-last-out" data-selected="" class="${cls(hazelStyles.listItem({ dense: true }))}">
-				<span>Mark as unread</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘U</span>
+			<button type="button" data-ts="pressable" data-menu-item="mark-unread" data-menu-output="menu-last-out" data-selected="" class="${cls(uiStyles.listItem({ dense: true }))}">
+				<span>Mark as unread</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘U</span>
 			</button>
-			<button type="button" data-ts="pressable" data-menu-item="export-json" data-menu-output="menu-last-out" class="${cls(hazelStyles.listItem({ dense: true }))}">
-				<span>Export JSON v4</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘E</span>
+			<button type="button" data-ts="pressable" data-menu-item="export-json" data-menu-output="menu-last-out" class="${cls(uiStyles.listItem({ dense: true }))}">
+				<span>Export JSON v4</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘E</span>
 			</button>
-			<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
-			<button type="button" data-ts="pressable" data-menu-item="archive" data-menu-output="menu-last-out" class="${cls(hazelStyles.listItem({ dense: true, destructive: true }))}">
-				<span>Archive channel</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "danger" }))}">⌫</span>
+			<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
+			<button type="button" data-ts="pressable" data-menu-item="archive" data-menu-output="menu-last-out" class="${cls(uiStyles.listItem({ dense: true, destructive: true }))}">
+				<span>Archive channel</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "danger" }))}">⌫</span>
 			</button>
 		</div>
 	</div>
@@ -41,8 +41,8 @@ export const buildComponentsOverlays = (): string => {
 
 	const menuSection = section(
 		"menu",
-		"Menu & HazelMenu",
-		"Uses frosted glass <code class=\"ic\">hazelStyles.menuPanel</code> + <code class=\"ic\">hazelStyles.listItem</code> (including <code class=\"ic\">destructive: true</code>). Use <code class=\"ic\">HazelMenu</code> when you want Apple platforms to swap to a native <code class=\"ic\">SwiftUI.Menu</code> via <code class=\"ic\">HazelAppleLayer</code>.",
+		"Menu & UiMenu",
+		"Uses frosted glass <code class=\"ic\">uiStyles.menuPanel</code> + <code class=\"ic\">uiStyles.listItem</code> (including <code class=\"ic\">destructive: true</code>). Use <code class=\"ic\">UiMenu</code> when you want Apple platforms to swap to a native <code class=\"ic\">SwiftUI.Menu</code> via <code class=\"ic\">UiAppleLayer</code>.",
 		demoCard({
 			title: "Frosted Glass Menu Panel",
 			subtitle: "Click items to test hover, selected, and destructive states",
@@ -51,11 +51,11 @@ export const buildComponentsOverlays = (): string => {
 			stageClass: "showcase-stage-plain",
 			tabs: [
 				{
-					label: "HazelMenu (HostComponent)",
+					label: "UiMenu (HostComponent)",
 					lang: "ts",
-					code: `import { HazelMenu } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { UiMenu } from "@mapletechlabs/tessera/ui/style"
 
-HazelMenu.render(h, {
+UiMenu.render(h, {
   key: "channel-actions",
   props: {
     label: "Channel Actions",
@@ -99,39 +99,39 @@ HazelMenu.render(h, {
 				["Prop / Event", "Type", "Notes"],
 				[
 					[inlineCode("label"), "`string`", "Trigger button / disclosure label."],
-					[inlineCode("entries"), "`Array<{ id, label, destructive?, disabled? }>` (`HazelMenuEntry`)", "Flat array on `HazelMenu`; grouped `MenuGroups` on `Menu`."],
+					[inlineCode("entries"), "`Array<{ id, label, destructive?, disabled? }>` (`UiMenuEntry`)", "Flat array on `UiMenu`; grouped `MenuGroups` on `Menu`."],
 					[inlineCode("disabled / style / theme / group"), "`boolean` / `stylePropsFields`", "Inert disabled & style forwarding."],
 					[inlineCode("onEmit.Selected / select"), "`{ id: string }`", "Fired with the chosen entry's `id`."],
 				],
 			),
 	)
 
-	const dialogPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "cozy" }))}">
+	const dialogPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "cozy" }))}">
 	<div class="row">
-		<button type="button" data-ts="pressable" data-open-modal="demo-modal-dialog" class="${cls(hazelStyles.button({ variant: "primary", size: "regular" }))}">Open Live Dialog</button>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Opens a native HTML &lt;dialog&gt; styled with hazelStyles.dialog + scrim backdrop</span>
+		<button type="button" data-ts="pressable" data-open-modal="demo-modal-dialog" class="${cls(uiStyles.button({ variant: "primary", size: "regular" }))}">Open Live Dialog</button>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Opens a native HTML &lt;dialog&gt; styled with uiStyles.dialog + scrim backdrop</span>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.dialog)}" style="max-width:460px">
-		<div data-ts="box" class="${cls(hazelStyles.stack({ density: "tight" }))}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "headline" }))}">Publish token update?</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Regenerates static CSS, Swift 6 enums, and JSON v4 artifacts for all active themes.</span>
+	<div data-ts="box" class="${cls(uiStyles.dialog)}" style="max-width:460px">
+		<div data-ts="box" class="${cls(uiStyles.stack({ density: "tight" }))}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "headline" }))}">Publish token update?</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Regenerates static CSS, Swift 6 enums, and JSON v4 artifacts for all active themes.</span>
 		</div>
 		<div class="row" style="justify-content:flex-end">
-			<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Cancel</button>
-			<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Publish</button>
+			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Cancel</button>
+			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Publish</button>
 		</div>
 	</div>
 </div>
-<dialog id="demo-modal-dialog" class="hazel-modal">
-	<div data-ts="box" class="${cls(hazelStyles.dialog)}">
+<dialog id="demo-modal-dialog" class="ui-modal">
+	<div data-ts="box" class="${cls(uiStyles.dialog)}">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "headline" }))}">Publish token update?</span>
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "headline" }))}">Publish token update?</span>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
 		</div>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Press Escape, click the scrim backdrop, or click Cancel to dismiss this live modal dialog.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Press Escape, click the scrim backdrop, or click Cancel to dismiss this live modal dialog.</span>
 		<div class="row" style="justify-content:flex-end">
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Cancel</button>
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Confirm Publish</button>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Cancel</button>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Confirm Publish</button>
 		</div>
 	</div>
 </dialog>`
@@ -147,7 +147,7 @@ HazelMenu.render(h, {
 			preview: dialogPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Button, Dialog } from "@mapletechlabs/tessera-ui"
 
@@ -175,31 +175,31 @@ Dialog(
 	)
 
 	const sheetPreview = `<div class="row">
-	<button type="button" data-ts="pressable" data-open-modal="demo-modal-sheet" class="${cls(hazelStyles.button({ variant: "secondary", size: "regular" }))}">Present Live Sheet</button>
-	<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Demonstrates typed body + optional footer slots</span>
+	<button type="button" data-ts="pressable" data-open-modal="demo-modal-sheet" class="${cls(uiStyles.button({ variant: "secondary", size: "regular" }))}">Present Live Sheet</button>
+	<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Demonstrates typed body + optional footer slots</span>
 </div>
-<dialog id="demo-modal-sheet" class="hazel-sheet">
-	<div data-ts="box" class="${cls(hazelStyles.dialog)}" style="max-width:100%;border-bottom-left-radius:0;border-bottom-right-radius:0">
+<dialog id="demo-modal-sheet" class="ui-sheet">
+	<div data-ts="box" class="${cls(uiStyles.dialog)}" style="max-width:100%;border-bottom-left-radius:0;border-bottom-right-radius:0">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">Invite Team Member</span>
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">Invite Team Member</span>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
 		</div>
-		<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Email address</span>
-			<input data-ts="input" class="${cls(hazelStyles.input)}" placeholder="ada@mapletech.dev" aria-label="Email address">
+		<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Email address</span>
+			<input data-ts="input" class="${cls(uiStyles.input)}" placeholder="ada@mapletech.dev" aria-label="Email address">
 		</div>
-		<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
+		<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
 		<div class="row" style="justify-content:flex-end">
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Cancel</button>
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Send Invite</button>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Cancel</button>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Send Invite</button>
 		</div>
 	</div>
 </dialog>`
 
 	const sheetSection = section(
 		"sheet",
-		"Sheet & HazelSheet",
-		"<code class=\"ic\">HazelSheet</code> declares typed <code class=\"ic\">slots: [\"body\", \"footer\"]</code> (both optional at call sites), supports <code class=\"ic\">persistent</code> dismissal guards, and maps natively to SwiftUI <code class=\"ic\">.sheet</code> + <code class=\"ic\">.interactiveDismissDisabled(...)</code>.",
+		"Sheet & UiSheet",
+		"<code class=\"ic\">UiSheet</code> declares typed <code class=\"ic\">slots: [\"body\", \"footer\"]</code> (both optional at call sites), supports <code class=\"ic\">persistent</code> dismissal guards, and maps natively to SwiftUI <code class=\"ic\">.sheet</code> + <code class=\"ic\">.interactiveDismissDisabled(...)</code>.",
 		demoCard({
 			title: "Slotted Sheet Control",
 			subtitle: "Click Present Live Sheet to inspect the sheet layout and footer slot",
@@ -207,17 +207,17 @@ Dialog(
 			preview: sheetPreview,
 			tabs: [
 				{
-					label: "HazelSheet (HostComponent)",
+					label: "UiSheet (HostComponent)",
 					lang: "ts",
-					code: `import { HazelSheet, hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { UiSheet, uiStyles } from "@mapletechlabs/tessera/ui/style"
 
-HazelSheet.render(h, {
+UiSheet.render(h, {
   key: "invite-sheet",
   props: { open: model.sheetOpen, title: "Invite Team Member" },
   slots: {
-    body: h.input.style(hazelStyles.input).placeholder("ada@mapletech.dev"),
+    body: h.input.style(uiStyles.input).placeholder("ada@mapletech.dev"),
     footer: h.pressable
-      .style(hazelStyles.button({ variant: "primary", size: "small" }))
+      .style(uiStyles.button({ variant: "primary", size: "small" }))
       .on("press", Msg.SendInvite())
       .children(h.text("Send Invite")),
   },
@@ -256,23 +256,23 @@ HazelSheet.render(h, {
 			),
 	)
 
-	const tabBarPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "compact" }))}">
+	const tabBarPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "compact" }))}">
 	<div class="row" data-tabbar="" data-tabbar-panels="demo-tabs" style="padding:4px;border-radius:10px;background:var(--ts-color-muted);width:fit-content">
-		<button type="button" data-ts="pressable" data-tab-item="overview" data-selected="" class="${cls(hazelStyles.tab)}">Overview</button>
-		<button type="button" data-ts="pressable" data-tab-item="tokens" class="${cls(hazelStyles.tab)}">Tokens <span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", size: "small", pill: true }))}">58</span></button>
-		<button type="button" data-ts="pressable" data-tab-item="swiftui" class="${cls(hazelStyles.tab)}">SwiftUI Host</button>
+		<button type="button" data-ts="pressable" data-tab-item="overview" data-selected="" class="${cls(uiStyles.tab)}">Overview</button>
+		<button type="button" data-ts="pressable" data-tab-item="tokens" class="${cls(uiStyles.tab)}">Tokens <span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", size: "small", pill: true }))}">58</span></button>
+		<button type="button" data-ts="pressable" data-tab-item="swiftui" class="${cls(uiStyles.tab)}">SwiftUI Host</button>
 	</div>
-	<div data-tabbar-panel="demo-tabs" data-tab-key="overview" data-ts="box" class="${cls(hazelStyles.card)}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Overview Panel</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Active tabs elevate with surface background and shadow.xs via the selected tier.</span>
+	<div data-tabbar-panel="demo-tabs" data-tab-key="overview" data-ts="box" class="${cls(uiStyles.card)}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Overview Panel</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Active tabs elevate with surface background and shadow.xs via the selected tier.</span>
 	</div>
-	<div data-tabbar-panel="demo-tabs" data-tab-key="tokens" hidden data-ts="box" class="${cls(hazelStyles.card)}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Tokens Panel</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Switch any brand preset in the top bar and watch tab accents and badge tones update instantaneously.</span>
+	<div data-tabbar-panel="demo-tabs" data-tab-key="tokens" hidden data-ts="box" class="${cls(uiStyles.card)}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Tokens Panel</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Switch any brand preset in the top bar and watch tab accents and badge tones update instantaneously.</span>
 	</div>
-	<div data-tabbar-panel="demo-tabs" data-tab-key="swiftui" hidden data-ts="box" class="${cls(hazelStyles.card)}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">SwiftUI Host Panel</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Every TabBar item uses h.pressable.selected(...) so VoiceOver announces .isSelected on iOS and macOS.</span>
+	<div data-tabbar-panel="demo-tabs" data-tab-key="swiftui" hidden data-ts="box" class="${cls(uiStyles.card)}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">SwiftUI Host Panel</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Every TabBar item uses h.pressable.selected(...) so VoiceOver announces .isSelected on iOS and macOS.</span>
 	</div>
 </div>`
 
@@ -283,11 +283,11 @@ HazelSheet.render(h, {
 		demoCard({
 			title: "Interactive TabBar",
 			subtitle: "Click tabs to switch active content panels",
-			badge: "hazelStyles.tab",
+			badge: "uiStyles.tab",
 			preview: tabBarPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { TabBar } from "@mapletechlabs/tessera-ui"
 
@@ -309,7 +309,7 @@ TabBar(
 			apiTable(
 				["Prop / Event", "Type", "Notes"],
 				[
-					[inlineCode("tabs"), "`Array<{ id, label, icon?, badge?, href? }>`", "Tab items rendered with `hazelStyles.tab`."],
+					[inlineCode("tabs"), "`Array<{ id, label, icon?, badge?, href? }>`", "Tab items rendered with `uiStyles.tab`."],
 					[inlineCode("selected"), "`string`", "Active tab `id` (sets `.selected(true)`)."],
 					[inlineCode("reorderable / accessory / children"), "`boolean` / `NoTextInput`", "Optional reorder controls, trailing accessory, and tab content."],
 					[inlineCode("change / move"), "`{ id }` / `{ id, before }`", "Fired on tab activation or reorder."],
@@ -320,7 +320,7 @@ TabBar(
 	return renderPage({
 		path: "components/overlays.html",
 		title: "Overlays & Navigation",
-		eyebrow: "Components Reference · Hazel Controls",
+		eyebrow: "Components Reference · Tessera UI Controls",
 		description:
 			"Frosted-glass menus, modal dialogs, slotted sheets with native SwiftUI mapping, and accessible tab bars.",
 		section: "components",

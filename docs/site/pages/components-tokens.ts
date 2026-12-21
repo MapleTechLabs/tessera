@@ -1,47 +1,47 @@
 /**
  * Components Reference — Design Tokens & Themes (`components/tokens.html`).
- * Live searchable semantic color tokens, spacing scale, radius scale, shadows, motion & createHazelTheme.
+ * Live searchable semantic color tokens, spacing scale, radius scale, shadows, motion & ui.createTheme.
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { brandPresets, cls, hazelStyles, hazelThemes, tokenData } from "../theme-data.ts"
+import { brandPresets, cls, uiStyles, uiThemes, tokenData } from "../theme-data.ts"
 import { apiTable, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
-	{ id: "brand-themes", label: "createHazelTheme Studio" },
+	{ id: "brand-themes", label: "Theme Studio (ui.createTheme)" },
 	{ id: "colors", label: "Semantic Color Tokens" },
 	{ id: "space-radius", label: "Spacing & Radius Scales" },
-	{ id: "ds-scales", label: "Hazel Named Scales & Layouts" },
+	{ id: "ds-scales", label: "Tessera UI Named Scales & Layouts" },
 	{ id: "shadows-motion", label: "Shadows & Motion Tokens" },
 ]
 
 export const buildComponentsTokens = (): string => {
 	const brandCards = brandPresets
 		.map(
-			(p, i) => `<button type="button" data-ts="pressable" data-brand-btn="${p.theme ? p.theme.id : ""}" ${i === 0 ? 'data-selected=""' : ""} class="${cls(hazelStyles.button({ variant: "chip", size: "regular" }))}">
+			(p, i) => `<button type="button" data-ts="pressable" data-brand-btn="${p.theme ? p.theme.id : ""}" ${i === 0 ? 'data-selected=""' : ""} class="${cls(uiStyles.button({ variant: "chip", size: "regular" }))}">
 		<span class="dot" style="background:${p.swatch}"></span>
 		<span>${p.label}</span>
-		<span style="opacity:0.65;font-size:11.5px">${p.radiusLabel} · ${p.grayPalette}</span>
+		<span style="opacity:0.65;font-size:11.5px">${p.radiusLabel} radius</span>
 	</button>`,
 		)
 		.join("\n")
 
-	const studioPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "cozy" }))}">
+	const studioPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "cozy" }))}">
 	<div class="row">${brandCards}</div>
 	<div class="two-col">
-		<div data-ts="box" data-ts-theme="${hazelThemes.light.id}" class="${cls(hazelStyles.card)}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">Light Resolution</span>
+		<div data-ts="box" data-ts-theme="${uiThemes.light.id}" class="${cls(uiStyles.card)}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Light Resolution</span>
 			<div class="row">
-				<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
-				<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "secondary", size: "small" }))}">Secondary</button>
-				<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", pill: true }))}">Accent</span>
+				<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
+				<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "secondary", size: "small" }))}">Secondary</button>
+				<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", pill: true }))}">Accent</span>
 			</div>
 		</div>
-		<div data-ts="box" data-ts-theme="${hazelThemes.dark.id}" class="${cls(hazelStyles.card)}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">Dark Resolution</span>
+		<div data-ts="box" data-ts-theme="${uiThemes.dark.id}" class="${cls(uiStyles.card)}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Dark Resolution</span>
 			<div class="row">
-				<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
-				<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "secondary", size: "small" }))}">Secondary</button>
-				<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", pill: true }))}">Accent</span>
+				<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
+				<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "secondary", size: "small" }))}">Secondary</button>
+				<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", pill: true }))}">Accent</span>
 			</div>
 		</div>
 	</div>
@@ -49,32 +49,39 @@ export const buildComponentsTokens = (): string => {
 
 	const brandSection = section(
 		"brand-themes",
-		"createHazelTheme Studio",
-		"<code class=\"ic\">createHazelTheme({ primary, grayPalette, radius })</code> derives full light/dark brand scales, ink-tinted dark surfaces, and scaled radii into a first-class scoped <code class=\"ic\">Theme</code> compatible with Web CSS, SwiftUI, and JSON v4.",
+		"Theme Studio (ui.createTheme)",
+		"<code class=\"ic\">ui.createTheme({ name, color, radius, space, colorScheme })</code> defines sparse delta themes that recompute derived tokens transitively across Web CSS, SwiftUI, and JSON v4.",
 		demoCard({
 			title: "Interactive Brand Theme Presets",
 			subtitle: "Select any preset to swap --ts-color-* and --ts-radius-* across the entire docs site",
-			badge: "9 gray palettes · 4 radii",
+			badge: "ui.createTheme",
 			preview: studioPreview,
 			tabs: [
 				{
 					label: "TypeScript",
 					lang: "ts",
-					code: `import { createHazelTheme } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { alpha } from "@mapletechlabs/tessera/style"
+import { ui } from "@mapletechlabs/tessera/ui/style"
 
-// grayPalette: "gray" | "gray-blue" | "gray-cool" | "gray-modern" |
-//              "gray-neutral" | "gray-iron" | "gray-true" | "gray-warm" | "gray-zinc"
-// radius:      "tight" (4px lg) | "normal" (8px lg) | "round" (12px lg) | "full" (16px lg)
-export const skyTheme = createHazelTheme(
-  { primary: "#0284C7", grayPalette: "gray-blue", radius: "full" },
-  { name: "sky" },
-)
+export const roseTheme = ui.createTheme({
+  name: "rose",
+  color: {
+    primary: "#E11D48",
+    "primary-subtle": alpha("#E11D48", 0.15),
+    "primary-subtle-fg": { light: "#BE123C", dark: "#FDA4AF" },
+    "accent-fg": { light: "#BE123C", dark: "#FDA4AF" },
+    ring: { light: "#E11D48", dark: "#FB7185" },
+    "focus-ring": { light: "#E11D48", dark: "#FB7185" },
+  },
+  radius: { sm: 6, md: 9, lg: 12, xl: 18 },
+})
 
 // Optional colorScheme pins light or dark regardless of system appearance:
-export const emeraldDark = createHazelTheme(
-  { primary: "#059669", grayPalette: "gray-cool", radius: "normal" },
-  { name: "emerald-dark", colorScheme: "dark" },
-)`,
+export const emeraldDark = ui.createTheme({
+  name: "emerald-dark",
+  colorScheme: "dark",
+  color: { primary: "#059669" },
+})`,
 				},
 			],
 		}),
@@ -92,10 +99,10 @@ export const emeraldDark = createHazelTheme(
 		"colors",
 		`Semantic Color Tokens (${colorNames.length})`,
 		"All color tokens resolve dynamically to CSS custom properties (<code class=\"ic\">--ts-color-&lt;name&gt;</code>) on Web and <code class=\"ic\">ThemedColor</code> sRGB pairs on SwiftUI. Filter live below:",
-		`<div data-ts="box" class="${cls(hazelStyles.stack({ density: "compact" }))}">
+		`<div data-ts="box" class="${cls(uiStyles.stack({ density: "compact" }))}">
 	<div class="row" style="justify-content:space-between">
-		<input id="token-search" data-ts="input" class="${cls(hazelStyles.input)}" style="max-width:320px;width:100%" placeholder="Filter color tokens (e.g. primary, danger, sidebar)…" aria-label="Filter semantic color tokens">
-		<span id="token-match-count" data-ts="box" class="${cls(hazelStyles.badge({ tone: "neutral", size: "small" }))}">${colorNames.length} tokens</span>
+		<input id="token-search" data-ts="input" class="${cls(uiStyles.input)}" style="max-width:320px;width:100%" placeholder="Filter color tokens (e.g. primary, danger, sidebar)…" aria-label="Filter semantic color tokens">
+		<span id="token-match-count" data-ts="box" class="${cls(uiStyles.badge({ tone: "neutral", size: "small" }))}">${colorNames.length} tokens</span>
 	</div>
 	<div class="swatch-grid">${swatchesHtml}</div>
 </div>`,
@@ -117,7 +124,7 @@ export const emeraldDark = createHazelTheme(
 			([k, px]) => `<div data-ts="box" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border:1px solid var(--ts-color-border);border-radius:10px;background:var(--ts-color-surface)">
 		<div style="width:48px;height:48px;border:2px solid var(--ts-color-primary);background:var(--ts-color-primary-subtle);border-radius:var(--ts-radius-${k})"></div>
 		<code class="ic">${k}</code>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "micro", tone: "muted" }))}">${px === 9999 ? "9999px" : `${px}px base`}</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "micro", tone: "muted" }))}">${px === 9999 ? "9999px" : `${px}px base`}</span>
 	</div>`,
 		)
 		.join("\n")
@@ -158,7 +165,7 @@ export const emeraldDark = createHazelTheme(
 					label: "Using Tokens (TS)",
 					lang: "ts",
 					code: `import { style } from "@mapletechlabs/tessera/style"
-import { hazelTokens as t } from "@mapletechlabs/tessera-ui/hazel"
+import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
 
 const elevatedCard = style({
   padding: t.space[4],
@@ -173,17 +180,17 @@ const elevatedCard = style({
 
 	const dsScalesSection = section(
 		"ds-scales",
-		"Hazel Named Scales & Layouts",
-		"Hazel's strict <code class=\"ic\">DesignSystem&lt;\"hazel\"&gt;</code> exports named non-CSS-var scales plus reusable module-interned <code class=\"ic\">hazelLayouts</code> for safe component positioning.",
+		"Tessera UI Named Scales & Layouts",
+		"Tessera UI's strict <code class=\"ic\">DesignSystem&lt;\"tessera-ui\"&gt;</code> exports named non-CSS-var scales plus reusable module-interned <code class=\"ic\">uiLayouts</code> for safe component positioning.",
 		apiTable(
 			["Handle", "Keys"],
 			[
-				[inlineCode("hazel.size"), "`hairline (1)`, `progressTrack (6)`, `dot (8)`, `iconSm (16)`, `iconMd (20)`, `controlXs (24)`, `controlToolbar (28)`, `controlSm (32)`, `controlMd (36)`, `controlLg (44)`, `avatarLg (48)`, `avatarXl (64)`, `sidebar (260)`, `dialogMin (320)`, `dialogMax (520)`, `contentMax (720)`, `shellMax (1080)`"],
-				[inlineCode("hazel.opacity"), "`disabled (0.5)`, `muted (0.8)`, `hover (0.92)`, `full (1)`"],
-				[inlineCode("hazel.scale"), "`press (0.98)`, `normal (1)`"],
-				[inlineCode("hazel.zIndex"), "`base (0)`, `sticky (10)`, `overlay (20)`, `modal (30)`, `toast (40)`"],
-				[inlineCode("hazel.focusRing"), "`default (2px / 2px offset)`, `tight (2px / 1px offset)`"],
-				[inlineCode("hazelLayouts"), "`fullWidth`, `grow`, `growFill`, `shrink0`, `minW0`, `alignStart`, `alignCenter`, `alignEnd`"],
+				[inlineCode("ui.size"), "`hairline (1)`, `progressTrack (6)`, `dot (8)`, `iconSm (16)`, `iconMd (20)`, `controlXs (24)`, `controlToolbar (28)`, `controlSm (32)`, `controlMd (36)`, `controlLg (44)`, `avatarLg (48)`, `avatarXl (64)`, `sidebar (260)`, `dialogMin (320)`, `dialogMax (520)`, `contentMax (720)`, `shellMax (1080)`"],
+				[inlineCode("ui.opacity"), "`disabled (0.5)`, `muted (0.8)`, `hover (0.92)`, `full (1)`"],
+				[inlineCode("ui.scale"), "`press (0.98)`, `normal (1)`"],
+				[inlineCode("ui.zIndex"), "`base (0)`, `sticky (10)`, `overlay (20)`, `modal (30)`, `toast (40)`"],
+				[inlineCode("ui.focusRing"), "`default (2px / 2px offset)`, `tight (2px / 1px offset)`"],
+				[inlineCode("uiLayouts"), "`fullWidth`, `grow`, `growFill`, `shrink0`, `minW0`, `alignStart`, `alignCenter`, `alignEnd`"],
 			],
 		),
 	)
@@ -193,7 +200,7 @@ const elevatedCard = style({
 		title: "Themes & Design Tokens",
 		eyebrow: "Themes · Foundations",
 		description:
-			"Inspect and search Hazel's semantic color tokens, spacing and radius scales, strict DesignSystem named scales, elevation shadows, and live createHazelTheme presets.",
+			"Inspect and search Tessera UI's semantic color tokens, spacing and radius scales, strict DesignSystem named scales, elevation shadows, and live ui.createTheme presets.",
 		section: "components",
 		toc,
 		content: brandSection + colorsSection + spaceRadiusSection + dsScalesSection + shadowsMotionSection,

@@ -1,18 +1,18 @@
 /**
  * Components Reference — Actions & Inputs (`components/actions.html`).
- * Covers: Button, TextField, Toggle / HazelToggle, ChoiceGroup, DatePicker / HazelDatePicker.
+ * Covers: Button, TextField, Toggle / UiToggle, ChoiceGroup, DatePicker / UiDatePicker.
  */
 import { escapeHtml } from "../highlight.ts"
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, hazelStyles } from "../theme-data.ts"
+import { cls, uiStyles } from "../theme-data.ts"
 import { apiTable, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
 	{ id: "button", label: "Button" },
 	{ id: "textfield", label: "TextField" },
-	{ id: "toggle", label: "Toggle & HazelToggle" },
+	{ id: "toggle", label: "Toggle & UiToggle" },
 	{ id: "choicegroup", label: "ChoiceGroup" },
-	{ id: "datepicker", label: "DatePicker & HazelDatePicker" },
+	{ id: "datepicker", label: "DatePicker & UiDatePicker" },
 ]
 
 const buttonVariantNames = [
@@ -36,57 +36,57 @@ export const buildComponentsActions = (): string => {
 	const btnClassMap: Record<string, string> = {}
 	for (const v of buttonVariantNames) {
 		for (const s of buttonSizeNames) {
-			btnClassMap[`${v}:${s}`] = cls(hazelStyles.button({ variant: v, size: s }))
+			btnClassMap[`${v}:${s}`] = cls(uiStyles.button({ variant: v, size: s }))
 		}
 	}
 
 	const buttonVariantsHtml = buttonVariantNames
 		.map(
 			(v) =>
-				`<button type="button" data-ts="pressable" ${v === "chip" || v === "filter" ? 'data-selected=""' : ""} class="${cls(hazelStyles.button({ variant: v }))}">${v}</button>`,
+				`<button type="button" data-ts="pressable" ${v === "chip" || v === "filter" ? 'data-selected=""' : ""} class="${cls(uiStyles.button({ variant: v }))}">${v}</button>`,
 		)
 		.join("\n")
 
 	const buttonSizesHtml = buttonSizeNames
 		.map(
 			(size) =>
-				`<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size }))}">${size}</button>`,
+				`<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size }))}">${size}</button>`,
 		)
 		.join("\n")
 
 	const pgVariantChips = buttonVariantNames
 		.map(
 			(v, i) =>
-				`<button type="button" data-ts="pressable" data-pg-variant="${v}" ${i === 0 ? 'data-selected=""' : ""} class="${cls(hazelStyles.button({ variant: "filter", size: "xsmall" }))}">${v}</button>`,
+				`<button type="button" data-ts="pressable" data-pg-variant="${v}" ${i === 0 ? 'data-selected=""' : ""} class="${cls(uiStyles.button({ variant: "filter", size: "xsmall" }))}">${v}</button>`,
 		)
 		.join("")
 
 	const pgSizeChips = buttonSizeNames
 		.map(
 			(s) =>
-				`<button type="button" data-ts="pressable" data-pg-size="${s}" ${s === "regular" ? 'data-selected=""' : ""} class="${cls(hazelStyles.button({ variant: "filter", size: "xsmall" }))}">${s}</button>`,
+				`<button type="button" data-ts="pressable" data-pg-size="${s}" ${s === "regular" ? 'data-selected=""' : ""} class="${cls(uiStyles.button({ variant: "filter", size: "xsmall" }))}">${s}</button>`,
 		)
 		.join("")
 
-	const buttonPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "cozy" }))}">
-	<div data-ts="box" class="${cls(hazelStyles.frame({ surface: "inset" }))}">
+	const buttonPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "cozy" }))}">
+	<div data-ts="box" class="${cls(uiStyles.frame({ surface: "inset" }))}">
 		<div class="row" style="justify-content:space-between;margin-bottom:8px">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">Interactive Playground</span>
-			<code class="ic" id="btn-playground-readout">hazelStyles.button({ variant: "primary", size: "regular" })</code>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Interactive Playground</span>
+			<code class="ic" id="btn-playground-readout">uiStyles.button({ variant: "primary", size: "regular" })</code>
 		</div>
 		<div class="row" style="min-height:52px;align-items:center">
-			<button type="button" id="btn-playground-target" data-ts="pressable" data-btn-map="${escapeHtml(JSON.stringify(btnClassMap))}" class="${cls(hazelStyles.button({ variant: "primary", size: "regular" }))}">Deploy Release</button>
-			<button type="button" id="pg-disabled" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "xsmall" }))}">Disabled: Off</button>
+			<button type="button" id="btn-playground-target" data-ts="pressable" data-btn-map="${escapeHtml(JSON.stringify(btnClassMap))}" class="${cls(uiStyles.button({ variant: "primary", size: "regular" }))}">Deploy Release</button>
+			<button type="button" id="pg-disabled" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "xsmall" }))}">Disabled: Off</button>
 		</div>
 		<div class="row" style="gap:6px">${pgVariantChips}</div>
 		<div class="row" style="gap:6px">${pgSizeChips}</div>
 	</div>
 	<div class="row">${buttonVariantsHtml}</div>
-	<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
+	<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
 	<div class="row">
 		${buttonSizesHtml}
-		<button type="button" data-ts="pressable" disabled class="${cls(hazelStyles.button({ variant: "primary", size: "regular" }))}">disabled</button>
-		<button type="button" data-ts="pressable" aria-label="Add" class="${cls(hazelStyles.button({ variant: "outline", size: "regular", iconOnly: true, circle: true }))}">+</button>
+		<button type="button" data-ts="pressable" disabled class="${cls(uiStyles.button({ variant: "primary", size: "regular" }))}">disabled</button>
+		<button type="button" data-ts="pressable" aria-label="Add" class="${cls(uiStyles.button({ variant: "outline", size: "regular", iconOnly: true, circle: true }))}">+</button>
 	</div>
 </div>`
 
@@ -101,24 +101,24 @@ export const buildComponentsActions = (): string => {
 			preview: buttonPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { Button } from "@mapletechlabs/tessera-ui"
-import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 // Ready-made component (automatically forwards caller style/theme/group)
 Button({ label: "Deploy Release", disabled: false }, { press: () => Msg.Deploy() })
 
 // Or compose any variant directly on h.pressable
 h.pressable
-  .style(hazelStyles.button({ variant: "outline", size: "small" }))
+  .style(uiStyles.button({ variant: "outline", size: "small" }))
   .on("press", Msg.Inspect())
   .children(h.text("Inspect"))
 
 // Icon-only circular button (compoundVariants auto-set square width)
 h.pressable
   .label("Add item")
-  .style(hazelStyles.button({ variant: "outline", size: "regular", iconOnly: true, circle: true }))
+  .style(uiStyles.button({ variant: "outline", size: "regular", iconOnly: true, circle: true }))
   .on("press", Msg.Add())
   .children(h.text("+"))`,
 				},
@@ -136,16 +136,16 @@ h.pressable
 	)
 
 	const textFieldPreview = `<div class="two-col">
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Workspace URL</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Used for team invitations and deep links</span>
-		<input data-ts="input" class="${cls(hazelStyles.input)}" value="hazel.mapletech.dev" placeholder="workspace.mapletech.dev" aria-label="Workspace URL">
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Workspace URL</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Used for team invitations and deep links</span>
+		<input data-ts="input" class="${cls(uiStyles.input)}" value="app.tessera.dev" placeholder="workspace.mapletech.dev" aria-label="Workspace URL">
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">API Key (Read-only / Error)</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Focus to see focus-ring &amp; focusWithin border</span>
-		<input data-ts="input" class="${cls(hazelStyles.input)}" value="ts_live_9821" aria-label="API Key">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "danger" }))}">Rotate key before production deploy.</span>
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">API Key (Read-only / Error)</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Focus to see focus-ring &amp; focusWithin border</span>
+		<input data-ts="input" class="${cls(uiStyles.input)}" value="ts_live_9821" aria-label="API Key">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "danger" }))}">Rotate key before production deploy.</span>
 	</div>
 </div>`
 
@@ -160,11 +160,11 @@ h.pressable
 			preview: textFieldPreview,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { TextField } from "@mapletechlabs/tessera-ui"
 
-// In model: url: TextField.State (initialized with TextField.of("hazel.mapletech.dev"))
+// In model: url: TextField.State (initialized with TextField.of("app.tessera.dev"))
 TextField(
   {
     label: "Workspace URL",
@@ -182,10 +182,10 @@ TextField(
 				{
 					label: "Primitive Builder",
 					lang: "ts",
-					code: `import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 
 h.input
-  .style(hazelStyles.input)
+  .style(uiStyles.input)
   .label("Workspace URL")
   .placeholder("workspace.mapletech.dev")
   .value(model.url)
@@ -206,48 +206,48 @@ h.input
 			),
 	)
 
-	const togglePreview = `<div data-ts="box" class="${cls(hazelStyles.card)}" style="max-width:480px">
-	<button type="button" data-ts="pressable" data-toggle-row="" aria-pressed="true" class="${cls(hazelStyles.toggleRow)}" style="width:100%">
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}" style="text-align:left">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Email notifications</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Portable styled switch on Web · SwiftUI.Toggle on iOS</span>
+	const togglePreview = `<div data-ts="box" class="${cls(uiStyles.card)}" style="max-width:480px">
+	<button type="button" data-ts="pressable" data-toggle-row="" aria-pressed="true" class="${cls(uiStyles.toggleRow)}" style="width:100%">
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}" style="text-align:left">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Email notifications</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Portable styled switch on Web · SwiftUI.Toggle on iOS</span>
 		</span>
-		<span data-ts="box" data-toggle-track="" class="${cls(hazelStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(hazelStyles.toggleThumb)}"></span></span>
+		<span data-ts="box" data-toggle-track="" class="${cls(uiStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(uiStyles.toggleThumb)}"></span></span>
 	</button>
-	<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
-	<button type="button" data-ts="pressable" data-toggle-row="" aria-pressed="false" class="${cls(hazelStyles.toggleRow)}" style="width:100%">
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}" style="text-align:left">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Reduced motion override</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Click anywhere on the row to toggle</span>
+	<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
+	<button type="button" data-ts="pressable" data-toggle-row="" aria-pressed="false" class="${cls(uiStyles.toggleRow)}" style="width:100%">
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}" style="text-align:left">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Reduced motion override</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Click anywhere on the row to toggle</span>
 		</span>
-		<span data-ts="box" data-toggle-track="" class="${cls(hazelStyles.toggleTrack({ checked: false }))}"><span data-ts="box" class="${cls(hazelStyles.toggleThumb)}"></span></span>
+		<span data-ts="box" data-toggle-track="" class="${cls(uiStyles.toggleTrack({ checked: false }))}"><span data-ts="box" class="${cls(uiStyles.toggleThumb)}"></span></span>
 	</button>
-	<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
-	<button type="button" data-ts="pressable" data-toggle-row="" disabled aria-pressed="true" class="${cls(hazelStyles.toggleRow)}" style="width:100%">
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}" style="text-align:left">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Managed by organization (disabled)</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Inert disabled tier suppresses interaction</span>
+	<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
+	<button type="button" data-ts="pressable" data-toggle-row="" disabled aria-pressed="true" class="${cls(uiStyles.toggleRow)}" style="width:100%">
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}" style="text-align:left">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Managed by organization (disabled)</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Inert disabled tier suppresses interaction</span>
 		</span>
-		<span data-ts="box" data-toggle-track="" class="${cls(hazelStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(hazelStyles.toggleThumb)}"></span></span>
+		<span data-ts="box" data-toggle-track="" class="${cls(uiStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(uiStyles.toggleThumb)}"></span></span>
 	</button>
 </div>`
 
 	const toggleSection = section(
 		"toggle",
-		"Toggle & HazelToggle",
-		"Use <code class=\"ic\">Toggle</code> for quick inline switches, or <code class=\"ic\">HazelToggle</code> (<code class=\"ic\">HostComponent.Service</code>) when you want Web to render the styled Hazel switch and Apple platforms to render a native <code class=\"ic\">SwiftUI.Toggle</code> via <code class=\"ic\">HazelAppleLayer</code>.",
+		"Toggle & UiToggle",
+		"Use <code class=\"ic\">Toggle</code> for quick inline switches, or <code class=\"ic\">UiToggle</code> (<code class=\"ic\">HostComponent.Service</code>) when you want Web to render the styled Tessera UI switch and Apple platforms to render a native <code class=\"ic\">SwiftUI.Toggle</code> via <code class=\"ic\">UiAppleLayer</code>.",
 		demoCard({
-			title: "Interactive Toggle & Host-Mapped HazelToggle",
+			title: "Interactive Toggle & Host-Mapped UiToggle",
 			subtitle: "Click either active row to toggle checked state",
 			badge: "HostComponent",
 			preview: togglePreview,
 			tabs: [
 				{
-					label: "HazelToggle (HostComponent)",
+					label: "UiToggle (HostComponent)",
 					lang: "ts",
-					code: `import { HazelToggle } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { UiToggle } from "@mapletechlabs/tessera/ui/style"
 
-HazelToggle.render(h, {
+UiToggle.render(h, {
   key: "email-notifs",
   props: {
     label: "Email notifications",
@@ -294,8 +294,8 @@ Toggle(
 					[inlineCode("label"), "`string`", "Visible label & accessible name."],
 					[inlineCode("checked"), "`boolean`", "Current switch state."],
 					[inlineCode("disabled"), "`boolean`", "Activates inert `disabled` state across Web & SwiftUI."],
-					[inlineCode("style / theme / group"), "`StyleInput / Theme / string | boolean`", "Universal `stylePropsFields` supported on `HazelToggle`."],
-					[inlineCode("onEmit.Changed / change"), "`{ checked: boolean }`", "`HazelToggle` emits tagged `Changed`; `Toggle` calls `change`."],
+					[inlineCode("style / theme / group"), "`StyleInput / Theme / string | boolean`", "Universal `stylePropsFields` supported on `UiToggle`."],
+					[inlineCode("onEmit.Changed / change"), "`{ checked: boolean }`", "`UiToggle` emits tagged `Changed`; `Toggle` calls `change`."],
 				],
 			),
 	)
@@ -307,11 +307,11 @@ Toggle(
 	]
 	const choiceGroupHtml = choiceOptions
 		.map(
-			(opt, idx) => `<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="${opt.id}" ${idx === 1 ? 'data-selected=""' : ""} class="${cls(hazelStyles.choiceOption)}" style="width:100%;text-align:left">
-		<span data-ts="box" class="${cls(hazelStyles.choiceMark)}"></span>
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">${opt.title}</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">${opt.desc}</span>
+			(opt, idx) => `<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="${opt.id}" ${idx === 1 ? 'data-selected=""' : ""} class="${cls(uiStyles.choiceOption)}" style="width:100%;text-align:left">
+		<span data-ts="box" class="${cls(uiStyles.choiceMark)}"></span>
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">${opt.title}</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">${opt.desc}</span>
 		</span>
 	</button>`,
 		)
@@ -323,12 +323,12 @@ Toggle(
 		"Renders single- or multi-select option lists backed by <code class=\"ic\">.group(\"option\")</code> so parent hover and selected states drive the child indicator mark with zero imperative styling.",
 		demoCard({
 			title: "Interactive ChoiceGroup",
-			subtitle: "Click any option — parent selection propagates to hazelStyles.choiceMark",
+			subtitle: "Click any option — parent selection propagates to uiStyles.choiceMark",
 			badge: 'group("option")',
-			preview: `<div data-ts="box" data-choice-group="" class="${cls(hazelStyles.stack({ density: "compact" }))}" style="max-width:520px">${choiceGroupHtml}</div>`,
+			preview: `<div data-ts="box" data-choice-group="" class="${cls(uiStyles.stack({ density: "compact" }))}" style="max-width:520px">${choiceGroupHtml}</div>`,
 			tabs: [
 				{
-					label: "Hazel Control",
+					label: "Tessera UI Control",
 					lang: "ts",
 					code: `import { ChoiceGroup } from "@mapletechlabs/tessera-ui"
 
@@ -359,21 +359,21 @@ ChoiceGroup(
 			),
 	)
 
-	const datePreview = `<div data-ts="box" class="${cls(hazelStyles.card)}" style="max-width:420px">
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
+	const datePreview = `<div data-ts="box" class="${cls(uiStyles.card)}" style="max-width:420px">
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Release target date</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Release target date</span>
 			<code class="ic" id="dp-readout">2026-12-20</code>
 		</div>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Bounded between 2026-01-01 and 2027-12-31</span>
-		<input type="date" data-ts="input" data-date-input="" data-date-out="dp-readout" class="${cls(hazelStyles.input)}" value="2026-12-20" min="2026-01-01" max="2027-12-31" aria-label="Release target date">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Bounded between 2026-01-01 and 2027-12-31</span>
+		<input type="date" data-ts="input" data-date-input="" data-date-out="dp-readout" class="${cls(uiStyles.input)}" value="2026-12-20" min="2026-01-01" max="2027-12-31" aria-label="Release target date">
 	</div>
 </div>`
 
 	const dateSection = section(
 		"datepicker",
-		"DatePicker & HazelDatePicker",
-		"Provides bounded ISO date selection on Web via <code class=\"ic\">h.input.kind(\"date\")</code> and maps cleanly to native <code class=\"ic\">SwiftUI.DatePicker</code> when using <code class=\"ic\">HazelDatePicker</code> + <code class=\"ic\">HazelAppleLayer</code>.",
+		"DatePicker & UiDatePicker",
+		"Provides bounded ISO date selection on Web via <code class=\"ic\">h.input.kind(\"date\")</code> and maps cleanly to native <code class=\"ic\">SwiftUI.DatePicker</code> when using <code class=\"ic\">UiDatePicker</code> + <code class=\"ic\">UiAppleLayer</code>.",
 		demoCard({
 			title: "Interactive DatePicker",
 			subtitle: "Pick a date to see the live emitted ISO string update",
@@ -381,11 +381,11 @@ ChoiceGroup(
 			preview: datePreview,
 			tabs: [
 				{
-					label: "HazelDatePicker (HostComponent)",
+					label: "UiDatePicker (HostComponent)",
 					lang: "ts",
-					code: `import { HazelDatePicker } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { UiDatePicker } from "@mapletechlabs/tessera/ui/style"
 
-HazelDatePicker.render(h, {
+UiDatePicker.render(h, {
   key: "release-date",
   props: {
     label: "Release target date",
@@ -430,9 +430,9 @@ HazelDatePicker.render(h, {
 	return renderPage({
 		path: "components/actions.html",
 		title: "Actions & Inputs",
-		eyebrow: "Components Reference · Hazel Controls",
+		eyebrow: "Components Reference · Tessera UI Controls",
 		description:
-			"Interactive buttons, text fields, toggles, choice groups, and date pickers styled with hazelStyles and swappable to native SwiftUI controls.",
+			"Interactive buttons, text fields, toggles, choice groups, and date pickers styled with uiStyles and swappable to native SwiftUI controls.",
 		section: "components",
 		toc,
 		content: buttonSection + textFieldSection + toggleSection + choiceSection + dateSection,

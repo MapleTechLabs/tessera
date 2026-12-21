@@ -2,7 +2,7 @@
  * Main Docs — Host Component Mapping Guide (`host-mapping.html`).
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, hazelStyles } from "../theme-data.ts"
+import { cls, uiStyles } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -11,7 +11,7 @@ const toc: TocItem[] = [
 	{ id: "extend-primitives", label: "extendPrimitives & Web Extensions" },
 	{ id: "swiftui-register", label: "SwiftUI TesseraHost.register(...)" },
 	{ id: "node-context", label: "TesseraNodeContext Reference" },
-	{ id: "hazel-apple", label: "HazelPortableLayer vs HazelAppleLayer" },
+	{ id: "ui-apple", label: "UiPortableLayer vs UiAppleLayer" },
 ]
 
 export const buildDocsHostMapping = (): string => {
@@ -28,7 +28,7 @@ import { HostComponent } from "@mapletechlabs/tessera"
 import { stylePropsFields } from "@mapletechlabs/tessera/style"
 import { Schema } from "effect"
 
-export class HazelToggle extends HostComponent.Service<HazelToggle>()("HazelToggle", {
+export class UiToggle extends HostComponent.Service<UiToggle>()("UiToggle", {
   props: Schema.Struct({
     label: Schema.String,
     checked: Schema.Boolean,
@@ -40,7 +40,7 @@ export class HazelToggle extends HostComponent.Service<HazelToggle>()("HazelTogg
   }),
 }) {}
 
-export class HazelSheet extends HostComponent.Service<HazelSheet>()("HazelSheet", {
+export class UiSheet extends HostComponent.Service<UiSheet>()("UiSheet", {
   props: Schema.Struct({
     open: Schema.Boolean,
     title: Schema.optional(Schema.String),
@@ -71,21 +71,21 @@ export class HazelSheet extends HostComponent.Service<HazelSheet>()("HazelSheet"
 				lang: "ts",
 				code: `import { Component, UiSchema } from "@effect/ui"
 import { HostComponent, screen } from "@mapletechlabs/tessera"
-import { hazelStyles } from "@mapletechlabs/tessera-ui/hazel"
+import { uiStyles } from "@mapletechlabs/tessera/ui/style"
 import { Schema } from "effect"
 
 // 1. Write the state machine once (host-independent)
 const ToggleMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
 const ToggleLogic = Component.define({
-  name: "HazelToggle",
-  props: HazelToggle.props,
+  name: "UiToggle",
+  props: UiToggle.props,
   model: Schema.Struct({}),
   message: ToggleMsg,
-  events: HazelToggle.events,
+  events: UiToggle.events,
 }).logic({
   init: () => ({}),
   update: {
-    Toggled: ($, { checked }) => $.emit(HazelToggle.events.Changed({ checked })),
+    Toggled: ($, { checked }) => $.emit(UiToggle.events.Changed({ checked })),
   },
 })
 
@@ -95,23 +95,23 @@ const PortableToggle = screen(ToggleLogic).make({
     h.pressable
       .theme(h.props.theme)
       .group(h.props.group)
-      .style(hazelStyles.toggleRow, h.props.style)
+      .style(uiStyles.toggleRow, h.props.style)
       .disabled(h.props.disabled ?? false)
       .selected(h.props.checked)
       .label(h.props.label)
       .on("press", ToggleMsg.Toggled({ checked: !h.props.checked }))
       .children(
-        h.text.style(hazelStyles.text({ role: "label" })).children(h.props.label),
+        h.text.style(uiStyles.text({ role: "label" })).children(h.props.label),
         h.box
-          .style(hazelStyles.toggleTrack({ checked: h.props.checked }))
-          .children(h.box.style(hazelStyles.toggleThumb)),
+          .style(uiStyles.toggleTrack({ checked: h.props.checked }))
+          .children(h.box.style(uiStyles.toggleThumb)),
       ),
 })
 
 // 3. Compose a complete host kit Layer
 export const PortableKit = HostComponent.layer(
-  HazelToggle.toLayer(PortableToggle),
-  HazelSheet.toLayer(PortableSheet),
+  UiToggle.toLayer(PortableToggle),
+  UiSheet.toLayer(PortableSheet),
 )`,
 			},
 		]),
@@ -129,7 +129,7 @@ export const PortableKit = HostComponent.layer(
 import { Schema } from "effect"
 
 // Adds appleToggle, appleSheet, appleMenu & appleDatePicker alongside box/text/pressable/image/input
-export const HazelAppleElements = extendPrimitives({
+export const UiAppleElements = extendPrimitives({
   appleToggle: defineElement({
     props: { label: text, checked: flag, disabled: flag },
     events: { change: Schema.Struct({ checked: Schema.Boolean }) },
@@ -147,7 +147,7 @@ export const HazelAppleElements = extendPrimitives({
 })
 
 // Attach the exact same shared ToggleLogic to the native tag!
-const AppleToggle = HazelAppleElements.component(ToggleLogic).make({
+const AppleToggle = UiAppleElements.component(ToggleLogic).make({
   view: (h) =>
     h.appleToggle
       .theme(h.props.theme)
@@ -264,81 +264,81 @@ let host = TesseraHost(send: sendToJS)
 		),
 	)
 
-	const livePreview = `<div data-ts="box" class="${cls(hazelStyles.card)}" style="max-width:480px">
+	const livePreview = `<div data-ts="box" class="${cls(uiStyles.card)}" style="max-width:480px">
 	<div class="row" style="justify-content:space-between">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "headline" }))}">Hazel Settings</span>
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", pill: true, size: "small" }))}">Layer Swappable</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "headline" }))}">Tessera UI Settings</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", pill: true, size: "small" }))}">Layer Swappable</span>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
-	<button type="button" data-ts="pressable" data-toggle-row="" data-toggle-status="hm-toggle-state" aria-pressed="true" class="${cls(hazelStyles.toggleRow)}" style="width:100%">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Native SwiftUI Toggle on iOS (<span id="hm-toggle-state">On</span>)</span>
-		<span data-ts="box" data-toggle-track="" class="${cls(hazelStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(hazelStyles.toggleThumb)}"></span></span>
+	<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
+	<button type="button" data-ts="pressable" data-toggle-row="" data-toggle-status="hm-toggle-state" aria-pressed="true" class="${cls(uiStyles.toggleRow)}" style="width:100%">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Native SwiftUI Toggle on iOS (<span id="hm-toggle-state">On</span>)</span>
+		<span data-ts="box" data-toggle-track="" class="${cls(uiStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(uiStyles.toggleThumb)}"></span></span>
 	</button>
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Reminder date (<span id="hm-date-out">2026-12-20</span>)</span>
-		<input type="date" data-ts="input" data-date-input="" data-date-out="hm-date-out" class="${cls(hazelStyles.input)}" value="2026-12-20">
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Reminder date (<span id="hm-date-out">2026-12-20</span>)</span>
+		<input type="date" data-ts="input" data-date-input="" data-date-out="hm-date-out" class="${cls(uiStyles.input)}" value="2026-12-20">
 	</div>
 	<div class="row">
-		<button type="button" data-ts="pressable" data-open-modal="hm-sheet-demo" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Open HazelSheet</button>
+		<button type="button" data-ts="pressable" data-open-modal="hm-sheet-demo" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Open UiSheet</button>
 	</div>
 </div>
-<dialog id="hm-sheet-demo" class="hazel-sheet">
-	<div data-ts="box" class="${cls(hazelStyles.dialog)}" style="max-width:100%;border-bottom-left-radius:0;border-bottom-right-radius:0">
+<dialog id="hm-sheet-demo" class="ui-sheet">
+	<div data-ts="box" class="${cls(uiStyles.dialog)}" style="max-width:100%;border-bottom-left-radius:0;border-bottom-right-radius:0">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">About HazelSheet</span>
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">About UiSheet</span>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))}" aria-label="Close">×</button>
 		</div>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">On Web this renders via the portable 5-primitive HazelPortableLayer; on iOS it maps directly to SwiftUI .sheet via HazelAppleLayer.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">On Web this renders via the portable 5-primitive UiPortableLayer; on iOS it maps directly to SwiftUI .sheet via UiAppleLayer.</span>
 		<div class="row" style="justify-content:flex-end">
-			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Done</button>
+			<button type="button" data-ts="pressable" data-close-modal="" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Done</button>
 		</div>
 	</div>
 </dialog>`
 
-	const hazelAppleSection = section(
-		"hazel-apple",
-		"HazelPortableLayer vs HazelAppleLayer",
-		"Hazel ships four ready-made <code class=\"ic\">HostComponent.Service</code> controls (<code class=\"ic\">HazelToggle</code>, <code class=\"ic\">HazelSheet</code>, <code class=\"ic\">HazelMenu</code>, <code class=\"ic\">HazelDatePicker</code>) with both layers included out of the box.",
+	const uiAppleSection = section(
+		"ui-apple",
+		"UiPortableLayer vs UiAppleLayer",
+		"Tessera UI ships four ready-made <code class=\"ic\">HostComponent.Service</code> controls (<code class=\"ic\">UiToggle</code>, <code class=\"ic\">UiSheet</code>, <code class=\"ic\">UiMenu</code>, <code class=\"ic\">UiDatePicker</code>) with both layers included out of the box.",
 		demoCard({
 			title: "One Screen, Two Host Layers",
 			subtitle: "Interact with the portable controls below, then inspect how a single Layer swap targets native SwiftUI",
-			badge: "HazelAppleLayer",
+			badge: "UiAppleLayer",
 			preview: livePreview,
 			tabs: [
 				{
 					label: "Same Screen",
 					lang: "ts",
 					code: `import {
-  HazelAppleElements,
-  HazelAppleLayer,
-  HazelDatePicker,
-  HazelPortableLayer,
-  HazelSheet,
-  HazelToggle,
-} from "@mapletechlabs/tessera-ui/hazel"
+  UiAppleElements,
+  UiAppleLayer,
+  UiDatePicker,
+  UiPortableLayer,
+  UiSheet,
+  UiToggle,
+} from "@mapletechlabs/tessera/ui/style"
 
 // Inside your screen view — zero platform imports or conditionals:
-HazelToggle.render(h, {
+UiToggle.render(h, {
   key: "dark",
   props: { label: "Dark appearance", checked: m.dark },
   onEmit: { Changed: ({ checked }) => Msg.SetDark({ checked }) },
 })
-HazelDatePicker.render(h, {
+UiDatePicker.render(h, {
   key: "reminder",
   props: { label: "Reminder date", value: m.date },
   onEmit: { Changed: ({ value }) => Msg.SetDate({ value }) },
 })
-HazelSheet.render(h, {
+UiSheet.render(h, {
   key: "about",
-  props: { open: m.sheetOpen, title: "About Hazel" },
+  props: { open: m.sheetOpen, title: "About Tessera UI" },
   slots: { body: h.text("Powered by Tessera.") },
   onEmit: { Dismissed: () => Msg.CloseSheet() },
 })
 
-// Web:     Effect.provide(WebHost.layer()), Effect.provide(HazelPortableLayer)
+// Web:     Effect.provide(WebHost.layer()), Effect.provide(UiPortableLayer)
 // SwiftUI: Effect.provide(NativeHost.layer.pipe(Layer.provide(nativeCapabilitiesLayer({
-//            definitions: HazelAppleElements.definitions
-//          })))), Effect.provide(HazelAppleLayer)`,
+//            definitions: UiAppleElements.definitions
+//          })))), Effect.provide(UiAppleLayer)`,
 				},
 			],
 		}),
@@ -358,6 +358,6 @@ HazelSheet.render(h, {
 			extendSection +
 			swiftSection +
 			contextSection +
-			hazelAppleSection,
+			uiAppleSection,
 	})
 }

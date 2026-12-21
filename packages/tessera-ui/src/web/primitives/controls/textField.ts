@@ -56,7 +56,7 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 	copy.hidden = true
 	input.replaceWith(control)
 	control.append(prefix, input, suffix, reveal, copy)
-	// The prefix and suffix describe the value (`hazel.app/`, `minutes`), so a screen reader hears them.
+	// The prefix and suffix describe the value (`example.com/`, `minutes`), so a screen reader hears them.
 	prefix.id = uniqueId("prefix")
 	suffix.id = uniqueId("suffix")
 

@@ -1,13 +1,13 @@
 # Materials
 
-A material selects translucent backdrop paint for an element. Hazel provides `hazelTokens.material.floating` (regular glass over the `overlay` fallback) and `hazelTokens.material.elevated` (regular glass over the `surface` fallback). Both derive from semantic colors, so they follow active light/dark color schemes and scoped themes automatically.
+A material selects translucent backdrop paint for an element. Tessera UI provides `uiTokens.material.floating` (regular glass over the `overlay` fallback) and `uiTokens.material.elevated` (regular glass over the `surface` fallback). Both derive from semantic colors, so they follow active light/dark color schemes and scoped themes automatically.
 
 ```ts
-import { hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+import { uiTokens } from "@mapletechlabs/tessera-ui/style"
 import { bindRune } from "@mapletechlabs/tessera/rune"
 import { createEngine, createStyles, createTheme } from "@mapletechlabs/tessera/style"
 
-const t = hazelTokens
+const t = uiTokens
 
 const workspace = createStyles({
 	menuPanel: { material: t.material.floating, radius: 12, padding: 5 },
@@ -35,5 +35,5 @@ Define additional keys under `material` in `defineTokens(...)` / `.extend((t, p)
 ## Renderer contract
 
 - **Web (`WebHost` & `@mapletechlabs/tessera/css`)**: Starts with the solid `fallback` background. Under `@supports (backdrop-filter: blur(1px))` when `prefers-reduced-transparency` and `forced-colors` are inactive (coordinated via CSS space-toggle variables `--ts-glass-on`/`--ts-glass-off`), applies a tinted `color-mix(...)` backdrop filter on the same element. Corner radii clip the backdrop automatically.
-- **SwiftUI (`Sources/Tessera` & `@mapletechlabs/tessera/swift`)**: `TesseraStyleModifier` renders `.regularMaterial` / `.ultraThinMaterial` / tinted glass (with the themed fallback when Reduce Transparency is enabled or on fallback paths). Generated Swift exposes `HazelTheme.material("floating", theme: .dense)` with typed `variant`, `fallback`, and optional `tint`.
+- **SwiftUI (`Sources/Tessera` & `@mapletechlabs/tessera/swift`)**: `TesseraStyleModifier` renders `.regularMaterial` / `.ultraThinMaterial` / tinted glass (with the themed fallback when Reduce Transparency is enabled or on fallback paths). Generated Swift exposes `TesseraTheme.material("floating", theme: .dense)` with typed `variant`, `fallback`, and optional `tint`.
 - **Rune (`@mapletechlabs/tessera/rune`)**: `bindRune(symbolicEngine, { glass, reduceTransparency })` always emits `materialToken`, `materialVariant`, and `materialFallback` (plus `materialTint` when configured). With `glass: false` (the default) or `reduceTransparency: true`, `fill` receives the fallback color. With `glass: true` and transparency enabled, `material: "glass"` is emitted and `fill` is omitted. Call `rune.current(style, context)` when interaction states switch materials.

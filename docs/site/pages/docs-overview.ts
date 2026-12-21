@@ -3,7 +3,7 @@
  * Open shadcn/ui × Tailwind v4 hero, 5 core primitives, quickstart, and updated PR #16/#17 package map.
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, compilerExcerpts, hazelStyles } from "../theme-data.ts"
+import { cls, compilerExcerpts, uiStyles } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, demoCard, inlineCode, linkCard, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -26,9 +26,9 @@ export const buildDocsOverview = (notices: string): string => {
 		Tessera combines <strong>5 universal primitives</strong>, Effect <code class="ic">Layer</code> host-component DI (<code class="ic">HostComponent.Service</code> + SwiftUI <code class="ic">host.register</code>), and a token-closed <strong>Tamagui × StyleX</strong> styling engine with 1:1 Web &amp; SwiftUI parity.
 	</p>
 	<div class="row" style="gap:10px">
-		<a data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "regular" }))}" href="styling.html">Get Started</a>
-		<a data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "regular" }))}" href="components/index.html">Browse Components</a>
-		<a data-ts="pressable" class="${cls(hazelStyles.button({ variant: "ghost", size: "regular" }))}" href="design-system.html">DesignSystem API →</a>
+		<a data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "regular" }))}" href="styling.html">Get Started</a>
+		<a data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "regular" }))}" href="components/index.html">Browse Components</a>
+		<a data-ts="pressable" class="${cls(uiStyles.button({ variant: "ghost", size: "regular" }))}" href="design-system.html">DesignSystem API →</a>
 	</div>
 	<div class="hero-metrics">
 		<div class="hero-metric">
@@ -41,7 +41,7 @@ export const buildDocsOverview = (notices: string): string => {
 		</div>
 		<div class="hero-metric">
 			<div class="hero-metric-val">${compilerExcerpts.colorCount} tokens</div>
-			<div class="hero-metric-lbl">Semantic Hazel colors</div>
+			<div class="hero-metric-lbl">Semantic Tessera UI colors</div>
 		</div>
 		<div class="hero-metric">
 			<div class="hero-metric-val">Zero plugin</div>
@@ -55,20 +55,20 @@ export const buildDocsOverview = (notices: string): string => {
 		"Core Philosophy",
 		"Separate <strong>what a screen means</strong> from <strong>how each host renders it</strong> — keeping full native ergonomics on Apple platforms and zero-runtime atomic CSS on the Web.",
 		`<div class="three-col">
-	<div data-ts="box" class="${cls(hazelStyles.card)}">
+	<div data-ts="box" class="${cls(uiStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">01 · Primitives</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">5 Core + Open Extensions</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Start portable with <code class="ic">box</code>, <code class="ic">text</code>, <code class="ic">pressable</code>, <code class="ic">image</code>, and <code class="ic">input</code>. Add native elements anytime via <code class="ic">extendPrimitives</code>.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">5 Core + Open Extensions</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Start portable with <code class="ic">box</code>, <code class="ic">text</code>, <code class="ic">pressable</code>, <code class="ic">image</code>, and <code class="ic">input</code>. Add native elements anytime via <code class="ic">extendPrimitives</code>.</span>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.card)}">
+	<div data-ts="box" class="${cls(uiStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">02 · Layer DI</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">Swap Hosts via Effect Layer</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Screens render abstract <code class="ic">HostComponent.Service</code> contracts. Provide <code class="ic">HazelPortableLayer</code> on Web or <code class="ic">HazelAppleLayer</code> on SwiftUI.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">Swap Hosts via Effect Layer</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Screens render abstract <code class="ic">HostComponent.Service</code> contracts. Provide <code class="ic">UiPortableLayer</code> on Web or <code class="ic">UiAppleLayer</code> on SwiftUI.</span>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.card)}">
+	<div data-ts="box" class="${cls(uiStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">03 · Token-Closed</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">Strict DesignSystem Parity</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body", tone: "muted" }))}">Enforce closed tokens, named scales, and layout-only overrides with <code class="ic">createDesignSystem</code> across CSS, Swift 6, JSON v4, and Rune GPU.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">Strict DesignSystem Parity</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Enforce closed tokens, named scales, and layout-only overrides with <code class="ic">createDesignSystem</code> across CSS, Swift 6, JSON v4, and Rune GPU.</span>
 	</div>
 </div>`,
 	)
@@ -90,35 +90,35 @@ export const buildDocsOverview = (notices: string): string => {
 			callout(
 				"accent",
 				"Interactive live theme controls & ⌘K search",
-				`Use the brand swatches, <strong>Dense</strong> toggle, and color scheme toggle in the top bar to switch live compiled <code class="ic">hazelTokens</code> across every page — or press <code class="ic">⌘K</code> to jump to any guide or component.`,
+				`Use the brand swatches, <strong>Dense</strong> toggle, and color scheme toggle in the top bar to switch live compiled <code class="ic">uiTokens</code> across every page — or press <code class="ic">⌘K</code> to jump to any guide or component.`,
 			),
 	)
 
-	const quickstartPreview = `<div data-ts="box" class="${cls(hazelStyles.card)}" style="max-width:440px;width:100%">
+	const quickstartPreview = `<div data-ts="box" class="${cls(uiStyles.card)}" style="max-width:440px;width:100%">
 	<div class="row" style="justify-content:space-between">
-		<div data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "title" }))}">Workspace Preferences</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Same Effect UI view on Web &amp; SwiftUI</span>
+		<div data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">Workspace Preferences</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Same Effect UI view on Web &amp; SwiftUI</span>
 		</div>
-		<span data-ts="box" class="${cls(hazelStyles.badge({ tone: "accent", pill: true, size: "small" }))}">Live</span>
+		<span data-ts="box" class="${cls(uiStyles.badge({ tone: "accent", pill: true, size: "small" }))}">Live</span>
 	</div>
-	<button type="button" data-ts="pressable" data-toggle-row="" aria-pressed="true" class="${cls(hazelStyles.toggleRow)}" style="width:100%">
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}" style="text-align:left">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Sync across devices</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Click to toggle interactive state</span>
+	<button type="button" data-ts="pressable" data-toggle-row="" aria-pressed="true" class="${cls(uiStyles.toggleRow)}" style="width:100%">
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}" style="text-align:left">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Sync across devices</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Click to toggle interactive state</span>
 		</span>
-		<span data-ts="box" data-toggle-track="" class="${cls(hazelStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(hazelStyles.toggleThumb)}"></span></span>
+		<span data-ts="box" data-toggle-track="" class="${cls(uiStyles.toggleTrack({ checked: true }))}"><span data-ts="box" class="${cls(uiStyles.toggleThumb)}"></span></span>
 	</button>
 	<div class="row" style="justify-content:flex-end">
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Reset</button>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Save changes</button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Reset</button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Save changes</button>
 	</div>
 </div>`
 
 	const quickstartSection = section(
 		"quickstart",
 		"Define Once, Mount Everywhere",
-		"Build strict token-closed screens with <code class=\"ic\">hazel.screen(...)</code> (or core <code class=\"ic\">screen(...)</code>) and mount the exact same screen on Web or SwiftUI with zero platform branches.",
+		"Build strict token-closed screens with <code class=\"ic\">ui.screen(...)</code> (or core <code class=\"ic\">screen(...)</code>) and mount the exact same screen on Web or SwiftUI with zero platform branches.",
 		demoCard({
 			title: "Cross-Platform Screen + Host Mounting",
 			subtitle: "Switch code tabs below to compare the shared screen, WebHost, NativeHost, and SwiftUI registration",
@@ -130,7 +130,7 @@ export const buildDocsOverview = (notices: string): string => {
 					label: "Screen (TS)",
 					lang: "ts",
 					code: `import { UiSchema } from "@effect/ui"
-import { hazel, HazelToggle, hazelStyles } from "@mapletechlabs/tessera/ui/hazel"
+import { ui, UiToggle, uiStyles } from "@mapletechlabs/tessera/ui/style"
 import { Schema } from "effect"
 
 const Msg = UiSchema.TaggedEnum({
@@ -138,7 +138,7 @@ const Msg = UiSchema.TaggedEnum({
   Save: {},
 })
 
-export const Preferences = hazel.screen({
+export const Preferences = ui.screen({
   name: "Preferences",
   props: Schema.Struct({}),
   model: Schema.Struct({ sync: Schema.Boolean, saved: Schema.Boolean }),
@@ -150,15 +150,15 @@ export const Preferences = hazel.screen({
     Save: ($) => $.evolve({ saved: true }),
   },
   view: (h, m) =>
-    h.box.style(hazelStyles.card).children(
-      h.text.style(hazelStyles.text({ role: "title" })).children("Workspace Preferences"),
-      HazelToggle.render(h, {
+    h.box.style(uiStyles.card).children(
+      h.text.style(uiStyles.text({ role: "title" })).children("Workspace Preferences"),
+      UiToggle.render(h, {
         key: "sync",
         props: { label: "Sync across devices", checked: m.sync },
         onEmit: { Changed: ({ checked }) => Msg.SetSync({ checked }) },
       }),
       h.pressable
-        .style(hazelStyles.button({ variant: "primary", size: "small" }))
+        .style(uiStyles.button({ variant: "primary", size: "small" }))
         .disabled(m.saved)
         .on("press", Msg.Save())
         .children(h.text(m.saved ? "Saved" : "Save changes")),
@@ -170,14 +170,14 @@ export const Preferences = hazel.screen({
 					lang: "ts",
 					code: `import { Renderer } from "@effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { hazel, HazelPortableLayer } from "@mapletechlabs/tessera/ui/hazel"
+import { ui, UiPortableLayer } from "@mapletechlabs/tessera/ui/style"
 import { Effect } from "effect"
 import { Preferences } from "./Preferences.ts"
 
 // Shares one Document-scoped WebStyleSheet automatically; optional designSystem auditing.
 const program = Renderer.mount(Preferences, {}, document.body).pipe(
-  Effect.provide(WebHost.layer({ designSystem: hazel })),
-  Effect.provide(HazelPortableLayer),
+  Effect.provide(WebHost.layer({ designSystem: ui })),
+  Effect.provide(UiPortableLayer),
   Effect.scoped,
 )`,
 				},
@@ -186,7 +186,7 @@ const program = Renderer.mount(Preferences, {}, document.body).pipe(
 					lang: "ts",
 					code: `import { Renderer } from "@effect/ui"
 import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
-import { HazelAppleElements, HazelAppleLayer } from "@mapletechlabs/tessera/ui/hazel"
+import { UiAppleElements, UiAppleLayer } from "@mapletechlabs/tessera/ui/style"
 import { Effect, Layer } from "effect"
 import { Preferences } from "./Preferences.ts"
 
@@ -198,11 +198,11 @@ const mountNative = (sendToSwift: (json: string) => void) =>
   }).pipe(
     Effect.provide(
       NativeHost.layer.pipe(
-        Layer.provide(nativeCapabilitiesLayer({ definitions: HazelAppleElements.definitions })),
+        Layer.provide(nativeCapabilitiesLayer({ definitions: UiAppleElements.definitions })),
         Layer.provide(NativeTransport.make((batch) => Effect.sync(() => sendToSwift(JSON.stringify(batch))))),
       ),
     ),
-    Effect.provide(HazelAppleLayer),
+    Effect.provide(UiAppleLayer),
   )`,
 				},
 				{
@@ -233,7 +233,7 @@ struct PreferencesRoot: View {
 	const packagesSection = section(
 		"packages",
 		"Subpath Exports & Packages",
-		"Import everything cleanly from <code class=\"ic\">@mapletechlabs/tessera</code> — including the unified <code class=\"ic\">/ui</code> and <code class=\"ic\">/ui/hazel</code> subpaths — or consume <code class=\"ic\">@mapletechlabs/tessera-ui</code> directly.",
+		"Import everything cleanly from <code class=\"ic\">@mapletechlabs/tessera</code> — including the unified <code class=\"ic\">/ui</code> and <code class=\"ic\">/ui/style</code> subpaths — or consume <code class=\"ic\">@mapletechlabs/tessera-ui</code> directly.",
 		apiTable(
 			["Import Subpath", "Purpose", "Key Exports"],
 			[
@@ -242,8 +242,8 @@ struct PreferencesRoot: View {
 				[inlineCode("@mapletechlabs/tessera/web/host"), "Web DOM & shared `WebStyleSheet` host", "`WebHost.layer({ designSystem? })` + `/web/primitives` (`extendWebPrimitives`)"],
 				[inlineCode("@mapletechlabs/tessera/native/host"), "Wire v2 native bridge for SwiftUI", "`NativeHost`, `NativeTransport`, `nativeCapabilitiesLayer` + Swift `Sources/Tessera`"],
 				[inlineCode("@mapletechlabs/tessera/{css,swift,json,rune}"), "Static compilers & GPU adapter", "`generateCss`, `generateSwift`, `generateJson`, `readJson`, `bindRune`"],
-				[inlineCode("@mapletechlabs/tessera/ui"), "Hazel controls & fluent UI builders", "`Button`, `Badge`, `Banner`, `Toggle`, `TextField`, `ChoiceGroup`, `Dialog`, `Sheet`, `Menu`, `TabBar`"],
-				[inlineCode("@mapletechlabs/tessera/ui/hazel"), "Strict Hazel DesignSystem & Apple kits", "`hazel`, `hazelTokens`, `hazelThemes`, `hazelStyles`, `hazelLayouts`, `createHazelTheme`, `HazelAppleLayer`"],
+				[inlineCode("@mapletechlabs/tessera/ui"), "Tessera UI controls & fluent UI builders", "`Button`, `Badge`, `Banner`, `Toggle`, `TextField`, `ChoiceGroup`, `Dialog`, `Sheet`, `Menu`, `TabBar`"],
+				[inlineCode("@mapletechlabs/tessera/ui/style"), "Strict Tessera UI DesignSystem & Apple kits", "`ui`, `uiTokens`, `uiThemes`, `uiStyles`, `uiLayouts`, `UiPortableLayer`, `UiAppleLayer`"],
 			],
 		) +
 			codeTabs([
@@ -261,14 +261,14 @@ bun run docs         # builds static docs site into docs/site/out/`,
 	const exploreSection = section(
 		"explore",
 		"Next Steps",
-		"Dive into complete API references or jump directly into the interactive Hazel Components Reference.",
+		"Dive into complete API references or jump directly into the interactive Tessera UI Components Reference.",
 		`<div class="two-col">
 	${linkCard("primitives.html", "Primitives & Builders API", "Every prop & event on h.box, h.text, h.pressable, h.image, h.input, InputState & TesseraCommand.", "API Reference")}
 	${linkCard("style-reference.html", "Style Properties Reference", "Exhaustive tables for StyleDeclarations, condition blocks, helpers, StyleEngine & errors.", "API Reference")}
 	${linkCard("design-system.html", "Strict Design Systems", "Lock down tokens, scales & layout-only overrides with createDesignSystem.", "New · PR #16")}
-	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire v2", "WebHost.layer, extendWebPrimitives, NativeHost, Wire v2 opcodes, testing & ThemeRuntime.", "API Reference")}
+	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire v2", "WebHost.layer, extendWebPrimitives, NativeHost, Wire v2 opcodes & NativeTestHarness.", "API Reference")}
 	${linkCard("host-mapping.html", "Host Component Mapping", "Swap portable 5-primitive controls to native SwiftUI or Web DOM via Effect Layer.", "Docs")}
-	${linkCard("components/index.html", "Hazel Components Reference", "Interactive previews, props tables & live createHazelTheme presets for every control.", "Components")}
+	${linkCard("components/index.html", "Tessera UI Components Reference", "Interactive previews, props tables & live ui.createTheme(...) presets for every control.", "Components")}
 </div>`,
 	)
 

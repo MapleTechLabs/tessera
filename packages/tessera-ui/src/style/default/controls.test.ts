@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 /**
- * Real-world Hazel Settings screen test:
- * - Written ONCE in pure `@effect/ui` using `hazelStyles`, `hazelThemes`, and host-mapped controls
- *   (`HazelToggle`, `HazelSheet`, `HazelMenu`, `HazelDatePicker`).
- * - Runs on `WebHost` with `HazelPortableLayer` (styled 5-primitive implementations).
- * - Runs the EXACT SAME screen on `NativeHost` with `HazelAppleLayer` (native SwiftUI tags + events).
+ * Host-mapped Settings screen test:
+ * - Written ONCE in pure `@effect/ui` using `uiStyles`, `uiThemes`, and host-mapped controls
+ *   (`UiToggle`, `UiSheet`, `UiMenu`, `UiDatePicker`).
+ * - Runs on `WebHost` with `UiPortableLayer` (styled 5-primitive implementations).
+ * - Runs the EXACT SAME screen on `NativeHost` with `UiAppleLayer` (native SwiftUI tags + events).
  */
 import { Renderer, UiSchema, type View } from "@effect/ui"
 import { HostComponent, screen } from "@mapletechlabs/tessera"
@@ -13,15 +13,15 @@ import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import {
-	HazelAppleElements,
-	HazelAppleLayer,
-	HazelDatePicker,
-	HazelMenu,
-	HazelPortableLayer,
-	HazelSheet,
-	HazelToggle,
-	hazelStyles,
-	hazelThemes,
+	UiAppleElements,
+	UiAppleLayer,
+	UiDatePicker,
+	UiMenu,
+	UiPortableLayer,
+	UiSheet,
+	UiToggle,
+	uiStyles,
+	uiThemes,
 } from "./index.ts"
 
 const Msg = UiSchema.TaggedEnum({
@@ -32,8 +32,8 @@ const Msg = UiSchema.TaggedEnum({
 	CloseSheet: {},
 })
 
-const HazelSettingsScreen = screen({
-	name: "HazelSettings",
+const SettingsScreen = screen({
+	name: "UiSettings",
 	props: Schema.Struct({}),
 	model: Schema.Struct({
 		dark: Schema.Boolean,
@@ -58,35 +58,35 @@ const HazelSettingsScreen = screen({
 	},
 	view: (h, m) =>
 		h.box
-			.theme(m.dark ? hazelThemes.dark : hazelThemes.light)
-			.style(hazelStyles.card)
+			.theme(m.dark ? uiThemes.dark : uiThemes.light)
+			.style(uiStyles.card)
 			.children(
 				h.box
-					.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
+					.style(uiStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
 					.children(
-						h.text.style(hazelStyles.text({ role: "headline" })).children("Hazel Settings"),
+						h.text.style(uiStyles.text({ role: "headline" })).children("Settings"),
 						h.box
-							.style(hazelStyles.badge({ tone: m.dark ? "accent" : "neutral", pill: true }))
+							.style(uiStyles.badge({ tone: m.dark ? "accent" : "neutral", pill: true }))
 							.children(h.text(m.dark ? "Dark" : "Light")),
 					),
-				h.box.style(hazelStyles.divider),
-				HazelToggle.render(h, {
+				h.box.style(uiStyles.divider),
+				UiToggle.render(h, {
 					key: "dark",
 					props: { label: "Dark appearance", checked: m.dark },
 					onEmit: { Changed: ({ checked }) => Msg.SetDark({ checked }) },
 				}),
-				HazelDatePicker.render(h, {
+				UiDatePicker.render(h, {
 					key: "birthday",
 					props: { label: "Reminder date", value: m.date },
 					onEmit: { Changed: ({ value }) => Msg.SetDate({ value }) },
 				}),
-				h.box.style(hazelStyles.progressTrack).children(
-					h.box.style(hazelStyles.progressFill(m.dark ? 80 : 35)),
+				h.box.style(uiStyles.progressTrack).children(
+					h.box.style(uiStyles.progressFill(m.dark ? 80 : 35)),
 				),
 				h.box
-					.style(hazelStyles.stack({ axis: "horizontal", density: "compact" }))
+					.style(uiStyles.stack({ axis: "horizontal", density: "compact" }))
 					.children(
-						HazelMenu.render(h, {
+						UiMenu.render(h, {
 							key: "actions",
 							props: {
 								label: "Actions",
@@ -99,19 +99,18 @@ const HazelSettingsScreen = screen({
 						}),
 						h.pressable
 							.label("About")
-							.style(hazelStyles.button({ variant: "outline", size: "small" }))
+							.style(uiStyles.button({ variant: "outline", size: "small" }))
 							.on("press", Msg.OpenSheet())
 							.children(h.text("About")),
 					),
 				h.text
-					.style(hazelStyles.text({ role: "caption", tone: "muted" }))
+					.style(uiStyles.text({ role: "caption", tone: "muted" }))
 					.children(`Action: ${m.lastAction} · Date: ${m.date}`),
-				// Notice `footer` slot is OPTIONAL on HazelSheet!
-				HazelSheet.render(h, {
+				UiSheet.render(h, {
 					key: "about",
-					props: { open: m.sheetOpen, title: "About Hazel" },
+					props: { open: m.sheetOpen, title: "About Tessera" },
 					slots: {
-						body: h.text.style(hazelStyles.text({ role: "body" })).children("Powered by Tessera."),
+						body: h.text.style(uiStyles.text({ role: "body" })).children("Powered by Tessera."),
 					},
 					onEmit: { Dismissed: () => Msg.CloseSheet() },
 				}),
@@ -133,16 +132,16 @@ function typeContracts(h: View.HelperBase<typeof Msg.Type, unknown>) {
 }
 void typeContracts
 
-describe("Hazel host-mapped controls & full style kit", () => {
-	it("renders and drives a complete Hazel screen on WebHost with HazelPortableLayer", async () => {
+describe("Tessera UI host-mapped controls & default style kit", () => {
+	it("renders and drives a complete screen on WebHost with UiPortableLayer", async () => {
 		const root = document.createElement("main")
 		document.body.append(root)
 		try {
 			await Effect.gen(function* () {
-				yield* Renderer.mount(HazelSettingsScreen, {}, root)
+				yield* Renderer.mount(SettingsScreen, {}, root)
 				yield* Effect.sleep("25 millis")
 
-				expect(root.textContent).toContain("Hazel Settings")
+				expect(root.textContent).toContain("Settings")
 				expect(root.textContent).toContain("Light")
 				expect(root.querySelector<HTMLElement>("[data-ts-theme]")?.dataset.tsScheme).toBe("light")
 
@@ -174,7 +173,7 @@ describe("Hazel host-mapped controls & full style kit", () => {
 				expect(dialog.open).toBe(false)
 			}).pipe(
 				Effect.provide(WebHost.layer()),
-				Effect.provide(HazelPortableLayer),
+				Effect.provide(UiPortableLayer),
 				Effect.scoped,
 				Effect.runPromise,
 			)
@@ -183,11 +182,11 @@ describe("Hazel host-mapped controls & full style kit", () => {
 		}
 	})
 
-	it("maps the EXACT SAME Hazel screen to native SwiftUI controls on NativeHost via HazelAppleLayer", async () => {
+	it("maps the EXACT SAME screen to native SwiftUI controls on NativeHost via UiAppleLayer", async () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			yield* Renderer.mount(HazelSettingsScreen, {}, native.container)
+			yield* Renderer.mount(SettingsScreen, {}, native.container)
 			yield* Effect.sleep("25 millis")
 
 			const batches = yield* harness.peekBatches
@@ -214,8 +213,8 @@ describe("Hazel host-mapped controls & full style kit", () => {
 			const lastOps = (yield* harness.peekBatches).at(-1)!.ops
 			expect(lastOps.some((op) => op[0] === "text" && op[2] === "Action: reset · Date: 2027-01-01")).toBe(true)
 		}).pipe(
-			Effect.provide(NativeHost.testLayer({ definitions: HazelAppleElements.definitions })),
-			Effect.provide(HazelAppleLayer),
+			Effect.provide(NativeHost.testLayer({ definitions: UiAppleElements.definitions })),
+			Effect.provide(UiAppleLayer),
 			Effect.scoped,
 			Effect.runPromise,
 		)

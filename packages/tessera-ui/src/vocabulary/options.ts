@@ -1,6 +1,6 @@
 /**
- * The closed option sets a view chooses from (`docs/hazel-ui.md`, "Design language"). Style sets
- * come from `sets.ts` and are shared between vocabulary props and Hazel style variants.
+ * Closed option sets a view chooses from. Style sets come from `sets.ts` and are shared between
+ * vocabulary props and default style variants.
  */
 import { Schema } from "effect"
 import * as Sets from "./sets.ts"
@@ -77,10 +77,6 @@ export type AvatarTint = typeof AvatarTint.Type
 export const ProviderMark = Schema.Literals(Sets.providerMarks)
 export type ProviderMark = typeof ProviderMark.Type
 
-/** A provider in data (`row.provider`): a mark without `none`. */
-export const Provider = Schema.Literals(["slack", "discord"])
-export type Provider = typeof Provider.Type
-
 export const AvatarStackLayout = Schema.Literals(Sets.avatarStackLayouts)
 export type AvatarStackLayout = typeof AvatarStackLayout.Type
 
@@ -115,29 +111,19 @@ export type ItemNesting = typeof ItemNesting.Type
 export const EmptyIllustration = Schema.Literals(Sets.emptyIllustrations)
 export type EmptyIllustration = typeof EmptyIllustration.Type
 
-/** Keys the composer reports while a trigger's suggestions are open (`autocomplete-keys`). */
-export const ComposerKey = Schema.Literals(["up", "down", "enter", "tab", "escape"])
-export type ComposerKey = typeof ComposerKey.Type
-
 export const ListDividerKind = Schema.Literals(Sets.listDividerKinds)
 export type ListDividerKind = typeof ListDividerKind.Type
 
 export const ListAnchor = Schema.Literals(Sets.listAnchors)
 export type ListAnchor = typeof ListAnchor.Type
 
-// The web pages' sets (`docs/hazel-ui-phase4.md`).
+// Layout, control, and data visualization option sets.
 
 export const GridColumns = Schema.Literals(Sets.gridColumns)
 export type GridColumns = typeof GridColumns.Type
 
 export const GridCompactColumns = Schema.Literals(Sets.gridCompactColumns)
 export type GridCompactColumns = typeof GridCompactColumns.Type
-
-export const CallStageLayout = Schema.Literals(Sets.callStageLayouts)
-export type CallStageLayout = typeof CallStageLayout.Type
-
-export const CallTileKind = Schema.Literals(Sets.callTileKinds)
-export type CallTileKind = typeof CallTileKind.Type
 
 export const ChoiceStyle = Schema.Literals(Sets.choiceStyles)
 export type ChoiceStyle = typeof ChoiceStyle.Type
@@ -183,12 +169,9 @@ export type StatTrend = typeof StatTrend.Type
 export const StatDeltaTone = Schema.Literals(Sets.statDeltaTones)
 export type StatDeltaTone = typeof StatDeltaTone.Type
 
-export const AttachmentLayout = Schema.Literals(Sets.attachmentLayouts)
-export type AttachmentLayout = typeof AttachmentLayout.Type
-
 /**
- * A file's type for its coloured icon (`p4-file-type-icons`, today's `chat/file-icons.ts`, keyed as
- * `getFileTypeFromName` returns); `empty` is the blank page a type without its own icon draws.
+ * A file's type for its coloured icon (`p4-file-type-icons`, keyed by extension); `empty` is the
+ * blank page a type without its own icon draws.
  */
 export const AttachmentFileType = Schema.Literals([
 	"empty",
@@ -507,29 +490,6 @@ export const iconSources = {
 	video: "IconVideo",
 	"video-off": "IconVideoSlash",
 } as const satisfies { readonly [K in IconName]: string }
-
-/**
- * What a message row offers on hover (web toolbar) or long press (iOS menu); `action` reports one.
- * `selectText` is handled by the host first (iOS starts native selection on the row; the web never
- * lists it, its text is selectable already), then reported (`message-select-text`).
- */
-export const MessageAction = Schema.Literals([
-	"react",
-	"reply",
-	"thread",
-	"copy",
-	"edit",
-	"pin",
-	"unpin",
-	"issue",
-	"selectText",
-	"delete",
-	// The web's right-click menu over an image, and the id.
-	"copyImage",
-	"copyImageUrl",
-	"copyId",
-])
-export type MessageAction = typeof MessageAction.Type
 
 /** Colour token names an extension may take (a stand-in for `tokens.ts` names). */
 export const TokenColor = Schema.Literals(["brand.500", "brand.300", "accent.400", "neutral.200"])

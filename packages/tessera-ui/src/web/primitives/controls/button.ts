@@ -1,6 +1,6 @@
 /**
  * `ts:button`: a native `button` (Enter and Space press it) holding an icon part and a label part, the
- * structure `tokens.css` and the parity gallery (`gallery/hazel.ts`) style. `iconOnly` drops the label
+ * structure `tokens.css` styles. `iconOnly` drops the label
  * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses, and
  * draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
  * `selected` is a toggle's on state (`aria-pressed`); a `chip` or a `toggle` is always one, so it says

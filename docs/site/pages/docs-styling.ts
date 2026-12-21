@@ -2,7 +2,7 @@
  * Main Docs — Styling Guide (`styling.html`).
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, dynAttrs, hazelStyles, hazelThemes } from "../theme-data.ts"
+import { cls, dynAttrs, uiStyles, uiThemes } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -78,20 +78,20 @@ export const tokens = defineTokens({
 	)
 
 	const scopedThemesPreview = `<div class="two-col">
-	<div data-ts="box" data-ts-theme="${hazelThemes.light.id}" class="${cls(hazelStyles.card)}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">Pinned Light Subtree</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body" }))}">Always resolves light surface tokens — even when the page is in Dark mode.</span>
+	<div data-ts="box" data-ts-theme="${uiThemes.light.id}" class="${cls(uiStyles.card)}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Pinned Light Subtree</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body" }))}">Always resolves light surface tokens — even when the page is in Dark mode.</span>
 		<div class="row">
-			<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Deploy</button>
-			<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Inspect</button>
+			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Deploy</button>
+			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Inspect</button>
 		</div>
 	</div>
-	<div data-ts="box" data-ts-theme="${hazelThemes.dark.id}" class="${cls(hazelStyles.card)}">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}">Pinned Dark Subtree</span>
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "body" }))}">Always resolves dark surface tokens — even when the page is in Light mode.</span>
+	<div data-ts="box" data-ts-theme="${uiThemes.dark.id}" class="${cls(uiStyles.card)}">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Pinned Dark Subtree</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body" }))}">Always resolves dark surface tokens — even when the page is in Light mode.</span>
 		<div class="row">
-			<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Deploy</button>
-			<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Inspect</button>
+			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Deploy</button>
+			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Inspect</button>
 		</div>
 	</div>
 </div>`
@@ -102,54 +102,60 @@ export const tokens = defineTokens({
 		"<code class=\"ic\">createTheme(base, overrides)</code> creates sparse delta themes that can be nested freely on any subtree via <code class=\"ic\">.theme(...)</code>. Derived tokens (such as <code class=\"ic\">primary-subtle</code> or glass <code class=\"ic\">material</code> fallbacks) recompute transitively with zero boilerplate.",
 		demoCard({
 			title: "Scoped Sub-Theme Isolation",
-			subtitle: "Pinning hazelThemes.light and hazelThemes.dark side-by-side; flip the global Dark/Light button above to see them hold steady",
+			subtitle: "Pinning uiThemes.light and uiThemes.dark side-by-side; flip the global Dark/Light button above to see them hold steady",
 			badge: ".theme(...)",
 			preview: scopedThemesPreview,
 			tabs: [
 				{
 					label: "TypeScript",
 					lang: "ts",
-					code: `import { createTheme } from "@mapletechlabs/tessera/style"
-import { createHazelTheme, hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera-ui/hazel"
+					code: `import { alpha, createTheme } from "@mapletechlabs/tessera/style"
+import { ui, uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
 
 // Sparse delta theme: only overridden keys emit CSS vars or WireTheme entries
-const dense = createTheme(hazelTokens, {
+const dense = createTheme(uiTokens, {
   name: "dense",
   space: { 1: 3, 2: 5, 3: 8, 4: 12 },
   duration: { fast: 75, normal: 120 },
 })
 
-// Brand theme generated from primary hex + gray palette + radius scale
-const rose = createHazelTheme(
-  { primary: "#E11D48", grayPalette: "gray-warm", radius: "round" },
-  { name: "rose" },
-)
+// Brand delta theme created through the strict DesignSystem handle
+const rose = ui.createTheme({
+  name: "rose",
+  color: {
+    primary: "#E11D48",
+    "primary-subtle": alpha("#E11D48", 0.15),
+    "primary-subtle-fg": { light: "#BE123C", dark: "#FDA4AF" },
+    ring: { light: "#E11D48", dark: "#FB7185" },
+  },
+  radius: { sm: 6, md: 9, lg: 12, xl: 18 },
+})
 
 // Scope any subtree — nested themes inherit outer overrides before falling back to root
 h.box.theme(rose).children(
-  h.box.theme(hazelThemes.light).style(hazelStyles.card).children(/* always light */),
-  h.box.theme(hazelThemes.dark).style(hazelStyles.card).children(/* always dark */),
-  h.box.theme(dense).style(hazelStyles.card).children(/* tighter spacing & motion */),
+  h.box.theme(uiThemes.light).style(uiStyles.card).children(/* always light */),
+  h.box.theme(uiThemes.dark).style(uiStyles.card).children(/* always dark */),
+  h.box.theme(dense).style(uiStyles.card).children(/* tighter spacing & motion */),
 )`,
 				},
 			],
 		}),
 	)
 
-	const authoringPreview = `<div data-ts="box" class="${cls(hazelStyles.stack({ density: "cozy" }))}" style="max-width:480px">
+	const authoringPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "cozy" }))}" style="max-width:480px">
 	<div class="row">
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "outline", size: "small" }))}">Outline</button>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.button({ variant: "danger", size: "small" }))}">Danger</button>
-		<button type="button" data-ts="pressable" disabled class="${cls(hazelStyles.button({ variant: "primary", size: "small" }))}">Disabled</button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Outline</button>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "danger", size: "small" }))}">Danger</button>
+		<button type="button" data-ts="pressable" disabled class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Disabled</button>
 	</div>
-	<div data-ts="box" class="${cls(hazelStyles.stack({ density: "snug" }))}">
+	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label" }))}">Dynamic width (<span id="style-prog-lbl">64%</span>)</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Dynamic width (<span id="style-prog-lbl">64%</span>)</span>
 			<input type="range" min="0" max="100" value="64" data-progress-slider="" data-progress-fill="style-prog-fill" data-progress-label="style-prog-lbl" aria-label="Dynamic progress percentage">
 		</div>
-		<div data-ts="box" class="${cls(hazelStyles.progressTrack)}">
-			<div id="style-prog-fill" data-ts="box" ${dynAttrs(hazelStyles.progressFill(64))}></div>
+		<div data-ts="box" class="${cls(uiStyles.progressTrack)}">
+			<div id="style-prog-fill" data-ts="box" ${dynAttrs(uiStyles.progressFill(64))}></div>
 		</div>
 	</div>
 </div>`
@@ -178,7 +184,7 @@ h.box.theme(rose).children(
 						label: "TypeScript",
 						lang: "ts",
 						code: `import { composeStyles, createStyles, dynamic, style, variants, type VariantProps } from "@mapletechlabs/tessera/style"
-import { hazelTokens as t } from "@mapletechlabs/tessera-ui/hazel"
+import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
 
 const s = createStyles({
   button: variants({
@@ -220,19 +226,19 @@ const custom = composeStyles(s.button({ variant: "primary" }), style({ radius: t
 			}),
 	)
 
-	const groupPreview = `<div data-ts="box" data-choice-group="" class="${cls(hazelStyles.stack({ density: "compact" }))}" style="max-width:460px">
-	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="a" data-selected="" class="${cls(hazelStyles.choiceOption)}" style="width:100%;text-align:left">
-		<span data-ts="box" class="${cls(hazelStyles.choiceMark)}"></span>
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Named group("option")</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">Hover or click — parent state drives the child radio dot automatically.</span>
+	const groupPreview = `<div data-ts="box" data-choice-group="" class="${cls(uiStyles.stack({ density: "compact" }))}" style="max-width:460px">
+	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="a" data-selected="" class="${cls(uiStyles.choiceOption)}" style="width:100%;text-align:left">
+		<span data-ts="box" class="${cls(uiStyles.choiceMark)}"></span>
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Named group("option")</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Hover or click — parent state drives the child radio dot automatically.</span>
 		</span>
 	</button>
-	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="b" class="${cls(hazelStyles.choiceOption)}" style="width:100%;text-align:left">
-		<span data-ts="box" class="${cls(hazelStyles.choiceMark)}"></span>
-		<span data-ts="box" class="${cls(hazelStyles.stack({ density: "none" }))}">
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "label", strong: true }))}">Zero extra JS state</span>
-			<span data-ts="text" class="${cls(hazelStyles.text({ role: "caption", tone: "muted" }))}">CSS descendant selectors on Web; @Environment(\\.tesseraGroups) on SwiftUI.</span>
+	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="b" class="${cls(uiStyles.choiceOption)}" style="width:100%;text-align:left">
+		<span data-ts="box" class="${cls(uiStyles.choiceMark)}"></span>
+		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}">
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Zero extra JS state</span>
+			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">CSS descendant selectors on Web; @Environment(\\.tesseraGroups) on SwiftUI.</span>
 		</span>
 	</button>
 </div>`
@@ -318,17 +324,17 @@ h.pressable
 	)
 
 	const glassPreview = `<div class="glass-stage">
-	<div data-ts="box" class="${cls(hazelStyles.menuPanel)}" style="width:270px">
-		<span data-ts="text" class="${cls(hazelStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">t.material.floating</span>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.listItem({ dense: true }))}">
-			<span>Pin to sidebar</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘P</span>
+	<div data-ts="box" class="${cls(uiStyles.menuPanel)}" style="width:270px">
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">t.material.floating</span>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.listItem({ dense: true }))}">
+			<span>Pin to sidebar</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘P</span>
 		</button>
-		<button type="button" data-ts="pressable" data-selected="" class="${cls(hazelStyles.listItem({ dense: true }))}">
-			<span>Mark as unread</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "muted" }))}">⌘U</span>
+		<button type="button" data-ts="pressable" data-selected="" class="${cls(uiStyles.listItem({ dense: true }))}">
+			<span>Mark as unread</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘U</span>
 		</button>
-		<div data-ts="box" class="${cls(hazelStyles.divider)}"></div>
-		<button type="button" data-ts="pressable" class="${cls(hazelStyles.listItem({ dense: true, destructive: true }))}">
-			<span>Archive channel</span><span data-ts="text" class="${cls(hazelStyles.text({ role: "kbd", tone: "danger" }))}">⌫</span>
+		<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
+		<button type="button" data-ts="pressable" class="${cls(uiStyles.listItem({ dense: true, destructive: true }))}">
+			<span>Archive channel</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "danger" }))}">⌫</span>
 		</button>
 	</div>
 </div>`
@@ -339,7 +345,7 @@ h.pressable
 		"Materials declare translucent backdrop paint (<code class=\"ic\">regular</code>, <code class=\"ic\">clear</code>, or <code class=\"ic\">tinted</code>) paired with a required opaque <code class=\"ic\">fallback</code> token for Reduce Transparency and Forced Colors.",
 		demoCard({
 			title: "Live Translucent Floating Material",
-			subtitle: "Uses hazelStyles.menuPanel with t.material.floating — adapts automatically to Light/Dark & brand themes",
+			subtitle: "Uses uiStyles.menuPanel with t.material.floating — adapts automatically to Light/Dark & brand themes",
 			badge: "material: glass",
 			preview: glassPreview,
 			stageClass: "showcase-stage-plain",
@@ -348,7 +354,7 @@ h.pressable
 					label: "TypeScript",
 					lang: "ts",
 					code: `import { createStyles, createTheme } from "@mapletechlabs/tessera/style"
-import { hazelTokens as t } from "@mapletechlabs/tessera-ui/hazel"
+import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
 
 const overlays = createStyles({
   menuPanel: {
@@ -378,7 +384,7 @@ const clearGlass = createTheme(t, {
 					code: `// SwiftUI (TesseraStyleModifier & @mapletechlabs/tessera/swift):
 // Renders .regularMaterial / .ultraThinMaterial / tinted glass with automatic
 // Reduce Transparency fallback to the themed fallback Color.
-let mat = HazelTokens.material("floating", theme: .dense)
+let mat = TesseraUiTokens.material("floating", theme: .dense)
 // mat?.variant == .regular
 // mat?.fallback == ThemedColor(light: ..., dark: ...)`,
 				},

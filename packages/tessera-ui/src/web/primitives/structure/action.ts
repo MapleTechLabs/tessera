@@ -31,7 +31,7 @@ const BELOW: Placement = { side: "bottom", align: "start", gap: 4 }
 const BESIDE: Placement = { side: "right", align: "start", gap: 2 }
 
 // The menu is drawn in the top layer (`popover`), outside the section, so its look is renderer CSS
-// over Hazel CSS custom properties (`--ts-*`). It is outside every `[data-ts]` tree too, so its
+// over Tessera CSS custom properties (`--ts-*`). It is outside every `[data-ts]` tree too, so its
 // fade names Reduce Motion itself.
 const css = `
 [data-ts-menu] {

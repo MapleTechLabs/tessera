@@ -8,6 +8,5 @@ export const Presentation = presentation([
 	"toggle",
 	"sheet",
 	"dialog",
-	"commandPalette",
 	"splitView",
 ])

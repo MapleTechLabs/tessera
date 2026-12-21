@@ -8,7 +8,7 @@
  *   - docs/site/out/style-reference.html (Exhaustive Style Properties & Engine API Reference)
  *   - docs/site/out/design-system.html   (Strict Design Systems API)
  *   - docs/site/out/host-mapping.html    (Host Component Mapping Guide & API)
- *   - docs/site/out/hosts-runtime.html   (WebHost, NativeHost, Wire v2, Testing & ThemeRuntime API)
+ *   - docs/site/out/hosts-runtime.html   (WebHost, NativeHost, Wire v2 & Testing API)
  *   - docs/site/out/compilers.html       (Compilers & Targets)
  *
  * Components Reference (6 pages):

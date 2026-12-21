@@ -2,11 +2,11 @@
  * shadcn/ui × Tailwind CSS v4 documentation shell:
  * - Monochrome hairline chrome (#ffffff / #09090b) with zero heavy chrome shadows
  * - Flat top navigation (Docs · Components · Themes) + instant ⌘K Command Search
- * - Tailwind-style vertical rail sidebar listing every doc page & every Hazel component
+ * - Tailwind-style vertical rail sidebar listing every doc page & every Tessera UI component
  * - Live ScrollSpy right-hand TOC + persistent Light/Dark, Dense, and Brand Theme controls
  */
 import { escapeHtml } from "./highlight.ts"
-import { brandPresets, cls, compiledHazelCss, hazelStyles, hazelThemes } from "./theme-data.ts"
+import { brandPresets, cls, compiledUiCss, uiStyles, uiThemes } from "./theme-data.ts"
 
 export type SiteSection = "docs" | "components" | "themes"
 
@@ -78,7 +78,7 @@ export const COMPONENTS_SIDEBAR: readonly SidebarGroup[] = [
 		items: [
 			{ path: "components/actions.html#button", label: "Button" },
 			{ path: "components/actions.html#textfield", label: "TextField" },
-			{ path: "components/actions.html#toggle", label: "Toggle & HazelToggle", badge: "Apple" },
+			{ path: "components/actions.html#toggle", label: "Toggle & UiToggle", badge: "Apple" },
 			{ path: "components/actions.html#choicegroup", label: "ChoiceGroup" },
 			{ path: "components/actions.html#datepicker", label: "DatePicker", badge: "Apple" },
 		],
@@ -96,9 +96,9 @@ export const COMPONENTS_SIDEBAR: readonly SidebarGroup[] = [
 	{
 		title: "Overlays & Navigation",
 		items: [
-			{ path: "components/overlays.html#menu", label: "Menu & HazelMenu", badge: "Apple" },
+			{ path: "components/overlays.html#menu", label: "Menu & UiMenu", badge: "Apple" },
 			{ path: "components/overlays.html#dialog", label: "Dialog" },
-			{ path: "components/overlays.html#sheet", label: "Sheet & HazelSheet", badge: "Apple" },
+			{ path: "components/overlays.html#sheet", label: "Sheet & UiSheet", badge: "Apple" },
 			{ path: "components/overlays.html#tabbar", label: "TabBar" },
 		],
 	},
@@ -143,35 +143,35 @@ export const SEARCH_INDEX: readonly SearchIndexItem[] = [
 	{ title: "Style Conditions, States & Groups", group: "API", path: "style-reference.html#conditions", keywords: "compact regular light dark reducedMotion groupHover groupSelected groups hover focus focusVisible focusWithin press selected disabled" },
 	{ title: "Color, Length & Spring Helpers (alpha, mix, offset, neg, spring)", group: "API", path: "style-reference.html#expressions", keywords: "alpha mix oklab srgb linearGradient offset neg spring" },
 	{ title: "StyleEngine, Schemas & Errors", group: "API", path: "style-reference.html#engine-api", keywords: "createEngine resolve resolveInteractive inspect resolveColor resolvePair validateTokens StyleInputSchema stylePropsFields StyleValidationError StyleContractError" },
-	{ title: "Strict Design Systems (createDesignSystem)", group: "Docs", path: "design-system.html", keywords: "createDesignSystem bindDesignSystem hazel layout hazelLayouts StyleContractError scales size opacity focusRing WebHost designSystem" },
+	{ title: "Strict Design Systems (createDesignSystem)", group: "Docs", path: "design-system.html", keywords: "createDesignSystem bindDesignSystem ui layout uiLayouts StyleContractError scales size opacity focusRing WebHost designSystem" },
 	{ title: "DesignSystem API Surface", group: "API", path: "design-system.html#ds-api", keywords: "ds.style ds.variants ds.dynamic ds.layout ds.mount ds.component styleSlot ds.validateStyle ds.assertStyle" },
-	{ title: "Host Component Mapping", group: "Docs", path: "host-mapping.html", keywords: "HostComponent.Service HostComponent.layer extendPrimitives extendWebPrimitives TesseraHost.register TesseraNodeContext HazelAppleLayer HazelPortableLayer" },
+	{ title: "Host Component Mapping", group: "Docs", path: "host-mapping.html", keywords: "HostComponent.Service HostComponent.layer extendPrimitives extendWebPrimitives TesseraHost.register TesseraNodeContext UiAppleLayer UiPortableLayer" },
 	{ title: "SwiftUI TesseraHost.register(...) & TesseraNodeContext", group: "API", path: "host-mapping.html#swiftui-register", keywords: "swift ios macos TesseraNodeContext styleModifier buttonStyle slot children emit" },
 	{ title: "Runtime Hosts & Wire v2 (WebHost, NativeHost)", group: "API", path: "hosts-runtime.html", keywords: "WebHost.layer withWebHost WebPrimitives definePrimitive extendWebPrimitives NativeHost NativeTransport nativeCapabilitiesLayer" },
 	{ title: "Wire v2 Protocol Opcodes & Inbound Messages", group: "API", path: "hosts-runtime.html#wire-v2", keywords: "batch seq ops create props events text insert detach remove command fire reply resync" },
 	{ title: "NativeTestHarness & Effect Testing", group: "API", path: "hosts-runtime.html#testing", keywords: "NativeHost.testLayer peekBatches takeBatches vitest" },
-	{ title: "ThemeRuntime (Reactive Effect Service)", group: "API", path: "hosts-runtime.html#theme-runtime", keywords: "ThemeRuntime.layer ThemeRuntime.subscription SubscriptionRef customization resolved" },
+	{ title: "Shared per-Document WebStyleSheet", group: "API", path: "hosts-runtime.html#web-stylesheet", keywords: "WebStyleSheet acquireDocumentStyleSheet dispose buckets Scope" },
 	{ title: "Compilers & Targets (CSS, Swift 6, JSON v4, Rune)", group: "Docs", path: "compilers.html", keywords: "generateCss generateSwift generateJson readJson bindRune DerivedRunePalette" },
-	{ title: "All Components", group: "Components", path: "components/index.html", keywords: "hazel catalog gallery controls" },
+	{ title: "All Components", group: "Components", path: "components/index.html", keywords: "tessera-ui catalog gallery controls" },
 	{ title: "Button", group: "Component", path: "components/actions.html#button", keywords: "primary secondary outline ghost quiet dashed warning danger chip filter tag iconOnly circle sizes" },
 	{ title: "TextField", group: "Component", path: "components/actions.html#textfield", keywords: "input text area InputState revision focus placeholder" },
-	{ title: "Toggle & HazelToggle", group: "Component", path: "components/actions.html#toggle", keywords: "switch boolean checked SwiftUI.Toggle HazelAppleLayer" },
+	{ title: "Toggle & UiToggle", group: "Component", path: "components/actions.html#toggle", keywords: "switch boolean checked SwiftUI.Toggle UiAppleLayer" },
 	{ title: "ChoiceGroup", group: "Component", path: "components/actions.html#choicegroup", keywords: "radio select group option choiceMark" },
-	{ title: "DatePicker & HazelDatePicker", group: "Component", path: "components/actions.html#datepicker", keywords: "date calendar min max SwiftUI.DatePicker" },
+	{ title: "DatePicker & UiDatePicker", group: "Component", path: "components/actions.html#datepicker", keywords: "date calendar min max SwiftUI.DatePicker" },
 	{ title: "Badge", group: "Component", path: "components/feedback.html#badge", keywords: "pill tag status tone solid outline quiet" },
 	{ title: "Banner", group: "Component", path: "components/feedback.html#banner", keywords: "alert notice callout info warning danger success" },
 	{ title: "Progress", group: "Component", path: "components/feedback.html#progress", keywords: "bar dynamic width percent slider indeterminate" },
 	{ title: "Avatar", group: "Component", path: "components/feedback.html#avatar", keywords: "initials user image circle square" },
 	{ title: "Typography (Text)", group: "Component", path: "components/feedback.html#typography", keywords: "font display headline title body label caption overline code kbd numeric" },
-	{ title: "Menu & HazelMenu", group: "Component", path: "components/overlays.html#menu", keywords: "dropdown actions glass listItem destructive SwiftUI.Menu" },
+	{ title: "Menu & UiMenu", group: "Component", path: "components/overlays.html#menu", keywords: "dropdown actions glass listItem destructive SwiftUI.Menu" },
 	{ title: "Dialog", group: "Component", path: "components/overlays.html#dialog", keywords: "modal confirm overlay scrim" },
-	{ title: "Sheet & HazelSheet", group: "Component", path: "components/overlays.html#sheet", keywords: "drawer bottom modal slots body footer SwiftUI sheet" },
+	{ title: "Sheet & UiSheet", group: "Component", path: "components/overlays.html#sheet", keywords: "drawer bottom modal slots body footer SwiftUI sheet" },
 	{ title: "TabBar", group: "Component", path: "components/overlays.html#tabbar", keywords: "tabs navigation selected panel" },
 	{ title: "Card & Frame Surfaces", group: "Component", path: "components/layout.html#frame", keywords: "surface card inset muted overlay danger hint tile row" },
 	{ title: "Stack", group: "Component", path: "components/layout.html#stack", keywords: "flex row column reflow density gap align justify" },
 	{ title: "Divider", group: "Component", path: "components/layout.html#divider", keywords: "separator hairline line" },
 	{ title: "Frosted Glass Materials", group: "Component", path: "components/layout.html#materials", keywords: "material floating elevated backdrop blur glass toast" },
-	{ title: "Themes & Design Tokens", group: "Themes", path: "components/tokens.html", keywords: "createHazelTheme violet rose emerald amber sky colors spacing radius shadows motion scales" },
+	{ title: "Themes & Design Tokens", group: "Themes", path: "components/tokens.html", keywords: "createTheme blue rose emerald amber indigo colors spacing radius shadows motion scales" },
 ]
 
 export interface RenderPageOptions {
@@ -995,7 +995,7 @@ html:not(.dark) .icon-sun { display: none; }
 }
 .swatch code { font-family: var(--ts-font-mono); font-size: 11.5px; word-break: break-all; color: var(--doc-fg); }
 
-dialog.hazel-modal {
+dialog.ui-modal {
   padding: 0;
   border: none;
   background: transparent;
@@ -1003,13 +1003,13 @@ dialog.hazel-modal {
   width: 100%;
   overflow: visible;
 }
-dialog.hazel-modal::backdrop,
-dialog.hazel-sheet::backdrop,
+dialog.ui-modal::backdrop,
+dialog.ui-sheet::backdrop,
 dialog.cmd-dialog::backdrop {
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px);
 }
-dialog.hazel-sheet {
+dialog.ui-sheet {
   margin: auto auto 0 auto;
   max-width: min(540px, 100vw);
   width: 100%;
@@ -1247,8 +1247,8 @@ const buildPager = (currentPath: string, currentSection: SiteSection): string =>
 </nav>`
 }
 
-const trackOffCls = cls(hazelStyles.toggleTrack({ checked: false }))
-const trackOnCls = cls(hazelStyles.toggleTrack({ checked: true }))
+const trackOffCls = cls(uiStyles.toggleTrack({ checked: false }))
+const trackOnCls = cls(uiStyles.toggleTrack({ checked: true }))
 
 const buildClientScript = (fromPath: string): string => {
 	const prefix = fromPath.includes("/") ? "../" : ""
@@ -1258,7 +1258,7 @@ const buildClientScript = (fromPath: string): string => {
 
 	return `(() => {
   const STORAGE_KEY = 'tessera-docs-prefs-v2';
-  const DENSE_ID = '${hazelThemes.dense.id}';
+  const DENSE_ID = '${uiThemes.dense.id}';
   const TRACK_ON = '${trackOnCls}';
   const TRACK_OFF = '${trackOffCls}';
   const SEARCH_ITEMS = ${searchDataJson};
@@ -1558,7 +1558,7 @@ const buildClientScript = (fromPath: string): string => {
       if (dlg && typeof dlg.close === 'function') dlg.close();
     });
   });
-  document.querySelectorAll('dialog.hazel-modal, dialog.hazel-sheet').forEach((dlg) => {
+  document.querySelectorAll('dialog.ui-modal, dialog.ui-sheet').forEach((dlg) => {
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   });
 
@@ -1584,7 +1584,7 @@ const buildClientScript = (fromPath: string): string => {
       btnPreview.disabled = stateMap.disabled;
       btnPreview.toggleAttribute('data-selected', stateMap.variant === 'chip' || stateMap.variant === 'filter');
       if (btnReadout) {
-        btnReadout.textContent = 'hazelStyles.button({ variant: "' + stateMap.variant + '", size: "' + stateMap.size + '" })' + (stateMap.disabled ? ' · disabled' : '');
+        btnReadout.textContent = 'uiStyles.button({ variant: "' + stateMap.variant + '", size: "' + stateMap.size + '" })' + (stateMap.disabled ? ' · disabled' : '');
       }
     };
     document.querySelectorAll('[data-pg-variant]').forEach((b) => {
@@ -1672,7 +1672,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 <title>${escapeHtml(opts.title)} — Tessera</title>
 <meta name="description" content="${escapeHtml(opts.description)}">
 <script>${NO_FLASH_SCRIPT}</script>
-<style>${compiledHazelCss}</style>
+<style>${compiledUiCss}</style>
 <style>${DOCS_SITE_CSS}</style>
 </head>
 <body>
@@ -1698,7 +1698,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 				</button>
 				<span class="header-sep" aria-hidden="true"></span>
 				<div class="swatch-bar header-swatch-bar" role="group" aria-label="Brand theme presets">${brandDots}</div>
-				<button type="button" class="icon-btn" id="dense-btn" aria-pressed="false" title="Toggle Hazel dense theme">Dense</button>
+				<button type="button" class="icon-btn" id="dense-btn" aria-pressed="false" title="Toggle Tessera UI dense theme">Dense</button>
 				<button type="button" class="icon-btn icon-btn-sq" id="scheme-btn" aria-pressed="false" title="Toggle Light / Dark mode" aria-label="Toggle color scheme">${SUN_ICON}${MOON_ICON}</button>
 			</div>
 		</div>
