@@ -171,4 +171,49 @@ describe("popups", () => {
 			root.remove()
 		}
 	})
+
+	it.each([true, false])("leaves Escape to a dialog inside the popover (persistent: %s)", async (persistent) => {
+		const Nested = kit
+			.screen({ name: "Nested", props: Schema.Struct({}), model: Schema.Struct({ open: Schema.String }), message: Msg })
+			.make({
+				init: () => ({ open: "both" }),
+				update: { Show: ($, { open }) => $.evolve({ open }) },
+				view: (h, m) =>
+					h.box.children(
+						Popover(
+							{
+								open: m.open !== "",
+								trigger: PopoverTrigger({ label: "Popover", expanded: m.open !== "" }, { open: () => Msg.Show({ open: "popover" }) }),
+								children: DialogPopup(
+									{ open: m.open === "both", persistent, children: MenuItem({ label: "In dialog" }) },
+									{ dismiss: () => Msg.Show({ open: "popover" }) },
+								),
+							},
+							{ dismiss: () => Msg.Show({ open: "" }) },
+						),
+						h.text(`open:${m.open};`),
+					),
+			})
+		const root = document.createElement("main")
+		document.body.append(root)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Nested, {}, root)
+				const settle = Effect.sleep("20 millis")
+				yield* settle
+				const dialog = root.querySelector("dialog")!
+				const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+				dialog.querySelector("button")!.dispatchEvent(event)
+				yield* settle
+				// The browser turns an unhandled Escape into the dialog's own cancel event.
+				expect(event.defaultPrevented).toBe(false)
+				expect(root.textContent).toContain("open:both;")
+				dialog.dispatchEvent(new Event("cancel", { cancelable: true }))
+				yield* settle
+				expect(root.textContent).toContain(persistent ? "open:both;" : "open:popover;")
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
+		}
+	})
 })

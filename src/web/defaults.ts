@@ -121,6 +121,9 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	} else {
 		node.addEventListener("keydown", (event) => {
 			if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || persistent) return
+			// A dialog opened from inside this box answers Escape itself.
+			const inner = event.target instanceof Element && event.target.closest("dialog")
+			if (inner && node.contains(inner)) return
 			const trigger = node.querySelector<HTMLElement>("[aria-expanded=true]")
 			if (!send(primitive, "dismiss")) return
 			event.preventDefault()
