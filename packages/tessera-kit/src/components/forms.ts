@@ -859,7 +859,7 @@ function daysInMonth(year: number, month: number): number {
 }
 
 export interface CalendarProps {
-	/** Displayed month as `YYYY-MM` (defaults to selected value's month or `2026-12`). */
+	/** Displayed month as `YYYY-MM` (defaults to the month of `value`, then `today`, then the current date). */
 	readonly month?: string | undefined
 	/** Selected ISO date `YYYY-MM-DD`. */
 	readonly value?: string | null | undefined
@@ -886,9 +886,10 @@ export const Calendar = kitComponent<
 	},
 	view: (h, p, on) => {
 		const parsedMonth = p.month ? parseIsoDate(`${p.month}-01`) : null
-		const parsedVal = parseIsoDate(p.value)
-		const year = parsedMonth?.year ?? parsedVal?.year ?? 2026
-		const month = parsedMonth?.month ?? parsedVal?.month ?? 12
+		const now = new Date()
+		const { year, month } = parsedMonth ??
+			parseIsoDate(p.value) ??
+			parseIsoDate(p.today) ?? { year: now.getFullYear(), month: now.getMonth() + 1 }
 		const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
 		const totalDays = daysInMonth(year, month)
 		const prev = shiftMonth(year, month, -1)
