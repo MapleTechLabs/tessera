@@ -608,12 +608,15 @@ function clampNumber(value: number, min?: number, max?: number): number {
 	return v
 }
 
+function decimals(value: number): number {
+	const [digits = "", exponent = "0"] = String(value).split("e")
+	return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent))
+}
+
 /** Rounds away binary drift so three 0.1 steps read 0.3 rather than 0.30000000000000004. */
 function stepNumber(value: number, delta: number, min?: number, max?: number): number {
-	const sum = value + delta
-	const rounded = Number(sum.toPrecision(15))
-	// Past 15 digits the rounding would move the value by more than drift.
-	return clampNumber(Math.abs(rounded - sum) < Math.abs(delta) / 100 ? rounded : sum, min, max)
+	const digits = Math.min(100, Math.max(decimals(value), decimals(delta)))
+	return clampNumber(Number((value + delta).toFixed(digits)), min, max)
 }
 
 export const NumberFieldGroup = kitComponent<{ readonly invalid?: boolean | undefined; readonly children?: KitNode<any> | undefined }>({
