@@ -218,6 +218,7 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 	}
 	setType(props.kind)
 	let state: Revisions.Field | undefined
+	let controlled: string | undefined
 	function apply(step: ReturnType<typeof Revisions.edit>) {
 		state = step.field
 		if (node.value !== state.text) node.value = state.text
@@ -241,6 +242,7 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 			})
 		if (key === "value" && node.type !== "file") {
 			const next = typeof value === "string" ? value : ""
+			controlled = typeof value === "string" ? value : undefined
 			if (node.value !== next) node.value = next
 		}
 		if (key === "placeholder" || key === "min" || key === "max" || key === "accept")
@@ -274,6 +276,9 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 		send(primitive, "focus")
 	}
 	node.onblur = () => {
+		// The model may have refused a partial number, so stop showing the draft it never saw.
+		if (node.type === "number" && controlled !== undefined && primitive.events?.handlers.change)
+			node.value = controlled
 		send(primitive, "blur")
 	}
 	const cursor = () => {

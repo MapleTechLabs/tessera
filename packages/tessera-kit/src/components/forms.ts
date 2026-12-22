@@ -678,12 +678,13 @@ export const NumberFieldInput = kitComponent<
 				style: kitLayouts.growFill,
 			},
 			{
+				// A blank or below-minimum draft may still be mid-edit ("1" on the way to "15").
 				change: ({ value }) => {
 					const parsed = Number(value)
-					if (Number.isFinite(parsed)) {
-						return on.change?.({ value: clampNumber(parsed, p.min, p.max) })
+					if (value.trim() === "" || !Number.isFinite(parsed) || (p.min !== undefined && parsed < p.min)) {
+						return undefined
 					}
-					return undefined
+					return on.change?.({ value: clampNumber(parsed, p.min, p.max) })
 				},
 			},
 		),

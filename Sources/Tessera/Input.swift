@@ -125,7 +125,11 @@ struct Input: View {
 
     var body: some View {
         control.focused($focused)
-            .onChange(of: focused) { _, value in emit(value ? "focus" : "blur", [:]) }
+            .onChange(of: focused) { _, value in
+                if !value && editing == nil && node.string("kind") == "number" &&
+                    node.props["value"] != nil && node.events.contains("change") { draft = node.string("value") }
+                emit(value ? "focus" : "blur", [:])
+            }
             .onChange(of: node.string("value")) { _, value in draft = value }
             .onChange(of: InputState(node)) { _, state in receive(state) }
             .onAppear { if node.flag("autofocus") { focused = true } }
