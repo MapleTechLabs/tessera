@@ -169,7 +169,8 @@ const pressable = definePrimitive("pressable", ({ outer, self, props = {} }) => 
 		if (key === "selected" || key === "mixed") {
 			if (key === "selected") selected = value
 			else mixed = value === true
-			attribute(node, "aria-pressed", mixed ? "mixed" : typeof selected === "boolean" ? String(selected) : null)
+			if (node instanceof HTMLAnchorElement) attribute(node, "aria-current", selected === true ? "true" : null)
+			else attribute(node, "aria-pressed", mixed ? "mixed" : typeof selected === "boolean" ? String(selected) : null)
 			node.toggleAttribute("data-selected", selected === true)
 		}
 	})

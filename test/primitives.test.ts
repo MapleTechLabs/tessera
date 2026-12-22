@@ -92,3 +92,25 @@ it("composes typed views and forwards edits and submissions on the default host"
 		root.remove()
 	}
 })
+
+it("marks a selected link as current and a selected button as pressed", async () => {
+	const Nav = screen({ name: "Nav", props: Schema.Struct({}), model: Schema.Struct({}), message: Schema.Never }).make({
+		init: () => ({}),
+		update: {},
+		view: (h) =>
+			h.box.children(
+				h.pressable.href("/usage").selected(true).children(h.text("Usage")),
+				h.pressable.href("/billing").selected(false).children(h.text("Billing")),
+				h.pressable.selected(true).children(h.text("Bold")),
+			),
+	})
+	const root = document.createElement("main")
+	await Effect.gen(function* () {
+		yield* Renderer.mount(Nav, {}, root)
+		const states = [...root.querySelectorAll("a, button")].map((node) => [
+			node.getAttribute("aria-current"),
+			node.getAttribute("aria-pressed"),
+		])
+		expect(states).toEqual([["true", null], [null, null], [null, "true"]])
+	}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+})
