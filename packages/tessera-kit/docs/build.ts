@@ -1971,13 +1971,13 @@ function showView(view, slug, options) {
   }
   document.title = view === "docs" ? CATALOG.find((c) => c.slug === currentSlug).name + " — Tessera UI" : siteTitle;
   const hash = view === "docs" ? "#components/" + currentSlug : view === "themes" ? "#themes" : "";
-  if (location.hash !== hash) history.pushState(null, "", location.href.split("#")[0] + hash);
+  if (location.hash !== hash) history[options && options.restoring ? "replaceState" : "pushState"](null, "", location.href.split("#")[0] + hash);
 }
 
 function showLocation() {
   const [view, slug] = location.hash.slice(1).split("/");
-  if (view === "components" && CATALOG.some((c) => c.slug === slug)) return showView("docs", slug);
-  if (view === "themes") return showView("themes");
+  if (view === "components" && CATALOG.some((c) => c.slug === slug)) return showView("docs", slug, { restoring: true });
+  if (view === "themes") return showView("themes", undefined, { restoring: true });
   history.replaceState(null, "", location.href.split("#")[0]);
   showView("home");
 }
