@@ -114,3 +114,44 @@ it("marks a selected link as current and a selected button as pressed", async ()
 		expect(states).toEqual([["true", null], [null, null], [null, "true"]])
 	}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 })
+
+it("dismisses a modal from its backdrop unless it is persistent or the press began inside", async () => {
+	const Closed = UiSchema.TaggedEnum({ Close: {} })
+	const Modal = screen({
+		name: "Modal",
+		props: Schema.Struct({ persistent: Schema.Boolean }),
+		model: Schema.Struct({ closed: Schema.Boolean }),
+		message: Closed,
+	}).make({
+		init: () => ({ closed: false }),
+		update: { Close: ($) => $.evolve({ closed: true }) },
+		view: (h, { closed }) =>
+			h.box.children(
+				h.box
+					.modal()
+					.persistent(h.props.persistent)
+					.on("dismiss", Closed.Close())
+					.children(h.text(closed ? "closed" : "open")),
+			),
+	})
+	const at = (type: string, x: number) => new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 })
+	const attempt = (persistent: boolean, down: number, up: number) =>
+		Effect.gen(function* () {
+			const root = document.createElement("main")
+			document.body.append(root)
+			yield* Renderer.mount(Modal, { persistent }, root)
+			const dialog = root.querySelector("dialog")!
+			dialog.getBoundingClientRect = () => new DOMRect(100, 0, 100, 100)
+			dialog.dispatchEvent(at("pointerdown", down))
+			dialog.dispatchEvent(at("click", up))
+			yield* Effect.sleep("20 millis")
+			const text = root.textContent
+			root.remove()
+			return text
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+
+	expect(await attempt(false, 10, 10)).toBe("closed")
+	expect(await attempt(false, 150, 150)).toBe("open")
+	expect(await attempt(false, 150, 10)).toBe("open")
+	expect(await attempt(true, 10, 10)).toBe("open")
+})

@@ -103,6 +103,20 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 			event.preventDefault()
 			if (!persistent) send(primitive, "dismiss")
 		}
+		const onBackdrop = (event: MouseEvent) => {
+			const { left, right, top, bottom } = dialog.getBoundingClientRect()
+			const { clientX: x, clientY: y } = event
+			return event.target === dialog && (x < left || x > right || y < top || y > bottom)
+		}
+		// Selecting text can end over the backdrop, so the press has to start there too.
+		let pressed = false
+		dialog.addEventListener("pointerdown", (event) => {
+			pressed = onBackdrop(event)
+		})
+		dialog.addEventListener("click", (event) => {
+			if (pressed && onBackdrop(event) && !persistent) send(primitive, "dismiss")
+			pressed = false
+		})
 		queueMicrotask(show)
 	} else {
 		node.addEventListener("keydown", (event) => {
