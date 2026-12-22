@@ -103,4 +103,31 @@ describe("NumberField", () => {
 			root.remove()
 		}
 	})
+
+	it.each([
+		[1_000_000_000_000_000, 1, "1000000000000001"],
+		[1_000_000_000_000_004, 1, "1000000000000005"],
+		[1_000_000_000_000_000, 0.5, "1000000000000000.5"],
+	])("steps %d by exactly %d", async (value, step, shown) => {
+		const Msg = UiSchema.TaggedEnum({ Set: { value: Schema.Finite } })
+		const Large = kit
+			.screen({ name: "Large", props: Schema.Struct({}), model: Schema.Struct({ value: Schema.Finite }), message: Msg })
+			.make({
+				init: () => ({ value }),
+				update: { Set: ($, next) => $.evolve({ value: next.value }) },
+				view: (_, m) => NumberField({ value: m.value, step }, { change: Msg.Set }),
+			})
+		const root = document.createElement("main")
+		document.body.append(root)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Large, {}, root)
+				root.querySelector<HTMLButtonElement>('[aria-label="Increment"]')!.click()
+				yield* Effect.sleep("20 millis")
+				expect(root.querySelector("input")!.value).toBe(shown)
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
+		}
+	})
 })

@@ -610,7 +610,10 @@ function clampNumber(value: number, min?: number, max?: number): number {
 
 /** Rounds away binary drift so three 0.1 steps read 0.3 rather than 0.30000000000000004. */
 function stepNumber(value: number, delta: number, min?: number, max?: number): number {
-	return clampNumber(Number((value + delta).toPrecision(15)), min, max)
+	const sum = value + delta
+	const rounded = Number(sum.toPrecision(15))
+	// Past 15 digits the rounding would move the value by more than drift.
+	return clampNumber(Math.abs(rounded - sum) < Math.abs(delta) / 100 ? rounded : sum, min, max)
 }
 
 export const NumberFieldGroup = kitComponent<{ readonly invalid?: boolean | undefined; readonly children?: KitNode<any> | undefined }>({
