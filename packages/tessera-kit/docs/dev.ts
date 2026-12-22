@@ -14,6 +14,11 @@ const pkgRoot = join(here, "..")
 const repoRoot = join(pkgRoot, "../..")
 const buildScript = join(here, "build.ts")
 const outFile = join(here, "out", "index.html")
+const pages: Record<string, string> = {
+	"/": outFile,
+	"/index.html": outFile,
+	"/showcase.html": join(here, "out", "showcase.html"),
+}
 const port = Number(process.env.PORT ?? 4173)
 
 function rebuild(): Promise<boolean> {
@@ -55,9 +60,10 @@ for (const dir of [join(pkgRoot, "src"), here]) {
 
 const server = createServer((req, res) => {
 	const url = new URL(req.url ?? "/", `http://localhost:${port}`)
-	if (url.pathname === "/" || url.pathname === "/index.html") {
+	const page = pages[url.pathname]
+	if (page) {
 		try {
-			const html = readFileSync(outFile, "utf8")
+			const html = readFileSync(page, "utf8")
 			res.writeHead(200, {
 				"content-type": "text/html; charset=utf-8",
 				"cache-control": "no-store",

@@ -3,9 +3,10 @@
  * showcase website for `@mapletechlabs/tessera-kit`, compiled strictly from `kitTokens`,
  * `kitThemes`, and `kitStyles` via `@mapletechlabs/tessera/css`.
  *
- *   bun run docs:kit   # writes packages/tessera-kit/docs/out/index.html
+ *   bun run docs:kit   # writes index.html and showcase.html to packages/tessera-kit/docs/out
  */
 import { Effect } from "effect"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { generateCss } from "../../../scripts/css.ts"
@@ -1264,6 +1265,7 @@ const page = `<!doctype html>
     font-weight: 500;
     color: var(--ts-color-muted-foreground);
     cursor: pointer;
+    text-decoration: none;
     transition: background-color 120ms ease, color 120ms ease;
   }
   .nav-link:hover, .nav-link[data-active="true"] {
@@ -1563,6 +1565,7 @@ const page = `<!doctype html>
         <button type="button" class="nav-link" data-view-nav="home" data-active="true">Home</button>
         <button type="button" class="nav-link" data-view-nav="docs">Components <span style="opacity:0.6">55</span></button>
         <button type="button" class="nav-link" data-view-nav="themes">Themes &amp; Tokens</button>
+        <a class="nav-link" href="showcase.html">Showcase</a>
       </nav>
     </div>
     <div class="row" style="gap:6px">
@@ -2356,3 +2359,29 @@ showLocation();
 
 writeFileSync(join(out, "index.html"), page)
 console.log(`Built ${join(out, "index.html")} (${Math.round(page.length / 1024)} KB)`)
+
+const showcase = execFileSync("bun", ["build", join(here, "showcase.ts"), "--target", "browser", "--minify"], {
+	encoding: "utf8",
+	maxBuffer: 16 * 1024 * 1024,
+})
+writeFileSync(
+	join(out, "showcase.html"),
+	`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showcase — Tessera UI</title>
+<style>${css}</style>
+<style>
+  body { margin: 0; font-family: var(--ts-font-sans); }
+  body > [data-ts] { min-height: 100vh; }
+</style>
+</head>
+<body>
+<script type="module">${showcase.replaceAll("</script", "<\\/script")}</script>
+</body>
+</html>
+`,
+)
+console.log(`Built ${join(out, "showcase.html")} (${Math.round(showcase.length / 1024)} KB of script)`)
