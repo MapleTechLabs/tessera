@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
-import { View } from "@effect/ui"
+import { Renderer, UiSchema, View } from "@effect/ui"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { Effect, Schema } from "effect"
 import { compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
 import { describe, expect, it } from "vitest"
-import { CommandDialog, DialogPopup, Drawer, kitTokens, Sheet } from "./index.ts"
+import { CommandDialog, DialogPopup, Drawer, kit, kitTokens, Sheet, Sidebar, SidebarTrigger } from "./index.ts"
 
-const css = (view: Parameters<typeof View.toNode>[0]) => {
+const css = (view: Parameters<typeof View.toNode>[0]): string => {
 	const node = View.toNode(view)
 	if (node._tag !== "Element") throw new Error(node._tag)
+	const [child] = node.children
+	if (child?._tag === "Element" && child.props.modal) return css(child)
 	return compileStyleAtoms(node.props.style as never, getTokenData(kitTokens).regularBreakpoint)
 		.map((atom) => JSON.stringify(atom))
 		.join("\n")
@@ -27,14 +31,71 @@ describe("edge panels", () => {
 	})
 })
 
+describe("mobile Sidebar", () => {
+	it("opens against the start edge at the desktop sidebar's width", () => {
+		const open = css(Sidebar({ mobileOpen: true }))
+		expect(open).toContain("inset-inline-start: ")
+		expect(open).not.toContain("inset-inline-end: ")
+		const width = /\bwidth: [^;"]+/
+		expect(open).toMatch(width)
+		expect(open.match(width)?.[0]).toBe(css(Sidebar({})).match(width)?.[0])
+	})
+
+	it("becomes a dialog when it opens over the inline sidebar", async () => {
+		const Msg = UiSchema.TaggedEnum({ Toggle: { open: Schema.Boolean } })
+		const Shell = kit
+			.screen({
+				name: "Shell",
+				props: Schema.Struct({}),
+				model: Schema.Struct({ open: Schema.Boolean }),
+				message: Msg,
+			})
+			.make({
+				init: () => ({ open: false }),
+				update: { Toggle: ($, { open }) => $.evolve({ open }) },
+				view: (h, m) =>
+					h.box.children(
+						SidebarTrigger({}, { toggle: () => Msg.Toggle({ open: true }) }),
+						Sidebar(
+							{ key: "nav", mobileOpen: m.open, children: h.text("Links") },
+							{ dismiss: () => Msg.Toggle({ open: false }) },
+						),
+					),
+			})
+		const root = document.createElement("main")
+		document.body.append(root)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Shell, {}, root)
+				const settle = Effect.sleep("20 millis")
+				expect(root.querySelector("dialog")).toBeNull()
+				root.querySelector("button")!.click()
+				yield* settle
+				const dialog = root.querySelector("dialog")!
+				expect(dialog.open).toBe(true)
+				dialog.dispatchEvent(new Event("cancel", { cancelable: true }))
+				yield* settle
+				expect(root.querySelector("dialog")).toBeNull()
+				expect(root.textContent).toContain("Links")
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
+		}
+	})
+})
+
 describe("modal panels", () => {
-	it("replaces the browser's dialog padding, so footers reach the panel edge", () => {
+	it("replaces the browser's dialog padding and border, so content reaches the panel edge", () => {
 		const panels = [
 			DialogPopup({ open: true }),
 			Sheet({ open: true, title: "Panel" }),
 			Drawer({ open: true, title: "Panel" }),
 			CommandDialog({ open: true }),
+			Sidebar({ mobileOpen: true }),
 		]
-		for (const panel of panels) expect(css(panel)).toMatch(/padding[a-z-]*: /)
+		for (const panel of panels) {
+			expect(css(panel)).toMatch(/padding[a-z-]*: /)
+			expect(css(panel)).toContain("border-width: ")
+		}
 	})
 })

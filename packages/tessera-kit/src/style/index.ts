@@ -1624,8 +1624,19 @@ export const kitStyles = kit.createStyles({
 				false: { width: sz.sidebarWidth },
 				true: { width: sz.sidebarRail },
 			},
+			mobile: {
+				false: {},
+				true: {
+					...edge.left,
+					width: sz.sidebarWidth,
+					padding: t.space[0],
+					borderWidth: "none",
+					shadow: t.shadow.lg,
+					zIndex: z.modal,
+				},
+			},
 		},
-		defaultVariants: { collapsed: false },
+		defaultVariants: { collapsed: false, mobile: false },
 	}),
 	sidebarHeader: {
 		layout: "column",
