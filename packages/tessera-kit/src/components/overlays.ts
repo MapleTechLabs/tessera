@@ -337,6 +337,7 @@ export const DrawerBar = kitComponent<{}>({
 export const DrawerPopup = kitComponent<
 	{
 		readonly open: boolean
+		readonly position?: SheetSide | undefined
 		readonly title?: string | undefined
 		readonly persistent?: boolean | undefined
 		readonly showBar?: boolean | undefined
@@ -352,7 +353,7 @@ export const DrawerPopup = kitComponent<
 			.hidden(!p.open)
 			.persistent(Boolean(p.persistent))
 			.label(p.title ?? "Drawer")
-			.style(kitStyles.drawerPopup)
+			.style(kitStyles.drawerPopup({ position: p.position ?? "bottom" }))
 		if (on.dismiss) modal = modal.on("dismiss", () => (p.persistent ? undefined : on.dismiss?.()))
 		return modal.children(p.open && p.showBar !== false && DrawerBar(), p.open && p.children)
 	},
@@ -362,7 +363,7 @@ export const DrawerContent = DrawerPopup
 
 export interface DrawerProps {
 	readonly open: boolean
-	readonly position?: "bottom" | "left" | "right" | "top" | undefined
+	readonly position?: SheetSide | undefined
 	readonly title?: string | undefined
 	readonly description?: string | undefined
 	readonly persistent?: boolean | undefined
@@ -378,6 +379,7 @@ export const Drawer = kitComponent<DrawerProps, { readonly dismiss: typeof Schem
 		const modal = DrawerPopup(
 			{
 				open: p.open,
+				position: p.position,
 				title: p.title,
 				persistent: p.persistent,
 				showBar: (p.position ?? "bottom") === "bottom",

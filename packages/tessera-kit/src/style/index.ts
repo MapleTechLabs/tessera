@@ -125,6 +125,15 @@ const sc = kit.scale
 const fr = kit.focusRing
 const z = kit.zIndex
 
+// Opposite pins stretch an edge panel, so its length stays "auto" along the edge it hugs.
+const edge = {
+	right: { pin: { top: t.space[0], bottom: t.space[0], end: t.space[0] }, width: "full", height: "auto", maxHeight: "full" },
+	left: { pin: { top: t.space[0], bottom: t.space[0], start: t.space[0] }, width: "full", height: "auto", maxHeight: "full" },
+	top: { pin: { top: t.space[0], start: t.space[0], end: t.space[0] }, width: "full" },
+	bottom: { pin: { bottom: t.space[0], start: t.space[0], end: t.space[0] }, width: "full" },
+} as const
+const inset = t.space[2]
+
 export { kitTokens }
 export type { KitTokenSchema } from "./tokens.ts"
 
@@ -1710,6 +1719,7 @@ export const kitStyles = kit.createStyles({
 	},
 	dialogPanel: {
 		layout: "column",
+		grow: 1,
 		gap: t.space[4],
 		paddingX: t.space[6],
 		paddingY: t.space[2],
@@ -1752,32 +1762,52 @@ export const kitStyles = kit.createStyles({
 		},
 		variants: {
 			side: {
-				right: { minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, width: "full" },
-				left: { minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, width: "full" },
-				top: { width: "full", maxWidth: sz.contentMax },
-				bottom: { width: "full", maxWidth: sz.contentMax },
+				right: { ...edge.right, minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, radiusStart: t.radius.xl },
+				left: { ...edge.left, minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, radiusEnd: t.radius.xl },
+				top: { ...edge.top, maxWidth: sz.contentMax, radiusBottom: t.radius.xl },
+				bottom: { ...edge.bottom, maxWidth: sz.contentMax, radiusTop: t.radius.xl },
 			},
 			variant: {
-				default: { radius: t.radius.xl },
-				inset: { radius: t.radius["2xl"], margin: t.space[2] },
+				default: {},
+				inset: { radius: t.radius["2xl"] },
 			},
 		},
+		compoundVariants: [
+			{ when: { side: "right", variant: "inset" }, style: {
+				pin: { top: inset, bottom: inset, start: inset, end: inset }, width: "auto", maxWidth: "none",
+				regular: { pin: { top: inset, bottom: inset, end: inset }, width: "full", maxWidth: sz.sheetMaxWidth },
+			} },
+			{ when: { side: "left", variant: "inset" }, style: {
+				pin: { top: inset, bottom: inset, start: inset, end: inset }, width: "auto", maxWidth: "none",
+				regular: { pin: { top: inset, bottom: inset, start: inset }, width: "full", maxWidth: sz.sheetMaxWidth },
+			} },
+			{ when: { side: "top", variant: "inset" }, style: { pin: { top: inset, start: inset, end: inset }, width: "auto" } },
+			{ when: { side: "bottom", variant: "inset" }, style: { pin: { bottom: inset, start: inset, end: inset }, width: "auto" } },
+		],
 		defaultVariants: { side: "right", variant: "default" },
 	}),
-	drawerPopup: {
-		layout: "column",
-		background: t.color.popover,
-		color: t.color["popover-foreground"],
-		radius: t.radius["2xl"],
-		borderWidth: "hairline",
-		borderColor: t.color.border,
-		shadow: t.shadow.lg,
-		minWidth: sz.dialogMin,
-		maxWidth: sz.dialogMax,
-		width: "full",
-		overflow: "clip",
-		zIndex: z.modal,
-	},
+	drawerPopup: kit.variants({
+		base: {
+			layout: "column",
+			background: t.color.popover,
+			color: t.color["popover-foreground"],
+			borderWidth: "hairline",
+			borderColor: t.color.border,
+			shadow: t.shadow.lg,
+			minWidth: sz.dialogMin,
+			overflow: "clip",
+			zIndex: z.modal,
+		},
+		variants: {
+			position: {
+				right: { ...edge.right, maxWidth: sz.sheetMaxWidth, radiusStart: t.radius["2xl"] },
+				left: { ...edge.left, maxWidth: sz.sheetMaxWidth, radiusEnd: t.radius["2xl"] },
+				top: { ...edge.top, maxWidth: sz.dialogMax, radiusBottom: t.radius["2xl"] },
+				bottom: { ...edge.bottom, maxWidth: sz.dialogMax, radiusTop: t.radius["2xl"] },
+			},
+		},
+		defaultVariants: { position: "bottom" },
+	}),
 	drawerBar: {
 		alignSelf: "center",
 		width: sz.grabBarWidth,

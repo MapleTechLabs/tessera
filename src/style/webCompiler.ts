@@ -197,6 +197,7 @@ export const BASE_RESET_CSS = `
   --ts-scale: 1;
   --ts-pin-tx: 0px;
   --ts-pin-ty: 0px;
+  --ts-pin-position: absolute;
   --ts-divide-inset-start: 0px;
   --ts-divide-inset-end: 0px;
   --ts-role-font-size: initial;
@@ -213,6 +214,9 @@ export const BASE_RESET_CSS = `
   --ts-explicit-font-family: initial;
   --ts-explicit-text-transform: initial;
   --ts-explicit-font-variant-numeric: initial;
+}
+:where(dialog[data-ts]) {
+  --ts-pin-position: fixed;
 }
 :where([data-ts="box"], [data-ts="box"] > [data-ts-content]) {
   --ts-layout: flex;
@@ -604,14 +608,14 @@ const compilePropertyBody = (
 				return { body: `position: static; inset: auto; --ts-pin-tx: 0px; --ts-pin-ty: 0px; ${TRANSFORM_MUX}` }
 			}
 			if (value === "fill") {
-				return { body: `position: absolute; inset: 0; --ts-pin-tx: 0px; --ts-pin-ty: 0px; ${TRANSFORM_MUX}` }
+				return { body: `position: var(--ts-pin-position, absolute); inset: 0; --ts-pin-tx: 0px; --ts-pin-ty: 0px; ${TRANSFORM_MUX}` }
 			}
 			const p = value as Record<string, unknown>
 			if ("anchor" in p) {
 				const a = p.anchor as string
 				const ox = p.offsetX !== undefined ? formatLengthCss(p.offsetX as Length) : "0px"
 				const oy = p.offsetY !== undefined ? formatLengthCss(p.offsetY as Length) : "0px"
-				const lines = ["position: absolute; inset: auto;"]
+				const lines = ["position: var(--ts-pin-position, absolute); inset: auto;"]
 				if (a.startsWith("top")) lines.push(`inset-block-start: ${oy}; --ts-pin-ty: 0px;`)
 				else if (a.startsWith("bottom")) lines.push(`inset-block-end: ${oy}; --ts-pin-ty: 0px;`)
 				else lines.push(`inset-block-start: 50%; --ts-pin-ty: calc(-50% + ${oy});`)
@@ -621,7 +625,7 @@ const compilePropertyBody = (
 				lines.push(TRANSFORM_MUX)
 				return { body: lines.join(" ") }
 			}
-			const edges: string[] = ["position: absolute; inset: auto; --ts-pin-tx: 0px; --ts-pin-ty: 0px;"]
+			const edges: string[] = ["position: var(--ts-pin-position, absolute); inset: auto; --ts-pin-tx: 0px; --ts-pin-ty: 0px;"]
 			if (p.top !== undefined) edges.push(`inset-block-start: ${formatLengthCss(p.top as Length)};`)
 			if (p.bottom !== undefined) edges.push(`inset-block-end: ${formatLengthCss(p.bottom as Length)};`)
 			if (p.start !== undefined) edges.push(`inset-inline-start: ${formatLengthCss(p.start as Length)};`)

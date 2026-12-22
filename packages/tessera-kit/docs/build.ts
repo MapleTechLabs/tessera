@@ -1514,8 +1514,11 @@ const page = `<!doctype html>
     overscroll-behavior: contain;
   }
   .overlay-backdrop[hidden] { display: none; }
-  #modal-slot > [data-ts="box"] {
+  #modal-slot > [data-ts="box"]:not([data-edge]) {
     max-height: 640px;
+  }
+  #modal-slot > [data-edge] {
+    margin: auto;
   }
   #cmd-results {
     overscroll-behavior: contain;
@@ -1898,7 +1901,7 @@ const CLS = {
   dialogPanel: ${JSON.stringify(cls(kitStyles.dialogPanel))},
   dialogFooter: ${JSON.stringify(cls(kitStyles.dialogFooter()))},
   sheetPopup: ${JSON.stringify(cls(kitStyles.sheetPopup({ side: "right", variant: "inset" })))},
-  drawerPopup: ${JSON.stringify(cls(kitStyles.drawerPopup))},
+  drawerPopup: ${JSON.stringify(cls(kitStyles.drawerPopup()))},
   drawerBar: ${JSON.stringify(cls(kitStyles.drawerBar))},
   command: ${JSON.stringify(cls(kitStyles.command))},
   commandInputRow: ${JSON.stringify(cls(kitStyles.commandInputRow))},
@@ -2251,7 +2254,7 @@ function openModal(kind) {
       '</div>';
   } else if (kind === "sheet") {
     modalSlot.innerHTML =
-      '<div data-ts="box" class="' + CLS.sheetPopup + '">' +
+      '<div data-ts="box" data-edge="" class="' + CLS.sheetPopup + '">' +
         '<div data-ts="box" class="' + CLS.dialogHeader + '">' +
           '<div class="row" style="justify-content:space-between"><span class="' + CLS.heading + '">Inspector Sheet</span><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnGhostXs + '">×</button></div>' +
           '<span class="' + CLS.smMuted + '">Inset sheet panel with KitAppleLayer native SwiftUI option.</span>' +
@@ -2261,7 +2264,7 @@ function openModal(kind) {
       '</div>';
   } else if (kind === "drawer") {
     modalSlot.innerHTML =
-      '<div data-ts="box" class="' + CLS.drawerPopup + '">' +
+      '<div data-ts="box" data-edge="" class="' + CLS.drawerPopup + '">' +
         '<div data-ts="box" class="' + CLS.drawerBar + '"></div>' +
         '<div data-ts="box" class="' + CLS.dialogHeader + '">' +
           '<div class="row" style="justify-content:space-between"><span class="' + CLS.heading + '">Quick Actions Drawer</span><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnGhostXs + '">×</button></div>' +
