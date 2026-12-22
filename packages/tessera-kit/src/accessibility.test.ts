@@ -1,6 +1,6 @@
 import { View } from "@effect/ui"
 import { describe, expect, it } from "vitest"
-import { AccordionTrigger, Button, DatePicker, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger } from "./index.ts"
+import { AccordionTrigger, Button, DatePicker, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger, Toast } from "./index.ts"
 
 type Node = ReturnType<typeof View.toNode>
 type Element = Extract<Node, { readonly _tag: "Element" }>
@@ -48,5 +48,11 @@ describe("pickers", () => {
 		expect(pressable(Select({ placeholder: "Choose a plan", options })).label).toBe("Choose a plan")
 		expect(pressable(DatePicker({ label: "Due", value: "2027-01-02" })).label).toBe("Due, 2027-01-02")
 		expect(pressable(DatePicker({ label: "Due" })).label).toBe("Due")
+	})
+})
+
+describe("Toast", () => {
+	it("is a status, so it is announced without taking focus", () => {
+		expect(elements(Toast({ title: "Saved" }))[0]!.props.role).toBe("status")
 	})
 })

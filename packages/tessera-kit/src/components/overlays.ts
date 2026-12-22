@@ -1288,6 +1288,7 @@ export const Toast = kitComponent<ToastProps, { readonly dismiss: typeof Schema.
 		const variant = p.variant ?? "default"
 		const mark = TOAST_MARKS[variant]
 		return h.box
+			.role("status")
 			.hidden(p.open === false)
 			.style(kitStyles.toast({ variant }))
 			.children(
