@@ -1037,7 +1037,7 @@ export const DatePicker = kitComponent<
 					.style(kitStyles.stack({ axis: "horizontal", gap: 2, align: "center" }))
 					.children(
 						h.pressable
-							.label(p.label ?? "Pick a date")
+							.label([p.label, p.value].filter(Boolean).join(", ") || (p.placeholder ?? "Pick a date"))
 							.disabled(Boolean(p.disabled))
 							.expanded(isOpen)
 							.style(

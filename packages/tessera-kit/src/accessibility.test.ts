@@ -39,3 +39,14 @@ describe("menus", () => {
 		expect(pressable(MenuCheckboxItem({ label: "Show grid", checked: true })).selected).toBe(true)
 	})
 })
+
+describe("pickers", () => {
+	it("names the chosen value as well as the field", () => {
+		const options = [{ value: "pro", label: "Pro" }]
+		expect(pressable(Select({ label: "Plan", options, value: "pro" })).label).toBe("Plan, Pro")
+		expect(pressable(Select({ placeholder: "Choose a plan", options, value: "pro" })).label).toBe("Pro")
+		expect(pressable(Select({ placeholder: "Choose a plan", options })).label).toBe("Choose a plan")
+		expect(pressable(DatePicker({ label: "Due", value: "2027-01-02" })).label).toBe("Due, 2027-01-02")
+		expect(pressable(DatePicker({ label: "Due" })).label).toBe("Due")
+	})
+})

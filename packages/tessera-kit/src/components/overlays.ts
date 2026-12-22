@@ -819,7 +819,7 @@ export const SelectTrigger = kitComponent<
 	events: { toggle: Schema.Void },
 	view: (h, p, on) => {
 		let el = h.pressable
-			.label(p.label ?? p.placeholder ?? "Select")
+			.label([p.label, p.valueText].filter(Boolean).join(", ") || (p.placeholder ?? "Select"))
 			.disabled(Boolean(p.disabled))
 			.expanded(Boolean(p.open))
 			.style(kitStyles.selectTrigger({ size: p.size ?? "default", invalid: Boolean(p.invalid) }))
