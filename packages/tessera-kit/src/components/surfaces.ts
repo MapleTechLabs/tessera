@@ -513,6 +513,7 @@ export const Table = kitComponent<TableProps>({
 	name: "Table",
 	view: (h, p) =>
 		h.box
+			.role("table")
 			.label(p.label)
 			.scroll("horizontal")
 			.style(kitStyles.tableContainer({ variant: p.variant ?? "default" }))
@@ -547,15 +548,20 @@ export const TableRow = kitComponent<TableRowProps, { readonly press: typeof Sch
 	events: { press: Schema.Void },
 	view: (h, p, on) => {
 		if (on.press) {
-			return h.pressable
-				.label(p.label)
-				.disabled(Boolean(p.disabled))
-				.selected(Boolean(p.selected))
-				.style(kitStyles.tableRow({ interactive: true, head: Boolean(p.head) }))
-				.on("press", () => on.press?.())
-				.children(p.children)
+			return h.box.role("row").children(
+				h.box.role("cell").children(
+					h.pressable
+						.label(p.label)
+						.disabled(Boolean(p.disabled))
+						.selected(Boolean(p.selected))
+						.style(kitStyles.tableRow({ interactive: true, head: Boolean(p.head) }))
+						.on("press", () => on.press?.())
+						.children(p.children),
+				),
+			)
 		}
 		return h.box
+			.role("row")
 			.style(kitStyles.tableRow({ interactive: false, head: Boolean(p.head) }))
 			.children(p.children)
 	},
@@ -579,13 +585,20 @@ export const TableHead = kitComponent<TableHeadProps, { readonly sort: typeof Sc
 						.style(kitStyles.text({ role: "xs", tone: "muted", weight: "medium", align: p.align ?? "start" }))
 						.children(`${p.text}${indicator}`)
 				: p.children
+		const head = h.box
+			.role("columnheader")
+			.sort(p.sort === "asc" ? "ascending" : p.sort === "desc" ? "descending" : undefined)
+			.style(kitStyles.tableCell)
 		if (on.sort) {
-			return h.pressable
-				.style(kitStyles.tableCell)
-				.on("press", () => on.sort?.())
-				.children(content)
+			return head.children(
+				h.pressable
+					.label(p.text)
+					.style(kitStyles.tableCell)
+					.on("press", () => on.sort?.())
+					.children(content),
+			)
 		}
-		return h.box.style(kitStyles.tableCell).children(content)
+		return head.children(content)
 	},
 })
 
@@ -601,6 +614,7 @@ export const TableCell = kitComponent<TableCellProps>({
 	name: "TableCell",
 	view: (h, p) =>
 		h.box
+			.role("cell")
 			.style(kitStyles.tableCell)
 			.children(
 				p.text !== undefined &&

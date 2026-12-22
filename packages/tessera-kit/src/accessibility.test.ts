@@ -1,6 +1,6 @@
 import { View } from "@effect/ui"
 import { describe, expect, it } from "vitest"
-import { AccordionTrigger, Button, CardTitle, DatePicker, DialogTitle, EmptyTitle, FrameTitle, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger, Toast } from "./index.ts"
+import { AccordionTrigger, Button, CardTitle, DatePicker, DialogTitle, EmptyTitle, FrameTitle, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger, Table, TableCell, TableHead, TableHeader, TableRow, Toast } from "./index.ts"
 
 type Node = ReturnType<typeof View.toNode>
 type Element = Extract<Node, { readonly _tag: "Element" }>
@@ -62,5 +62,31 @@ describe("titles", () => {
 		expect(elements(DialogTitle({ text: "Edit workspace" }))[0]!.props.heading).toBe("2")
 		for (const Title of [CardTitle, FrameTitle, EmptyTitle])
 			expect(elements(Title({ text: "Usage" }))[0]!.props.heading).toBe("3")
+	})
+})
+
+describe("Table", () => {
+	it("exposes rows, cells and the sorted column", () => {
+		const table = elements(
+			Table({
+				label: "Usage",
+				children: [
+					TableHeader({
+						children: TableRow({
+							head: true,
+							children: [TableHead({ text: "Seats", sort: "desc" }, { sort: () => undefined }), TableHead({ text: "Plan" })],
+						}),
+					}),
+					TableRow({ label: "Ada", children: TableCell({ text: "12" }) }, { press: () => undefined }),
+				],
+			}),
+		)
+		const roles = table.map((element) => element.props.role).filter(Boolean)
+		expect(roles).toEqual(["table", "row", "columnheader", "columnheader", "row", "cell", "cell"])
+		expect(table.filter((element) => element.props.role === "columnheader").map((element) => element.props.sort)).toEqual([
+			"descending",
+			undefined,
+		])
+		expect(table.filter((element) => element.tag === "ts:pressable").map((element) => element.props.label)).toEqual(["Seats", "Ada"])
 	})
 })
