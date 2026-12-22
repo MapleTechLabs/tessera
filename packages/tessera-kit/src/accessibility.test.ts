@@ -1,6 +1,6 @@
 import { View } from "@effect/ui"
 import { describe, expect, it } from "vitest"
-import { AccordionTrigger, Button, DatePicker, MenuTrigger, PopoverTrigger, Select, SidebarTrigger } from "./index.ts"
+import { AccordionTrigger, Button, DatePicker, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger } from "./index.ts"
 
 type Node = ReturnType<typeof View.toNode>
 type Element = Extract<Node, { readonly _tag: "Element" }>
@@ -29,5 +29,13 @@ describe("disclosures", () => {
 
 	it("leaves plain buttons without a disclosure state", () => {
 		expect(pressable(Button({ label: "Save" })).expanded).toBeUndefined()
+	})
+})
+
+describe("menus", () => {
+	it("announces a pressed state on checkable items only", () => {
+		expect(pressable(MenuItem({ label: "Duplicate" })).selected).toBeUndefined()
+		expect(pressable(MenuCheckboxItem({ label: "Show grid" })).selected).toBe(false)
+		expect(pressable(MenuCheckboxItem({ label: "Show grid", checked: true })).selected).toBe(true)
 	})
 })

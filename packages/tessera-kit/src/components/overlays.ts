@@ -645,8 +645,8 @@ export const MenuItem = kitComponent<MenuItemProps, { readonly select: typeof Sc
 		let el = h.pressable
 			.label(p.label)
 			.disabled(Boolean(p.disabled))
-			.selected(Boolean(p.selected))
 			.style(kitStyles.menuItem({ variant: p.variant ?? "default" }))
+		if (p.selected !== undefined) el = el.selected(p.selected)
 		if (p.href) el = el.href(p.href)
 		if (on.select) el = el.on("press", () => on.select?.())
 		return el.children(
