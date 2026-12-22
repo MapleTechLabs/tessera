@@ -1698,6 +1698,7 @@ export const kitStyles = kit.createStyles({
 	// -------------------------------------------------------------------------
 	dialogPopup: {
 		layout: "column",
+		padding: t.space[0],
 		background: t.color.popover,
 		color: t.color["popover-foreground"],
 		radius: t.radius["2xl"],
@@ -1752,6 +1753,7 @@ export const kitStyles = kit.createStyles({
 	sheetPopup: kit.variants({
 		base: {
 			layout: "column",
+			padding: t.space[0],
 			background: t.color.popover,
 			color: t.color["popover-foreground"],
 			borderWidth: "hairline",
@@ -1789,6 +1791,7 @@ export const kitStyles = kit.createStyles({
 	drawerPopup: kit.variants({
 		base: {
 			layout: "column",
+			padding: t.space[0],
 			background: t.color.popover,
 			color: t.color["popover-foreground"],
 			borderWidth: "hairline",
@@ -1926,6 +1929,7 @@ export const kitStyles = kit.createStyles({
 	}),
 	command: {
 		layout: "column",
+		padding: t.space[0],
 		background: t.color.popover,
 		color: t.color["popover-foreground"],
 		radius: t.radius["2xl"],

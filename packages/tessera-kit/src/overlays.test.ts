@@ -2,7 +2,7 @@
 import { View } from "@effect/ui"
 import { compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
 import { describe, expect, it } from "vitest"
-import { Drawer, kitTokens, Sheet } from "./index.ts"
+import { CommandDialog, DialogPopup, Drawer, kitTokens, Sheet } from "./index.ts"
 
 const css = (view: Parameters<typeof View.toNode>[0]) => {
 	const node = View.toNode(view)
@@ -24,5 +24,17 @@ describe("edge panels", () => {
 			expect(css(panel)).toContain(pinned)
 			expect(css(panel)).not.toContain(opposite)
 		}
+	})
+})
+
+describe("modal panels", () => {
+	it("replaces the browser's dialog padding, so footers reach the panel edge", () => {
+		const panels = [
+			DialogPopup({ open: true }),
+			Sheet({ open: true, title: "Panel" }),
+			Drawer({ open: true, title: "Panel" }),
+			CommandDialog({ open: true }),
+		]
+		for (const panel of panels) expect(css(panel)).toMatch(/padding[a-z-]*: /)
 	})
 })
