@@ -1937,6 +1937,7 @@ const backdrop = document.getElementById("modal-backdrop");
 const modalSlot = document.getElementById("modal-slot");
 const toastDock = document.getElementById("toast-dock");
 
+const siteTitle = document.title;
 let currentView = "home";
 let currentSlug = "button";
 let currentDocTab = "preview";
@@ -1965,7 +1966,19 @@ function showView(view, slug, options) {
   if (viewChanged || slug) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
+  document.title = view === "docs" ? CATALOG.find((c) => c.slug === currentSlug).name + " — Tessera UI" : siteTitle;
+  const hash = view === "docs" ? "#components/" + currentSlug : view === "themes" ? "#themes" : "";
+  if (location.hash !== hash) history.pushState(null, "", location.href.split("#")[0] + hash);
 }
+
+function showLocation() {
+  const [view, slug] = location.hash.slice(1).split("/");
+  if (view === "components" && CATALOG.some((c) => c.slug === slug)) return showView("docs", slug);
+  if (view === "themes") return showView("themes");
+  history.replaceState(null, "", location.href.split("#")[0]);
+  showView("home");
+}
+window.addEventListener("popstate", showLocation);
 
 document.querySelectorAll("[data-view-nav]").forEach((btn) => {
   btn.addEventListener("click", () => showView(btn.getAttribute("data-view-nav")));
@@ -2045,9 +2058,7 @@ function initDocsSidebar() {
   }).join("");
   sb.querySelectorAll("[data-side-slug]").forEach((b) => {
     b.addEventListener("click", () => {
-      currentSlug = b.getAttribute("data-side-slug");
-      renderDocs({ scrollSidebar: false });
-      window.scrollTo({ top: 0, behavior: "instant" });
+      showView("docs", b.getAttribute("data-side-slug"), { scrollSidebar: false });
     });
   });
 }
@@ -2337,6 +2348,7 @@ document.getElementById("doc-copy-btn").addEventListener("click", (e) => {
 wireInteractiveControls(document.body);
 renderDirectory();
 renderCalendar();
+showLocation();
 </script>
 </body>
 </html>
