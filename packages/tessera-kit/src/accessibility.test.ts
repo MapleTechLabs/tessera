@@ -77,16 +77,22 @@ describe("Table", () => {
 							children: [TableHead({ text: "Seats", sort: "desc" }, { sort: () => undefined }), TableHead({ text: "Plan" })],
 						}),
 					}),
-					TableRow({ label: "Ada", children: TableCell({ text: "12" }) }, { press: () => undefined }),
+					TableRow({
+						interactive: true,
+						children: [TableCell({ text: "12", label: "Ada", selected: true }, { press: () => undefined }), TableCell({ text: "Pro" })],
+					}),
 				],
 			}),
 		)
 		const roles = table.map((element) => element.props.role).filter(Boolean)
 		expect(roles).toEqual(["table", "row", "columnheader", "columnheader", "row", "cell", "cell"])
+		const body = table.filter((element) => element.props.role === "row")[1]!
+		expect(body.children.map((child) => child._tag === "Element" && child.props.role)).toEqual(["cell", "cell"])
 		expect(table.filter((element) => element.props.role === "columnheader").map((element) => element.props.sort)).toEqual([
 			"descending",
 			undefined,
 		])
 		expect(table.filter((element) => element.tag === "ts:pressable").map((element) => element.props.label)).toEqual(["Seats", "Ada"])
+		expect(table.filter((element) => element.tag === "ts:pressable").map((element) => element.props.selected)).toEqual([undefined, true])
 	})
 })

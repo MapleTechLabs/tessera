@@ -808,25 +808,31 @@ export const KitShowcaseScreen = kit
 																{
 																	key: "row-1",
 																	selected: m.selectedRow === "row-1",
+																	interactive: true,
 																	children: [
-																		TableCell({ text: "Web (Atomic CSS)" }),
+																		TableCell(
+																			{ text: "Web (Atomic CSS)", selected: m.selectedRow === "row-1" },
+																			{ press: () => ShowcaseMessage.SelectRow({ id: "row-1" }) },
+																		),
 																		TableCell({ children: Badge({ variant: "success", size: "sm", label: "Healthy" }) }),
 																		TableCell({ text: "4ms", numeric: true, align: "end" }),
 																	],
 																},
-																{ press: () => ShowcaseMessage.SelectRow({ id: "row-1" }) },
 															),
 															TableRow(
 																{
 																	key: "row-2",
 																	selected: m.selectedRow === "row-2",
+																	interactive: true,
 																	children: [
-																		TableCell({ text: "SwiftUI (iOS + macOS)" }),
+																		TableCell(
+																			{ text: "SwiftUI (iOS + macOS)", selected: m.selectedRow === "row-2" },
+																			{ press: () => ShowcaseMessage.SelectRow({ id: "row-2" }) },
+																		),
 																		TableCell({ children: Badge({ variant: "info", size: "sm", label: "Native" }) }),
 																		TableCell({ text: "8ms", numeric: true, align: "end" }),
 																	],
 																},
-																{ press: () => ShowcaseMessage.SelectRow({ id: "row-2" }) },
 															),
 														],
 													}),

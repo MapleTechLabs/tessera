@@ -2,7 +2,7 @@
 import { View } from "@effect/ui"
 import { compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
 import { describe, expect, it } from "vitest"
-import { kitTokens, TableCell, TableHead } from "./index.ts"
+import { kitTokens, TableCell, TableHead, TableRow } from "./index.ts"
 
 const css = (view: Parameters<typeof View.toNode>[0]) => {
 	const node = View.toNode(view)
@@ -19,5 +19,14 @@ describe("table columns", () => {
 	it("align their content where asked", () => {
 		for (const cell of [TableHead({ text: "Latency", align: "end" }), TableCell({ text: "4ms", align: "end" })])
 			expect(css(cell)).toMatch(/justify-content: (flex-)?end/)
+	})
+
+	it("stretch a pressable cell over its row, and no further", () => {
+		const cell = View.toNode(TableCell({ text: "Ada" }, { press: () => undefined }))
+		const button = cell._tag === "Element" ? cell.children[0] : undefined
+		if (button?._tag !== "Element") throw new Error("no button")
+		expect(css(button.children.at(-1) as never)).toContain("inset: 0")
+		for (const between of [button, cell]) expect(css(between as never)).not.toContain("transform: ")
+		expect(css(TableRow({}))).toContain("transform: ")
 	})
 })

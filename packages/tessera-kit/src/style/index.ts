@@ -1065,13 +1065,16 @@ export const kitStyles = kit.createStyles({
 			paddingY: t.space["2.5"],
 			borderBottom: { color: t.color.border, width: "hairline" },
 			transition: { property: "colors", duration: t.duration.micro, easing: t.easing.out },
+			// A transform makes the row the containing block that tableRowHitArea fills.
+			translateY: t.space[0],
 		},
 		variants: {
+			selected: {
+				true: { background: t.color.muted },
+			},
 			interactive: {
 				true: {
-					cursor: "pointer",
 					hover: { background: t.color.accent },
-					selected: { background: t.color.muted },
 				},
 			},
 			head: {
@@ -1081,8 +1084,16 @@ export const kitStyles = kit.createStyles({
 				},
 			},
 		},
-		defaultVariants: { interactive: false, head: false },
+		defaultVariants: { selected: false, interactive: false, head: false },
 	}),
+	tableRowHitArea: { pin: "fill" },
+	tableCellPress: {
+		layout: "row",
+		align: "center",
+		width: "full",
+		minWidth: t.space[0],
+		gap: t.space[0],
+	},
 	tableCell: {
 		layout: "row",
 		align: "center",
