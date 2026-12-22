@@ -709,16 +709,19 @@ export const KitShowcaseScreen = kit
 												),
 												children: h.text("Beautifully designed cross-platform components."),
 											}),
-											Menu({
-												open: m.menuOpen,
-												trigger: MenuTrigger({ label: "Actions Menu", expanded: m.menuOpen }, { toggle: () => ShowcaseMessage.ToggleMenu() }),
-												children: [
-													MenuGroupLabel({ text: "Workspace" }),
-													MenuItem({ label: "Duplicate", shortcut: "⌘D" }, { select: () => ShowcaseMessage.LogAction({ action: "duplicate" }) }),
-													MenuSeparator(),
-													MenuItem({ label: "Delete", variant: "destructive" }, { select: () => ShowcaseMessage.LogAction({ action: "delete" }) }),
-												],
-											}),
+											Menu(
+												{
+													open: m.menuOpen,
+													trigger: MenuTrigger({ label: "Actions Menu", expanded: m.menuOpen }, { toggle: () => ShowcaseMessage.ToggleMenu() }),
+													children: [
+														MenuGroupLabel({ text: "Workspace" }),
+														MenuItem({ label: "Duplicate", shortcut: "⌘D" }, { select: () => ShowcaseMessage.LogAction({ action: "duplicate" }) }),
+														MenuSeparator(),
+														MenuItem({ label: "Delete", variant: "destructive" }, { select: () => ShowcaseMessage.LogAction({ action: "delete" }) }),
+													],
+												},
+												{ dismiss: () => ShowcaseMessage.ToggleMenu() },
+											),
 											ContextMenu(
 												{
 													open: m.contextMenuOpen,

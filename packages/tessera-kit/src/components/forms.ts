@@ -1031,6 +1031,7 @@ export const DatePicker = kitComponent<
 		const isOpen = Boolean(p.open)
 		return h.box
 			.style(kitStyles.field)
+			.on("dismiss", () => (isOpen ? on.openChange?.({ open: false }) : undefined))
 			.children(
 				p.label !== undefined && Label({ text: p.label, disabled: p.disabled }),
 				h.box

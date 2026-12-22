@@ -4,7 +4,7 @@ import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
 import { describe, expect, it } from "vitest"
-import { CommandDialog, DialogPopup, Drawer, kit, kitTokens, Sheet, Sidebar, SidebarTrigger } from "./index.ts"
+import { CommandDialog, DatePicker, DialogPopup, Drawer, Menu, MenuItem, MenuTrigger, Popover, PopoverTrigger, Select, kit, kitTokens, Sheet, Sidebar, SidebarTrigger } from "./index.ts"
 
 const css = (view: Parameters<typeof View.toNode>[0]): string => {
 	const node = View.toNode(view)
@@ -96,6 +96,79 @@ describe("modal panels", () => {
 		for (const panel of panels) {
 			expect(css(panel)).toMatch(/padding[a-z-]*: /)
 			expect(css(panel)).toContain("border-width: ")
+		}
+	})
+})
+
+describe("popups", () => {
+	const Msg = UiSchema.TaggedEnum({ Show: { open: Schema.String } })
+	const Popups = kit
+		.screen({ name: "Popups", props: Schema.Struct({}), model: Schema.Struct({ open: Schema.String }), message: Msg })
+		.make({
+			init: () => ({ open: "" }),
+			update: { Show: ($, { open }) => $.evolve({ open }) },
+			view: (h, m) => {
+				const show = (name: string) => () => Msg.Show({ open: name })
+				const openChange = (name: string) => ({ openChange: ({ open }: { open: boolean }) => Msg.Show({ open: open ? name : "" }) })
+				return DialogPopup(
+					{
+						open: true,
+						children: [
+							Popover(
+								{
+									open: m.open === "Popover",
+									trigger: PopoverTrigger({ label: "Popover", expanded: m.open === "Popover" }, { open: show("Popover") }),
+									children: MenuItem({ label: "In Popover" }),
+								},
+								{ dismiss: show("") },
+							),
+							Menu(
+								{
+									open: m.open === "Menu",
+									trigger: MenuTrigger({ label: "Menu", expanded: m.open === "Menu" }, { toggle: show("Menu") }),
+									children: MenuItem({ label: "In Menu" }),
+								},
+								{ dismiss: show("") },
+							),
+							Select(
+								{ label: "Select", open: m.open === "Select", options: [{ value: "a", label: "In Select" }] },
+								openChange("Select"),
+							),
+							DatePicker({ label: "DatePicker", open: m.open === "DatePicker" }, openChange("DatePicker")),
+							h.text(`open:${m.open};`),
+						],
+					},
+					{ dismiss: show("dialog closed") },
+				)
+			},
+		})
+
+	it.each(["Popover", "Menu", "Select", "DatePicker"])("Escape closes a %s, not the dialog around it", async (name) => {
+		const root = document.createElement("main")
+		document.body.append(root)
+		const escape = (target: Element) => {
+			const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+			target.dispatchEvent(event)
+			return event.defaultPrevented
+		}
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Popups, {}, root)
+				const settle = Effect.sleep("20 millis")
+				const trigger = root.querySelector<HTMLElement>(`button[aria-label=${name}]`)!
+				expect(escape(trigger)).toBe(false)
+				trigger.click()
+				yield* settle
+				expect(root.textContent).toContain(`open:${name};`)
+				const items = [...root.querySelectorAll<HTMLElement>("button:not([aria-expanded])")]
+				items.at(-1)!.focus()
+				expect(escape(items.at(-1)!)).toBe(true)
+				yield* settle
+				expect(root.textContent).toContain("open:;")
+				expect(document.activeElement).toBe(trigger)
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
 		}
 	})
 })

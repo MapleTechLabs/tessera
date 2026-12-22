@@ -472,6 +472,7 @@ export const Popover = kitComponent<PopoverProps, { readonly dismiss: typeof Sch
 	view: (h, p, on) =>
 		h.box
 			.style(kitStyles.stack({ gap: 2, align: "start" }))
+			.on("dismiss", () => (p.open ? on.dismiss?.() : undefined))
 			.children(
 				p.trigger,
 				p.open &&
@@ -499,7 +500,6 @@ export const Popover = kitComponent<PopoverProps, { readonly dismiss: typeof Sch
 								p.children !== undefined && h.box.style(kitStyles.stack({ gap: 2 })).children(p.children),
 							],
 						},
-						on,
 					),
 			),
 })
@@ -715,14 +715,16 @@ export interface MenuProps {
 	readonly children?: KitNode<any> | undefined
 }
 
-export const Menu = kitComponent<MenuProps>({
+export const Menu = kitComponent<MenuProps, { readonly dismiss: typeof Schema.Void }>({
 	name: "Menu",
-	view: (h, p) => {
+	events: { dismiss: Schema.Void },
+	view: (h, p, on) => {
 		if (p.open === undefined && !p.trigger) {
 			return h.box.disclosure(p.label ?? "Menu").children(MenuPopup({ children: p.children }))
 		}
 		return h.box
 			.style(kitStyles.stack({ gap: 1, align: "start" }))
+			.on("dismiss", () => (p.open ? on.dismiss?.() : undefined))
 			.children(p.trigger, Boolean(p.open) && MenuPopup({ children: p.children }))
 	},
 })
@@ -773,6 +775,7 @@ export const ContextMenu = kitComponent<
 	view: (h, p, on) =>
 		h.box
 			.style(kitStyles.stack({ gap: 1, align: "start" }))
+			.on("dismiss", () => (p.open ? on.openChange?.({ open: false }) : undefined))
 			.children(
 				p.trigger
 					? h.pressable
@@ -897,6 +900,7 @@ export const Select = kitComponent<
 		const active = p.options?.find((opt) => opt.value === p.value)
 		return h.box
 			.style(kitStyles.field)
+			.on("dismiss", () => (isOpen ? on.openChange?.({ open: false }) : undefined))
 			.children(
 				SelectTrigger(
 					{

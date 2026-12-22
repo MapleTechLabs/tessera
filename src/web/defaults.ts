@@ -104,6 +104,15 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 			if (!persistent) send(primitive, "dismiss")
 		}
 		queueMicrotask(show)
+	} else {
+		node.addEventListener("keydown", (event) => {
+			if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || persistent) return
+			const trigger = node.querySelector<HTMLElement>("[aria-expanded=true]")
+			if (!send(primitive, "dismiss")) return
+			event.preventDefault()
+			event.stopPropagation()
+			trigger?.focus()
+		})
 	}
 	let start = false,
 		end = false
