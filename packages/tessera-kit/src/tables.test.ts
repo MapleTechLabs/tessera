@@ -58,7 +58,13 @@ describe("table columns", () => {
 				const raised = /:where\((\[role="row"\][^)]*)\) \{\s*z-index: 1;/.exec(BASE_RESET_CSS)![1]!
 				const buttons = [...root.querySelectorAll("button")]
 				expect(buttons.map((button) => button.matches(raised))).toEqual([true, true, true])
-				expect(root.querySelector("details")!.matches(raised)).toBe(true)
+				const details = root.querySelector("details")!
+				expect(details.matches(raised)).toBe(true)
+				// An open menu can spill over the next cell, so it goes above the controls there.
+				const open = /:where\((\[role="row"\][^)]*)\) \{\s*z-index: 2;/.exec(BASE_RESET_CSS)![1]!
+				expect(details.matches(open)).toBe(false)
+				details.open = true
+				expect(details.matches(open)).toBe(true)
 				expect(buttons.map((button) => getComputedStyle(button).zIndex)).toEqual(["", "auto", ""])
 			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
 		} finally {

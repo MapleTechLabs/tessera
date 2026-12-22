@@ -260,6 +260,9 @@ export const BASE_RESET_CSS = `
 :where([role="row"] [data-ts="pressable"], [role="row"] [data-ts="input"], [role="row"] details[data-ts]) {
   z-index: 1;
 }
+:where([role="row"] details[data-ts][open]) {
+  z-index: 2;
+}
 :where([data-ts="slot"]) {
   display: contents;
 }
