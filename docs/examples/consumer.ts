@@ -6,6 +6,9 @@ import { ui, uiTokens } from "@mapletechlabs/tessera/ui/style"
 import { ui as standalone } from "@mapletechlabs/tessera-ui/style"
 import { tokens } from "@mapletechlabs/tessera-ui/style/tokens"
 import { Badge } from "@mapletechlabs/tessera-ui"
+import { Button as KitButton, kit } from "@mapletechlabs/tessera/kit"
+import { KitPortableLayer } from "@mapletechlabs/tessera/kit/host"
+import { Badge as KitBadge, kit as standaloneKit } from "@mapletechlabs/tessera-kit"
 import { type Batch } from "@mapletechlabs/tessera/native/wire"
 import { View } from "@effect/ui"
 import { Effect } from "effect"
@@ -20,6 +23,17 @@ it("resolves UI subpaths and shares one design system across package names", () 
 	for (const control of [Icon({ name: "grid" }), Badge({ label: "New" })]) {
 		const node = View.toNode(control)
 		expect(node._tag === "Element" && ui.isStyle(node.props.style)).toBe(true)
+	}
+})
+
+it("ships Tessera Kit from the core tarball and as its own package", () => {
+	expect(KitPortableLayer).toBeDefined()
+	for (const [system, control] of [
+		[kit, KitButton({ label: "Save" })],
+		[standaloneKit, KitBadge({ label: "New" })],
+	] as const) {
+		const node = View.toNode(control)
+		expect(node._tag === "Element" && system.isStyle(node.props.style)).toBe(true)
 	}
 })
 

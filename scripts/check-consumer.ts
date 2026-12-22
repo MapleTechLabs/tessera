@@ -14,7 +14,7 @@ try {
 	const dependencies = Object.fromEntries(
 		["@effect/ui", "effect", "vitest", "typescript", "happy-dom", "@types/node"].map((key) => [key, devDependencies[key]]),
 	)
-	for (const cwd of [root, join(root, "packages/tessera-ui")]) {
+	for (const cwd of [root, join(root, "packages/tessera-ui"), join(root, "packages/tessera-kit")]) {
 		const { name, version } = manifest(cwd)
 		run(cwd, "pm", "pack", "--quiet", "--destination", dir)
 		dependencies[name] = "./" + name.slice(1).replace("/", "-") + "-" + version + ".tgz"
