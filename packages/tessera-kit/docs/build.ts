@@ -2357,13 +2357,14 @@ showLocation();
 </html>
 `
 
-writeFileSync(join(out, "index.html"), page)
-console.log(`Built ${join(out, "index.html")} (${Math.round(page.length / 1024)} KB)`)
-
 const showcase = execFileSync("bun", ["build", join(here, "showcase.ts"), "--target", "browser", "--minify"], {
 	encoding: "utf8",
 	maxBuffer: 16 * 1024 * 1024,
 })
+
+// The index links to the showcase, so neither is written until both are ready.
+writeFileSync(join(out, "index.html"), page)
+console.log(`Built ${join(out, "index.html")} (${Math.round(page.length / 1024)} KB)`)
 writeFileSync(
 	join(out, "showcase.html"),
 	`<!doctype html>
