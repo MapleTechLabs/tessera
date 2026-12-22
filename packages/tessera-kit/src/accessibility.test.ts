@@ -1,0 +1,33 @@
+import { View } from "@effect/ui"
+import { describe, expect, it } from "vitest"
+import { AccordionTrigger, Button, DatePicker, MenuTrigger, PopoverTrigger, Select, SidebarTrigger } from "./index.ts"
+
+type Node = ReturnType<typeof View.toNode>
+type Element = Extract<Node, { readonly _tag: "Element" }>
+
+const elements = (view: Parameters<typeof View.toNode>[0]): Element[] => {
+	const walk = (node: Node): Element[] => (node._tag === "Element" ? [node, ...node.children.flatMap(walk)] : [])
+	return walk(View.toNode(view))
+}
+const pressable = (view: Parameters<typeof View.toNode>[0]) =>
+	elements(view).find((element) => element.tag === "ts:pressable")!.props
+
+describe("disclosures", () => {
+	it.each([
+		["AccordionTrigger", (open: boolean) => AccordionTrigger({ title: "Billing", open })],
+		["Select", (open: boolean) => Select({ label: "Plan", open })],
+		["DatePicker", (open: boolean) => DatePicker({ label: "Due", open })],
+		["MenuTrigger", (open: boolean) => MenuTrigger({ label: "Actions", expanded: open })],
+		["PopoverTrigger", (open: boolean) => PopoverTrigger({ label: "Size", expanded: open })],
+		["SidebarTrigger", (open: boolean) => SidebarTrigger({ collapsed: !open })],
+	] as const)("announces %s as expanded or collapsed, not pressed", (_, trigger) => {
+		for (const open of [true, false]) {
+			expect(pressable(trigger(open)).expanded).toBe(open)
+			expect(pressable(trigger(open)).selected).toBeUndefined()
+		}
+	})
+
+	it("leaves plain buttons without a disclosure state", () => {
+		expect(pressable(Button({ label: "Save" })).expanded).toBeUndefined()
+	})
+})

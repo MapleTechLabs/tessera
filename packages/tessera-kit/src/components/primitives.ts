@@ -36,6 +36,7 @@ export interface ButtonProps {
 	readonly disabled?: boolean | undefined
 	readonly loading?: boolean | undefined
 	readonly selected?: boolean | undefined
+	readonly expanded?: boolean | undefined
 	readonly href?: string | undefined
 	readonly ariaLabel?: string | undefined
 	readonly leading?: KitNode<any> | undefined
@@ -64,6 +65,7 @@ export const Button = kitComponent<
 			.disabled(isDisabled)
 			.label(p.ariaLabel ?? p.label)
 		if (p.selected !== undefined) el = el.selected(p.selected)
+		if (p.expanded !== undefined) el = el.expanded(p.expanded)
 		if (p.href) el = el.href(p.href)
 		if (on.press) el = el.on("press", () => on.press?.())
 		if (on.longPress) el = el.on("longPress", () => on.longPress?.())

@@ -690,7 +690,7 @@ export const KitShowcaseScreen = kit
 													title: "Dimensions",
 													description: "Configure panel size.",
 													trigger: PopoverTrigger(
-														{ label: "Toggle Popover" },
+														{ label: "Toggle Popover", expanded: m.popoverOpen },
 														{ open: () => ShowcaseMessage.TogglePopover({ open: !m.popoverOpen }) },
 													),
 													children: h.text("Frosted floating popover panel."),
@@ -711,7 +711,7 @@ export const KitShowcaseScreen = kit
 											}),
 											Menu({
 												open: m.menuOpen,
-												trigger: MenuTrigger({ label: "Actions Menu" }, { toggle: () => ShowcaseMessage.ToggleMenu() }),
+												trigger: MenuTrigger({ label: "Actions Menu", expanded: m.menuOpen }, { toggle: () => ShowcaseMessage.ToggleMenu() }),
 												children: [
 													MenuGroupLabel({ text: "Workspace" }),
 													MenuItem({ label: "Duplicate", shortcut: "⌘D" }, { select: () => ShowcaseMessage.LogAction({ action: "duplicate" }) }),

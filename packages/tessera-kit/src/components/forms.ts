@@ -1039,6 +1039,7 @@ export const DatePicker = kitComponent<
 						h.pressable
 							.label(p.label ?? "Pick a date")
 							.disabled(Boolean(p.disabled))
+							.expanded(isOpen)
 							.style(
 								kitStyles.selectTrigger({ size: p.size ?? "default", invalid: Boolean(p.invalid) }),
 								kitLayouts.growFill,

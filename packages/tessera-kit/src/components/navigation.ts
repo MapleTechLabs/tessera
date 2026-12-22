@@ -133,7 +133,7 @@ export const AccordionTrigger = kitComponent<
 		let el = h.pressable
 			.label(p.title)
 			.disabled(Boolean(p.disabled))
-			.selected(isOpen)
+			.expanded(isOpen)
 			.style(kitStyles.accordionTrigger)
 		if (on.toggle) el = el.on("press", () => on.toggle?.({ open: !isOpen }))
 		return el.children(
@@ -467,6 +467,7 @@ export const SidebarTrigger = kitComponent<
 				size: "icon-sm",
 				label: p.collapsed ? "☰" : "◧",
 				ariaLabel: p.label ?? "Toggle sidebar",
+				expanded: p.collapsed === undefined ? undefined : !p.collapsed,
 			},
 			{ press: () => on.toggle?.() },
 		),

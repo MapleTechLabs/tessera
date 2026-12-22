@@ -414,7 +414,22 @@ export const Drawer = kitComponent<DrawerProps, { readonly dismiss: typeof Schem
 // Popover
 // ---------------------------------------------------------------------------
 
-export const PopoverTrigger = DialogTrigger
+export const PopoverTrigger = kitComponent<
+	{
+		readonly label?: string | undefined
+		readonly expanded?: boolean | undefined
+		readonly children?: KitNode<any> | undefined
+	},
+	{ readonly open: typeof Schema.Void }
+>({
+	name: "PopoverTrigger",
+	events: { open: Schema.Void },
+	view: (_, p, on) =>
+		Button(
+			{ variant: "outline", label: p.label, expanded: p.expanded, children: p.children },
+			{ press: () => on.open?.() },
+		),
+})
 export const PopoverClose = DialogClose
 
 export const PopoverTitle = kitComponent<{ readonly text: string }>({
@@ -567,14 +582,19 @@ export const HoverCardContent = PreviewCardPopup
 // ---------------------------------------------------------------------------
 
 export const MenuTrigger = kitComponent<
-	{ readonly label?: string | undefined; readonly disabled?: boolean | undefined; readonly children?: KitNode<any> | undefined },
+	{
+		readonly label?: string | undefined
+		readonly expanded?: boolean | undefined
+		readonly disabled?: boolean | undefined
+		readonly children?: KitNode<any> | undefined
+	},
 	{ readonly toggle: typeof Schema.Void }
 >({
 	name: "MenuTrigger",
 	events: { toggle: Schema.Void },
 	view: (_, p, on) =>
 		Button(
-			{ variant: "outline", size: "sm", label: p.label, disabled: p.disabled, children: p.children },
+			{ variant: "outline", size: "sm", label: p.label, expanded: p.expanded, disabled: p.disabled, children: p.children },
 			{ press: () => on.toggle?.() },
 		),
 })
@@ -801,7 +821,7 @@ export const SelectTrigger = kitComponent<
 		let el = h.pressable
 			.label(p.label ?? p.placeholder ?? "Select")
 			.disabled(Boolean(p.disabled))
-			.selected(Boolean(p.open))
+			.expanded(Boolean(p.open))
 			.style(kitStyles.selectTrigger({ size: p.size ?? "default", invalid: Boolean(p.invalid) }))
 		if (on.toggle) el = el.on("press", () => on.toggle?.())
 		return el.children(
