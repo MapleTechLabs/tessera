@@ -4,7 +4,7 @@ import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
 import { describe, expect, it } from "vitest"
-import { CommandDialog, DatePicker, DialogPopup, Drawer, Menu, MenuItem, MenuTrigger, Popover, PopoverTrigger, Select, kit, kitTokens, Sheet, Sidebar, SidebarTrigger } from "./index.ts"
+import { CommandDialog, ContextMenu, DatePicker, DialogPopup, Drawer, Menu, MenuItem, MenuTrigger, Popover, PopoverTrigger, Select, kit, kitTokens, Sheet, Sidebar, SidebarTrigger } from "./index.ts"
 
 const css = (view: Parameters<typeof View.toNode>[0]): string => {
 	const node = View.toNode(view)
@@ -135,6 +135,10 @@ describe("popups", () => {
 								openChange("Select"),
 							),
 							DatePicker({ label: "DatePicker", open: m.open === "DatePicker" }, openChange("DatePicker")),
+							ContextMenu(
+								{ open: m.open === "ContextMenu", trigger: h.text("Area"), children: MenuItem({ label: "In ContextMenu" }) },
+								openChange("ContextMenu"),
+							),
 							h.text(`open:${m.open};`),
 						],
 					},
@@ -166,6 +170,29 @@ describe("popups", () => {
 				yield* settle
 				expect(root.textContent).toContain("open:;")
 				expect(document.activeElement).toBe(trigger)
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
+		}
+	})
+
+	it("Escape returns focus from a ContextMenu to the area it opened on", async () => {
+		const root = document.createElement("main")
+		document.body.append(root)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Popups, {}, root)
+				const settle = Effect.sleep("20 millis")
+				const area = [...root.querySelectorAll("button")].find((button) => button.textContent === "Area")!
+				area.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+				yield* settle
+				expect(root.textContent).toContain("open:ContextMenu;")
+				const item = [...root.querySelectorAll("button")].find((button) => button.textContent?.includes("In ContextMenu"))!
+				item.focus()
+				item.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+				yield* settle
+				expect(root.textContent).toContain("open:;")
+				expect(document.activeElement).toBe(area)
 			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
 		} finally {
 			root.remove()

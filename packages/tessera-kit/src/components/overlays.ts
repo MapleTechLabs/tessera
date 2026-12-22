@@ -779,6 +779,7 @@ export const ContextMenu = kitComponent<
 			.children(
 				p.trigger
 					? h.pressable
+							.expanded(p.open)
 							.on("longPress", () => on.openChange?.({ open: !p.open }))
 							.children(p.trigger)
 					: false,
