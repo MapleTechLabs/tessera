@@ -73,4 +73,34 @@ describe("NumberField", () => {
 			root.remove()
 		}
 	})
+
+	it("steps fractional values without binary drift", async () => {
+		const Msg = UiSchema.TaggedEnum({ Set: { value: Schema.Finite } })
+		const Opacity = kit
+			.screen({
+				name: "Opacity",
+				props: Schema.Struct({}),
+				model: Schema.Struct({ opacity: Schema.Finite }),
+				message: Msg,
+			})
+			.make({
+				init: () => ({ opacity: 0.1 }),
+				update: { Set: ($, { value }) => $.evolve({ opacity: value }) },
+				view: (_, m) => NumberField({ value: m.opacity, step: 0.1, max: 1 }, { change: Msg.Set }),
+			})
+		const root = document.createElement("main")
+		document.body.append(root)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Opacity, {}, root)
+				for (const [button, shown] of [["Increment", "0.2"], ["Increment", "0.3"], ["Decrement", "0.2"]] as const) {
+					root.querySelector<HTMLButtonElement>(`[aria-label="${button}"]`)!.click()
+					yield* Effect.sleep("20 millis")
+					expect(root.querySelector("input")!.value).toBe(shown)
+				}
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
+		}
+	})
 })

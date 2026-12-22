@@ -608,6 +608,11 @@ function clampNumber(value: number, min?: number, max?: number): number {
 	return v
 }
 
+/** Rounds away binary drift so three 0.1 steps read 0.3 rather than 0.30000000000000004. */
+function stepNumber(value: number, delta: number, min?: number, max?: number): number {
+	return clampNumber(Number((value + delta).toPrecision(15)), min, max)
+}
+
 export const NumberFieldGroup = kitComponent<{ readonly invalid?: boolean | undefined; readonly children?: KitNode<any> | undefined }>({
 	name: "NumberFieldGroup",
 	view: (h, p) => h.box.style(kitStyles.inputGroup({ invalid: Boolean(p.invalid) })).children(p.children),
@@ -710,7 +715,7 @@ export const NumberField = kitComponent<
 						children: [
 							NumberFieldDecrement(
 								{ disabled: !canDec, size: p.size },
-								{ press: () => on.change?.({ value: clampNumber(p.value - step, p.min, p.max) }) },
+								{ press: () => on.change?.({ value: stepNumber(p.value, -step, p.min, p.max) }) },
 							),
 							NumberFieldInput(
 								{
@@ -725,7 +730,7 @@ export const NumberField = kitComponent<
 							),
 							NumberFieldIncrement(
 								{ disabled: !canInc, size: p.size },
-								{ press: () => on.change?.({ value: clampNumber(p.value + step, p.min, p.max) }) },
+								{ press: () => on.change?.({ value: stepNumber(p.value, step, p.min, p.max) }) },
 							),
 						],
 					}),
