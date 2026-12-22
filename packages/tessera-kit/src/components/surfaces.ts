@@ -50,7 +50,7 @@ export const CardTitle = kitComponent<{ readonly text?: string | undefined; read
 	name: "CardTitle",
 	view: (h, p) =>
 		p.text !== undefined
-			? h.text.style(kitStyles.text({ role: "title" })).children(p.text)
+			? h.text.heading("3").style(kitStyles.text({ role: "title" })).children(p.text)
 			: h.box.children(p.children),
 })
 
@@ -121,7 +121,7 @@ export const FrameTitle = kitComponent<{ readonly text?: string | undefined; rea
 	name: "FrameTitle",
 	view: (h, p) =>
 		p.text !== undefined
-			? h.text.style(kitStyles.text({ role: "label", weight: "semibold" })).children(p.text)
+			? h.text.heading("3").style(kitStyles.text({ role: "label", weight: "semibold" })).children(p.text)
 			: h.box.children(p.children),
 })
 
@@ -266,7 +266,7 @@ export const EmptyTitle = kitComponent<{ readonly text?: string | undefined; rea
 	name: "EmptyTitle",
 	view: (h, p) =>
 		p.text !== undefined
-			? h.text.style(kitStyles.text({ role: "title", align: "center" })).children(p.text)
+			? h.text.heading("3").style(kitStyles.text({ role: "title", align: "center" })).children(p.text)
 			: h.box.children(p.children),
 })
 
@@ -513,6 +513,7 @@ export const Table = kitComponent<TableProps>({
 	name: "Table",
 	view: (h, p) =>
 		h.box
+			.role("table")
 			.label(p.label)
 			.scroll("horizontal")
 			.style(kitStyles.tableContainer({ variant: p.variant ?? "default" }))
@@ -537,29 +538,33 @@ export const TableFooter = kitComponent<ContainerProps>({
 export interface TableRowProps {
 	readonly selected?: boolean | undefined
 	readonly head?: boolean | undefined
-	readonly disabled?: boolean | undefined
+	/** Highlights the row on hover. Pair it with a `TableCell` that handles `press`. */
+	readonly interactive?: boolean | undefined
 	readonly label?: string | undefined
 	readonly children?: KitNode<any> | undefined
 }
 
-export const TableRow = kitComponent<TableRowProps, { readonly press: typeof Schema.Void }>({
+export const TableRow = kitComponent<TableRowProps>({
 	name: "TableRow",
-	events: { press: Schema.Void },
-	view: (h, p, on) => {
-		if (on.press) {
-			return h.pressable
-				.label(p.label)
-				.disabled(Boolean(p.disabled))
-				.selected(Boolean(p.selected))
-				.style(kitStyles.tableRow({ interactive: true, head: Boolean(p.head) }))
-				.on("press", () => on.press?.())
-				.children(p.children)
-		}
-		return h.box
-			.style(kitStyles.tableRow({ interactive: false, head: Boolean(p.head) }))
-			.children(p.children)
-	},
+	view: (h, p) =>
+		h.box
+			.role("row")
+			.label(p.label)
+			.style(
+				kitStyles.tableRow({
+					interactive: Boolean(p.interactive),
+					selected: Boolean(p.selected),
+					head: Boolean(p.head),
+				}),
+			)
+			.children(p.children),
 })
+
+const cellAlign = {
+	start: kitLayouts.justifyStart,
+	center: kitLayouts.justifyCenter,
+	end: kitLayouts.justifyEnd,
+} as const
 
 export interface TableHeadProps {
 	readonly text?: string | undefined
@@ -579,13 +584,20 @@ export const TableHead = kitComponent<TableHeadProps, { readonly sort: typeof Sc
 						.style(kitStyles.text({ role: "xs", tone: "muted", weight: "medium", align: p.align ?? "start" }))
 						.children(`${p.text}${indicator}`)
 				: p.children
+		const head = h.box
+			.role("columnheader")
+			.sort(p.sort === "asc" ? "ascending" : p.sort === "desc" ? "descending" : undefined)
+			.style(kitStyles.tableCell, cellAlign[p.align ?? "start"])
 		if (on.sort) {
-			return h.pressable
-				.style(kitStyles.tableCell)
-				.on("press", () => on.sort?.())
-				.children(content)
+			return head.children(
+				h.pressable
+					.label(p.text)
+					.style(kitStyles.tableCell, cellAlign[p.align ?? "start"])
+					.on("press", () => on.sort?.())
+					.children(content),
+			)
 		}
-		return h.box.style(kitStyles.tableCell).children(content)
+		return head.children(content)
 	},
 })
 
@@ -594,28 +606,46 @@ export interface TableCellProps {
 	readonly muted?: boolean | undefined
 	readonly numeric?: boolean | undefined
 	readonly align?: "start" | "center" | "end" | undefined
+	/** Names the button when the cell handles `press`. */
+	readonly label?: string | undefined
+	readonly selected?: boolean | undefined
+	readonly disabled?: boolean | undefined
 	readonly children?: KitNode<any> | undefined
 }
 
-export const TableCell = kitComponent<TableCellProps>({
+/** On the web a `press` handler covers the whole row, so give it to one cell per row. */
+export const TableCell = kitComponent<TableCellProps, { readonly press: typeof Schema.Void }>({
 	name: "TableCell",
-	view: (h, p) =>
-		h.box
+	events: { press: Schema.Void },
+	view: (h, p, on) => {
+		const cell = h.box.style(kitStyles.tableCell, cellAlign[p.align ?? "start"]).children(
+			p.text !== undefined &&
+				h.text
+					.style(
+						kitStyles.text({
+							role: "sm",
+							tone: p.muted ? "muted" : "default",
+							align: p.align ?? "start",
+							...(p.numeric ? { numeric: true } : {}),
+						}),
+					)
+					.children(p.text),
+			p.children,
+		)
+		if (!on.press) return cell.role("cell")
+		return h.box
+			.role("cell")
 			.style(kitStyles.tableCell)
 			.children(
-				p.text !== undefined &&
-					h.text
-						.style(
-							kitStyles.text({
-								role: "sm",
-								tone: p.muted ? "muted" : "default",
-								align: p.align ?? "start",
-								...(p.numeric ? { numeric: true } : {}),
-							}),
-						)
-						.children(p.text),
-				p.children,
-			),
+				h.pressable
+					.label(p.label)
+					.disabled(Boolean(p.disabled))
+					.selected(p.selected)
+					.style(kitStyles.tableCellPress)
+					.on("press", () => on.press?.())
+					.children(cell, h.box.style(kitStyles.tableRowHitArea)),
+			)
+	},
 })
 
 export const TableCaption = kitComponent<{ readonly text: string }>({

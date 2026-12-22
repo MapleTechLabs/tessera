@@ -125,6 +125,15 @@ const sc = kit.scale
 const fr = kit.focusRing
 const z = kit.zIndex
 
+// Opposite pins stretch an edge panel, so its length stays "auto" along the edge it hugs.
+const edge = {
+	right: { pin: { top: t.space[0], bottom: t.space[0], end: t.space[0] }, width: "full", height: "auto", maxHeight: "full" },
+	left: { pin: { top: t.space[0], bottom: t.space[0], start: t.space[0] }, width: "full", height: "auto", maxHeight: "full" },
+	top: { pin: { top: t.space[0], start: t.space[0], end: t.space[0] }, width: "full" },
+	bottom: { pin: { bottom: t.space[0], start: t.space[0], end: t.space[0] }, width: "full" },
+} as const
+const inset = t.space[2]
+
 export { kitTokens }
 export type { KitTokenSchema } from "./tokens.ts"
 
@@ -1056,13 +1065,16 @@ export const kitStyles = kit.createStyles({
 			paddingY: t.space["2.5"],
 			borderBottom: { color: t.color.border, width: "hairline" },
 			transition: { property: "colors", duration: t.duration.micro, easing: t.easing.out },
+			// A transform makes the row the containing block that tableRowHitArea fills.
+			translateY: t.space[0],
 		},
 		variants: {
+			selected: {
+				true: { background: t.color.muted },
+			},
 			interactive: {
 				true: {
-					cursor: "pointer",
 					hover: { background: t.color.accent },
-					selected: { background: t.color.muted },
 				},
 			},
 			head: {
@@ -1072,12 +1084,23 @@ export const kitStyles = kit.createStyles({
 				},
 			},
 		},
-		defaultVariants: { interactive: false, head: false },
+		defaultVariants: { selected: false, interactive: false, head: false },
 	}),
+	tableRowHitArea: { pin: "fill" },
+	tableCellPress: {
+		layout: "row",
+		align: "center",
+		width: "full",
+		minWidth: t.space[0],
+		gap: t.space[0],
+		// Other controls in a row sit at 1, above the hit area. Joining them would raise it too.
+		zIndex: null,
+	},
 	tableCell: {
 		layout: "row",
 		align: "center",
 		grow: 1,
+		width: "full",
 		minWidth: t.space[0],
 		gap: t.space[2],
 	},
@@ -1615,8 +1638,19 @@ export const kitStyles = kit.createStyles({
 				false: { width: sz.sidebarWidth },
 				true: { width: sz.sidebarRail },
 			},
+			mobile: {
+				false: {},
+				true: {
+					...edge.left,
+					width: sz.sidebarWidth,
+					padding: t.space[0],
+					borderWidth: "none",
+					shadow: t.shadow.lg,
+					zIndex: z.modal,
+				},
+			},
 		},
-		defaultVariants: { collapsed: false },
+		defaultVariants: { collapsed: false, mobile: false },
 	}),
 	sidebarHeader: {
 		layout: "column",
@@ -1689,6 +1723,7 @@ export const kitStyles = kit.createStyles({
 	// -------------------------------------------------------------------------
 	dialogPopup: {
 		layout: "column",
+		padding: t.space[0],
 		background: t.color.popover,
 		color: t.color["popover-foreground"],
 		radius: t.radius["2xl"],
@@ -1710,6 +1745,7 @@ export const kitStyles = kit.createStyles({
 	},
 	dialogPanel: {
 		layout: "column",
+		grow: 1,
 		gap: t.space[4],
 		paddingX: t.space[6],
 		paddingY: t.space[2],
@@ -1742,6 +1778,7 @@ export const kitStyles = kit.createStyles({
 	sheetPopup: kit.variants({
 		base: {
 			layout: "column",
+			padding: t.space[0],
 			background: t.color.popover,
 			color: t.color["popover-foreground"],
 			borderWidth: "hairline",
@@ -1752,32 +1789,53 @@ export const kitStyles = kit.createStyles({
 		},
 		variants: {
 			side: {
-				right: { minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, width: "full" },
-				left: { minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, width: "full" },
-				top: { width: "full", maxWidth: sz.contentMax },
-				bottom: { width: "full", maxWidth: sz.contentMax },
+				right: { ...edge.right, minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, radiusStart: t.radius.xl },
+				left: { ...edge.left, minWidth: sz.dialogMin, maxWidth: sz.sheetMaxWidth, radiusEnd: t.radius.xl },
+				top: { ...edge.top, maxWidth: sz.contentMax, radiusBottom: t.radius.xl },
+				bottom: { ...edge.bottom, maxWidth: sz.contentMax, radiusTop: t.radius.xl },
 			},
 			variant: {
-				default: { radius: t.radius.xl },
-				inset: { radius: t.radius["2xl"], margin: t.space[2] },
+				default: {},
+				inset: { radius: t.radius["2xl"] },
 			},
 		},
+		compoundVariants: [
+			{ when: { side: "right", variant: "inset" }, style: {
+				pin: { top: inset, bottom: inset, start: inset, end: inset }, width: "auto", maxWidth: "none",
+				regular: { pin: { top: inset, bottom: inset, end: inset }, width: "full", maxWidth: sz.sheetMaxWidth },
+			} },
+			{ when: { side: "left", variant: "inset" }, style: {
+				pin: { top: inset, bottom: inset, start: inset, end: inset }, width: "auto", maxWidth: "none",
+				regular: { pin: { top: inset, bottom: inset, start: inset }, width: "full", maxWidth: sz.sheetMaxWidth },
+			} },
+			{ when: { side: "top", variant: "inset" }, style: { pin: { top: inset, start: inset, end: inset }, width: "auto" } },
+			{ when: { side: "bottom", variant: "inset" }, style: { pin: { bottom: inset, start: inset, end: inset }, width: "auto" } },
+		],
 		defaultVariants: { side: "right", variant: "default" },
 	}),
-	drawerPopup: {
-		layout: "column",
-		background: t.color.popover,
-		color: t.color["popover-foreground"],
-		radius: t.radius["2xl"],
-		borderWidth: "hairline",
-		borderColor: t.color.border,
-		shadow: t.shadow.lg,
-		minWidth: sz.dialogMin,
-		maxWidth: sz.dialogMax,
-		width: "full",
-		overflow: "clip",
-		zIndex: z.modal,
-	},
+	drawerPopup: kit.variants({
+		base: {
+			layout: "column",
+			padding: t.space[0],
+			background: t.color.popover,
+			color: t.color["popover-foreground"],
+			borderWidth: "hairline",
+			borderColor: t.color.border,
+			shadow: t.shadow.lg,
+			minWidth: sz.dialogMin,
+			overflow: "clip",
+			zIndex: z.modal,
+		},
+		variants: {
+			position: {
+				right: { ...edge.right, maxWidth: sz.sheetMaxWidth, radiusStart: t.radius["2xl"] },
+				left: { ...edge.left, maxWidth: sz.sheetMaxWidth, radiusEnd: t.radius["2xl"] },
+				top: { ...edge.top, maxWidth: sz.dialogMax, radiusBottom: t.radius["2xl"] },
+				bottom: { ...edge.bottom, maxWidth: sz.dialogMax, radiusTop: t.radius["2xl"] },
+			},
+		},
+		defaultVariants: { position: "bottom" },
+	}),
 	drawerBar: {
 		alignSelf: "center",
 		width: sz.grabBarWidth,
@@ -1896,6 +1954,7 @@ export const kitStyles = kit.createStyles({
 	}),
 	command: {
 		layout: "column",
+		padding: t.space[0],
 		background: t.color.popover,
 		color: t.color["popover-foreground"],
 		radius: t.radius["2xl"],
@@ -2030,6 +2089,9 @@ export const kitLayouts = Object.freeze({
 	alignStart: kit.layout({ alignSelf: "start" }),
 	alignCenter: kit.layout({ alignSelf: "center" }),
 	alignEnd: kit.layout({ alignSelf: "end" }),
+	justifyStart: kit.layout({ justify: "start" }),
+	justifyCenter: kit.layout({ justify: "center" }),
+	justifyEnd: kit.layout({ justify: "end" }),
 	contentWidth: kit.layout({ width: "full", maxWidth: sz.contentMax }),
 	shellWidth: kit.layout({ width: "full", maxWidth: sz.shellMax }),
 })

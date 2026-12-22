@@ -690,7 +690,7 @@ export const KitShowcaseScreen = kit
 													title: "Dimensions",
 													description: "Configure panel size.",
 													trigger: PopoverTrigger(
-														{ label: "Toggle Popover" },
+														{ label: "Toggle Popover", expanded: m.popoverOpen },
 														{ open: () => ShowcaseMessage.TogglePopover({ open: !m.popoverOpen }) },
 													),
 													children: h.text("Frosted floating popover panel."),
@@ -709,16 +709,19 @@ export const KitShowcaseScreen = kit
 												),
 												children: h.text("Beautifully designed cross-platform components."),
 											}),
-											Menu({
-												open: m.menuOpen,
-												trigger: MenuTrigger({ label: "Actions Menu" }, { toggle: () => ShowcaseMessage.ToggleMenu() }),
-												children: [
-													MenuGroupLabel({ text: "Workspace" }),
-													MenuItem({ label: "Duplicate", shortcut: "⌘D" }, { select: () => ShowcaseMessage.LogAction({ action: "duplicate" }) }),
-													MenuSeparator(),
-													MenuItem({ label: "Delete", variant: "destructive" }, { select: () => ShowcaseMessage.LogAction({ action: "delete" }) }),
-												],
-											}),
+											Menu(
+												{
+													open: m.menuOpen,
+													trigger: MenuTrigger({ label: "Actions Menu", expanded: m.menuOpen }, { toggle: () => ShowcaseMessage.ToggleMenu() }),
+													children: [
+														MenuGroupLabel({ text: "Workspace" }),
+														MenuItem({ label: "Duplicate", shortcut: "⌘D" }, { select: () => ShowcaseMessage.LogAction({ action: "duplicate" }) }),
+														MenuSeparator(),
+														MenuItem({ label: "Delete", variant: "destructive" }, { select: () => ShowcaseMessage.LogAction({ action: "delete" }) }),
+													],
+												},
+												{ dismiss: () => ShowcaseMessage.ToggleMenu() },
+											),
 											ContextMenu(
 												{
 													open: m.contextMenuOpen,
@@ -805,25 +808,31 @@ export const KitShowcaseScreen = kit
 																{
 																	key: "row-1",
 																	selected: m.selectedRow === "row-1",
+																	interactive: true,
 																	children: [
-																		TableCell({ text: "Web (Atomic CSS)" }),
+																		TableCell(
+																			{ text: "Web (Atomic CSS)", selected: m.selectedRow === "row-1" },
+																			{ press: () => ShowcaseMessage.SelectRow({ id: "row-1" }) },
+																		),
 																		TableCell({ children: Badge({ variant: "success", size: "sm", label: "Healthy" }) }),
 																		TableCell({ text: "4ms", numeric: true, align: "end" }),
 																	],
 																},
-																{ press: () => ShowcaseMessage.SelectRow({ id: "row-1" }) },
 															),
 															TableRow(
 																{
 																	key: "row-2",
 																	selected: m.selectedRow === "row-2",
+																	interactive: true,
 																	children: [
-																		TableCell({ text: "SwiftUI (iOS + macOS)" }),
+																		TableCell(
+																			{ text: "SwiftUI (iOS + macOS)", selected: m.selectedRow === "row-2" },
+																			{ press: () => ShowcaseMessage.SelectRow({ id: "row-2" }) },
+																		),
 																		TableCell({ children: Badge({ variant: "info", size: "sm", label: "Native" }) }),
 																		TableCell({ text: "8ms", numeric: true, align: "end" }),
 																	],
 																},
-																{ press: () => ShowcaseMessage.SelectRow({ id: "row-2" }) },
 															),
 														],
 													}),

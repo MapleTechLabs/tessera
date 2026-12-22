@@ -51,7 +51,7 @@ export const DialogHeader = kitComponent<ContainerProps>({
 
 export const DialogTitle = kitComponent<{ readonly text: string }>({
 	name: "DialogTitle",
-	view: (h, p) => h.text.style(kitStyles.text({ role: "heading" })).children(p.text),
+	view: (h, p) => h.text.heading("2").style(kitStyles.text({ role: "heading" })).children(p.text),
 })
 
 export const DialogDescription = kitComponent<{ readonly text: string }>({
@@ -337,6 +337,7 @@ export const DrawerBar = kitComponent<{}>({
 export const DrawerPopup = kitComponent<
 	{
 		readonly open: boolean
+		readonly position?: SheetSide | undefined
 		readonly title?: string | undefined
 		readonly persistent?: boolean | undefined
 		readonly showBar?: boolean | undefined
@@ -352,7 +353,7 @@ export const DrawerPopup = kitComponent<
 			.hidden(!p.open)
 			.persistent(Boolean(p.persistent))
 			.label(p.title ?? "Drawer")
-			.style(kitStyles.drawerPopup)
+			.style(kitStyles.drawerPopup({ position: p.position ?? "bottom" }))
 		if (on.dismiss) modal = modal.on("dismiss", () => (p.persistent ? undefined : on.dismiss?.()))
 		return modal.children(p.open && p.showBar !== false && DrawerBar(), p.open && p.children)
 	},
@@ -362,7 +363,7 @@ export const DrawerContent = DrawerPopup
 
 export interface DrawerProps {
 	readonly open: boolean
-	readonly position?: "bottom" | "left" | "right" | "top" | undefined
+	readonly position?: SheetSide | undefined
 	readonly title?: string | undefined
 	readonly description?: string | undefined
 	readonly persistent?: boolean | undefined
@@ -378,6 +379,7 @@ export const Drawer = kitComponent<DrawerProps, { readonly dismiss: typeof Schem
 		const modal = DrawerPopup(
 			{
 				open: p.open,
+				position: p.position,
 				title: p.title,
 				persistent: p.persistent,
 				showBar: (p.position ?? "bottom") === "bottom",
@@ -412,7 +414,22 @@ export const Drawer = kitComponent<DrawerProps, { readonly dismiss: typeof Schem
 // Popover
 // ---------------------------------------------------------------------------
 
-export const PopoverTrigger = DialogTrigger
+export const PopoverTrigger = kitComponent<
+	{
+		readonly label?: string | undefined
+		readonly expanded?: boolean | undefined
+		readonly children?: KitNode<any> | undefined
+	},
+	{ readonly open: typeof Schema.Void }
+>({
+	name: "PopoverTrigger",
+	events: { open: Schema.Void },
+	view: (_, p, on) =>
+		Button(
+			{ variant: "outline", label: p.label, expanded: p.expanded, children: p.children },
+			{ press: () => on.open?.() },
+		),
+})
 export const PopoverClose = DialogClose
 
 export const PopoverTitle = kitComponent<{ readonly text: string }>({
@@ -455,6 +472,7 @@ export const Popover = kitComponent<PopoverProps, { readonly dismiss: typeof Sch
 	view: (h, p, on) =>
 		h.box
 			.style(kitStyles.stack({ gap: 2, align: "start" }))
+			.on("dismiss", () => (p.open ? on.dismiss?.() : undefined))
 			.children(
 				p.trigger,
 				p.open &&
@@ -482,7 +500,6 @@ export const Popover = kitComponent<PopoverProps, { readonly dismiss: typeof Sch
 								p.children !== undefined && h.box.style(kitStyles.stack({ gap: 2 })).children(p.children),
 							],
 						},
-						on,
 					),
 			),
 })
@@ -565,14 +582,19 @@ export const HoverCardContent = PreviewCardPopup
 // ---------------------------------------------------------------------------
 
 export const MenuTrigger = kitComponent<
-	{ readonly label?: string | undefined; readonly disabled?: boolean | undefined; readonly children?: KitNode<any> | undefined },
+	{
+		readonly label?: string | undefined
+		readonly expanded?: boolean | undefined
+		readonly disabled?: boolean | undefined
+		readonly children?: KitNode<any> | undefined
+	},
 	{ readonly toggle: typeof Schema.Void }
 >({
 	name: "MenuTrigger",
 	events: { toggle: Schema.Void },
 	view: (_, p, on) =>
 		Button(
-			{ variant: "outline", size: "sm", label: p.label, disabled: p.disabled, children: p.children },
+			{ variant: "outline", size: "sm", label: p.label, expanded: p.expanded, disabled: p.disabled, children: p.children },
 			{ press: () => on.toggle?.() },
 		),
 })
@@ -623,8 +645,8 @@ export const MenuItem = kitComponent<MenuItemProps, { readonly select: typeof Sc
 		let el = h.pressable
 			.label(p.label)
 			.disabled(Boolean(p.disabled))
-			.selected(Boolean(p.selected))
 			.style(kitStyles.menuItem({ variant: p.variant ?? "default" }))
+		if (p.selected !== undefined) el = el.selected(p.selected)
 		if (p.href) el = el.href(p.href)
 		if (on.select) el = el.on("press", () => on.select?.())
 		return el.children(
@@ -693,14 +715,16 @@ export interface MenuProps {
 	readonly children?: KitNode<any> | undefined
 }
 
-export const Menu = kitComponent<MenuProps>({
+export const Menu = kitComponent<MenuProps, { readonly dismiss: typeof Schema.Void }>({
 	name: "Menu",
-	view: (h, p) => {
+	events: { dismiss: Schema.Void },
+	view: (h, p, on) => {
 		if (p.open === undefined && !p.trigger) {
 			return h.box.disclosure(p.label ?? "Menu").children(MenuPopup({ children: p.children }))
 		}
 		return h.box
 			.style(kitStyles.stack({ gap: 1, align: "start" }))
+			.on("dismiss", () => (p.open ? on.dismiss?.() : undefined))
 			.children(p.trigger, Boolean(p.open) && MenuPopup({ children: p.children }))
 	},
 })
@@ -751,9 +775,11 @@ export const ContextMenu = kitComponent<
 	view: (h, p, on) =>
 		h.box
 			.style(kitStyles.stack({ gap: 1, align: "start" }))
+			.on("dismiss", () => (p.open ? on.openChange?.({ open: false }) : undefined))
 			.children(
 				p.trigger
 					? h.pressable
+							.expanded(p.open)
 							.on("longPress", () => on.openChange?.({ open: !p.open }))
 							.children(p.trigger)
 					: false,
@@ -797,9 +823,9 @@ export const SelectTrigger = kitComponent<
 	events: { toggle: Schema.Void },
 	view: (h, p, on) => {
 		let el = h.pressable
-			.label(p.label ?? p.placeholder ?? "Select")
+			.label([p.label, p.valueText].filter(Boolean).join(", ") || (p.placeholder ?? "Select"))
 			.disabled(Boolean(p.disabled))
-			.selected(Boolean(p.open))
+			.expanded(Boolean(p.open))
 			.style(kitStyles.selectTrigger({ size: p.size ?? "default", invalid: Boolean(p.invalid) }))
 		if (on.toggle) el = el.on("press", () => on.toggle?.())
 		return el.children(
@@ -875,6 +901,7 @@ export const Select = kitComponent<
 		const active = p.options?.find((opt) => opt.value === p.value)
 		return h.box
 			.style(kitStyles.field)
+			.on("dismiss", () => (isOpen ? on.openChange?.({ open: false }) : undefined))
 			.children(
 				SelectTrigger(
 					{
@@ -1266,6 +1293,7 @@ export const Toast = kitComponent<ToastProps, { readonly dismiss: typeof Schema.
 		const variant = p.variant ?? "default"
 		const mark = TOAST_MARKS[variant]
 		return h.box
+			.role("status")
 			.hidden(p.open === false)
 			.style(kitStyles.toast({ variant }))
 			.children(

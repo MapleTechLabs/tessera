@@ -3,9 +3,10 @@
  * showcase website for `@mapletechlabs/tessera-kit`, compiled strictly from `kitTokens`,
  * `kitThemes`, and `kitStyles` via `@mapletechlabs/tessera/css`.
  *
- *   bun run docs:kit   # writes packages/tessera-kit/docs/out/index.html
+ *   bun run docs:kit   # writes index.html and showcase.html to packages/tessera-kit/docs/out
  */
 import { Effect } from "effect"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { generateCss } from "../../../scripts/css.ts"
@@ -1264,6 +1265,7 @@ const page = `<!doctype html>
     font-weight: 500;
     color: var(--ts-color-muted-foreground);
     cursor: pointer;
+    text-decoration: none;
     transition: background-color 120ms ease, color 120ms ease;
   }
   .nav-link:hover, .nav-link[data-active="true"] {
@@ -1514,8 +1516,11 @@ const page = `<!doctype html>
     overscroll-behavior: contain;
   }
   .overlay-backdrop[hidden] { display: none; }
-  #modal-slot > [data-ts="box"] {
+  #modal-slot > [data-ts="box"]:not([data-edge]) {
     max-height: 640px;
+  }
+  #modal-slot > [data-edge] {
+    margin: auto;
   }
   #cmd-results {
     overscroll-behavior: contain;
@@ -1560,6 +1565,7 @@ const page = `<!doctype html>
         <button type="button" class="nav-link" data-view-nav="home" data-active="true">Home</button>
         <button type="button" class="nav-link" data-view-nav="docs">Components <span style="opacity:0.6">55</span></button>
         <button type="button" class="nav-link" data-view-nav="themes">Themes &amp; Tokens</button>
+        <a class="nav-link" href="showcase.html">Showcase</a>
       </nav>
     </div>
     <div class="row" style="gap:6px">
@@ -1898,7 +1904,7 @@ const CLS = {
   dialogPanel: ${JSON.stringify(cls(kitStyles.dialogPanel))},
   dialogFooter: ${JSON.stringify(cls(kitStyles.dialogFooter()))},
   sheetPopup: ${JSON.stringify(cls(kitStyles.sheetPopup({ side: "right", variant: "inset" })))},
-  drawerPopup: ${JSON.stringify(cls(kitStyles.drawerPopup))},
+  drawerPopup: ${JSON.stringify(cls(kitStyles.drawerPopup()))},
   drawerBar: ${JSON.stringify(cls(kitStyles.drawerBar))},
   command: ${JSON.stringify(cls(kitStyles.command))},
   commandInputRow: ${JSON.stringify(cls(kitStyles.commandInputRow))},
@@ -1934,6 +1940,7 @@ const backdrop = document.getElementById("modal-backdrop");
 const modalSlot = document.getElementById("modal-slot");
 const toastDock = document.getElementById("toast-dock");
 
+const siteTitle = document.title;
 let currentView = "home";
 let currentSlug = "button";
 let currentDocTab = "preview";
@@ -1962,7 +1969,19 @@ function showView(view, slug, options) {
   if (viewChanged || slug) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
+  document.title = view === "docs" ? CATALOG.find((c) => c.slug === currentSlug).name + " — Tessera UI" : siteTitle;
+  const hash = view === "docs" ? "#components/" + currentSlug : view === "themes" ? "#themes" : "";
+  if (location.hash !== hash) history[options && options.restoring ? "replaceState" : "pushState"](null, "", location.href.split("#")[0] + hash);
 }
+
+function showLocation() {
+  const [view, slug] = location.hash.slice(1).split("/");
+  if (view === "components" && CATALOG.some((c) => c.slug === slug)) return showView("docs", slug, { restoring: true });
+  if (view === "themes") return showView("themes", undefined, { restoring: true });
+  history.replaceState(null, "", location.href.split("#")[0]);
+  showView("home");
+}
+window.addEventListener("popstate", showLocation);
 
 document.querySelectorAll("[data-view-nav]").forEach((btn) => {
   btn.addEventListener("click", () => showView(btn.getAttribute("data-view-nav")));
@@ -2042,9 +2061,7 @@ function initDocsSidebar() {
   }).join("");
   sb.querySelectorAll("[data-side-slug]").forEach((b) => {
     b.addEventListener("click", () => {
-      currentSlug = b.getAttribute("data-side-slug");
-      renderDocs({ scrollSidebar: false });
-      window.scrollTo({ top: 0, behavior: "instant" });
+      showView("docs", b.getAttribute("data-side-slug"), { scrollSidebar: false });
     });
   });
 }
@@ -2251,7 +2268,7 @@ function openModal(kind) {
       '</div>';
   } else if (kind === "sheet") {
     modalSlot.innerHTML =
-      '<div data-ts="box" class="' + CLS.sheetPopup + '">' +
+      '<div data-ts="box" data-edge="" class="' + CLS.sheetPopup + '">' +
         '<div data-ts="box" class="' + CLS.dialogHeader + '">' +
           '<div class="row" style="justify-content:space-between"><span class="' + CLS.heading + '">Inspector Sheet</span><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnGhostXs + '">×</button></div>' +
           '<span class="' + CLS.smMuted + '">Inset sheet panel with KitAppleLayer native SwiftUI option.</span>' +
@@ -2261,7 +2278,7 @@ function openModal(kind) {
       '</div>';
   } else if (kind === "drawer") {
     modalSlot.innerHTML =
-      '<div data-ts="box" class="' + CLS.drawerPopup + '">' +
+      '<div data-ts="box" data-edge="" class="' + CLS.drawerPopup + '">' +
         '<div data-ts="box" class="' + CLS.drawerBar + '"></div>' +
         '<div data-ts="box" class="' + CLS.dialogHeader + '">' +
           '<div class="row" style="justify-content:space-between"><span class="' + CLS.heading + '">Quick Actions Drawer</span><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnGhostXs + '">×</button></div>' +
@@ -2334,10 +2351,38 @@ document.getElementById("doc-copy-btn").addEventListener("click", (e) => {
 wireInteractiveControls(document.body);
 renderDirectory();
 renderCalendar();
+showLocation();
 </script>
 </body>
 </html>
 `
 
+const showcase = execFileSync("bun", ["build", join(here, "showcase.ts"), "--target", "browser", "--minify"], {
+	encoding: "utf8",
+	maxBuffer: 16 * 1024 * 1024,
+})
+
+// The index links to the showcase, so neither is written until both are ready.
 writeFileSync(join(out, "index.html"), page)
 console.log(`Built ${join(out, "index.html")} (${Math.round(page.length / 1024)} KB)`)
+writeFileSync(
+	join(out, "showcase.html"),
+	`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showcase — Tessera UI</title>
+<style>${css}</style>
+<style>
+  body { margin: 0; font-family: var(--ts-font-sans); }
+  body > [data-ts] { min-height: 100vh; }
+</style>
+</head>
+<body>
+<script type="module">${showcase.replaceAll("</script", "<\\/script")}</script>
+</body>
+</html>
+`,
+)
+console.log(`Built ${join(out, "showcase.html")} (${Math.round(showcase.length / 1024)} KB of script)`)

@@ -608,6 +608,17 @@ function clampNumber(value: number, min?: number, max?: number): number {
 	return v
 }
 
+function decimals(value: number): number {
+	const [digits = "", exponent = "0"] = String(value).split("e")
+	return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent))
+}
+
+/** Rounds away binary drift so three 0.1 steps read 0.3 rather than 0.30000000000000004. */
+function stepNumber(value: number, delta: number, min?: number, max?: number): number {
+	const digits = Math.min(100, Math.max(decimals(value), decimals(delta)))
+	return clampNumber(Number((value + delta).toFixed(digits)), min, max)
+}
+
 export const NumberFieldGroup = kitComponent<{ readonly invalid?: boolean | undefined; readonly children?: KitNode<any> | undefined }>({
 	name: "NumberFieldGroup",
 	view: (h, p) => h.box.style(kitStyles.inputGroup({ invalid: Boolean(p.invalid) })).children(p.children),
@@ -678,12 +689,13 @@ export const NumberFieldInput = kitComponent<
 				style: kitLayouts.growFill,
 			},
 			{
+				// A blank or below-minimum draft may still be mid-edit ("1" on the way to "15").
 				change: ({ value }) => {
 					const parsed = Number(value)
-					if (Number.isFinite(parsed)) {
-						return on.change?.({ value: clampNumber(parsed, p.min, p.max) })
+					if (value.trim() === "" || !Number.isFinite(parsed) || (p.min !== undefined && parsed < p.min)) {
+						return undefined
 					}
-					return undefined
+					return on.change?.({ value: clampNumber(parsed, p.min, p.max) })
 				},
 			},
 		),
@@ -709,7 +721,7 @@ export const NumberField = kitComponent<
 						children: [
 							NumberFieldDecrement(
 								{ disabled: !canDec, size: p.size },
-								{ press: () => on.change?.({ value: clampNumber(p.value - step, p.min, p.max) }) },
+								{ press: () => on.change?.({ value: stepNumber(p.value, -step, p.min, p.max) }) },
 							),
 							NumberFieldInput(
 								{
@@ -724,7 +736,7 @@ export const NumberField = kitComponent<
 							),
 							NumberFieldIncrement(
 								{ disabled: !canInc, size: p.size },
-								{ press: () => on.change?.({ value: clampNumber(p.value + step, p.min, p.max) }) },
+								{ press: () => on.change?.({ value: stepNumber(p.value, step, p.min, p.max) }) },
 							),
 						],
 					}),
@@ -859,7 +871,7 @@ function daysInMonth(year: number, month: number): number {
 }
 
 export interface CalendarProps {
-	/** Displayed month as `YYYY-MM` (defaults to selected value's month or `2026-12`). */
+	/** Displayed month as `YYYY-MM` (defaults to the month of `value`, then `today`, then the current date). */
 	readonly month?: string | undefined
 	/** Selected ISO date `YYYY-MM-DD`. */
 	readonly value?: string | null | undefined
@@ -886,9 +898,10 @@ export const Calendar = kitComponent<
 	},
 	view: (h, p, on) => {
 		const parsedMonth = p.month ? parseIsoDate(`${p.month}-01`) : null
-		const parsedVal = parseIsoDate(p.value)
-		const year = parsedMonth?.year ?? parsedVal?.year ?? 2026
-		const month = parsedMonth?.month ?? parsedVal?.month ?? 12
+		const now = new Date()
+		const { year, month } = parsedMonth ??
+			parseIsoDate(p.value) ??
+			parseIsoDate(p.today) ?? { year: now.getFullYear(), month: now.getMonth() + 1 }
 		const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
 		const totalDays = daysInMonth(year, month)
 		const prev = shiftMonth(year, month, -1)
@@ -1024,14 +1037,16 @@ export const DatePicker = kitComponent<
 		const isOpen = Boolean(p.open)
 		return h.box
 			.style(kitStyles.field)
+			.on("dismiss", () => (isOpen ? on.openChange?.({ open: false }) : undefined))
 			.children(
 				p.label !== undefined && Label({ text: p.label, disabled: p.disabled }),
 				h.box
 					.style(kitStyles.stack({ axis: "horizontal", gap: 2, align: "center" }))
 					.children(
 						h.pressable
-							.label(p.label ?? "Pick a date")
+							.label([p.label, p.value].filter(Boolean).join(", ") || (p.placeholder ?? "Pick a date"))
 							.disabled(Boolean(p.disabled))
+							.expanded(isOpen)
 							.style(
 								kitStyles.selectTrigger({ size: p.size ?? "default", invalid: Boolean(p.invalid) }),
 								kitLayouts.growFill,

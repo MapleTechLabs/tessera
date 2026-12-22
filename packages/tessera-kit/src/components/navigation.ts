@@ -133,7 +133,7 @@ export const AccordionTrigger = kitComponent<
 		let el = h.pressable
 			.label(p.title)
 			.disabled(Boolean(p.disabled))
-			.selected(isOpen)
+			.expanded(isOpen)
 			.style(kitStyles.accordionTrigger)
 		if (on.toggle) el = el.on("press", () => on.toggle?.({ open: !isOpen }))
 		return el.children(
@@ -328,12 +328,14 @@ export const Sidebar = kitComponent<SidebarProps, { readonly dismiss: typeof Sch
 	events: { dismiss: Schema.Void },
 	view: (h, p, on) => {
 		if (p.mobileOpen) {
+			// Keyed, or opening it would reuse the inline sidebar's element, which can't turn into a dialog.
 			let modal = h.box
+				.key("mobile")
 				.modal()
 				.label(p.label ?? "Navigation")
-				.style(kitStyles.sidebar({ collapsed: false }))
+				.style(kitStyles.sidebar({ mobile: true }))
 			if (on.dismiss) modal = modal.on("dismiss", () => on.dismiss?.())
-			return modal.children(p.children)
+			return h.box.children(modal.children(p.children))
 		}
 		return h.box
 			.label(p.label ?? "Sidebar")
@@ -465,6 +467,7 @@ export const SidebarTrigger = kitComponent<
 				size: "icon-sm",
 				label: p.collapsed ? "☰" : "◧",
 				ariaLabel: p.label ?? "Toggle sidebar",
+				expanded: p.collapsed === undefined ? undefined : !p.collapsed,
 			},
 			{ press: () => on.toggle?.() },
 		),

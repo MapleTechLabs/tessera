@@ -1707,7 +1707,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 	<dialog id="cmd-search-dialog" class="cmd-dialog" aria-label="Search documentation">
 		<div class="cmd-input-row">
 			${SEARCH_ICON}
-			<input id="cmd-search-input" class="cmd-input" type="search" placeholder="Search docs, components, APIs..." autocomplete="off">
+			<input id="cmd-search-input" class="cmd-input" type="search" aria-label="Search docs, components and APIs" placeholder="Search docs, components, APIs..." autocomplete="off">
 			<span class="kbd-chip">ESC</span>
 		</div>
 		<div id="cmd-search-results" class="cmd-results"></div>

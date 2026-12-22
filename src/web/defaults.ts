@@ -103,7 +103,33 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 			event.preventDefault()
 			if (!persistent) send(primitive, "dismiss")
 		}
+		const onBackdrop = (event: MouseEvent) => {
+			const { left, right, top, bottom } = dialog.getBoundingClientRect()
+			const { clientX: x, clientY: y } = event
+			return event.target === dialog && (x < left || x > right || y < top || y > bottom)
+		}
+		// Selecting text can end over the backdrop, so the press has to start there too.
+		let pressed = false
+		dialog.addEventListener("pointerdown", (event) => {
+			pressed = onBackdrop(event)
+		})
+		dialog.addEventListener("click", (event) => {
+			if (pressed && onBackdrop(event) && !persistent) send(primitive, "dismiss")
+			pressed = false
+		})
 		queueMicrotask(show)
+	} else {
+		node.addEventListener("keydown", (event) => {
+			if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || persistent) return
+			// A dialog opened from inside this box answers Escape itself.
+			const inner = event.target instanceof Element && event.target.closest("dialog")
+			if (inner && node.contains(inner)) return
+			const trigger = node.querySelector<HTMLElement>("[aria-expanded=true]")
+			if (!send(primitive, "dismiss")) return
+			event.preventDefault()
+			event.stopPropagation()
+			trigger?.focus()
+		})
 	}
 	let start = false,
 		end = false
@@ -160,7 +186,8 @@ const pressable = definePrimitive("pressable", ({ outer, self, props = {} }) => 
 		if (key === "selected" || key === "mixed") {
 			if (key === "selected") selected = value
 			else mixed = value === true
-			attribute(node, "aria-pressed", mixed ? "mixed" : typeof selected === "boolean" ? String(selected) : null)
+			if (node instanceof HTMLAnchorElement) attribute(node, "aria-current", selected === true ? "true" : null)
+			else attribute(node, "aria-pressed", mixed ? "mixed" : typeof selected === "boolean" ? String(selected) : null)
 			node.toggleAttribute("data-selected", selected === true)
 		}
 	})
@@ -218,6 +245,7 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 	}
 	setType(props.kind)
 	let state: Revisions.Field | undefined
+	let controlled: string | undefined
 	function apply(step: ReturnType<typeof Revisions.edit>) {
 		state = step.field
 		if (node.value !== state.text) node.value = state.text
@@ -241,6 +269,7 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 			})
 		if (key === "value" && node.type !== "file") {
 			const next = typeof value === "string" ? value : ""
+			controlled = typeof value === "string" ? value : undefined
 			if (node.value !== next) node.value = next
 		}
 		if (key === "placeholder" || key === "min" || key === "max" || key === "accept")
@@ -274,6 +303,9 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 		send(primitive, "focus")
 	}
 	node.onblur = () => {
+		// The model may have refused a partial number, so stop showing the draft it never saw.
+		if (node.type === "number" && controlled !== undefined && primitive.events?.handlers.change)
+			node.value = controlled
 		send(primitive, "blur")
 	}
 	const cursor = () => {
