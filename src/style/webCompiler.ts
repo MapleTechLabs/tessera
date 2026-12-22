@@ -257,6 +257,9 @@ export const BASE_RESET_CSS = `
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+:where([role="row"] [data-ts="pressable"], [role="row"] [data-ts="input"]) {
+  z-index: 1;
+}
 :where([data-ts="slot"]) {
   display: contents;
 }

@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { View } from "@effect/ui"
-import { compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
+import { Renderer, UiSchema, View } from "@effect/ui"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { Effect, Schema } from "effect"
+import { BASE_RESET_CSS, compileStyleAtoms, getTokenData } from "../../../src/style/internal.ts"
 import { describe, expect, it } from "vitest"
-import { kitTokens, TableCell, TableHead, TableRow } from "./index.ts"
+import { Button, kit, kitTokens, TableCell, TableHead, TableRow } from "./index.ts"
 
 const css = (view: Parameters<typeof View.toNode>[0]) => {
 	const node = View.toNode(view)
@@ -28,5 +30,37 @@ describe("table columns", () => {
 		expect(css(button.children.at(-1) as never)).toContain("inset: 0")
 		for (const between of [button, cell]) expect(css(between as never)).not.toContain("transform: ")
 		expect(css(TableRow({}))).toContain("transform: ")
+	})
+
+	it("keep other controls in a pressable row above its hit area", async () => {
+		const Row = kit
+			.screen({ name: "Row", props: Schema.Struct({}), model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Press: {} }) })
+			.make({
+				init: () => ({}),
+				update: { Press: () => ({}) },
+				view: () =>
+					TableRow({
+						interactive: true,
+						children: [
+							TableCell({ children: Button({ label: "Before" }) }),
+							TableCell({ text: "Ada", label: "Open" }, { press: () => ({ _tag: "Press" as const }) }),
+							TableCell({ children: Button({ label: "After" }) }),
+						],
+					}),
+			})
+		const root = document.createElement("main")
+		document.body.append(root)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Row, {}, root)
+				// happy-dom skips :where() rules, so match the base rule's selector directly.
+				const raised = /:where\((\[role="row"\][^)]*)\) \{\s*z-index: 1;/.exec(BASE_RESET_CSS)![1]!
+				const buttons = [...root.querySelectorAll("button")]
+				expect(buttons.map((button) => button.matches(raised))).toEqual([true, true, true])
+				expect(buttons.map((button) => getComputedStyle(button).zIndex)).toEqual(["", "auto", ""])
+			}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+		} finally {
+			root.remove()
+		}
 	})
 })

@@ -1093,6 +1093,8 @@ export const kitStyles = kit.createStyles({
 		width: "full",
 		minWidth: t.space[0],
 		gap: t.space[0],
+		// Other controls in a row sit at 1, above the hit area. Joining them would raise it too.
+		zIndex: null,
 	},
 	tableCell: {
 		layout: "row",
