@@ -285,7 +285,7 @@ const PortableDialog = screen(DialogLogic).make({
 						h.box
 							.style(kitStyles.stack({ axis: "horizontal", justify: "between", align: "center", gap: 2 }))
 							.children(
-								h.text.style(kitStyles.text({ role: "heading" })).children(h.props.title),
+								h.text.heading("2").style(kitStyles.text({ role: "heading" })).children(h.props.title),
 								!h.props.persistent &&
 									h.pressable
 										.label("Close")
@@ -320,7 +320,7 @@ const PortableSheet = screen(SheetLogic).make({
 							h.box
 								.style(kitStyles.stack({ axis: "horizontal", justify: "between", align: "center", gap: 2 }))
 								.children(
-									h.text.style(kitStyles.text({ role: "heading" })).children(h.props.title),
+									h.text.heading("2").style(kitStyles.text({ role: "heading" })).children(h.props.title),
 									!h.props.persistent &&
 										h.pressable
 											.label("Close")

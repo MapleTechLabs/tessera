@@ -51,7 +51,7 @@ export const DialogHeader = kitComponent<ContainerProps>({
 
 export const DialogTitle = kitComponent<{ readonly text: string }>({
 	name: "DialogTitle",
-	view: (h, p) => h.text.style(kitStyles.text({ role: "heading" })).children(p.text),
+	view: (h, p) => h.text.heading("2").style(kitStyles.text({ role: "heading" })).children(p.text),
 })
 
 export const DialogDescription = kitComponent<{ readonly text: string }>({

@@ -50,7 +50,7 @@ export const CardTitle = kitComponent<{ readonly text?: string | undefined; read
 	name: "CardTitle",
 	view: (h, p) =>
 		p.text !== undefined
-			? h.text.style(kitStyles.text({ role: "title" })).children(p.text)
+			? h.text.heading("3").style(kitStyles.text({ role: "title" })).children(p.text)
 			: h.box.children(p.children),
 })
 
@@ -121,7 +121,7 @@ export const FrameTitle = kitComponent<{ readonly text?: string | undefined; rea
 	name: "FrameTitle",
 	view: (h, p) =>
 		p.text !== undefined
-			? h.text.style(kitStyles.text({ role: "label", weight: "semibold" })).children(p.text)
+			? h.text.heading("3").style(kitStyles.text({ role: "label", weight: "semibold" })).children(p.text)
 			: h.box.children(p.children),
 })
 
@@ -266,7 +266,7 @@ export const EmptyTitle = kitComponent<{ readonly text?: string | undefined; rea
 	name: "EmptyTitle",
 	view: (h, p) =>
 		p.text !== undefined
-			? h.text.style(kitStyles.text({ role: "title", align: "center" })).children(p.text)
+			? h.text.heading("3").style(kitStyles.text({ role: "title", align: "center" })).children(p.text)
 			: h.box.children(p.children),
 })
 

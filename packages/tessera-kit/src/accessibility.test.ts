@@ -1,6 +1,6 @@
 import { View } from "@effect/ui"
 import { describe, expect, it } from "vitest"
-import { AccordionTrigger, Button, DatePicker, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger, Toast } from "./index.ts"
+import { AccordionTrigger, Button, CardTitle, DatePicker, DialogTitle, EmptyTitle, FrameTitle, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger, Toast } from "./index.ts"
 
 type Node = ReturnType<typeof View.toNode>
 type Element = Extract<Node, { readonly _tag: "Element" }>
@@ -54,5 +54,13 @@ describe("pickers", () => {
 describe("Toast", () => {
 	it("is a status, so it is announced without taking focus", () => {
 		expect(elements(Toast({ title: "Saved" }))[0]!.props.role).toBe("status")
+	})
+})
+
+describe("titles", () => {
+	it("are headings, with dialogs above the cards and frames inside them", () => {
+		expect(elements(DialogTitle({ text: "Edit workspace" }))[0]!.props.heading).toBe("2")
+		for (const Title of [CardTitle, FrameTitle, EmptyTitle])
+			expect(elements(Title({ text: "Usage" }))[0]!.props.heading).toBe("3")
 	})
 })
