@@ -567,6 +567,12 @@ export const TableRow = kitComponent<TableRowProps, { readonly press: typeof Sch
 	},
 })
 
+const cellAlign = {
+	start: kitLayouts.justifyStart,
+	center: kitLayouts.justifyCenter,
+	end: kitLayouts.justifyEnd,
+} as const
+
 export interface TableHeadProps {
 	readonly text?: string | undefined
 	readonly sort?: "asc" | "desc" | "none" | undefined
@@ -588,12 +594,12 @@ export const TableHead = kitComponent<TableHeadProps, { readonly sort: typeof Sc
 		const head = h.box
 			.role("columnheader")
 			.sort(p.sort === "asc" ? "ascending" : p.sort === "desc" ? "descending" : undefined)
-			.style(kitStyles.tableCell)
+			.style(kitStyles.tableCell, cellAlign[p.align ?? "start"])
 		if (on.sort) {
 			return head.children(
 				h.pressable
 					.label(p.text)
-					.style(kitStyles.tableCell)
+					.style(kitStyles.tableCell, cellAlign[p.align ?? "start"])
 					.on("press", () => on.sort?.())
 					.children(content),
 			)
@@ -615,7 +621,7 @@ export const TableCell = kitComponent<TableCellProps>({
 	view: (h, p) =>
 		h.box
 			.role("cell")
-			.style(kitStyles.tableCell)
+			.style(kitStyles.tableCell, cellAlign[p.align ?? "start"])
 			.children(
 				p.text !== undefined &&
 					h.text

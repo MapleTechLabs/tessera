@@ -1087,6 +1087,7 @@ export const kitStyles = kit.createStyles({
 		layout: "row",
 		align: "center",
 		grow: 1,
+		width: "full",
 		minWidth: t.space[0],
 		gap: t.space[2],
 	},
@@ -2075,6 +2076,9 @@ export const kitLayouts = Object.freeze({
 	alignStart: kit.layout({ alignSelf: "start" }),
 	alignCenter: kit.layout({ alignSelf: "center" }),
 	alignEnd: kit.layout({ alignSelf: "end" }),
+	justifyStart: kit.layout({ justify: "start" }),
+	justifyCenter: kit.layout({ justify: "center" }),
+	justifyEnd: kit.layout({ justify: "end" }),
 	contentWidth: kit.layout({ width: "full", maxWidth: sz.contentMax }),
 	shellWidth: kit.layout({ width: "full", maxWidth: sz.shellMax }),
 })
