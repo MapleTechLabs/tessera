@@ -70,9 +70,9 @@ describe.each(cases)("%s %s", (key, prop, item, selector, field) => {
 	})
 
 	it("draws an item that was changed in place inside a new list", () => {
-		const { set, outer } = setup()
+		// Drawn from the very item that changes: remembering that item would see no difference.
 		const shared: Record<string, unknown> = structuredClone(item)
-		set(prop, [shared])
+		const { set, outer } = mount(key, { [prop]: [shared] })
 		shared[field] = next
 		set(prop, [shared])
 		expect(outer.outerHTML).toContain(next)
