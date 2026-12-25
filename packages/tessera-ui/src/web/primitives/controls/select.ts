@@ -17,6 +17,7 @@ import {
 import { glyph } from "../../icons.ts"
 import { triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
+import { drawnList } from "../drawn-list.ts"
 import { fire } from "./field.ts"
 import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
@@ -139,6 +140,7 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 	status.setAttribute("aria-live", "polite")
 
 	let choices: ReadonlyArray<Choice> = []
+	const drawnOptions = drawnList()
 	let placeholder: string | undefined
 	let value: string | undefined
 	let searchable = false
@@ -154,7 +156,20 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 	const hasFooter = () => content.childElementCount > 0
 
 	// Native select.
+	/** What the native options were built from; `empty` is the placeholder's text while it shows. */
+	let built: { readonly choices: ReadonlyArray<Choice>; readonly empty: string | undefined } | undefined
 	const drawNative = () => {
+		const matched = choices.some((choice) => choice.value === value)
+		const empty = matched ? undefined : (placeholder ?? "")
+		const shown = matched && value !== undefined ? value : ""
+		// Before the early return: a combo box shares this flag, so it may be off after a switch back.
+		flag(node, "placeholder", !matched)
+		if (built !== undefined && built.choices === choices && built.empty === empty) {
+			// The same options: only a choice the Model did not take goes back.
+			if (select.value !== shown) select.value = shown
+			return
+		}
+		built = { choices, empty }
 		const optionOf = (choice: Choice) => {
 			const each = document.createElement("option")
 			each.value = choice.value
@@ -169,18 +184,16 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 			group.append(...options.map(optionOf))
 			return [group]
 		})
-		const matched = choices.some((choice) => choice.value === value)
-		if (!matched) {
-			const empty = document.createElement("option")
-			empty.value = ""
-			empty.textContent = placeholder ?? ""
-			empty.disabled = true
-			empty.hidden = true
-			options.unshift(empty)
+		if (empty !== undefined) {
+			const lead = document.createElement("option")
+			lead.value = ""
+			lead.textContent = empty
+			lead.disabled = true
+			lead.hidden = true
+			options.unshift(lead)
 		}
 		select.replaceChildren(...options)
-		select.value = matched && value !== undefined ? value : ""
-		flag(node, "placeholder", !matched)
+		select.value = shown
 	}
 	select.addEventListener("change", () => {
 		fire(primitive.events, "change", { value: select.value })
@@ -458,8 +471,15 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 				flag(node, "disabled", next)
 			} else if (name === "width") option(node, "width", next)
 			else {
-				if (name === "options") choices = choicesOf(next)
-				else if (name === "placeholder") placeholder = typeof next === "string" ? next : undefined
+				if (name === "options") {
+					// A combo box's list is only drawn while open, so there comparing costs more than it saves.
+					if (searchable) {
+						drawnOptions.forget()
+						choices = choicesOf(next)
+					} else if (!drawnOptions.same(next)) {
+						choices = choicesOf(drawnOptions.take(next))
+					}
+				} else if (name === "placeholder") placeholder = typeof next === "string" ? next : undefined
 				else if (name === "value") value = typeof next === "string" ? next : undefined
 				else if (name === "searchable") {
 					if (searchable === (next === true)) return
