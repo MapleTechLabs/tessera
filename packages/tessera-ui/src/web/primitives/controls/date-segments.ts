@@ -282,17 +282,24 @@ const typed = (state: State, type: SegmentType, key: string): Result => {
 	}
 	const entered = (state.enteredSegment === type ? state.enteredKeys : "") + key
 	if (!/^\d+$/.test(entered)) return stay(state)
-	const { max } = limits(state, type)
+	const { min, max } = limits(state, type)
 	const numberValue = Number(entered)
-	const next = setSegment(state, type, numberValue > max ? Number(key) : numberValue)
+	const value = numberValue > max ? Number(key) : numberValue
+	// A leading 0 is only remembered: the segment keeps its value until the digits make a valid one.
+	const isValid = value >= min
+	const next = isValid ? setSegment(state, type, value) : state
 	const isDone = Number(`${numberValue}0`) > max || entered.length >= String(max).length
 	return isDone
-		? { state: { ...next, enteredKeys: "", enteredSegment: null }, move: 1 }
+		? { state: { ...next, enteredKeys: "", enteredSegment: null }, move: isValid ? 1 : 0 }
 		: stay({ ...next, enteredKeys: entered, enteredSegment: type })
 }
 
 /** useDateSegment's backspace: drop the last digit, or clear; an empty segment moves back. */
 const backspace = (state: State, type: SegmentType): Result => {
+	const pending = state.enteredSegment === type ? state.enteredKeys : ""
+	// A remembered 0 is not in the value yet, so only the typed input loses it.
+	if (pending !== "" && Number(pending) < limits(state, type).min)
+		return stay({ ...state, enteredKeys: pending.slice(0, -1) })
 	const segment = segments(state).find((candidate) => candidate.type === type)
 	const text = segment?.text ?? ""
 	const isPlaceholder = segment?.isPlaceholder ?? true
