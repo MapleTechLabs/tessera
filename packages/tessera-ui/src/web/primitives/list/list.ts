@@ -246,13 +246,17 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 			? undefined
 			: new win.IntersectionObserver(
 					(entries) => {
-						for (const entry of entries) {
+						// Every read before the first write: a write between two reads restyles the list each time.
+						const changes = entries.map((entry) => {
 							const row = entry.target as HTMLElement
-							if (entry.isIntersecting) delete row.dataset.tsOffscreen
+							// Skipped at its measured height, so leaving the band never moves the rows below it.
+							// `contain-intrinsic-size` sizes the content box, so padding and borders come off.
+							const height = entry.isIntersecting ? 0 : entry.boundingClientRect.height - boxEdges(row)
+							return { row, inBand: entry.isIntersecting, height }
+						})
+						for (const { row, inBand, height } of changes) {
+							if (inBand) delete row.dataset.tsOffscreen
 							else {
-								// Skipped at its measured height, so leaving the band never moves the rows below it.
-								// `contain-intrinsic-size` sizes the content box, so padding and borders come off.
-								const height = entry.boundingClientRect.height - boxEdges(row)
 								if (height > 0) row.style.setProperty("--ts-row-size", `${height}px`)
 								row.dataset.tsOffscreen = ""
 							}

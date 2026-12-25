@@ -56,3 +56,111 @@ it("defers overlay clearance changes out of resize delivery and remeasures the c
 		document.body.replaceChildren()
 	}
 })
+
+type Entry = readonly [row: HTMLElement, isIntersecting: boolean, height: number]
+
+/** A list with `count` rows, and a function that delivers intersection entries to it. */
+const banded = (count: number, run: (rows: HTMLElement[], deliver: (...entries: Entry[]) => void) => void) => {
+	const view = document.defaultView!
+	const intersection = view.IntersectionObserver
+	let notify: IntersectionObserverCallback | undefined
+	class Observer {
+		constructor(callback: IntersectionObserverCallback) {
+			notify = callback
+		}
+		observe() {}
+		unobserve() {}
+		disconnect() {}
+	}
+	view.IntersectionObserver = Observer as unknown as typeof IntersectionObserver
+	let list: ReturnType<typeof primitive.create> | undefined
+	try {
+		list = primitive.create({
+			document,
+			tag: "ts:list",
+			outer: (tag) => document.createElement(tag),
+			self: () => {
+				throw new Error("unexpected self")
+			},
+		})
+		document.body.append(list.outer)
+		const rows = Array.from({ length: count }, () => {
+			const row = document.createElement("div")
+			row.style.cssText = "padding-top: 3px; padding-bottom: 5px; border-top: 1px solid; border-bottom: 1px solid"
+			return row
+		})
+		list.content.append(...rows)
+		run(rows, (...entries) =>
+			notify!(
+				entries.map(([target, isIntersecting, height]) => ({
+					target,
+					isIntersecting,
+					boundingClientRect: new DOMRect(0, 0, 300, height),
+				})) as unknown as IntersectionObserverEntry[],
+				{} as IntersectionObserver,
+			),
+		)
+	} finally {
+		list?.dispose?.()
+		view.IntersectionObserver = intersection
+		document.body.replaceChildren()
+	}
+}
+const banding = (row: HTMLElement) => [
+	row.hasAttribute("data-ts-offscreen"),
+	row.style.getPropertyValue("--ts-row-size"),
+]
+
+it("reads every row leaving the band before it changes one", () => {
+	banded(3, (rows, deliver) => {
+		const view = document.defaultView!
+		const read = view.getComputedStyle.bind(view)
+		// Rows already changed at each read: any at all makes the browser restyle the list again.
+		const changed: number[] = []
+		const spy = vi.spyOn(view, "getComputedStyle").mockImplementation((...args) => {
+			changed.push(rows.filter((row) => banding(row).some(Boolean)).length)
+			return read(...args)
+		})
+		try {
+			deliver(...rows.map((row): Entry => [row, false, 50]))
+		} finally {
+			spy.mockRestore()
+		}
+		expect(changed).toEqual([0, 0, 0])
+		expect(rows.map(banding)).toEqual(rows.map(() => [true, "40px"]))
+	})
+})
+
+it("keeps the measured height of rows outside the band, the last entry of a row deciding", () => {
+	banded(5, (rows, deliver) => {
+		const [left, stayed, returned, leftAgain, empty] = rows as [
+			HTMLElement,
+			HTMLElement,
+			HTMLElement,
+			HTMLElement,
+			HTMLElement,
+		]
+		deliver(
+			[left, false, 50],
+			[stayed, true, 50],
+			[returned, false, 60],
+			[leftAgain, false, 70],
+			[empty, false, 0],
+			[returned, true, 60],
+			[leftAgain, true, 70],
+			[leftAgain, false, 80],
+		)
+		expect(rows.map(banding)).toEqual([
+			[true, "40px"],
+			[false, ""],
+			[false, "50px"],
+			[true, "70px"],
+			[true, ""],
+		])
+		deliver([left, true, 50], [stayed, false, 90])
+		expect([left, stayed].map(banding)).toEqual([
+			[false, "40px"],
+			[true, "80px"],
+		])
+	})
+})
