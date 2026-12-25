@@ -1,0 +1,112 @@
+import SwiftUI
+import XCTest
+@testable import Tessera
+
+final class FocusStyleTests: XCTestCase {
+    /// The rules inputs and pressables share. SwiftUI buttons refuse focus in a test process, so no test focuses a pressable.
+    func testFocusInsideIsNotFocus() throws {
+        let style = try JSONDecoder().decode(Value.self, from: Data(#"""
+        {"e":[{"c":{"interaction":"focus"},"d":{"paddingTop":1}},
+              {"c":{"interaction":"focusWithin"},"d":{"paddingBottom":2}},
+              {"c":{"interaction":"focusVisible"},"d":{"paddingStart":3}}]}
+        """#.utf8))
+        func paddings(focused: Bool, within: Bool, disabled: Bool = false) -> [CGFloat?] {
+            let resolved = resolveWireStyle(
+                style, theme: TesseraThemeContext(), scheme: .light, isRegular: true, reduceMotion: false,
+                isDisabled: disabled, isSelected: false, isHovered: false, isPressed: false,
+                isFocused: focused, isFocusWithin: within, groups: [:]
+            )
+            return [resolved.paddingTop, resolved.paddingBottom, resolved.paddingStart]
+        }
+        XCTAssertEqual(paddings(focused: true, within: true), [1, 2, 3])
+        XCTAssertEqual(paddings(focused: false, within: true), [nil, 2, nil])
+        XCTAssertEqual(paddings(focused: false, within: false), [nil, nil, nil])
+        XCTAssertEqual(paddings(focused: true, within: true, disabled: true), [nil, nil, nil])
+    }
+}
+
+#if os(macOS)
+/// Real focus, seen through layout: each style adds its own amount of height when it applies.
+extension FocusStyleTests {
+    @MainActor
+    private final class Screen {
+        let window: NSWindow
+        private let view: NSView
+        private var resting: CGFloat = 0
+        private(set) var sent = [String]()
+
+        init(_ ops: String) throws {
+            var receive: (String) -> Void = { _ in }
+            let host = TesseraHost { receive($0) }
+            try host.apply(#"{"v":2,"seq":1,"ops":["# + ops + "]}")
+            view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200))
+            window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 400),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            receive = { [weak self] in self?.sent.append($0) }
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(nil)
+            wait(0.5)
+            resting = view.fittingSize.height
+        }
+
+        func wait(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+
+        /// The height styles have added, once it is `expected` or five seconds have passed.
+        func added(expecting expected: CGFloat) -> CGFloat {
+            for _ in 0..<50 where view.fittingSize.height - resting != expected { wait(0.1) }
+            return view.fittingSize.height - resting
+        }
+    }
+
+    @MainActor
+    func testInputAndItsAncestorReactToFocus() throws {
+        let screen = try Screen(#"""
+        ["create",1,"ts:box"],["props",1,{"style":{"h":"a","e":[{"c":{"interaction":"focusWithin"},"d":{"paddingTop":100}}]}}],
+        ["create",2,"ts:box"],["props",2,{"style":{"h":"b","e":[{"c":{"interaction":"focus"},"d":{"paddingTop":1000}}]}}],
+        ["create",3,"ts:input"],["props",3,{"label":"Name","style":{"h":"c","e":[
+          {"c":{"interaction":"focus"},"d":{"paddingTop":10}},{"c":{"interaction":"focusVisible"},"d":{"paddingBottom":20}}]}}],
+        ["events",3,["focus","blur"]],
+        ["insert",2,3,null],["insert",1,2,null],["insert",0,1,null]
+        """#)
+        defer { screen.window.close() }
+        screen.window.selectNextKeyView(nil)
+        // 10 and 20 from the input and 100 from the ancestor. The box between them is not focused itself.
+        XCTAssertEqual(screen.added(expecting: 130), 130)
+        XCTAssertTrue(screen.sent.contains { $0.contains(#""focus""#) })
+        screen.window.makeFirstResponder(nil)
+        XCTAssertEqual(screen.added(expecting: 0), 0)
+        XCTAssertTrue(screen.sent.contains { $0.contains(#""blur""#) })
+    }
+
+    @MainActor
+    func testGroupReactsToFocusInsideIt() throws {
+        let screen = try Screen(#"""
+        ["create",1,"ts:box"],["props",1,{"group":"field"}],
+        ["create",2,"ts:box"],["props",2,{"style":{"h":"g","e":[{"c":{"group":{"name":"field","state":"focusWithin"}},"d":{"paddingTop":50}}]}}],
+        ["create",3,"ts:input"],["props",3,{"label":"Name"}],
+        ["insert",1,2,null],["insert",1,3,null],["insert",0,1,null]
+        """#)
+        defer { screen.window.close() }
+        screen.window.selectNextKeyView(nil)
+        XCTAssertEqual(screen.added(expecting: 50), 50)
+    }
+
+    @MainActor
+    func testFocusStylesMakeNothingFocusable() throws {
+        let screen = try Screen(#"""
+        ["create",1,"ts:box"],["props",1,{"style":{"h":"a","e":[
+          {"c":{"interaction":"focus"},"d":{"paddingTop":10}},{"c":{"interaction":"focusWithin"},"d":{"paddingBottom":100}}]}}],
+        ["create",2,"ts:text"],["props",2,{"style":{"h":"b","e":[{"c":{"interaction":"focus"},"d":{"paddingTop":10}}]}}],
+        ["create",3,"#text"],["text",3,"Label"],
+        ["insert",2,3,null],["insert",1,2,null],["insert",0,1,null]
+        """#)
+        defer { screen.window.close() }
+        screen.window.selectNextKeyView(nil)
+        screen.wait(1)
+        XCTAssertEqual(screen.added(expecting: 0), 0)
+        XCTAssertTrue(screen.window.firstResponder === screen.window)
+    }
+}
+#endif

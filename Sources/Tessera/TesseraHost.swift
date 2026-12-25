@@ -11,6 +11,7 @@ public struct TesseraNodeContext {
     public let hasStyle: Bool
     public let colorScheme: ColorScheme
     public let isHovered: Bool
+    let isFocusWithin: Bool
     let isRegular: Bool
     let reduceMotion: Bool
     let groups: [String: Set<String>]
@@ -86,6 +87,8 @@ public struct TesseraNodeContext {
             isRegular: isRegular,
             reduceMotion: reduceMotion,
             isHovered: isHovered,
+            isFocused: false,
+            isFocusWithin: isFocusWithin,
             groups: groups
         )
     }
@@ -221,6 +224,12 @@ private struct Element: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+    /// Focus of this element itself. Only inputs and pressables bind it, so nothing else becomes focusable.
+    @FocusState private var isFocused: Bool
+    @State private var hasFocusInside = false
+
+    /// Reads the state only for styles that use it: SwiftUI then redraws no other ancestor when focus moves.
+    private var isFocusWithin: Bool { usesFocusWithin(node.props["style"]) && hasFocusInside }
 
     private var isRegular: Bool {
         #if os(macOS)
@@ -245,7 +254,10 @@ private struct Element: View {
         else { return groups }
         var next = groups
         var states = Set<String>()
-        if !node.flag("disabled") && isHovered { states.insert("hover") }
+        if !node.flag("disabled") {
+            if isHovered { states.insert("hover") }
+            if hasFocusInside { states.insert("focusWithin") }
+        }
         if node.flag("selected") { states.insert("selected") }
         next[key] = states
         if key != "*" { next["*"] = states }
@@ -269,7 +281,8 @@ private struct Element: View {
             isSelected: node.flag("selected"),
             isHovered: isHovered,
             isPressed: false,
-            isFocused: false,
+            isFocused: isFocused,
+            isFocusWithin: isFocusWithin,
             groups: groups
         )
     }
@@ -289,6 +302,7 @@ private struct Element: View {
                     hasStyle: hasStyle,
                     colorScheme: effectiveScheme,
                     isHovered: isHovered,
+                    isFocusWithin: isFocusWithin,
                     isRegular: isRegular,
                     reduceMotion: reduceMotion,
                     groups: groups
@@ -340,6 +354,8 @@ private struct Element: View {
                     emit("hover", ["active": hovering])
                 }
                 .longPressIfPresent(node.events.contains("longPress")) { emit("longPress") }
+                .focused($isFocused)
+                .modifier(FocusReporter(isFocused: isFocused))
                 if hasStyle {
                     button.buttonStyle(TesseraButtonStyle(
                         node: node,
@@ -348,6 +364,8 @@ private struct Element: View {
                         isRegular: isRegular,
                         reduceMotion: reduceMotion,
                         isHovered: isHovered,
+                        isFocused: isFocused,
+                        isFocusWithin: isFocusWithin,
                         groups: groups
                     ))
                 } else {
@@ -357,7 +375,8 @@ private struct Element: View {
                 Picture(node: node)
                     .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
             case .input:
-                Input(node: node, onFiles: host.onFiles, emit: emit)
+                Input(node: node, focused: $isFocused, onFiles: host.onFiles, emit: emit)
+                    .modifier(FocusReporter(isFocused: isFocused))
                     .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
             case .custom:
                 children
@@ -371,6 +390,7 @@ private struct Element: View {
             (node.props["group"] != nil || hasStyle)
         contentView
             .modifier(OptionalHoverTracker(active: trackHover, isHovered: $isHovered))
+            .onPreferenceChange(TesseraFocusWithinKey.self) { [$hasFocusInside] in $hasFocusInside.wrappedValue = $0 }
             .environment(\.tesseraTheme, activeTheme)
             .environment(\.tesseraGroups, activeGroups)
             .environment(\.colorScheme, effectiveScheme)
@@ -396,6 +416,14 @@ private struct PressableValue: ViewModifier {
         else if case .bool(let open) = node.props["expanded"] {
             content.accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
         } else { content }
+    }
+}
+
+/// Tells ancestors that focus is on this element, keeping what its own children reported.
+private struct FocusReporter: ViewModifier {
+    let isFocused: Bool
+    func body(content: Content) -> some View {
+        content.transformPreference(TesseraFocusWithinKey.self) { $0 = $0 || isFocused }
     }
 }
 

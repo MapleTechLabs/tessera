@@ -161,6 +161,12 @@ private func isEmptyCondition(_ cond: Value) -> Bool {
     return true
 }
 
+/// True when a wire style has a `focusWithin` entry, so that other elements ignore focus moving inside them.
+func usesFocusWithin(_ styleProp: Value?) -> Bool {
+    guard case .array(let entries) = styleProp?.objectValue?["e"] else { return false }
+    return entries.contains { $0.objectValue?["c"]?.objectValue?["interaction"]?.stringValue == "focusWithin" }
+}
+
 /// Evaluates canonical wire `props["style"]` against the active theme, scheme, size class,
 /// primitive states, interaction states, and ancestor groups (with automatic `disabled` inertness).
 func resolveWireStyle(
@@ -174,6 +180,7 @@ func resolveWireStyle(
     isHovered: Bool,
     isPressed: Bool,
     isFocused: Bool,
+    isFocusWithin: Bool = false,
     groups: [String: Set<String>]
 ) -> ResolvedSwiftStyle {
     guard case .object(let obj) = styleProp else { return ResolvedSwiftStyle() }
@@ -187,8 +194,8 @@ func resolveWireStyle(
         if isFocused {
             activeStates.insert("focus")
             activeStates.insert("focusVisible")
-            activeStates.insert("focusWithin")
         }
+        if isFocused || isFocusWithin { activeStates.insert("focusWithin") }
     }
 
     var writes: [String: Value] = [:]
@@ -746,6 +753,8 @@ public struct TesseraButtonStyle: ButtonStyle {
     let isRegular: Bool
     let reduceMotion: Bool
     let isHovered: Bool
+    let isFocused: Bool
+    let isFocusWithin: Bool
     let groups: [String: Set<String>]
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -759,7 +768,8 @@ public struct TesseraButtonStyle: ButtonStyle {
             isSelected: node.flag("selected"),
             isHovered: isHovered,
             isPressed: configuration.isPressed,
-            isFocused: false,
+            isFocused: isFocused,
+            isFocusWithin: isFocusWithin,
             groups: groups
         )
         configuration.label
