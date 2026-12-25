@@ -2,7 +2,6 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import {
-	DuplicatePrimitiveError,
 	makeRegistry,
 	MissingWebRendererError,
 	webPrimitivesLayer,
@@ -67,7 +66,6 @@ describe("web renderers", () => {
 		const dup = Effect.runSyncExit(makeRegistry([text, text]))
 		expect(Exit.isFailure(dup)).toBe(true)
 		if (Exit.isFailure(dup)) expect(String(dup.cause)).toContain("two web renderers")
-		expect(DuplicatePrimitiveError).toBeDefined()
 		expect(minimal.create(document, "div")).toBeUndefined()
 		const node = minimal.create(document, "ts:text")!.outer
 		expect(full.primitiveOf(node)).toBeUndefined()

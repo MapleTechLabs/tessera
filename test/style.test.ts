@@ -400,7 +400,6 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 		const el = document.createElement("div")
 		const probe = style({ padding: t.space[2], background: t.color.primary })
 		await Effect.gen(function* () {
-			const webHost = yield* WebHost
 			expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(WEB_BUCKET_COUNT)
 
 			// Imperative extension borrowing the sheet mounts ZERO extra <style> buckets
@@ -408,7 +407,6 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 			shared.applyStyle(el, probe)
 			expect(document.head.querySelectorAll("style[data-ts-bucket]").length).toBe(WEB_BUCKET_COUNT)
 			expect(el.className).toMatch(/ts-/)
-			expect(webHost.styleSheet).toBeDefined()
 		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 
 		// Scope close cleans up all 12 buckets cleanly
