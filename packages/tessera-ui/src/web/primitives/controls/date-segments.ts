@@ -282,12 +282,15 @@ const typed = (state: State, type: SegmentType, key: string): Result => {
 	}
 	const entered = (state.enteredSegment === type ? state.enteredKeys : "") + key
 	if (!/^\d+$/.test(entered)) return stay(state)
-	const { max } = limits(state, type)
+	const { min, max } = limits(state, type)
 	const numberValue = Number(entered)
-	const next = setSegment(state, type, numberValue > max ? Number(key) : numberValue)
+	const value = numberValue > max ? Number(key) : numberValue
+	// A leading 0 is only remembered: the segment keeps its value until the digits make a valid one.
+	const isValid = value >= min
+	const next = isValid ? setSegment(state, type, value) : state
 	const isDone = Number(`${numberValue}0`) > max || entered.length >= String(max).length
 	return isDone
-		? { state: { ...next, enteredKeys: "", enteredSegment: null }, move: 1 }
+		? { state: { ...next, enteredKeys: "", enteredSegment: null }, move: isValid ? 1 : 0 }
 		: stay({ ...next, enteredKeys: entered, enteredSegment: type })
 }
 
