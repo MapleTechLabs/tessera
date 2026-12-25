@@ -138,6 +138,8 @@ public struct Node: Identifiable {
         return ""
     }
 
+    var isModal: Bool { tag == .box && flag("modal") }
+
     public func flag(_ key: String) -> Bool {
         if case .bool(true) = props[key] { return true }
         return false
@@ -162,6 +164,8 @@ public struct Node: Identifiable {
 /// A value snapshot. Only publish it after the whole batch has been applied successfully.
 struct Tree {
     var nodes = [0: Node(id: 0, tag: .root)]
+    /// Every modal box, so that lists find theirs without a walk through all nodes.
+    private(set) var modals = Set<Int>()
     var sequence = 0
 
     func lookup(_ id: Int) throws -> Node {
@@ -178,6 +182,7 @@ struct Tree {
     }
 
     private mutating func remove(_ id: Int) {
+        modals.remove(id)
         if let node = nodes.removeValue(forKey: id) {
             for child in node.children { remove(child) }
         }
@@ -200,6 +205,9 @@ struct Tree {
                 for (key, value) in values {
                     if case .null = value { nodes[id]?.props[key] = nil }
                     else { nodes[id]?.props[key] = value }
+                }
+                if values["modal"] != nil {
+                    if nodes[id]?.isModal == true { modals.insert(id) } else { modals.remove(id) }
                 }
             case let .events(id, names):
                 _ = try lookup(id)

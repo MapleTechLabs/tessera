@@ -199,10 +199,35 @@ public struct TesseraView: View {
     }
 }
 
+/// The theme inside a node.
+private func innerTheme(_ node: Node, _ theme: TesseraThemeContext) -> TesseraThemeContext {
+    if case .string(let themeId) = node.props["theme"] { return theme.scoped(to: themeId) }
+    return theme
+}
+
+/// The group states inside a node.
+private func innerGroups(_ node: Node, _ groups: [String: Set<String>], isHovered: Bool) -> [String: Set<String>] {
+    let key: String
+    switch node.props["group"] {
+    case .string(let name): key = name
+    case .bool(true): key = "*"
+    default: return groups
+    }
+    var next = groups
+    var states = Set<String>()
+    if !node.flag("disabled") && isHovered { states.insert("hover") }
+    if node.flag("selected") { states.insert("selected") }
+    next[key] = states
+    if key != "*" { next["*"] = states }
+    return next
+}
+
 private struct Element: View {
     let host: TesseraHost
     let tree: Tree
     let node: Node
+    /// The nodes from here down to a modal. If set, only that modal is shown, in the surroundings these nodes give it.
+    var path: ArraySlice<Int> = []
 
     private var children: some View {
         ForEach(node.children, id: \.self) { id in
@@ -230,27 +255,9 @@ private struct Element: View {
         #endif
     }
 
-    private var activeTheme: TesseraThemeContext {
-        if case .string(let themeId) = node.props["theme"] {
-            return theme.scoped(to: themeId)
-        }
-        return theme
-    }
+    private var activeTheme: TesseraThemeContext { innerTheme(node, theme) }
 
-    private var activeGroups: [String: Set<String>] {
-        guard let gProp = node.props["group"] else { return groups }
-        let key: String
-        if case .string(let name) = gProp { key = name }
-        else if case .bool(true) = gProp { key = "*" }
-        else { return groups }
-        var next = groups
-        var states = Set<String>()
-        if !node.flag("disabled") && isHovered { states.insert("hover") }
-        if node.flag("selected") { states.insert("selected") }
-        next[key] = states
-        if key != "*" { next["*"] = states }
-        return next
-    }
+    private var activeGroups: [String: Set<String>] { innerGroups(node, groups, isHovered: isHovered) }
 
     private var effectiveScheme: ColorScheme {
         activeTheme.colorScheme ?? colorScheme
@@ -276,7 +283,12 @@ private struct Element: View {
 
     @ViewBuilder private var contentView: some View {
         let style = hasStyle ? resolvedStyle : nil
-        if let customRenderer = host.renderer(for: node.tag.rawValue) {
+        if let next = path.first {
+            if !(style?.hidden ?? (node.tag == .box && node.flag("hidden"))), let child = tree.nodes[next] {
+                let modal = Element(host: host, tree: tree, node: child, path: path.dropFirst())
+                if let style { modal.modifier(TypographyModifier(style: style)) } else { modal }
+            }
+        } else if let customRenderer = host.renderer(for: node.tag.rawValue) {
             if style?.hidden == true {
                 EmptyView()
             } else {
@@ -293,6 +305,7 @@ private struct Element: View {
                     reduceMotion: reduceMotion,
                     groups: groups
                 ))
+                .environment(\.tesseraModalsInList, false)
             }
         } else if style?.hidden == true && node.tag != .box && node.tag != .root {
             EmptyView()
@@ -550,12 +563,12 @@ private struct Box<Content: View>: View {
     @ViewBuilder private var panel: some View {
         let scroll = node.string("scroll")
         if !node.string("disclosure").isEmpty {
-            DisclosureGroup(node.string("disclosure")) { layout }
+            DisclosureGroup(node.string("disclosure")) { layout.environment(\.tesseraModalsInList, false) }
         } else if scroll == "horizontal" || scroll == "vertical" {
             ScrollView(scroll == "horizontal" ? .horizontal : .vertical) {
                 if scroll == "vertical" && !isHorizontal && node.length("columns") == nil && style?.justify == nil {
                     let align = style?.align ?? node.string("align")
-                    LazyRows(host: host, tree: tree, ids: visibleChildIds, gap: style?.rowGap ?? node.length("gap") ?? 0,
+                    LazyRows(host: host, tree: tree, list: node.id, ids: visibleChildIds, gap: style?.rowGap ?? node.length("gap") ?? 0,
                              alignment: align == "end" ? .trailing : align == "center" ? .center : .leading, emit: emit)
                 } else if scroll == "vertical" {
                     LazyVStack(spacing: 0) {
@@ -590,28 +603,46 @@ private struct Box<Content: View>: View {
     var body: some View {
         let isHidden = style?.hidden ?? node.flag("hidden")
         if node.flag("modal") {
-            Color.clear.frame(width: 0, height: 0).sheet(isPresented: Binding(
-                get: { !isHidden },
-                set: { if !$0 && !node.flag("persistent") { emit("dismiss") } }
-            )) {
-                styled.interactiveDismissDisabled(node.flag("persistent"))
+            ModalPlace {
+                Color.clear.frame(width: 0, height: 0).sheet(isPresented: Binding(
+                    get: { !isHidden },
+                    set: { if !$0 && !node.flag("persistent") { emit("dismiss") } }
+                )) {
+                    styled.interactiveDismissDisabled(node.flag("persistent"))
+                }
             }
         } else if !isHidden { styled }
     }
 }
 
-/// A vertical list that builds each row when it first scrolls into view.
-/// A field loses focus when its lazy row leaves the screen, so a list whose first rows hold an input builds them all.
+/// Presents a modal here, unless the list around it does.
+private struct ModalPlace<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.tesseraModalsInList) private var isInList
+
+    var body: some View {
+        if isInList { Color.clear.frame(width: 0, height: 0) } else { content }
+    }
+}
+
+/// A vertical list that builds each row when it first scrolls into view, and presents the modals inside its rows itself.
+/// Its first rows are all built if they hold an input, which would lose focus when its lazy row leaves the screen, or
+/// a modal that only a component or disclosure can present.
 private struct LazyRows: View {
     let host: TesseraHost
     let tree: Tree
+    let list: Int
     let ids: [Int]
     let gap: CGFloat
     let alignment: HorizontalAlignment
     let emit: (String) -> Void
 
     /// Decided once, when the list first has rows: switching later would rebuild every row and lose its state.
-    private final class Mode { var isLazy: Bool? }
+    private final class Mode {
+        var isLazy: Bool?
+        /// Modals stay in place once opened, so that closing them is a change and not a removal.
+        var opened = Set<Int>()
+    }
     @State private var mode = Mode()
 
     @Environment(\.tesseraTheme) private var theme
@@ -619,10 +650,13 @@ private struct LazyRows: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tesseraModalsInList) private var isInList
 
     private var isLazy: Bool {
         if let known = mode.isLazy { return known }
-        if !ids.isEmpty { mode.isLazy = !ids.contains(where: hasInput) }
+        if !ids.isEmpty {
+            mode.isLazy = !ids.contains(where: hasInput) && !tree.modals.contains { path(to: $0)?.isOpaque == true }
+        }
         return mode.isLazy ?? true
     }
 
@@ -632,45 +666,74 @@ private struct LazyRows: View {
     }
 
     private func isModal(_ node: Node) -> Bool {
-        node.tag == .box && node.flag("modal") && host.renderer(for: node.tag.rawValue) == nil
+        node.isModal && host.renderer(for: node.tag.rawValue) == nil
+    }
+
+    /// The nodes from a row down to a modal in it. It is opaque if a component or disclosure decides whether to show it.
+    private func path(to modal: Int) -> (nodes: [Int], isOpaque: Bool)? {
+        guard let node = tree.nodes[modal], isModal(node) else { return nil }
+        var nodes = [modal], isOpaque = false, next = node.parent
+        while let id = next, id != list, let node = tree.nodes[id] {
+            // A modal shows the ones inside it, and images and inputs show no children.
+            if isModal(node) || node.tag == .image || node.tag == .input { return nil }
+            if host.renderer(for: node.tag.rawValue) != nil || !node.string("disclosure").isEmpty { isOpaque = true }
+            nodes.append(id)
+            next = node.parent
+        }
+        return next == list ? (nodes.reversed(), isOpaque) : nil
+    }
+
+    /// The modals to present: those that are open, may be opened by their style, or were open before.
+    private var modals: [[Int]] {
+        tree.modals.sorted().compactMap { id in
+            guard let node = tree.nodes[id] else { return nil }
+            if !mode.opened.contains(id) {
+                let style = node.props["style"]?.objectValue
+                let isStyled = style?["d"]?.objectValue?["hidden"] != nil ||
+                    style?["e"]?.arrayValue?.contains { $0.objectValue?["d"]?.objectValue?["hidden"] != nil } == true
+                guard isStyled || !node.flag("hidden") else { return nil }
+            }
+            guard let path = path(to: id), !path.isOpaque else { return nil }
+            mode.opened.insert(id)
+            return path.nodes
+        }
     }
 
     /// Whether a row takes no space at all. Its own hover state isn't known here and counts as off.
-    private func isEmpty(_ id: Int) -> Bool {
+    private func isEmpty(_ id: Int, theme outer: TesseraThemeContext, scheme: ColorScheme, groups: [String: Set<String>]) -> Bool {
         guard let node = tree.nodes[id] else { return true }
         if node.tag == .literal { return node.text.isEmpty }
         if isModal(node) { return false }
+        let theme = innerTheme(node, outer)
+        let scheme = theme.colorScheme ?? scheme
         var hidden: Bool?
         if node.props["style"] != nil {
-            var scoped = theme
-            if case .string(let name) = node.props["theme"] { scoped = theme.scoped(to: name) }
             #if os(macOS)
             let isRegular = true
             #else
             let isRegular = horizontalSizeClass == .regular
             #endif
             hidden = resolveWireStyle(
-                node.props["style"], theme: scoped, scheme: scoped.colorScheme ?? colorScheme, isRegular: isRegular,
+                node.props["style"], theme: theme, scheme: scheme, isRegular: isRegular,
                 reduceMotion: reduceMotion, isDisabled: node.flag("disabled"), isSelected: node.flag("selected"),
                 isHovered: false, isPressed: false, isFocused: false, groups: groups
             ).hidden
         }
         if hidden == true { return true }
         if host.renderer(for: node.tag.rawValue) != nil { return false }
-        if case .custom = node.tag { return node.children.allSatisfy(isEmpty) }
+        if case .custom = node.tag {
+            let groups = innerGroups(node, groups, isHovered: false)
+            return node.children.allSatisfy { isEmpty($0, theme: theme, scheme: scheme, groups: groups) }
+        }
         return node.tag == .box && hidden == nil && node.flag("hidden")
     }
 
     private var rows: some View {
-        let first = ids.first { !isEmpty($0) }
+        let first = ids.first { !isEmpty($0, theme: theme, scheme: colorScheme, groups: groups) }
         return ForEach(ids, id: \.self) { id in
             // Always one view per row, even for a hidden one, so the stack can count rows without building them.
             LazyRow(gap: gap, isFirst: id == first, alignment: alignment) {
-                if let child = tree.nodes[id] {
-                    // A sheet can open while its place in the list is out of view, so it lives outside the rows.
-                    if isModal(child) { Color.clear.frame(width: 0, height: 0) }
-                    else { Element(host: host, tree: tree, node: child) }
-                }
+                if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
             }
         }
     }
@@ -685,9 +748,13 @@ private struct LazyRows: View {
             }
             Color.clear.frame(height: 1).onAppear { emit("reachEnd") }
         }
+        .environment(\.tesseraModalsInList, isInList || isLazy)
         .background {
-            ForEach(ids.filter { tree.nodes[$0].map(isModal) == true }, id: \.self) { id in
-                if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
+            // A modal can open while its row is out of view or not built yet, so it lives outside the rows.
+            if isLazy && !isInList {
+                ForEach(modals, id: \.last) { path in
+                    if let row = tree.nodes[path[0]] { Element(host: host, tree: tree, node: row, path: path.dropFirst()) }
+                }
             }
         }
     }

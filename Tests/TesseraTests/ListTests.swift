@@ -30,6 +30,8 @@ private final class Stage {
     let window: NSWindow
     private(set) var built: [Int: Set<UUID>] = [:]
     private(set) var sent: [String] = []
+    /// What the last drawn "context" node was given.
+    private(set) var context: TesseraNodeContext?
     private var sequence = 0
 
     init() {
@@ -39,6 +41,12 @@ private final class Stage {
         host.register("probe") { ctx in
             Probe(id: ctx.id, size: CGSize(width: ctx.cgFloat("w") ?? 50, height: ctx.cgFloat("h") ?? 40)) { seen($0, $1) }
         }
+        var given: (TesseraNodeContext) -> Void = { _ in }
+        host.register("context") { ctx in
+            let _ = given(ctx)
+            Color.clear.frame(width: 80, height: 40)
+        }
+        host.register("holder") { ctx in VStack { ctx.children } }
         view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200, height: 300))
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 300), styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -46,6 +54,7 @@ private final class Stage {
         window.orderBack(nil)
         seen = { [unowned self] in built[$0, default: []].insert($1) }
         post = { [unowned self] in sent.append($0) }
+        given = { [unowned self] in context = $0 }
     }
 
     func close() {
@@ -163,6 +172,24 @@ final class ListTests: XCTestCase {
         XCTAssertEqual(stage.frame(100)?.minY, 33)
     }
 
+    /// The first row shows only because of the group, or the theme, that its own row passes down.
+    @MainActor func testFirstRowVisibleThroughItsOwnRowLeavesNoGap() throws {
+        let cases = [
+            (#""group":"g","selected":true"#, #"{"group":{"name":"g","state":"selected"}}"#),
+            (#""theme":"dark""#, #"{"scheme":"dark"}"#)
+        ]
+        for (row, condition) in cases {
+            let stage = stage()
+            try stage.apply(#"["props",0,{"$themes":{"root":{"id":"root","colorScheme":"light"},"dark":{"id":"dark","parentId":"root","colorScheme":"dark"}}}]"#)
+            try stage.list(100..<102, props: #","gap":12"#)
+            let style = #"{"h":"x","e":[{"c":{},"d":{"hidden":true}},{"c":\#(condition),"d":{"hidden":false}}]}"#
+            try stage.apply(#"["create",10,"ts:none"],["props",10,{\#(row)}],["insert",1,10,100]"#,
+                            Stage.row(11, in: 10), #"["props",11,{"style":\#(style)}]"#)
+            XCTAssertEqual(stage.frame(11)?.minY, 1, row)
+            XCTAssertEqual(stage.frame(100)?.minY, 53, row)
+        }
+    }
+
     @MainActor func testNarrowRowsSitAtTheListEdge() throws {
         for (align, x) in [("stretch", 0), ("start", 0), ("center", 75), ("end", 150)] as [(String, CGFloat)] {
             let stage = stage()
@@ -245,6 +272,67 @@ final class ListTests: XCTestCase {
             XCTAssertEqual(stage.visible.last, 139)
             XCTAssertEqual(stage.built.values.map(\.count).max(), 1)
         }
+    }
+
+    /// Waits for a sheet to open or close.
+    @MainActor private func sheets(_ count: Int, in stage: Stage) -> [NSWindow] {
+        for _ in 0..<20 where stage.window.sheets.count != count { stage.draw() }
+        return stage.window.sheets
+    }
+
+    @MainActor func testSheetInsideARowOpensOnceAndOutlivesTheRow() throws {
+        let stage = stage()
+        try stage.apply(#"["props",0,{"$themes":{"root":{"id":"root","space":{"2":8}},"dark":{"id":"dark","parentId":"root","colorScheme":"dark","space":{"2":5}}}}]"#)
+        try stage.list(100..<200)
+        // Row 10 holds box 11, which holds the sheet, as a dialog with a trigger does.
+        try stage.apply(#"["create",10,"ts:box"],["props",10,{"theme":"dark","group":"g","selected":true}],["insert",1,10,150]"#,
+                        Stage.row(12, in: 10), #"["create",11,"ts:box"],["insert",10,11,null]"#,
+                        #"["create",20,"ts:box"],["props",20,{"modal":true,"hidden":true}],["events",20,["dismiss"]],["insert",11,20,null]"#,
+                        Stage.row(21, in: 20), #"["create",22,"ts:context"],["insert",20,22,null]"#)
+        XCTAssertLessThan(stage.built.count, 30)
+        XCTAssertNil(stage.built[12])
+        try stage.apply(#"["props",20,{"hidden":false}]"#)
+        let sheet = try XCTUnwrap(sheets(1, in: stage).first)
+        XCTAssertEqual(stage.context?.space("2"), 5)
+        XCTAssertEqual(stage.context?.colorScheme, .dark)
+        XCTAssertEqual(stage.context?.groups["g"], ["selected"])
+        // The row is built, leaves the screen and comes back. The sheet stays the same one.
+        func showRow(_ shown: Bool) {
+            stage.scroll(to: shown ? 1500 : 0)
+            for _ in 0..<10 where shown && stage.frame(12) == nil { stage.scroll(to: stage.offset + 100) }
+            XCTAssertEqual(stage.frame(12) != nil, shown)
+        }
+        for shown in [true, false, true, false] {
+            showRow(shown)
+            XCTAssertEqual(stage.window.sheets, [sheet])
+        }
+        XCTAssertEqual(stage.built[21]?.count, 1)
+        sheet.cancelOperation(nil)
+        stage.draw()
+        XCTAssertEqual(stage.count("dismiss"), 1)
+        for shown in [false, true] {
+            showRow(shown)
+            try stage.apply(#"["props",20,{"hidden":true}]"#)
+            XCTAssertEqual(sheets(0, in: stage).count, 0)
+            try stage.apply(#"["props",20,{"hidden":false}]"#)
+            XCTAssertEqual(sheets(1, in: stage).count, 1)
+        }
+        // A hidden row takes its sheet with it.
+        try stage.apply(#"["props",10,{"hidden":true}]"#)
+        XCTAssertEqual(sheets(0, in: stage).count, 0)
+    }
+
+    /// Only the component knows whether it shows its children, so its sheets stay inside it.
+    @MainActor func testSheetInsideARegisteredComponentOpens() throws {
+        let stage = stage()
+        try stage.list([])
+        try stage.apply((100..<200).map { Stage.row($0) }.joined(separator: ","),
+                        #"["create",10,"ts:holder"],["insert",1,10,null],["create",20,"ts:box"],["props",20,{"modal":true,"hidden":true}],["insert",10,20,null]"#,
+                        Stage.row(21, in: 20))
+        try stage.apply(#"["props",20,{"hidden":false}]"#)
+        XCTAssertEqual(sheets(1, in: stage).count, 1)
+        try stage.apply(#"["props",20,{"hidden":true}]"#)
+        XCTAssertEqual(sheets(0, in: stage).count, 0)
     }
 
     @MainActor func testSheetOpensWhileItsRowIsOutOfView() throws {

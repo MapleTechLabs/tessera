@@ -383,6 +383,11 @@ private struct TesseraGroupsKey: EnvironmentKey {
     static let defaultValue: [String: Set<String>] = [:]
 }
 
+/// True inside the rows of a list that presents their modals itself.
+private struct TesseraModalsInListKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var tesseraTheme: TesseraThemeContext {
         get { self[TesseraThemeKey.self] }
@@ -392,5 +397,10 @@ extension EnvironmentValues {
     var tesseraGroups: [String: Set<String>] {
         get { self[TesseraGroupsKey.self] }
         set { self[TesseraGroupsKey.self] = newValue }
+    }
+
+    var tesseraModalsInList: Bool {
+        get { self[TesseraModalsInListKey.self] }
+        set { self[TesseraModalsInListKey.self] = newValue }
     }
 }
