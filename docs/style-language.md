@@ -101,6 +101,8 @@ h.box
 
 Attach styles and themes to any builder (`.style(a, cond && b)`, `.theme(cond && dense)`, `.group("option")`) or pass `style` / `theme` / `group` props directly to any `component(...)` or `@mapletechlabs/tessera-ui` control (`Button({ label: "Save", style: s.accent, theme: dense }, { press })`) — `component(...)` automatically composes caller-supplied `style`, `theme`, and `group` onto its returned root element.
 
+On the web, changing the theme of an element that is on the page shows the new values at once: transitions do not run for what the theme changes, and still run for everything else.
+
 ## Precedence, shorthands, and clearing
 
 - **Intra-object shorthands**: Specific edge (`paddingStart`) beats axis (`paddingX`), which beats all-edge (`padding`). Specific corner (`radiusTopStart`) beats side (`radiusTop`), which beats all-corner (`radius`).
