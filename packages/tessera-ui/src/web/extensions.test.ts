@@ -2,9 +2,7 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import {
 	bindWebExtensions,
-	DuplicateWebExtensionError,
 	makeWebExtensions,
-	MissingWebExtensionsError,
 	webExtension,
 	webExtensionsLayer,
 } from "@mapletechlabs/tessera/web/extensions"
@@ -129,7 +127,6 @@ it("rejects duplicate and missing web extensions in the Layer error channel", as
 	if (Exit.isFailure(dup)) {
 		expect(String(dup.cause)).toContain("DuplicateWebExtensionError")
 	}
-	expect(DuplicateWebExtensionError).toBeDefined()
 
 	const missing = await Effect.runPromiseExit(
 		Effect.void.pipe(
@@ -144,7 +141,6 @@ it("rejects duplicate and missing web extensions in the Layer error channel", as
 	if (Exit.isFailure(missing)) {
 		expect(String(missing.cause)).toContain("Second")
 	}
-	expect(MissingWebExtensionsError).toBeDefined()
 })
 
 it("mounts element children into a container extension's content host and preserves dynamic updates", async () => {

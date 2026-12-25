@@ -117,13 +117,13 @@ const typed = "the quick brown fox jumps over the lazy dog, then types some more
 
 describe("ts:textField revisions over the native wire", () => {
 	it("keeps every keystroke, in order, with late and out-of-step echoes", async () => {
-		for (const seed of [1, 2, 3, 4, 5]) {
+		await Promise.all([1, 2, 3, 4, 5].map(async (seed) => {
 			const result = await run(chars(typed), { seed, latencyMs: 30 })
 			expect(result.native).toBe(typed)
 			expect(result.model.field.text).toBe(typed)
 			// Never shown a dropped or reordered character: every frame is a prefix of what was typed.
 			for (const text of result.shown) expect(typed.startsWith(text)).toBe(true)
-		}
+		}))
 	})
 
 	it("control: a field that applies every echo loses keystrokes in the same harness", async () => {
@@ -148,31 +148,31 @@ describe("ts:textField revisions over the native wire", () => {
 
 	it("applies the Model's #tag transform while typing on", async () => {
 		const text = "ship #release today and #ops tomorrow"
-		for (const seed of [11, 12, 13]) {
+		await Promise.all([11, 12, 13].map(async (seed) => {
 			const result = await run(chars(text), { seed, latencyMs: 30 })
 			expect(result.native).toBe(tagsUpper(text))
 			expect(result.model.field.text).toBe(tagsUpper(text))
-		}
+		}))
 	})
 
 	it("clears on submit, keeping what was typed after it", async () => {
 		const keys: Array<Key> = [...chars("first line  "), "Submit", ...chars("second")]
-		for (const seed of [21, 22, 23]) {
+		await Promise.all([21, 22, 23].map(async (seed) => {
 			const result = await run(keys, { seed, latencyMs: 30 })
 			expect(result.model.sent).toEqual(["first line"])
 			expect(result.native).toBe("second")
 			expect(result.model.field.text).toBe("second")
-		}
+		}))
 	})
 
 	it("ignores a second Enter that lands before the clear", async () => {
 		const keys: Array<Key> = [...chars("once"), "Submit", "Submit", ...chars("x")]
-		for (const seed of [41, 42, 43]) {
+		await Promise.all([41, 42, 43].map(async (seed) => {
 			const result = await run(keys, { seed, latencyMs: 30 })
 			expect(result.model.sent).toEqual(["once"])
 			expect(result.native).toBe("x")
 			expect(result.model.field.text).toBe("x")
-		}
+		}))
 	})
 
 	it("clears on submit when idle", async () => {
