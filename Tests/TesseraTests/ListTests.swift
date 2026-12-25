@@ -96,6 +96,9 @@ private final class Stage {
         return find(view)
     }
 
+    /// Less than the window's 200 on a Mac that always shows scrollbars.
+    var width: CGFloat { all(NSScrollView.self)[0].contentView.bounds.width }
+
     var offset: CGFloat { all(NSScrollView.self)[0].contentView.bounds.minY }
 
     func scroll(to y: CGFloat) {
@@ -198,11 +201,13 @@ final class ListTests: XCTestCase {
 
     /// The column is as wide as its widest row and in the middle, so only a row that fills the list moves the others.
     @MainActor func testNarrowRowsArePlacedInAColumnAsWideAsTheWidestRow() throws {
-        for (align, x) in [("stretch", 0), ("start", 0), ("center", 75), ("end", 150)] as [(String, CGFloat)] {
+        for (align, part) in [("stretch", 0), ("start", 0), ("center", 0.5), ("end", 1)] as [(String, CGFloat)] {
             for isFilled in [false, true] {
                 let stage = stage()
                 try stage.list(100..<140, props: #","align":"\#(align)""#, isFilled: isFilled)
-                XCTAssertEqual(stage.frame(100)?.minX, isFilled ? x : 75, "\(align) \(isFilled)")
+                // Rows are 50 wide. SwiftUI rounds to half a point or a whole one, depending on the display.
+                let x = (stage.width - 50) * (isFilled ? part : 0.5)
+                XCTAssertEqual(try XCTUnwrap(stage.frame(100)).minX, x, accuracy: 0.5, "\(align) \(isFilled)")
                 XCTAssertEqual(stage.built.count < 40, isFilled)
             }
         }
@@ -213,7 +218,7 @@ final class ListTests: XCTestCase {
         try stage.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],["insert",0,1,null]"#, Stage.filler())
         try stage.apply(#"["remove",1001]"#)
         try stage.apply((100..<140).map { Stage.row($0) }.joined(separator: ","))
-        XCTAssertEqual(stage.frame(100)?.minX, 75)
+        XCTAssertEqual(try XCTUnwrap(stage.frame(100)).minX, (stage.width - 50) / 2, accuracy: 0.5)
         try stage.apply((100..<140).map { #"["remove",\#($0)]"# }.joined(separator: ","))
         try stage.apply((200..<240).map { Stage.row($0) }.joined(separator: ","), Stage.filler())
         XCTAssertEqual(stage.frame(200)?.minX, 0)
