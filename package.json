@@ -57,7 +57,7 @@
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.sheets.json",
 		"check:consumer": "bun scripts/check-consumer.ts",
-		"check": "bun run icons --check && bun run typecheck && bun run test && bun run docs && bun run docs:kit && bun run check:consumer"
+		"check": "bun scripts/check.ts"
 	},
 	"devDependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
