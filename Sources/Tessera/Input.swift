@@ -8,6 +8,7 @@ struct Input: View {
     @State private var draft: String
     @State private var editing: Editing?
     @State private var picking = false
+    @State private var autofocused = false
     @FocusState private var focused: Bool
 
     init(node: Node, onFiles: (([URL]) -> Void)?, emit: @escaping (String, [String: Any]) -> Void) {
@@ -132,7 +133,11 @@ struct Input: View {
             }
             .onChange(of: node.string("value")) { _, value in draft = value }
             .onChange(of: InputState(node)) { _, state in receive(state) }
-            .onAppear { if node.flag("autofocus") { focused = true } }
+            .onAppear {
+                // A list row appears again each time it scrolls back into view.
+                if node.flag("autofocus") && !autofocused { focused = true }
+                autofocused = true
+            }
             .monospaced(node.flag("mono"))
             .submitLabel(returnKey)
             .onSubmit {

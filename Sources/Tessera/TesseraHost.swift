@@ -497,9 +497,12 @@ private struct Box<Content: View>: View {
         }
     }
 
-    @ViewBuilder private var layout: some View {
-        let isHorizontal = style?.layout == "row" || style?.layout == "inline-row" ||
+    private var isHorizontal: Bool {
+        style?.layout == "row" || style?.layout == "inline-row" ||
             (style?.layout == nil && node.string("axis") == "horizontal")
+    }
+
+    @ViewBuilder private var layout: some View {
         let colGap = style?.columnGap ?? node.length("gap") ?? 0
         let rGap = style?.rowGap ?? node.length("gap") ?? 0
         let align = style?.align ?? node.string("align")
@@ -550,7 +553,11 @@ private struct Box<Content: View>: View {
             DisclosureGroup(node.string("disclosure")) { layout }
         } else if scroll == "horizontal" || scroll == "vertical" {
             ScrollView(scroll == "horizontal" ? .horizontal : .vertical) {
-                if scroll == "vertical" {
+                if scroll == "vertical" && !isHorizontal && node.length("columns") == nil && style?.justify == nil {
+                    let align = style?.align ?? node.string("align")
+                    LazyRows(host: host, tree: tree, ids: visibleChildIds, gap: style?.rowGap ?? node.length("gap") ?? 0,
+                             alignment: align == "end" ? .trailing : align == "center" ? .center : .leading, emit: emit)
+                } else if scroll == "vertical" {
                     LazyVStack(spacing: 0) {
                         Color.clear.frame(height: 1).onAppear { emit("reachStart") }
                         layout
@@ -590,6 +597,124 @@ private struct Box<Content: View>: View {
                 styled.interactiveDismissDisabled(node.flag("persistent"))
             }
         } else if !isHidden { styled }
+    }
+}
+
+/// A vertical list that builds each row when it first scrolls into view.
+/// A field loses focus when its lazy row leaves the screen, so a list whose first rows hold an input builds them all.
+private struct LazyRows: View {
+    let host: TesseraHost
+    let tree: Tree
+    let ids: [Int]
+    let gap: CGFloat
+    let alignment: HorizontalAlignment
+    let emit: (String) -> Void
+
+    /// Decided once, when the list first has rows: switching later would rebuild every row and lose its state.
+    private final class Mode { var isLazy: Bool? }
+    @State private var mode = Mode()
+
+    @Environment(\.tesseraTheme) private var theme
+    @Environment(\.tesseraGroups) private var groups
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isLazy: Bool {
+        if let known = mode.isLazy { return known }
+        if !ids.isEmpty { mode.isLazy = !ids.contains(where: hasInput) }
+        return mode.isLazy ?? true
+    }
+
+    private func hasInput(_ id: Int) -> Bool {
+        guard let node = tree.nodes[id], !isModal(node) else { return false }
+        return node.tag == .input || node.children.contains(where: hasInput)
+    }
+
+    private func isModal(_ node: Node) -> Bool {
+        node.tag == .box && node.flag("modal") && host.renderer(for: node.tag.rawValue) == nil
+    }
+
+    /// Whether a row takes no space at all. Its own hover state isn't known here and counts as off.
+    private func isEmpty(_ id: Int) -> Bool {
+        guard let node = tree.nodes[id] else { return true }
+        if node.tag == .literal { return node.text.isEmpty }
+        if isModal(node) { return false }
+        var hidden: Bool?
+        if node.props["style"] != nil {
+            var scoped = theme
+            if case .string(let name) = node.props["theme"] { scoped = theme.scoped(to: name) }
+            #if os(macOS)
+            let isRegular = true
+            #else
+            let isRegular = horizontalSizeClass == .regular
+            #endif
+            hidden = resolveWireStyle(
+                node.props["style"], theme: scoped, scheme: scoped.colorScheme ?? colorScheme, isRegular: isRegular,
+                reduceMotion: reduceMotion, isDisabled: node.flag("disabled"), isSelected: node.flag("selected"),
+                isHovered: false, isPressed: false, isFocused: false, groups: groups
+            ).hidden
+        }
+        if hidden == true { return true }
+        if host.renderer(for: node.tag.rawValue) != nil { return false }
+        if case .custom = node.tag { return node.children.allSatisfy(isEmpty) }
+        return node.tag == .box && hidden == nil && node.flag("hidden")
+    }
+
+    private var rows: some View {
+        let first = ids.first { !isEmpty($0) }
+        return ForEach(ids, id: \.self) { id in
+            // Always one view per row, even for a hidden one, so the stack can count rows without building them.
+            LazyRow(gap: gap, isFirst: id == first, alignment: alignment) {
+                if let child = tree.nodes[id] {
+                    // A sheet can open while its place in the list is out of view, so it lives outside the rows.
+                    if isModal(child) { Color.clear.frame(width: 0, height: 0) }
+                    else { Element(host: host, tree: tree, node: child) }
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        LazyVStack(alignment: alignment, spacing: 0) {
+            Color.clear.frame(height: 1).onAppear { emit("reachStart") }
+            if isLazy { rows }
+            else {
+                VStack(alignment: alignment, spacing: 0) { rows }
+                    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
+            }
+            Color.clear.frame(height: 1).onAppear { emit("reachEnd") }
+        }
+        .background {
+            ForEach(ids.filter { tree.nodes[$0].map(isModal) == true }, id: \.self) { id in
+                if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
+            }
+        }
+    }
+}
+
+/// One list row with the gap above it. A hidden row has no subviews and takes no space, gap included.
+private struct LazyRow: Layout {
+    let gap: CGFloat
+    let isFirst: Bool
+    let alignment: HorizontalAlignment
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        return CGSize(width: sizes.map(\.width).max() ?? 0,
+                      height: sizes.map(\.height).reduce(0, +) + gap * CGFloat(sizes.count - (isFirst ? 1 : 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let offer = ProposedViewSize(width: proposal.width, height: nil)
+        let x = alignment == .trailing ? bounds.maxX : alignment == .center ? bounds.midX : bounds.minX
+        let anchor: UnitPoint = alignment == .trailing ? .topTrailing : alignment == .center ? .top : .topLeading
+        var y = bounds.minY + (isFirst ? 0 : gap)
+        for (index, view) in subviews.enumerated() {
+            view.place(at: CGPoint(x: x, y: y), anchor: anchor, proposal: offer)
+            if index < subviews.count - 1 { y += view.sizeThatFits(offer).height + gap }
+        }
     }
 }
 
