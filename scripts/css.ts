@@ -10,6 +10,7 @@ import { getThemeData, validateThemeData, type AnyTheme } from "../src/style/the
 import { getTokenData, validateTokenData, type TokenSystem } from "../src/style/tokens.ts"
 import {
 	BASE_RESET_CSS,
+	compareAtoms,
 	compileStyleAtoms,
 	emitAllDynamicRulesCss,
 	emitRootTokensCss,
@@ -109,7 +110,7 @@ export const compileCssResult = (options: GenerateCssOptions): Result.Result<str
 	const emitBucket = (b: number) => {
 		const list = bucketAtoms.get(b)
 		if (!list || list.length === 0) return
-		list.sort((a, b2) => a.specificity - b2.specificity || a.className.localeCompare(b2.className))
+		list.sort(compareAtoms)
 		sections.push(wrapLayer(list.map((a) => a.css).join("\n"), b, layers))
 	}
 

@@ -88,6 +88,27 @@ const web = Renderer.mount(Settings, {}, document.body).pipe(
 )
 ```
 
+## Many rows
+
+When one row changes, the screen's `view` runs again and builds every row. With hundreds of rows, wrap each one in `h.lazy`. It gives back the row it built last time while the arguments stay the same:
+
+```ts
+view: (h, m) =>
+	TableBody({
+		children: m.services.map((service) => h.lazy(serviceRow, service, service.id === m.selected)),
+	})
+```
+
+[`LazyRows.ts`](../../docs/examples/LazyRows.ts) is the whole screen. The same call works for the rows of `List` and for `h.box.children`, on the web and in SwiftUI. Three rules:
+
+- **Declare the row function outside the view.** A function made during a render is new every time, so nothing is reused.
+- **Keep a row's object while the row is unchanged.** Arguments are compared with `===`. Change one row with `rows.map((row) => (row.id === id ? { ...row, name } : row))`. Pass the row first, because the first argument tells rows apart.
+- **Read nothing in the row function except its arguments.** Anything else, such as another part of the model, shows old data. Pass it as an argument instead.
+
+If every row is a new object, for example after a refetch, every row is built again and `h.lazy` adds its own cost: updates of the kit table were 14 to 45% slower than without it. Keep the old object for each row that did not change, as `keepUnchanged` does in the example.
+
+The components do not do this for you. They receive rows that are already built. A `reorderable` `List` gains less, about 2x, because it wraps every row in new move controls on each render.
+
 ## Build the showcase
 
 ```sh

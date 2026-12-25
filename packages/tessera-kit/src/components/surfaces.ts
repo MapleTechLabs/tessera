@@ -525,6 +525,7 @@ export const TableHeader = kitComponent<ContainerProps>({
 	view: (h, p) => h.box.style(kitStyles.tableHeader).children(p.children),
 })
 
+/** With many rows, build each one with `h.lazy`, so a change to one row leaves the others alone. See "Many rows" in the README. */
 export const TableBody = kitComponent<ContainerProps>({
 	name: "TableBody",
 	view: (h, p) => h.box.style(kitStyles.tableBody).children(p.children),

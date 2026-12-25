@@ -1,8 +1,9 @@
-import { getStyleTokenOwners, type Style } from "./style.ts"
+import { getStyleTokenOwners, type Style, type StyleEntry } from "./style.ts"
 import { getThemeData, type AnyTheme, type ThemeData } from "./theme.ts"
 import type { TokenSystemData } from "./tokens.ts"
 import {
 	BASE_RESET_CSS,
+	compareAtoms,
 	compileDynamicInline,
 	compileStyleAtoms,
 	emitRootTokensCss,
@@ -18,6 +19,22 @@ export * from "./webCompiler.ts"
 
 export const WEB_BUCKET_COUNT = 12
 
+/**
+ * A new rule rewrites the text of one `<style>`, so a bucket continues in a further `<style>` once it holds
+ * this many rules. `insertRule` would be cheaper still, but would hide the rules from code that copies the
+ * text of the document's `<style>` elements.
+ */
+const MAX_CHUNK_ATOMS = 16
+
+/** One `<style>` of a bucket, and its rules in `compareAtoms` order. */
+interface AtomChunk {
+	readonly el: HTMLStyleElement
+	readonly atoms: CompiledAtom[]
+}
+
+const NONE: readonly string[] = []
+const NO_VARS: Readonly<Record<string, string>> = {}
+
 export interface WebStyleSheet {
 	readonly applyStyle: (node: HTMLElement, style: Style | undefined) => void
 	readonly applyTheme: (node: HTMLElement, theme: AnyTheme | undefined) => void
@@ -26,59 +43,90 @@ export interface WebStyleSheet {
 }
 
 export const createWebStyleSheet = (doc: Document = document): WebStyleSheet => {
-	const buckets: HTMLStyleElement[] = []
+	/** The elements of each bucket in document order. The first carries `data-ts-bucket`, the others `data-ts-bucket-part`. */
+	const buckets: AtomChunk[][] = []
 	for (let i = 0; i < WEB_BUCKET_COUNT; i++) {
 		const el = doc.createElement("style")
 		el.dataset.tsBucket = String(i)
 		doc.head.append(el)
-		buckets.push(el)
+		buckets.push([{ el, atoms: [] }])
 	}
-	buckets[0]!.textContent = BASE_RESET_CSS
+	buckets[0]![0]!.el.textContent = BASE_RESET_CSS
 
 	const emittedTokens = new Set<string>()
 	const emittedThemes = new Set<string>()
 	const emittedAtoms = new Set<string>()
-	const bucketAtoms: CompiledAtom[][] = Array.from({ length: WEB_BUCKET_COUNT }, () => [])
+	/** Chunks whose text is behind their atoms. Empty again whenever `applyStyle` returns. */
+	const staleChunks = new Set<AtomChunk>()
 	const appliedClasses = new WeakMap<HTMLElement, readonly string[]>()
-	const appliedVars = new WeakMap<HTMLElement, readonly string[]>()
+	const appliedVars = new WeakMap<HTMLElement, Readonly<Record<string, string>>>()
 	let regularBreakpoint = 768
+	/** Classes of styles and entries whose atoms are in the sheet, compiled for the current `regularBreakpoint`. */
+	let compiledClasses = new WeakMap<Style | StyleEntry, readonly string[]>()
 
-	const appendToBucket = (index: number, css: string) => {
+	const appendTokenCss = (css: string) => {
 		if (!css) return
-		const el = buckets[index]!
+		const { el } = buckets[1]![0]!
 		el.textContent = el.textContent ? `${el.textContent}\n${css}` : css
 	}
 
+	/** Keeps each bucket in `compareAtoms` order across its chunks, whatever the mount order. */
 	const insertAtom = (atom: CompiledAtom) => {
 		if (emittedAtoms.has(atom.className)) return
 		emittedAtoms.add(atom.className)
-		const list = bucketAtoms[atom.bucket]!
-		// Fast path: append when specificity is >= last item (common case)
-		const last = list[list.length - 1]
-		if (!last || atom.specificity > last.specificity || (atom.specificity === last.specificity && atom.className >= last.className)) {
-			list.push(atom)
-			appendToBucket(atom.bucket, atom.css)
-			return
-		}
-		// Maintain deterministic (specificity, className) order inside the bucket regardless of mount order
+		const chunks = buckets[atom.bucket]!
+		const following = chunks.findIndex(({ atoms }) => atoms.length > 0 && compareAtoms(atom, atoms[atoms.length - 1]!) < 0)
+		const at = following === -1 ? chunks.length - 1 : following
+		const chunk = chunks[at]!
 		let lo = 0
-		let hi = list.length
+		let hi = chunk.atoms.length
 		while (lo < hi) {
 			const mid = (lo + hi) >>> 1
-			const cur = list[mid]!
-			const cmp = cur.specificity - atom.specificity || cur.className.localeCompare(atom.className)
-			if (cmp < 0) lo = mid + 1
+			if (compareAtoms(chunk.atoms[mid]!, atom) < 0) lo = mid + 1
 			else hi = mid
 		}
-		list.splice(lo, 0, atom)
-		buckets[atom.bucket]!.textContent = list.map((a) => a.css).join("\n")
+		chunk.atoms.splice(lo, 0, atom)
+		staleChunks.add(chunk)
+		if (chunk.atoms.length <= MAX_CHUNK_ATOMS) return
+		const el = doc.createElement("style")
+		el.dataset.tsBucketPart = String(atom.bucket)
+		chunk.el.after(el)
+		const rest: AtomChunk = { el, atoms: chunk.atoms.splice(chunk.atoms.length >>> 1) }
+		chunks.splice(at + 1, 0, rest)
+		staleChunks.add(rest)
+	}
+
+	const writeStaleChunks = () => {
+		for (const { el, atoms } of staleChunks) el.textContent = atoms.map((a) => a.css).join("\n")
+		staleChunks.clear()
+	}
+
+	/** Equal styles from different `dynamic(...)` calls still share their entries, so both are remembered. */
+	const classesOf = (s: Style): readonly string[] => {
+		const known = compiledClasses.get(s)
+		if (known) return known
+		const out = s.entries.flatMap((entry) => {
+			let classes = compiledClasses.get(entry)
+			if (!classes) {
+				const atoms = compileStyleAtoms({ ...s, entries: [entry] }, regularBreakpoint)
+				for (const atom of atoms) insertAtom(atom)
+				classes = atoms.map((atom) => atom.className)
+				compiledClasses.set(entry, classes)
+			}
+			return classes
+		})
+		compiledClasses.set(s, out)
+		return out
 	}
 
 	const ensureTokens = (data: TokenSystemData) => {
 		if (emittedTokens.has(data.id)) return
 		emittedTokens.add(data.id)
-		regularBreakpoint = data.regularBreakpoint
-		appendToBucket(1, emitRootTokensCss(data))
+		if (data.regularBreakpoint !== regularBreakpoint) {
+			regularBreakpoint = data.regularBreakpoint
+			compiledClasses = new WeakMap()
+		}
+		appendTokenCss(emitRootTokensCss(data))
 	}
 
 	const ensureTheme = (theme: ThemeData) => {
@@ -86,53 +134,37 @@ export const createWebStyleSheet = (doc: Document = document): WebStyleSheet => 
 		if (theme.parent) ensureTheme(theme.parent)
 		if (emittedThemes.has(theme.id)) return
 		emittedThemes.add(theme.id)
-		appendToBucket(1, emitThemeCss(theme))
+		appendTokenCss(emitThemeCss(theme))
 	}
 
 	const applyStyle = (node: HTMLElement, s: Style | undefined) => {
-		const prevClasses = appliedClasses.get(node)
-		if (prevClasses) {
-			for (const c of prevClasses) node.classList.remove(c)
-		}
-		const prevVars = appliedVars.get(node)
-		if (prevVars) {
-			for (const v of prevVars) node.style.removeProperty(v)
-		}
-		if (!s) {
-			appliedClasses.delete(node)
-			appliedVars.delete(node)
-			return
-		}
-		for (const owner of getStyleTokenOwners(s)) ensureTokens(owner)
-
-		const nextClasses: string[] = []
-		const atoms = compileStyleAtoms(s, regularBreakpoint)
-		for (const atom of atoms) {
-			insertAtom(atom)
-			node.classList.add(atom.className)
-			nextClasses.push(atom.className)
+		let nextClasses = NONE
+		let nextVars = NO_VARS
+		if (s) {
+			for (const owner of getStyleTokenOwners(s)) ensureTokens(owner)
+			nextClasses = classesOf(s)
+			if (s.dynamic) {
+				const dyn = compileDynamicInline(s.dynamic)
+				for (const atom of dyn.atoms) insertAtom(atom)
+				nextClasses = nextClasses.concat(dyn.classes)
+				nextVars = dyn.vars
+			}
+			writeStaleChunks()
 		}
 
-		if (s.dynamic) {
-			const dyn = compileDynamicInline(s.dynamic)
-			for (const atom of dyn.atoms) {
-				insertAtom(atom)
-			}
-			for (const c of dyn.classes) {
-				node.classList.add(c)
-				nextClasses.push(c)
-			}
-			const nextVars: string[] = []
-			for (const [k, v] of Object.entries(dyn.vars)) {
-				node.style.setProperty(k, v)
-				nextVars.push(k)
-			}
-			appliedVars.set(node, nextVars)
-		} else {
-			appliedVars.delete(node)
+		const prevClasses = appliedClasses.get(node) ?? NONE
+		if (prevClasses !== nextClasses) {
+			const removed = prevClasses.filter((c) => !nextClasses.includes(c))
+			const added = nextClasses.filter((c) => !prevClasses.includes(c))
+			if (removed.length > 0) node.classList.remove(...removed)
+			if (added.length > 0) node.classList.add(...added)
+			appliedClasses.set(node, nextClasses)
 		}
 
-		appliedClasses.set(node, nextClasses)
+		const prevVars = appliedVars.get(node) ?? NO_VARS
+		for (const name of Object.keys(prevVars)) if (!(name in nextVars)) node.style.removeProperty(name)
+		for (const [name, value] of Object.entries(nextVars)) if (prevVars[name] !== value) node.style.setProperty(name, value)
+		appliedVars.set(node, nextVars)
 	}
 
 	const applyTheme = (node: HTMLElement, theme: AnyTheme | undefined) => {
@@ -152,7 +184,7 @@ export const createWebStyleSheet = (doc: Document = document): WebStyleSheet => 
 	}
 
 	const dispose = () => {
-		for (const el of buckets) el.remove()
+		for (const chunks of buckets) for (const { el } of chunks) el.remove()
 		buckets.length = 0
 		emittedTokens.clear()
 		emittedThemes.clear()

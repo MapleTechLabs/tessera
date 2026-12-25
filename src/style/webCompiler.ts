@@ -403,10 +403,24 @@ const emitRegularTextVarEntries = (data: TokenSystemData, filter?: ReadonlySet<s
 	return lines
 }
 
+/**
+ * Zeroes durations for people who ask for reduced motion. `selector` must be the one that set them: a
+ * weaker one loses to it, and `:root` alone never reaches an element that sets them again.
+ */
+const emitInstantDurationsCss = (data: TokenSystemData, selector: string, filter?: ReadonlySet<string>): string[] => {
+	if (data.reducedMotion !== "instant") return []
+	const zeros = Object.keys(data.duration)
+		.filter((k) => !filter || filter.has(`duration:${k}`))
+		.map((k) => `${cssVarName("duration", k)}: 0ms;`)
+	if (zeros.length === 0) return []
+	return [`@media (prefers-reduced-motion: reduce) {\n  ${selector} {\n    ${zeros.join("\n    ")}\n  }\n}`]
+}
+
 export const emitRootTokensCss = (data: TokenSystemData): string => {
 	const blocks: string[] = []
 	const light = emitTokenVarEntries(data, "light")
-	if (light.length > 0) blocks.push(`:root, [data-ts-scheme="light"] {\n  color-scheme: light;\n  ${light.join("\n  ")}\n}`)
+	const lightSel = `:root, [data-ts-scheme="light"]`
+	if (light.length > 0) blocks.push(`${lightSel} {\n  color-scheme: light;\n  ${light.join("\n  ")}\n}`)
 	const dark = emitTokenVarEntries(data, "dark")
 	if (dark.length > 0) {
 		blocks.push(`.dark, [data-ts-scheme="dark"] {\n  color-scheme: dark;\n  ${dark.join("\n  ")}\n}`)
@@ -427,18 +441,15 @@ export const emitRootTokensCss = (data: TokenSystemData): string => {
 		})
 		blocks.push(`@keyframes ts-kf-${name} {\n${frames.join("\n")}\n}`)
 	}
-	if (data.reducedMotion === "instant") {
-		const zeros = Object.keys(data.duration).map((k) => `${cssVarName("duration", k)}: 0ms;`)
-		if (zeros.length > 0) {
-			blocks.push(`@media (prefers-reduced-motion: reduce) {\n  :root {\n    ${zeros.join("\n    ")}\n  }\n}`)
-		}
-	}
+	blocks.push(...emitInstantDurationsCss(data, lightSel))
 	return blocks.join("\n")
 }
 
 export const emitThemeCss = (theme: ThemeData): string => {
 	const sel = `[data-ts-theme="${escapeCssAttr(theme.id)}"]`
 	const blocks: string[] = []
+	// The selector of the block that sets this theme's durations.
+	let durationSel = sel
 
 	const staticScheme = typeof theme.colorScheme === "string" ? theme.colorScheme : undefined
 	const schemeHint =
@@ -457,11 +468,13 @@ export const emitThemeCss = (theme: ThemeData): string => {
 	if (staticScheme === "dark") {
 		const allDark = emitTokenVarEntries(theme.effective, "dark")
 		const extraSpaceEtc = emitTokenVarEntries(theme.effective, "light", theme.affected).filter((l) => !isSchemeVar(l))
-		blocks.push(`${sel}, ${sel}[data-ts-scheme="dark"] {\n  color-scheme: dark;\n  ${[...extraSpaceEtc, ...allDark].join("\n  ")}\n}`)
+		durationSel = `${sel}, ${sel}[data-ts-scheme="dark"]`
+		blocks.push(`${durationSel} {\n  color-scheme: dark;\n  ${[...extraSpaceEtc, ...allDark].join("\n  ")}\n}`)
 	} else if (staticScheme === "light") {
 		const allLightScheme = emitTokenVarEntries(theme.effective, "light").filter(isSchemeVar)
 		const extraSpaceEtc = emitTokenVarEntries(theme.effective, "light", theme.affected).filter((l) => !isSchemeVar(l))
-		blocks.push(`.dark ${sel}, [data-ts-scheme="dark"] ${sel}, ${sel}[data-ts-scheme="light"], ${sel} {\n  color-scheme: light;\n  ${[...extraSpaceEtc, ...allLightScheme].join("\n  ")}\n}`)
+		durationSel = `.dark ${sel}, [data-ts-scheme="dark"] ${sel}, ${sel}[data-ts-scheme="light"], ${sel}`
+		blocks.push(`${durationSel} {\n  color-scheme: light;\n  ${[...extraSpaceEtc, ...allLightScheme].join("\n  ")}\n}`)
 	} else {
 		const light = emitTokenVarEntries(theme.effective, "light", theme.affected)
 		if (light.length > 0 || schemeHint) {
@@ -482,6 +495,7 @@ export const emitThemeCss = (theme: ThemeData): string => {
 			`@media (width >= ${theme.effective.regularBreakpoint}px) {\n  ${sel} {\n    ${reg.join("\n    ")}\n  }\n}`,
 		)
 	}
+	blocks.push(...emitInstantDurationsCss(theme.effective, durationSel, theme.affected))
 	return blocks.join("\n")
 }
 
@@ -495,6 +509,10 @@ export interface CompiledAtom {
 	readonly specificity: number
 	readonly css: string
 }
+
+/** Rule order inside a bucket. Code units, because `localeCompare` depends on the reader's language. */
+export const compareAtoms = (a: CompiledAtom, b: CompiledAtom): number =>
+	a.specificity - b.specificity || (a.className < b.className ? -1 : a.className > b.className ? 1 : 0)
 
 const DISPLAY_MUX = "display: var(--ts-visibility, var(--ts-clamp-display, var(--ts-layout, revert)));"
 const OVERFLOW_MUX = "overflow: var(--ts-clamp-overflow, var(--ts-overflow, visible));"
