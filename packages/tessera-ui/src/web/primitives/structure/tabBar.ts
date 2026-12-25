@@ -265,8 +265,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 		set: (name, value) => {
 			if (name === "tabs") {
 				if (drawnTabs.same(value)) return markCollapsed()
-				drawnTabs.drew(value)
-				tabs = tabsOf(value)
+				tabs = tabsOf(drawnTabs.take(value))
 				draw()
 			} else if (name === "selected") {
 				selected = textOf(value)

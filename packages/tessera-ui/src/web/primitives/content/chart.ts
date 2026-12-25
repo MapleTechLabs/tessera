@@ -149,7 +149,7 @@ export const primitive = definePrimitive("chart", ({ document, tag, outer }) => 
 		set: (name, value) => {
 			if (name === "series" || name === "labels" || name === "headings") {
 				if (drawn[name].same(value)) return
-				drawn[name].drew(value)
+				value = drawn[name].take(value)
 			}
 			if (name === "kind") {
 				kind = typeof value === "string" ? value : "line"

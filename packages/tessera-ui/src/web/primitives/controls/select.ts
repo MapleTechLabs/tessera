@@ -162,6 +162,8 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		const matched = choices.some((choice) => choice.value === value)
 		const empty = matched ? undefined : (placeholder ?? "")
 		const shown = matched && value !== undefined ? value : ""
+		// Before the early return: a combo box shares this flag, so it may be off after a switch back.
+		flag(node, "placeholder", !matched)
 		if (built !== undefined && built.choices === choices && built.empty === empty) {
 			// The same options: only a choice the Model did not take goes back.
 			if (select.value !== shown) select.value = shown
@@ -192,7 +194,6 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		}
 		select.replaceChildren(...options)
 		select.value = shown
-		flag(node, "placeholder", !matched)
 	}
 	select.addEventListener("change", () => {
 		fire(primitive.events, "change", { value: select.value })
@@ -476,8 +477,7 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 						drawnOptions.forget()
 						choices = choicesOf(next)
 					} else if (!drawnOptions.same(next)) {
-						drawnOptions.drew(next)
-						choices = choicesOf(next)
+						choices = choicesOf(drawnOptions.take(next))
 					}
 				} else if (name === "placeholder") placeholder = typeof next === "string" ? next : undefined
 				else if (name === "value") value = typeof next === "string" ? next : undefined

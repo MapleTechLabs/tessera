@@ -78,6 +78,15 @@ describe.each(cases)("%s %s", (key, prop, item, selector, field) => {
 		expect(outer.outerHTML).toContain(next)
 	})
 
+	it("keeps what it drew when an item changes in place and an equal list follows", () => {
+		const shared: Record<string, unknown> = structuredClone(item)
+		const { set, outer } = mount(key, { [prop]: [shared] })
+		const before = outer.outerHTML
+		shared[field] = next
+		set(prop, [structuredClone(item)])
+		expect(outer.outerHTML).toBe(before)
+	})
+
 	it("draws every time when an item is not plain data", () => {
 		class Item {
 			constructor() {
@@ -113,7 +122,7 @@ describe.each(cases)("%s %s", (key, prop, item, selector, field) => {
 describe("drawnList", () => {
 	const same = (drawn: unknown, value: unknown) => {
 		const list = drawnList()
-		list.drew(drawn)
+		list.take(drawn)
 		return list.same(value)
 	}
 
@@ -180,6 +189,14 @@ describe("select", () => {
 		expect(control.outer.hasAttribute("data-placeholder")).toBe(false)
 	})
 
+	it("marks the placeholder again after a switch to a combo box and back", () => {
+		const control = mount("select", { options: options(), placeholder: "Pick" })
+		expect(control.outer.hasAttribute("data-placeholder")).toBe(true)
+		control.set("searchable", true)
+		control.set("searchable", false)
+		expect(control.outer.hasAttribute("data-placeholder")).toBe(true)
+	})
+
 	it("draws the options it was given while it was a combo box", () => {
 		const control = mount("select", { options: options(), value: "a" })
 		control.set("searchable", true)
@@ -201,6 +218,24 @@ it("puts a refused choice in a collapsed tab bar back", () => {
 	select.value = "b"
 	control.set("tabs", tabs())
 	expect(select.value).toBe("a")
+})
+
+it("sends the value a choice group shows, not one changed in place since", () => {
+	const shared = { value: "a", label: "A" }
+	const control = mount("choiceGroup", { options: [shared] })
+	shared.value = "other"
+	control.set("options", [{ value: "a", label: "A" }])
+	control.all("[role=radio]")[0]!.click()
+	expect(control.sent).toEqual([{ selected: ["a"] }])
+})
+
+it("sends the choices a group shows when several can be chosen", () => {
+	const shared = { value: "a", label: "A" }
+	const control = mount("choiceGroup", { multiple: true, options: [shared, { value: "b", label: "B" }] })
+	shared.value = "other"
+	control.set("options", [{ value: "a", label: "A" }, { value: "b", label: "B" }])
+	control.all("[role=checkbox]")[0]!.click()
+	expect(control.sent).toEqual([{ selected: ["a"] }])
 })
 
 it("keeps the focused option of a choice group and moves the tab stop to it", () => {

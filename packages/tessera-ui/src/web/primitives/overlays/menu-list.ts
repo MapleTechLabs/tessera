@@ -598,10 +598,10 @@ export const createMenuList = (
 	return {
 		panel,
 		setEntries: (value) => {
-			const next = value ?? []
+			let next = value ?? []
 			if (hasRange(next)) drawnGroups.forget()
 			else if (drawnGroups.same(next)) return
-			else drawnGroups.drew(next)
+			else next = drawnGroups.take(next)
 			if (options !== undefined && layer !== undefined && patch(next)) return
 			groups = next
 			render()

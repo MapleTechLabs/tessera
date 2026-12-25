@@ -60,8 +60,11 @@ const matches = (copy: Plain | undefined, value: unknown): boolean => {
 export interface DrawnList {
 	/** Whether `value` holds what was last drawn. Never for a list that is not plain data. */
 	readonly same: (value: unknown) => boolean
-	/** Remembers `value` as drawn. */
-	readonly drew: (value: unknown) => void
+	/**
+	 * Remembers `value` and gives back the list to draw from: the copy, so that a click or a hover later
+	 * reads the values on screen, or `value` itself when it is not plain data.
+	 */
+	readonly take: <A>(value: A) => A
 	readonly forget: () => void
 }
 
@@ -69,8 +72,10 @@ export const drawnList = (): DrawnList => {
 	let copy: Plain | undefined
 	return {
 		same: (value) => copy !== undefined && matches(copy, value),
-		drew: (value) => {
+		take: (value) => {
 			copy = Array.isArray(value) ? copyOf(value, 0) : undefined
+			// SAFETY: the copy has the fields and values of `value`, without those that are `undefined`.
+			return copy === undefined ? value : (copy as typeof value)
 		},
 		forget: () => {
 			copy = undefined

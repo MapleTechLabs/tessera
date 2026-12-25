@@ -266,8 +266,7 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 						if (multiple) mark()
 						return
 					}
-					drawnOptions.drew(value)
-					choices = choicesOf(value)
+					choices = choicesOf(drawnOptions.take(value))
 				} else if (name === "multiple") {
 					multiple = value === true
 					flag(node, "multiple", value)

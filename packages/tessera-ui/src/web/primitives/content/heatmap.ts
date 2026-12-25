@@ -319,8 +319,8 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 			if (name === "label") label = textOf(value)
 			else if (name === "days") {
 				if (drawnDays.same(value)) return
-				drawnDays.drew(value)
-				plan = calendarLayout(Array.isArray(value) ? value.filter(isDay) : [])
+				const days = drawnDays.take(value)
+				plan = calendarLayout(Array.isArray(days) ? days.filter(isDay) : [])
 			} else if (name === "selected") {
 				selected = typeof value === "string" && value !== "" ? value : undefined
 				drawActive()
