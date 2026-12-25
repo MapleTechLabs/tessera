@@ -174,7 +174,7 @@ struct WireShadowLayerSpec: Sendable, Hashable {
     }
 }
 
-struct WireThemeTable: Sendable {
+struct WireThemeTable: Sendable, Equatable {
     let id: String
     let parentId: String?
     let colorScheme: ColorScheme?
@@ -232,7 +232,7 @@ struct WireThemeTable: Sendable {
 }
 
 /// Scoped theme environment propagated down the SwiftUI view hierarchy via `@Environment(\.tesseraTheme)`.
-struct TesseraThemeContext: Sendable {
+struct TesseraThemeContext: Sendable, Equatable {
     var tables: [String: WireThemeTable] = [:]
     var activeChain: [String] = []
     var rootId: String?

@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 public struct TesseraNodeContext {
     let host: TesseraHost
-    let tree: Tree
+    let sequence: Int
     public let node: Node
     let theme: TesseraThemeContext
     let resolvedStyle: ResolvedSwiftStyle
@@ -35,37 +35,28 @@ public struct TesseraNodeContext {
     public func duration(_ name: String) -> Double? { theme.duration(name) }
 
     public func emit(_ event: String, _ payload: [String: Any] = [:]) {
-        host.fire(node.id, event, payload, observed: tree.sequence)
+        host.fire(node.id, event, payload, observed: sequence)
     }
 
     /// Renders all direct non-slot children of this element.
     public var children: TesseraChildListView {
-        let childIds = node.children.filter { id in
-            guard let child = tree.nodes[id] else { return false }
-            return child.tag != .custom("ts:slot")
-        }
-        return TesseraChildListView(host: host, tree: tree, ids: childIds)
+        TesseraChildListView(host: host, nodes: host.tree.children(of: node).filter { $0.tag != .custom("ts:slot") })
     }
 
     /// Renders the children inside a named `ts:slot` child (if present).
     public func slot(_ name: String) -> TesseraChildListView {
-        let slotIds: [Int] = node.children.flatMap { id -> [Int] in
-            guard let child = tree.nodes[id],
-                  child.tag == .custom("ts:slot"),
-                  child.string("name") == name else { return [] }
-            return child.children
-        }
-        return TesseraChildListView(host: host, tree: tree, ids: slotIds)
+        let slots = host.tree.children(of: node).filter { $0.tag == .custom("ts:slot") && $0.string("name") == name }
+        return TesseraChildListView(host: host, nodes: slots.flatMap { host.tree.children(of: $0) })
     }
 
     /// Returns true if a named `ts:slot` child exists AND has non-empty rendered content.
     public func hasSlot(_ name: String) -> Bool {
         for id in node.children {
-            guard let child = tree.nodes[id],
+            guard let child = host.tree.nodes[id],
                   child.tag == .custom("ts:slot"),
                   child.string("name") == name else { continue }
             for innerId in child.children {
-                guard let inner = tree.nodes[innerId] else { continue }
+                guard let inner = host.tree.nodes[innerId] else { continue }
                 if inner.tag != .literal || !inner.text.isEmpty { return true }
             }
         }
@@ -94,15 +85,10 @@ public struct TesseraNodeContext {
 /// Renders an ordered list of Tessera child node IDs inside a custom SwiftUI container.
 public struct TesseraChildListView: View {
     let host: TesseraHost
-    let tree: Tree
-    let ids: [Int]
+    let nodes: [Node]
 
     public var body: some View {
-        ForEach(ids, id: \.self) { id in
-            if let child = tree.nodes[id] {
-                Element(host: host, tree: tree, node: child)
-            }
-        }
+        ForEach(nodes) { Element(host: host, node: $0) }
     }
 }
 
@@ -128,6 +114,12 @@ public final class TesseraHost: ObservableObject {
 
     @Published private(set) var tree = Tree()
     private(set) var themeRegistry = TesseraThemeContext()
+    /// The batch on screen: the one `TesseraView` last drew.
+    fileprivate(set) var drawnSequence = 0
+    #if DEBUG
+    /// For tests: called for each element SwiftUI draws.
+    var onDraw: ((Int) -> Void)?
+    #endif
     private var components: [String: ComponentRenderer] = [:]
     private let send: (String) -> Void
 
@@ -163,12 +155,19 @@ public final class TesseraHost: ObservableObject {
         }
         var next = batch.reset == true ? Tree() : tree
         let requests = try next.apply(batch)
-        if let rootNode = next.nodes[0] {
+        next.touch(next.nodes.values.filter(isAlwaysDrawn).map(\.id))
+        if batch.setsThemes, let rootNode = next.nodes[0] {
             themeRegistry = TesseraThemeContext.parseRegistry(from: rootNode)
         }
         tree = next
         // The primitive host doesn't implement imperative ref commands.
         for request in requests { post(["reply", request, false, "unsupported"]) }
+    }
+
+    /// Drawn again after every batch, changed or not: app code may read values SwiftUI doesn't watch, `onFiles` may
+    /// have been replaced, and a sheet the user closed must open again if the model still shows it.
+    private func isAlwaysDrawn(_ node: Node) -> Bool {
+        components[node.tag.rawValue] != nil || node.flag("modal") || node.string("kind") == "file"
     }
 
     private func post(_ message: [Any]) {
@@ -194,24 +193,22 @@ public struct TesseraView: View {
     }
 
     public var body: some View {
-        Element(host: host, tree: host.tree, node: host.tree.nodes[0]!)
+        let _ = host.drawnSequence = host.tree.sequence
+        Element(host: host, node: host.tree.nodes[0]!)
             .environment(\.tesseraTheme, host.themeRegistry)
     }
 }
 
 private struct Element: View {
     let host: TesseraHost
-    let tree: Tree
     let node: Node
 
     private var children: some View {
-        ForEach(node.children, id: \.self) { id in
-            if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
-        }
+        ForEach(host.tree.children(of: node)) { Element(host: host, node: $0) }
     }
 
     private func emit(_ event: String, _ payload: [String: Any] = [:]) {
-        host.fire(node.id, event, payload, observed: tree.sequence)
+        host.fire(node.id, event, payload, observed: host.drawnSequence)
     }
 
     @Environment(\.openURL) private var openURL
@@ -275,6 +272,9 @@ private struct Element: View {
     }
 
     @ViewBuilder private var contentView: some View {
+        #if DEBUG
+        let _ = host.onDraw?(node.id)
+        #endif
         let style = hasStyle ? resolvedStyle : nil
         if let customRenderer = host.renderer(for: node.tag.rawValue) {
             if style?.hidden == true {
@@ -282,7 +282,7 @@ private struct Element: View {
             } else {
                 customRenderer(TesseraNodeContext(
                     host: host,
-                    tree: tree,
+                    sequence: host.drawnSequence,
                     node: node,
                     theme: activeTheme,
                     resolvedStyle: resolvedStyle,
@@ -299,9 +299,9 @@ private struct Element: View {
         } else {
             switch node.tag {
             case .root, .box:
-                Box(host: host, tree: tree, node: node, style: style, hasStyle: hasStyle, scheme: effectiveScheme, content: children) { emit($0) }
+                Box(host: host, node: node, style: style, hasStyle: hasStyle, scheme: effectiveScheme, content: children) { emit($0) }
             case .text:
-                let literalChildren = node.children.compactMap { tree.nodes[$0] }
+                let literalChildren = host.tree.children(of: node)
                 let allLiterals = !literalChildren.isEmpty && literalChildren.allSatisfy { $0.tag == .literal }
                 if allLiterals {
                     Text(verbatim: literalChildren.map(\.text).joined())
@@ -374,6 +374,14 @@ private struct Element: View {
             .environment(\.tesseraTheme, activeTheme)
             .environment(\.tesseraGroups, activeGroups)
             .environment(\.colorScheme, effectiveScheme)
+    }
+}
+
+/// SwiftUI skips an element equal to the one it drew before, with everything inside it. So a view here must never keep
+/// the tree or depend on a node that isn't inside its own: read `host.tree` while drawing, and pass nodes, not ids.
+extension Element: Equatable {
+    nonisolated static func == (a: Element, b: Element) -> Bool {
+        a.host === b.host && a.node.id == b.node.id && a.node.version == b.node.version
     }
 }
 
@@ -482,7 +490,6 @@ private struct OptionalStyleModifier: ViewModifier {
 
 private struct Box<Content: View>: View {
     let host: TesseraHost
-    let tree: Tree
     let node: Node
     let style: ResolvedSwiftStyle?
     let hasStyle: Bool
@@ -490,11 +497,8 @@ private struct Box<Content: View>: View {
     let content: Content
     let emit: (String) -> Void
 
-    private var visibleChildIds: [Int] {
-        node.children.filter { id in
-            guard let child = tree.nodes[id] else { return false }
-            return child.tag != .literal || !child.text.isEmpty
-        }
+    private var visibleChildren: [Node] {
+        host.tree.children(of: node).filter { $0.tag != .literal || !$0.text.isEmpty }
     }
 
     @ViewBuilder private var layout: some View {
@@ -510,11 +514,11 @@ private struct Box<Content: View>: View {
         } else if isHorizontal {
             let vAlign: VerticalAlignment = align == "start" ? .top : align == "end" ? .bottom : .center
             if justify == "between" {
-                let ids = visibleChildIds
+                let nodes = visibleChildren
                 HStack(alignment: vAlign, spacing: colGap) {
-                    ForEach(Array(ids.enumerated()), id: \.element) { idx, id in
+                    ForEach(Array(nodes.enumerated()), id: \.element.id) { idx, child in
                         if idx > 0 { Spacer(minLength: 0) }
-                        if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
+                        Element(host: host, node: child)
                     }
                 }
             } else if justify == "end" {
@@ -527,11 +531,11 @@ private struct Box<Content: View>: View {
         } else {
             let hAlign: HorizontalAlignment = align == "end" ? .trailing : align == "center" ? .center : .leading
             if justify == "between" {
-                let ids = visibleChildIds
+                let nodes = visibleChildren
                 VStack(alignment: hAlign, spacing: rGap) {
-                    ForEach(Array(ids.enumerated()), id: \.element) { idx, id in
+                    ForEach(Array(nodes.enumerated()), id: \.element.id) { idx, child in
                         if idx > 0 { Spacer(minLength: 0) }
-                        if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
+                        Element(host: host, node: child)
                     }
                 }
             } else if justify == "end" {

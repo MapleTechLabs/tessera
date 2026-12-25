@@ -9,6 +9,10 @@ struct Batch: Decodable {
     let seq: Int
     let reset: Bool?
     let ops: [Operation]
+
+    var setsThemes: Bool {
+        reset == true || ops.contains { if case .props(0, let values) = $0 { values["$themes"] != nil } else { false } }
+    }
 }
 
 public enum Value: Decodable, Sendable {
@@ -124,7 +128,7 @@ public enum Tag: Hashable, Sendable {
     }
 }
 
-public struct Node: Identifiable {
+public struct Node: Identifiable, Sendable {
     public let id: Int
     public let tag: Tag
     public var props: [String: Value] = [:]
@@ -132,6 +136,8 @@ public struct Node: Identifiable {
     public var text = ""
     public var children: [Int] = []
     public var parent: Int?
+    /// The last batch that changed this node or anything inside it.
+    var version = 0
 
     public func string(_ key: String) -> String {
         if case .string(let value) = props[key] { return value }
@@ -163,15 +169,31 @@ public struct Node: Identifiable {
 struct Tree {
     var nodes = [0: Node(id: 0, tag: .root)]
     var sequence = 0
+    /// The nodes the current batch has changed so far.
+    private var touched = Set<Int>()
 
     func lookup(_ id: Int) throws -> Node {
         guard let node = nodes[id] else { throw WireError.unknownNode(id) }
         return node
     }
 
+    func children(of node: Node) -> [Node] { node.children.compactMap { nodes[$0] } }
+
+    /// Marks nodes, and every node around them, as changed by the current batch.
+    mutating func touch(_ ids: some Sequence<Int>) {
+        for id in ids {
+            var next: Int? = id
+            while let id = next, let node = nodes[id], node.version != sequence {
+                nodes[id]?.version = sequence
+                next = node.parent
+            }
+        }
+    }
+
     private mutating func detach(_ id: Int) throws {
         guard id != 0 else { throw WireError.invalidOperation }
         if let parent = try lookup(id).parent {
+            touched.insert(parent)
             nodes[parent]?.children.removeAll { $0 == id }
             nodes[id]?.parent = nil
         }
@@ -192,11 +214,14 @@ struct Tree {
                 let tag = Tag(rawValue: name)
                 guard tag != .root else { throw WireError.unsupportedElement(name) }
                 nodes[id] = Node(id: id, tag: tag)
+                touched.insert(id)
             case let .text(id, text):
                 guard try lookup(id).tag == .literal else { throw WireError.invalidOperation }
                 nodes[id]?.text = text
+                touched.insert(id)
             case let .props(id, values):
                 _ = try lookup(id)
+                touched.insert(id)
                 for (key, value) in values {
                     if case .null = value { nodes[id]?.props[key] = nil }
                     else { nodes[id]?.props[key] = value }
@@ -204,6 +229,7 @@ struct Tree {
             case let .events(id, names):
                 _ = try lookup(id)
                 nodes[id]?.events = names
+                touched.insert(id)
             case let .insert(parent, id, before):
                 var ancestor: Int? = parent
                 while let current = ancestor {
@@ -217,6 +243,7 @@ struct Tree {
                     children.insert(id, at: index)
                 } else { children.append(id) }
                 nodes[parent]?.children = children
+                touched.insert(parent)
                 nodes[id]?.parent = parent
             case .detach(let id): try detach(id)
             case .remove(let id):
@@ -229,6 +256,8 @@ struct Tree {
             }
         }
         sequence = batch.seq
+        touch(touched)
+        touched = []
         return commands
     }
 }
