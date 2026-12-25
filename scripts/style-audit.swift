@@ -90,6 +90,7 @@ final class Runner: NSObject, WKNavigationDelegate {
             solidPillPad: cs('solidPill').paddingInlineStart,
             densePad: cs('denseBox').paddingInlineStart,
             denseDur: cs('denseBox').transitionDuration,
+            reducedMotion: String(matchMedia('(prefers-reduced-motion: reduce)').matches),
             unclampedDisplay: cs('unclampedRow').display,
             restoredFontSize: cs('restoredText').fontSize,
             revealedBg: cs('revealedBg').backgroundColor,
@@ -198,7 +199,8 @@ enum StyleAudit {
                     assertEq("\(label) plainPillPad", got["plainPillPad"], "0px")
                     assertEq("\(label) solidPillPad", got["solidPillPad"], "8px")
                     assertEq("\(label) densePad", got["densePad"], "5px")
-                    assertEq("\(label) denseDur", got["denseDur"], "0.075s")
+                    // WebKit follows this Mac's own setting, and the CI machines have reduced motion on.
+                    assertEq("\(label) denseDur", got["denseDur"], got["reducedMotion"] == "true" ? "0s" : "0.075s")
                     assertEq("\(label) unclampedDisplay", got["unclampedDisplay"], "flex")
                     assertEq("\(label) restoredFontSize", got["restoredFontSize"], "14px")
                     assertEq("\(label) revealedBg", got["revealedBg"], "rgb(37, 99, 235)")
