@@ -2,6 +2,21 @@ import SwiftUI
 import XCTest
 @testable import Tessera
 
+/// Draws the whole view. Intel CI machines have no usable GPU and `ImageRenderer` aborts there, so AppKit draws it on the CPU.
+@MainActor
+private func renders(_ view: some View) -> Bool {
+    #if os(macOS) && arch(x86_64)
+    let host = NSHostingView(rootView: view)
+    host.frame = CGRect(origin: .zero, size: host.fittingSize)
+    host.layoutSubtreeIfNeeded()
+    guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return false }
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    return bitmap.cgImage != nil
+    #else
+    return ImageRenderer(content: view).cgImage != nil
+    #endif
+}
+
 final class HostTests: XCTestCase {
     @MainActor
     func testSharedButton() async throws {
@@ -17,7 +32,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.tree.nodes[3]?.text, "Save")
         XCTAssertEqual(host.tree.nodes[1]?.tag, .pressable)
         let view = TesseraView(host: host)
-        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+        XCTAssertTrue(renders(view))
         host.fire(1, "press", [:], observed: host.tree.sequence)
         let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
         XCTAssertEqual(event, fixture["press"] as? NSArray)
@@ -162,7 +177,7 @@ extension HostTests {
 
         // Renders cleanly via SwiftUI ImageRenderer
         let view = TesseraView(host: host).frame(width: 200, height: 60)
-        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+        XCTAssertTrue(renders(view))
     }
 
     @MainActor
@@ -272,7 +287,7 @@ extension HostTests {
 
         // Renders cleanly through SwiftUI ImageRenderer with real SwiftUI.Toggle + custom slot container + styleModifier + % width + borderTop!
         let view = TesseraView(host: host).frame(width: 280, height: 180)
-        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+        XCTAssertTrue(renders(view))
         XCTAssertFalse(seenEmptySlot)
         XCTAssertTrue(seenPrimaryColor)
         XCTAssertEqual(seenSpace2, 8)
@@ -304,7 +319,7 @@ extension HostTests {
         XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "60%" })
 
         let view = TesseraView(host: host).frame(width: 360, height: 320)
-        XCTAssertNotNil(ImageRenderer(content: view).cgImage)
+        XCTAssertTrue(renders(view))
 
         host.fire(toggle.id, "press", [:], observed: host.tree.sequence)
         let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
@@ -314,7 +329,7 @@ extension HostTests {
         XCTAssertEqual(host.tree.nodes[toggle.id]?.flag("selected"), true)
         XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "Dark" })
         XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "100%" })
-        XCTAssertNotNil(ImageRenderer(content: TesseraView(host: host).frame(width: 360, height: 320)).cgImage)
+        XCTAssertTrue(renders(TesseraView(host: host).frame(width: 360, height: 320)))
     }
 }
 

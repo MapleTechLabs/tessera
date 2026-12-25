@@ -1,0 +1,33 @@
+name: Swift package
+
+on:
+  pull_request:
+    paths: &swift
+      - Sources/**
+      - Tests/**
+      - Package.swift
+      - .github/workflows/swift.yml
+  push:
+    branches: [main]
+    paths: *swift
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# Intel: GitHub often cannot assign this repo an arm64 Mac, and cancels the job after 15 minutes.
+jobs:
+  test:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  ios:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -scheme Tessera -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO ARCHS=arm64

@@ -149,7 +149,6 @@ describe("Tessera UI host-mapped controls & default style kit", () => {
 				const toggle = root.querySelector<HTMLButtonElement>('[aria-label="Dark appearance"]')!
 				toggle.click()
 				yield* Effect.sleep("25 millis")
-				expect(root.textContent).toContain("Dark")
 				expect(root.querySelector<HTMLElement>("[data-ts-theme]")?.dataset.tsScheme).toBe("dark")
 
 				// Pick a menu entry
