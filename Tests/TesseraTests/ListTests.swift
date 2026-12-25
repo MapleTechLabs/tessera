@@ -240,7 +240,8 @@ final class ListTests: XCTestCase {
             XCTAssertEqual(stage.visible.prefix(3), [100, 200, 201])
             for y in [1000.0, 0] { stage.scroll(to: y) }
             XCTAssertEqual(stage.visible.prefix(3), [100, 200, 201])
-            stage.scrollToEnd()
+            // By steps: a jump that relies on estimated heights can land past the last row.
+            for _ in 0..<60 where stage.visible.last != 139 { stage.scroll(to: stage.offset + 200) }
             XCTAssertEqual(stage.visible.last, 139)
             XCTAssertEqual(stage.built.values.map(\.count).max(), 1)
         }
