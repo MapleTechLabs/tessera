@@ -1,0 +1,5 @@
+{
+	"commit": "b0cd792eff2724ade1a071aea5d74585a7d6d7e7",
+	"fix": "99aedadc71e3205cd771c72042a02efdf433adca",
+	"failure": "Fixed the reported decimal by rounding to 15 digits, which broke large values. It took two more rounds of review to get right."
+}

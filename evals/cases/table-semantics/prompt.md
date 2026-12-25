@@ -1,0 +1,1 @@
+Screen readers don't treat the tessera-kit `Table` as a table: people can't move by row or column, or hear how it is sorted. Give the table parts proper semantics. Rows with a `press` handler must stay pressable through `TableRow`'s existing `press` event.
