@@ -69,6 +69,36 @@ describe("typing a leading 0", () => {
 		expect(text(type)).toBe(before)
 	})
 
+	it.each([
+		["date", "2026-03-15", "day", "Backspace"],
+		["date", "2026-03-15", "year", "Delete"],
+		["time", "14:30", "hour", "Backspace"],
+	] as const)("%s %s: a 0 in the %s, then %s, only takes the 0 back", (granularity, value, type, key) => {
+		const { sent, type: press, text } = field(granularity, value)
+		const before = text(type)
+		press(type, "0")
+		pressFocused(key)
+		expect(sent).toEqual([])
+		expect(text(type)).toBe(before)
+	})
+
+	it("takes back one 0 at a time, then edits the value", () => {
+		const { sent, type } = field("date", "2026-03-15")
+		type("year", "00")
+		pressFocused("Backspace")
+		pressFocused("Backspace")
+		expect(sent).toEqual([])
+		pressFocused("Backspace")
+		expect(sent).toEqual(["0202-03-15"])
+	})
+
+	it("still clears a digit that was valid", () => {
+		const { type, text } = field("date", "2026-03-15")
+		type("day", "3")
+		pressFocused("Backspace")
+		expect(text("day")).toBe("dd")
+	})
+
 	it("leaves an empty segment empty", () => {
 		const { sent, type, text } = field("date", null)
 		type("month", "3")

@@ -296,6 +296,10 @@ const typed = (state: State, type: SegmentType, key: string): Result => {
 
 /** useDateSegment's backspace: drop the last digit, or clear; an empty segment moves back. */
 const backspace = (state: State, type: SegmentType): Result => {
+	const pending = state.enteredSegment === type ? state.enteredKeys : ""
+	// A remembered 0 is not in the value yet, so only the typed input loses it.
+	if (pending !== "" && Number(pending) < limits(state, type).min)
+		return stay({ ...state, enteredKeys: pending.slice(0, -1) })
 	const segment = segments(state).find((candidate) => candidate.type === type)
 	const text = segment?.text ?? ""
 	const isPlaceholder = segment?.isPlaceholder ?? true
