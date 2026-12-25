@@ -8,12 +8,10 @@ struct Input: View {
     @State private var draft: String
     @State private var editing: Editing?
     @State private var picking = false
-    @FocusState.Binding private var focused: Bool
+    @FocusState private var focused: Bool
 
-    init(node: Node, focused: FocusState<Bool>.Binding, onFiles: (([URL]) -> Void)?,
-         emit: @escaping (String, [String: Any]) -> Void) {
+    init(node: Node, onFiles: (([URL]) -> Void)?, emit: @escaping (String, [String: Any]) -> Void) {
         self.node = node
-        _focused = focused
         self.onFiles = onFiles
         self.emit = emit
         let state = InputState(node)
@@ -127,6 +125,7 @@ struct Input: View {
 
     var body: some View {
         control.focused($focused)
+            .preference(key: TesseraFocusWithinKey.self, value: focused)
             .onChange(of: focused) { _, value in
                 if !value && editing == nil && node.string("kind") == "number" &&
                     node.props["value"] != nil && node.events.contains("change") { draft = node.string("value") }
