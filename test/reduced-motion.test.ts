@@ -4,7 +4,7 @@ import { createTheme, defineTokens, type AnyTheme } from "@mapletechlabs/tessera
 import { getTokenData } from "@mapletechlabs/tessera/style/internal"
 import { createWebStyleSheet } from "@mapletechlabs/tessera/style/web"
 import { Result } from "effect"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { kitThemes, kitTokens } from "../packages/tessera-kit/src/style/index.ts"
 
 const define = (reducedMotion: "instant" | "none") =>
@@ -39,6 +39,15 @@ const reset = () => {
 	for (const cleanup of cleanups.splice(0)) cleanup()
 }
 afterEach(reset)
+
+// Test files in a worker share the document, and controls add their CSS to it once and for good. Set that
+// CSS aside, so that only the CSS under test is on the page, and give it back for the files that follow.
+let others: ReadonlyArray<Node> = []
+beforeAll(() => {
+	others = [...document.head.childNodes]
+	document.head.replaceChildren()
+})
+afterAll(() => document.head.replaceChildren(...others))
 
 type Tokens = Parameters<typeof compileCssResult>[0]["tokens"]
 
