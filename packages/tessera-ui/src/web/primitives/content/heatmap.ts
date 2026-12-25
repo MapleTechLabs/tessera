@@ -3,6 +3,7 @@
 // and a legend.
 import type { HeatmapDay } from "../../../vocabulary/content.ts"
 import { definePrimitive, part, type Primitive } from "../define.ts"
+import { drawnList } from "../drawn-list.ts"
 import { ensureSheet, fire, textOf } from "../list/runtime.ts"
 import { registerScroller } from "@mapletechlabs/tessera/web/scroll"
 import { toneOf } from "./chart/styles.ts"
@@ -141,6 +142,7 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 
 	let label = ""
 	let plan: CalendarLayout = calendarLayout([])
+	const drawnDays = drawnList()
 	let cells: ReadonlyArray<HTMLElement> = []
 	let selected: string | undefined
 	let hovered: number | null = null
@@ -315,8 +317,11 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 		content: node,
 		set: (name, value) => {
 			if (name === "label") label = textOf(value)
-			else if (name === "days") plan = calendarLayout(Array.isArray(value) ? value.filter(isDay) : [])
-			else if (name === "selected") {
+			else if (name === "days") {
+				if (drawnDays.same(value)) return
+				drawnDays.drew(value)
+				plan = calendarLayout(Array.isArray(value) ? value.filter(isDay) : [])
+			} else if (name === "selected") {
 				selected = typeof value === "string" && value !== "" ? value : undefined
 				drawActive()
 				return

@@ -4,6 +4,7 @@ import type { ChartSeries } from "../../../vocabulary/content.ts"
 import type { ChartFormat, ChartSize } from "../../../vocabulary/options.ts"
 import { loop } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
+import { drawnList } from "../drawn-list.ts"
 import { type AxisKind, type AxisLayout, drawHover, drawPlot, indexAt, layout } from "./chart/axes.ts"
 import { legendEntries, xTicks, yTicks } from "./chart/frame.ts"
 import { drawSmall, type SmallKind, smallKinds } from "./chart/small.ts"
@@ -56,6 +57,7 @@ export const primitive = definePrimitive("chart", ({ document, tag, outer }) => 
 	let series: ReadonlyArray<ChartSeries> = []
 	let labels: ReadonlyArray<string> = []
 	let headings: ReadonlyArray<string> = []
+	const drawn = { series: drawnList(), labels: drawnList(), headings: drawnList() }
 	let baseline: number | undefined
 	let format: ChartFormat = "number"
 	let currency = "USD"
@@ -145,6 +147,10 @@ export const primitive = definePrimitive("chart", ({ document, tag, outer }) => 
 		outer: node,
 		content: node,
 		set: (name, value) => {
+			if (name === "series" || name === "labels" || name === "headings") {
+				if (drawn[name].same(value)) return
+				drawn[name].drew(value)
+			}
 			if (name === "kind") {
 				kind = typeof value === "string" ? value : "line"
 				option(node, "kind", value)
