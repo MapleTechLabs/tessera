@@ -4,6 +4,7 @@
 	"private": true,
 	"license": "FSL-1.1-ALv2",
 	"repository": "github:MapleTechLabs/tessera",
+	"sideEffects": false,
 	"files": [
 		"src",
 		"packages/tessera-ui/src",
