@@ -510,6 +510,10 @@ export interface CompiledAtom {
 	readonly css: string
 }
 
+/** Rule order inside a bucket. Code units, because `localeCompare` depends on the reader's language. */
+export const compareAtoms = (a: CompiledAtom, b: CompiledAtom): number =>
+	a.specificity - b.specificity || (a.className < b.className ? -1 : a.className > b.className ? 1 : 0)
+
 const DISPLAY_MUX = "display: var(--ts-visibility, var(--ts-clamp-display, var(--ts-layout, revert)));"
 const OVERFLOW_MUX = "overflow: var(--ts-clamp-overflow, var(--ts-overflow, visible));"
 const WHITESPACE_MUX = "white-space: var(--ts-clamp-whitespace, var(--ts-whitespace, normal));"

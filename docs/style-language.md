@@ -123,7 +123,7 @@ Every host uses the same canonical tier order:
 
 ## Cross-platform hosts & static compilers
 
-- **Web runtime (`WebHost.layer()`)**: Zero build step. Acquires a `Scope`-managed set of fixed ordered `<style data-ts-bucket="...">` tags, injects deterministic FNV-1a32 atomic classes, and cleans up automatically when the `Scope` closes.
+- **Web runtime (`WebHost.layer()`)**: Zero build step. Acquires a `Scope`-managed set of fixed ordered `<style data-ts-bucket="...">` tags, injects deterministic FNV-1a32 atomic classes (a full bucket continues in `<style data-ts-bucket-part="...">` tags right after it), and cleans up automatically when the `Scope` closes.
 - **Static CSS (`@mapletechlabs/tessera/css`)**: `generateCss({ tokens, themes, styles, layers })` (and sync `compileCssResult`) emits byte-identical atomic classes and CSS custom properties.
 - **SwiftUI runtime (`NativeHost` + `Sources/Tessera`)**: `NativeHost` lazily registers pre-resolved `WireTheme` tables on `#root` (replayed on `resync()`) and sends canonical `props.style` + `props.theme` + `props.group`. SwiftUI renders them via `@Environment(\.tesseraTheme)`, `TesseraStyleModifier`, and `TesseraButtonStyle` at 120fps.
 - **Static Swift 6 (`@mapletechlabs/tessera/swift`)**: `generateSwift({ tokens, themes, namespace })` emits self-contained SwiftUI `ShapeStyle` / `Color.Resolved` tokens and scoped theme lookups for macOS 14+ and iOS 17+.
