@@ -75,10 +75,16 @@ private final class Stage {
         draw()
     }
 
-    /// Box 1 with one probe per id.
-    func list(_ ids: some Sequence<Int>, props: String = "") throws {
+    /// Box 1 with one probe per id, and an invisible row that fills the width, as real rows do.
+    func list(_ ids: some Sequence<Int>, props: String = "", isFilled: Bool = true) throws {
+        let ids = Array(ids)
         try apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"\#(props)}],["events",1,["reachStart","reachEnd"]],["insert",0,1,null]"#,
-                  ids.map { Self.row($0) }.joined(separator: ","))
+                  ids.map { Self.row($0) }.joined(separator: ","), isFilled && !ids.isEmpty ? Self.filler() : "")
+    }
+
+    static func filler(in list: Int = 1) -> String {
+        let id = 1000 + list
+        return #"["create",\#(id),"ts:box"],["props",\#(id),{"style":{"h":"f","e":[{"c":{},"d":{"width":"full"}}]}}],["insert",\#(list),\#(id),null]"#
     }
 
     static func row(_ id: Int, before: Int? = nil, in list: Int = 1) -> String {
@@ -190,11 +196,48 @@ final class ListTests: XCTestCase {
         }
     }
 
-    @MainActor func testNarrowRowsSitAtTheListEdge() throws {
+    /// The column is as wide as its widest row and in the middle, so only a row that fills the list moves the others.
+    @MainActor func testNarrowRowsArePlacedInAColumnAsWideAsTheWidestRow() throws {
         for (align, x) in [("stretch", 0), ("start", 0), ("center", 75), ("end", 150)] as [(String, CGFloat)] {
+            for isFilled in [false, true] {
+                let stage = stage()
+                try stage.list(100..<140, props: #","align":"\#(align)""#, isFilled: isFilled)
+                XCTAssertEqual(stage.frame(100)?.minX, isFilled ? x : 75, "\(align) \(isFilled)")
+                XCTAssertEqual(stage.built.count < 40, isFilled)
+            }
+        }
+    }
+
+    @MainActor func testEmptiedListDecidesAgain() throws {
+        let stage = stage()
+        try stage.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],["insert",0,1,null]"#, Stage.filler())
+        try stage.apply(#"["remove",1001]"#)
+        try stage.apply((100..<140).map { Stage.row($0) }.joined(separator: ","))
+        XCTAssertEqual(stage.frame(100)?.minX, 75)
+        try stage.apply((100..<140).map { #"["remove",\#($0)]"# }.joined(separator: ","))
+        try stage.apply((200..<240).map { Stage.row($0) }.joined(separator: ","), Stage.filler())
+        XCTAssertEqual(stage.frame(200)?.minX, 0)
+        XCTAssertLessThan(stage.built.count, 80)
+    }
+
+    /// Each of these rows makes the list build its rows when they scroll into view, and none of them moves a row.
+    @MainActor func testRowsThatFillTheWidth() throws {
+        let style = { (style: String) in #""style":{"h":"\#(style.hashValue)","e":[{"c":{},"d":{\#(style)}}]}"# }
+        let cases: [(row: String, child: String, isLazy: Bool)] = [
+            (style(#""width":"full""#), "", true), (style(#""maxWidth":"full""#), "", true),
+            (#""grow":true"#, "", true), (#""axis":"horizontal""#, #""grow":true"#, true),
+            (style(#""layout":"row""#), style(#""grow":1"#), true),
+            (style(#""width":120"#), #""grow":true"#, false), (style(#""maxWidth":120"#), #""grow":true"#, false),
+            (#""width":120"#, #""grow":true"#, false), (#""scroll":"horizontal""#, #""grow":true"#, false),
+            (#""hidden":true"#, #""grow":true"#, false), (#""disclosure":"More""#, #""grow":true"#, false),
+            (#""axis":"horizontal""#, "", false)
+        ]
+        for (row, child, isLazy) in cases {
             let stage = stage()
-            try stage.list(100..<102, props: #","align":"\#(align)""#)
-            XCTAssertEqual(stage.frame(100)?.minX, x, align)
+            try stage.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],["insert",0,1,null]"#,
+                            (100..<140).map { Stage.row($0) }.joined(separator: ","),
+                            #"["create",10,"ts:box"],["props",10,{\#(row)}],["insert",1,10,null],["create",11,"ts:box"],["props",11,{\#(child)}],["insert",10,11,null]"#)
+            XCTAssertEqual(stage.built.count < 40, isLazy, "\(row) \(child)")
         }
     }
 
@@ -228,7 +271,7 @@ final class ListTests: XCTestCase {
     @MainActor func testInputKeepsFocusWhileScrolledAway() throws {
         let stage = stage()
         try stage.list([])
-        try stage.apply(input, (100..<200).map { Stage.row($0) }.joined(separator: ","))
+        try stage.apply(input, (100..<200).map { Stage.row($0) }.joined(separator: ","), Stage.filler())
         try type("Grace", in: stage)
         stage.scroll(to: 2500)
         XCTAssertFalse(stage.visible.isEmpty)
@@ -262,8 +305,8 @@ final class ListTests: XCTestCase {
             try stage.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],["insert",0,1,null]"#,
                             Stage.row(100),
                             #"["create",2,"ts:box"],["props",2,{\#(props)"scroll":"vertical","gap":4}],["insert",1,2,null]"#,
-                            (200..<230).map { Stage.row($0, in: 2) + #",["props",\#($0),{"h":\#(10 + $0 % 7 * 9)}]"# }.joined(separator: ","),
-                            (101..<140).map { Stage.row($0) }.joined(separator: ","))
+                            (200..<230).map { Stage.row($0, in: 2) + #",["props",\#($0),{"h":\#(10 + $0 % 7 * 9)}]"# }.joined(separator: ","), Stage.filler(in: 2),
+                            (101..<140).map { Stage.row($0) }.joined(separator: ","), Stage.filler())
             XCTAssertEqual(stage.visible.prefix(3), [100, 200, 201])
             for y in [1000.0, 0] { stage.scroll(to: y) }
             XCTAssertEqual(stage.visible.prefix(3), [100, 200, 201])
@@ -326,7 +369,7 @@ final class ListTests: XCTestCase {
     @MainActor func testSheetInsideARegisteredComponentOpens() throws {
         let stage = stage()
         try stage.list([])
-        try stage.apply((100..<200).map { Stage.row($0) }.joined(separator: ","),
+        try stage.apply((100..<200).map { Stage.row($0) }.joined(separator: ","), Stage.filler(),
                         #"["create",10,"ts:holder"],["insert",1,10,null],["create",20,"ts:box"],["props",20,{"modal":true,"hidden":true}],["insert",10,20,null]"#,
                         Stage.row(21, in: 20))
         try stage.apply(#"["props",20,{"hidden":false}]"#)
