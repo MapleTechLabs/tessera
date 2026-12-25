@@ -10,6 +10,7 @@
 		"packages/tessera-ui/LICENSE",
 		"packages/tessera-ui/README.md",
 		"docs/host-support.md",
+		"docs/examples/LazyRows.ts",
 		"docs/examples/Preferences.ts",
 		"docs/examples/web.ts",
 		"docs/examples/native.ts",

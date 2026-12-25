@@ -10,9 +10,11 @@ import { Button as KitButton, kit } from "@mapletechlabs/tessera/kit"
 import { KitPortableLayer } from "@mapletechlabs/tessera/kit/host"
 import { Badge as KitBadge, kit as standaloneKit } from "@mapletechlabs/tessera-kit"
 import { type Batch } from "@mapletechlabs/tessera/native/wire"
-import { View } from "@effect/ui"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { Renderer, View } from "@effect/ui"
 import { Effect } from "effect"
 import { expect, it, vi } from "vitest"
+import { ServiceTable } from "./LazyRows.ts"
 import { mountNative } from "./native.ts"
 
 it("resolves UI subpaths and shares one design system across package names", () => {
@@ -66,4 +68,22 @@ it("mounts the same documented screen with Apple controls", async () => {
 			expect(batches.slice(1).flatMap((b) => b.ops)).toContainEqual(["props", toggle![1], { checked: null }]),
 		))
 	}).pipe(Effect.scoped, Effect.runPromise)
+})
+
+it("selects a row in the documented table", async () => {
+	const root = document.createElement("main")
+	document.body.append(root)
+	const services = [{ id: "a", name: "API", latency: 4 }, { id: "b", name: "Web", latency: 8 }]
+	try {
+		await Effect.gen(function* () {
+			yield* Renderer.mount(ServiceTable, { services }, root)
+			yield* Effect.promise(() => vi.waitFor(() => expect(root.querySelectorAll("button")).toHaveLength(2)))
+			root.querySelectorAll("button")[1]!.click()
+			yield* Effect.promise(() => vi.waitFor(() =>
+				expect(root.querySelectorAll("button")[1]!.getAttribute("aria-pressed")).toBe("true"),
+			))
+		}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
+	} finally {
+		root.remove()
+	}
 })

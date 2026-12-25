@@ -17,6 +17,25 @@ import {
 
 export * from "./annotations.ts"
 export * from "./errors.ts"
+
+// `h.lazy` says its result may be text, which no container takes. A row function that returns an
+// element gives an element, so this overload says so. Merged overloads are tried first, and a
+// function that may return text falls through to Effect UI's own signature.
+declare module "@effect/ui/View" {
+	interface HelperBase<Msg, Props> {
+		/**
+		 * The element `fn` builds from `args`, built again only when an argument changes (`===`).
+		 * Declare `fn` outside the view, pass the row's own object first, and read nothing in `fn`
+		 * except its arguments, or the row shows old data.
+		 */
+		lazy<H, A extends ReadonlyArray<unknown>, C extends NoTextContent<Msg, any>>(
+			this: H,
+			fn: (h: H, ...args: A) => C,
+			...args: A
+		): Exclude<Node<Msg, Requirements<C>>, Text>
+	}
+}
+
 export const name = "tessera"
 type ContentRules = Pick<View.Vocabulary, "name" | "textParents">
 const rules = Symbol("content rules")
