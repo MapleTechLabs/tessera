@@ -27,5 +27,5 @@ await Promise.all(
 )
 if (failed.length) {
 	console.error(`check failed: ${failed.join(", ")}`)
-	process.exit(1)
+	process.exitCode = 1
 }
