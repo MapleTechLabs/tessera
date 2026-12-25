@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: contracts-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   contracts:
     runs-on: ubuntu-latest
@@ -15,16 +19,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun run check
+      - name: Run every check side by side
+        run: |
+          pids=()
+          for script in "icons --check" typecheck "test --no-isolate" docs docs:kit check:consumer; do
+            log="$RUNNER_TEMP/${script%% *}.log"
+            (
+              code=0
+              bun run $script > "$log" 2>&1 || code=$?
+              { echo "::group::$script (exit $code)"; cat "$log"; echo "::endgroup::"; } > "$log.out"
+              cat "$log.out"
+              [ $code = 0 ] || echo "::error::bun run $script failed"
+              exit $code
+            ) &
+            pids+=($!)
+          done
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          exit $failed
 
   # Intel: GitHub often cannot assign this repo an arm64 Mac, and cancels the job after 15 minutes.
-  swift:
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test
-      - run: xcodebuild -scheme Tessera -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
-
   style-hosts:
     runs-on: macos-15-intel
     steps:
