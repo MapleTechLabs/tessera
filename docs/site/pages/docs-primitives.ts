@@ -1,6 +1,7 @@
 /**
  * Main Docs — Primitives, Composition, Commands & Vocabularies API Reference (`primitives.html`).
  */
+import { readFileSync } from "node:fs"
 import { renderPage, type TocItem } from "../layout.ts"
 import { apiTable, callout, codeTabs, inlineCode, section } from "../ui.ts"
 
@@ -11,6 +12,7 @@ const toc: TocItem[] = [
 	{ id: "image", label: "h.image" },
 	{ id: "input", label: "h.input & InputState" },
 	{ id: "composition", label: "component, screen & compose" },
+	{ id: "many-rows", label: "Many Rows (h.lazy)" },
 	{ id: "commands", label: "TesseraCommand (Ref API)" },
 	{ id: "vocabularies", label: "defineElement & defineVocabulary" },
 ]
@@ -207,6 +209,32 @@ ActionChip(
 			]),
 	)
 
+	const manyRowsSection = section(
+		"many-rows",
+		"Many Rows (h.lazy)",
+		"When one row changes, the screen's <code class=\"ic\">view</code> runs again and builds every row. <code class=\"ic\">h.lazy(rowView, row, ...args)</code> gives back the row it built last time while its arguments stay the same. Use it for the rows of a kit <code class=\"ic\">Table</code>, a <code class=\"ic\">List</code> or <code class=\"ic\">h.box.children</code>, on the web and in SwiftUI.",
+		apiTable(
+			["Rule", "Why"],
+			[
+				["Declare the row function outside the view", "A function made during a render is new every time, so nothing is reused."],
+				["Keep a row's object while the row is unchanged, and pass it first", "Arguments are compared with `===`. The first one tells rows apart."],
+				["Read nothing in the row function except its arguments", "Anything else, such as another part of the model, shows old data."],
+			],
+		) +
+			callout(
+				"warning",
+				"New objects make it slower",
+				"If every row is a new object, for example after a refetch, every row is built again and <code class=\"ic\">h.lazy</code> adds its own cost: updates of the kit table were 14 to 45% slower than without it. Keep the old object for each row that did not change, as <code class=\"ic\">keepUnchanged</code> does here.",
+			) +
+			codeTabs([
+				{
+					label: "LazyRows.ts",
+					lang: "ts",
+					code: readFileSync(new URL("../../examples/LazyRows.ts", import.meta.url), "utf8").trimEnd(),
+				},
+			]),
+	)
+
 	const commandsSection = section(
 		"commands",
 		"TesseraCommand (Imperative Ref API)",
@@ -325,6 +353,7 @@ const ReadOnlyMap = MapElements.subset(["mapView"])`,
 			imageSection +
 			inputSection +
 			compositionSection +
+			manyRowsSection +
 			commandsSection +
 			vocabSection,
 	})

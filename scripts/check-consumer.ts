@@ -22,7 +22,7 @@ try {
 	writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }))
 	run(dir, "install", "--ignore-scripts")
 	const examples = join(dir, "node_modules/@mapletechlabs/tessera/docs/examples")
-	for (const file of ["Preferences.ts", "web.ts", "native.ts"]) {
+	for (const file of ["LazyRows.ts", "Preferences.ts", "web.ts", "native.ts"]) {
 		copyFileSync(join(examples, file), join(dir, file))
 	}
 	copyFileSync(join(root, "docs/examples/consumer.ts"), join(dir, "consumer.test.ts"))
