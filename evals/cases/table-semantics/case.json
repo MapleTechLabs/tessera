@@ -1,0 +1,4 @@
+{
+	"commit": "83cb854c57423782198181fd4138d2a6ad1b65f5",
+	"failure": "Wrapped every cell of a pressable row in one button inside one cell, so rows no longer matched their column headers."
+}

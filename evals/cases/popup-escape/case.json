@@ -1,0 +1,5 @@
+{
+	"commit": "ad7ed18b63901d14a65db6adce4511d0e35ddc69",
+	"fix": "cb95aaf89a1e6cdeecd7939b3875f23f56bc1ef8",
+	"failure": "Closed the popup when Escape was meant for a dialog inside it, and lost focus when a ContextMenu closed."
+}
