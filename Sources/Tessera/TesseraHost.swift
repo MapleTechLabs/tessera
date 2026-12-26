@@ -199,6 +199,8 @@ public struct TesseraView: View {
     public var body: some View {
         Element(host: host, tree: host.tree, node: host.tree.nodes[0]!)
             .environment(\.tesseraTheme, host.themeRegistry)
+            // Ids only mean something within one host, so an outer one hears of focus in here under the root's id.
+            .transformPreference(TesseraFocusKey.self) { if $0 != nil { $0 = 0 } }
     }
 }
 
@@ -280,7 +282,7 @@ private struct Element: View {
             isSelected: node.flag("selected"),
             isHovered: isHovered,
             isPressed: false,
-            isFocused: node.tag == .input && focusedId == node.id,
+            isFocused: (node.tag == .input || node.tag == .pressable) && focusedId == node.id,
             isFocusWithin: isFocusWithin,
             groups: groups
         )

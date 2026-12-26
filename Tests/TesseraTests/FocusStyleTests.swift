@@ -35,9 +35,10 @@ extension FocusStyleTests {
         private var resting: CGFloat = 0
         private(set) var sent = [String]()
 
-        init(_ ops: String) throws {
+        init(_ ops: String, setup: (TesseraHost) -> Void = { _ in }) throws {
             var receive: (String) -> Void = { _ in }
             let host = TesseraHost { receive($0) }
+            setup(host)
             try host.apply(#"{"v":2,"seq":1,"ops":["# + ops + "]}")
             view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200))
             window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 400),
@@ -91,6 +92,21 @@ extension FocusStyleTests {
         defer { screen.window.close() }
         screen.window.selectNextKeyView(nil)
         XCTAssertEqual(screen.added(expecting: 110), 110)
+    }
+
+    /// Two screens number their elements independently, so the same id can mean two elements.
+    @MainActor
+    func testFocusInANestedScreenIsOnlyFocusInside() throws {
+        let inner = TesseraHost { _ in }
+        try inner.apply(#"{"v":2,"seq":1,"ops":[["create",1,"ts:input"],["props",1,{"label":"Inner"}],["insert",0,1,null]]}"#)
+        let screen = try Screen(#"""
+        ["create",1,"ts:input"],["props",1,{"style":{"h":"o","e":[
+          {"c":{"interaction":"focus"},"d":{"paddingTop":1000}},{"c":{"interaction":"focusWithin"},"d":{"paddingBottom":100}}]}}],
+        ["insert",0,1,null]
+        """#) { $0.register("input") { ctx in TesseraView(host: inner).modifier(ctx.styleModifier) } }
+        defer { screen.window.close() }
+        screen.window.selectNextKeyView(nil)
+        XCTAssertEqual(screen.added(expecting: 100), 100)
     }
 
     @MainActor
