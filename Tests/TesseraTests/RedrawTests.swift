@@ -86,6 +86,20 @@ final class RedrawTests: XCTestCase {
         XCTAssertEqual(stage.drawn, [])
     }
 
+    /// A reset sends the whole tree again, with ids that are already on screen.
+    @MainActor func testResetDrawsEverythingAgain() throws {
+        let stage = stage()
+        try stage.apply(screen)
+        try stage.apply(#"["text",12,"Changed"]"#)
+        let changed = stage.picture
+        try stage.apply(screen.replacingOccurrences(of: "Two", with: "New"), reset: true)
+        XCTAssertEqual(stage.drawn, [0, 1, 10, 11, 20, 21])
+        XCTAssertNotEqual(stage.picture, changed)
+        let fresh = self.stage()
+        try fresh.apply(screen.replacingOccurrences(of: "Two", with: "New"))
+        XCTAssertEqual(stage.picture, fresh.picture)
+    }
+
     @MainActor func testInheritedValuesReachUnchangedElements() throws {
         let stage = stage()
         try stage.apply(screen)
