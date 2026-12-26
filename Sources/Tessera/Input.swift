@@ -125,7 +125,7 @@ struct Input: View {
 
     var body: some View {
         control.focused($focused)
-            .preference(key: TesseraFocusWithinKey.self, value: focused)
+            .preference(key: TesseraFocusKey.self, value: focused ? node.id : nil)
             .onChange(of: focused) { _, value in
                 if !value && editing == nil && node.string("kind") == "number" &&
                     node.props["value"] != nil && node.events.contains("change") { draft = node.string("value") }

@@ -753,7 +753,7 @@ public struct TesseraButtonStyle: ButtonStyle {
     let isRegular: Bool
     let reduceMotion: Bool
     let isHovered: Bool
-    var isFocused = false
+    let isFocused: Bool
     let isFocusWithin: Bool
     let groups: [String: Set<String>]
 

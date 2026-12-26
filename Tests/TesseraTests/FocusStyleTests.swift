@@ -81,6 +81,19 @@ extension FocusStyleTests {
     }
 
     @MainActor
+    func testPressableAroundTheFocusIsNotFocused() throws {
+        let screen = try Screen(#"""
+        ["create",1,"ts:pressable"],["props",1,{"style":{"h":"p","e":[
+          {"c":{"interaction":"focus"},"d":{"paddingTop":1000}},{"c":{"interaction":"focusWithin"},"d":{"paddingTop":100}}]}}],
+        ["create",2,"ts:input"],["props",2,{"label":"Name","style":{"h":"i","e":[{"c":{"interaction":"focus"},"d":{"paddingTop":10}}]}}],
+        ["insert",1,2,null],["insert",0,1,null]
+        """#)
+        defer { screen.window.close() }
+        screen.window.selectNextKeyView(nil)
+        XCTAssertEqual(screen.added(expecting: 110), 110)
+    }
+
+    @MainActor
     func testGroupReactsToFocusInsideIt() throws {
         let screen = try Screen(#"""
         ["create",1,"ts:box"],["props",1,{"group":"field"}],

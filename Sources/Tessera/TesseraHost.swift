@@ -87,6 +87,7 @@ public struct TesseraNodeContext {
             isRegular: isRegular,
             reduceMotion: reduceMotion,
             isHovered: isHovered,
+            isFocused: false,
             isFocusWithin: isFocusWithin,
             groups: groups
         )
@@ -223,10 +224,11 @@ private struct Element: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
-    @State private var hasFocusInside = false
+    /// The element with focus: this one or one inside it.
+    @State private var focusedId: Int?
 
     /// Reads the state only for styles that use it: SwiftUI then redraws no other ancestor when focus moves.
-    private var isFocusWithin: Bool { usesFocusWithin(node.props["style"]) && hasFocusInside }
+    private var isFocusWithin: Bool { usesFocusWithin(node.props["style"]) && focusedId != nil }
 
     private var isRegular: Bool {
         #if os(macOS)
@@ -253,7 +255,7 @@ private struct Element: View {
         var states = Set<String>()
         if !node.flag("disabled") {
             if isHovered { states.insert("hover") }
-            if hasFocusInside { states.insert("focusWithin") }
+            if focusedId != nil { states.insert("focusWithin") }
         }
         if node.flag("selected") { states.insert("selected") }
         next[key] = states
@@ -278,7 +280,7 @@ private struct Element: View {
             isSelected: node.flag("selected"),
             isHovered: isHovered,
             isPressed: false,
-            isFocused: node.tag == .input && hasFocusInside,
+            isFocused: node.tag == .input && focusedId == node.id,
             isFocusWithin: isFocusWithin,
             groups: groups
         )
@@ -351,19 +353,21 @@ private struct Element: View {
                     emit("hover", ["active": hovering])
                 }
                 .longPressIfPresent(node.events.contains("longPress")) { emit("longPress") }
+                .modifier(FocusReporter(id: node.id))
                 if hasStyle {
-                    button.modifier(PressableFocus(style: TesseraButtonStyle(
+                    button.buttonStyle(TesseraButtonStyle(
                         node: node,
                         theme: activeTheme,
                         scheme: effectiveScheme,
                         isRegular: isRegular,
                         reduceMotion: reduceMotion,
                         isHovered: isHovered,
+                        isFocused: focusedId == node.id,
                         isFocusWithin: isFocusWithin,
                         groups: groups
-                    )))
+                    ))
                 } else {
-                    button.modifier(PressableFocus(style: nil))
+                    button
                 }
             case .image:
                 Picture(node: node)
@@ -383,7 +387,7 @@ private struct Element: View {
             (node.props["group"] != nil || hasStyle)
         contentView
             .modifier(OptionalHoverTracker(active: trackHover, isHovered: $isHovered))
-            .onPreferenceChange(TesseraFocusWithinKey.self) { [$hasFocusInside] in $hasFocusInside.wrappedValue = $0 }
+            .onPreferenceChange(TesseraFocusKey.self) { [$focusedId] in $focusedId.wrappedValue = $0 }
             .environment(\.tesseraTheme, activeTheme)
             .environment(\.tesseraGroups, activeGroups)
             .environment(\.colorScheme, effectiveScheme)
@@ -412,20 +416,14 @@ private struct PressableValue: ViewModifier {
     }
 }
 
-/// Watches a pressable's focus for its own style and its ancestors, keeping what its children reported.
-private struct PressableFocus: ViewModifier {
-    var style: TesseraButtonStyle?
+/// Reports a pressable's focus unless something inside it has it. Holds only the id, so SwiftUI skips it when the pressable is redrawn.
+private struct FocusReporter: ViewModifier {
+    let id: Int
     @FocusState private var isFocused: Bool
 
     func body(content: Content) -> some View {
-        let button = content.focused($isFocused)
-            .transformPreference(TesseraFocusWithinKey.self) { $0 = $0 || isFocused }
-        if var style {
-            let _ = style.isFocused = isFocused
-            button.buttonStyle(style)
-        } else {
-            button
-        }
+        content.focused($isFocused)
+            .transformPreference(TesseraFocusKey.self) { [isFocused] in if isFocused && $0 == nil { $0 = id } }
     }
 }
 
