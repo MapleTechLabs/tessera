@@ -183,7 +183,9 @@ export const attachViewer = (content: HTMLElement, emit: (event: ViewerEvent) =>
 		track.scrollLeft = target
 		requestAnimationFrame(() => {
 			track.style.scrollSnapType = ""
-			if (Math.abs(track.scrollLeft - target) >= 1) track.scrollLeft = target
+			// The viewer may have been resized since: where the slide is now, not where it was.
+			const settled = offsets()[index]
+			if (settled !== undefined && Math.abs(track.scrollLeft - settled) >= 1) track.scrollLeft = settled
 			requestAnimationFrame(() => {
 				isJumping = false
 			})
@@ -671,14 +673,20 @@ export const attachViewer = (content: HTMLElement, emit: (event: ViewerEvent) =>
 		announce()
 	}
 
+	const onResize = () => {
+		// A phone's toolbar showing or hiding resizes the viewer mid-swipe: jumping then would
+		// yank the slide back under the finger, so the jump waits for the track to stop.
+		if (isScrolling) pending ??= active
+		else jump(active)
+		remeasure()
+	}
+	// A resize can move the track without a swipe, and its `scroll` and `scrollend` come before the
+	// observer's callback (which a resize there and back within a frame never makes). The window's
+	// `resize` comes before them, so the open slide is put back before they could select another.
+	window.addEventListener("resize", onResize)
+	cleanups.push(() => window.removeEventListener("resize", onResize))
 	if (typeof ResizeObserver === "function") {
-		const observer = new ResizeObserver(() => {
-			// A phone's toolbar showing or hiding resizes the viewer mid-swipe: jumping then would
-			// yank the slide back under the finger, so the jump waits for the track to stop.
-			if (isScrolling) pending ??= active
-			else jump(active)
-			remeasure()
-		})
+		const observer = new ResizeObserver(onResize)
 		observer.observe(track)
 		cleanups.push(() => observer.disconnect())
 	}
