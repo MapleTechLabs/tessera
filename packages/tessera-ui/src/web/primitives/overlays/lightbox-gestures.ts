@@ -673,11 +673,14 @@ export const attachViewer = (content: HTMLElement, emit: (event: ViewerEvent) =>
 		announce()
 	}
 
+	let width = track.clientWidth
 	const onResize = () => {
-		// A phone's toolbar showing or hiding resizes the viewer mid-swipe: jumping then would
-		// yank the slide back under the finger, so the jump waits for the track to stop.
-		if (isScrolling) pending ??= active
-		else jump(active)
+		const isWidthChanged = track.clientWidth !== width
+		width = track.clientWidth
+		// Jumping mid-swipe would yank the slide back under the finger, so the jump waits for the track
+		// to stop. A phone's toolbar showing or hiding changes only the height: the swipe runs on.
+		if (!isScrolling) jump(active)
+		else if (isWidthChanged) pending ??= active
 		remeasure()
 	}
 	// A resize can move the track without a swipe, and its `scroll` and `scrollend` come before the

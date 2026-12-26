@@ -47,6 +47,9 @@ const open = (index: number) => {
 		track,
 		events,
 		viewer,
+		layOut: (next: number) => {
+			width = next
+		},
 		resize: (next: number) => {
 			width = next
 			window.dispatchEvent(new Event("resize"))
@@ -74,26 +77,35 @@ it("keeps the open slide when a resize moves the track", () => {
 })
 
 it("finishes a jump at the slide's place after a further resize", () => {
-	const { track, viewer, resize } = open(0)
+	const { track, viewer, layOut } = open(0)
 	viewer.goTo(1)
-	resize(640)
+	// No event: only the jump's own second write can correct it.
+	layOut(640)
 	nextFrame()
 	expect(track.scrollLeft).toBe(640)
 	expect(viewer.activeIndex()).toBe(1)
 })
 
-it("still takes a swipe for a new slide, and does not pull it back on a resize mid-swipe", () => {
-	const { track, events, viewer, resize } = open(1)
-	track.scrollLeft = 2000
+it("lets a swipe run on when only the height changes", () => {
+	const { track, events, viewer, resize, scrolled } = open(1)
+	track.scrollLeft = 1500
 	track.dispatchEvent(new Event("scroll"))
-	resize(1270)
-	expect(track.scrollLeft).toBe(2000)
-	track.dispatchEvent(new Event("scrollend"))
-	nextFrame()
-	nextFrame()
-	track.scrollLeft = 2540
-	track.dispatchEvent(new Event("scroll"))
-	track.dispatchEvent(new Event("scrollend"))
+	resize(1280)
+	expect(track.scrollLeft).toBe(1500)
+	track.scrollLeft = 2560
+	scrolled()
 	expect(viewer.activeIndex()).toBe(2)
 	expect(events).toEqual([{ _tag: "Slide", index: 2 }])
+})
+
+it("goes back to the open slide after a swipe whose track changed width", () => {
+	const { track, events, viewer, resize, scrolled } = open(1)
+	track.scrollLeft = 1500
+	track.dispatchEvent(new Event("scroll"))
+	resize(640)
+	expect(track.scrollLeft).toBe(1500)
+	scrolled()
+	expect(track.scrollLeft).toBe(640)
+	expect(viewer.activeIndex()).toBe(1)
+	expect(events).toEqual([])
 })
