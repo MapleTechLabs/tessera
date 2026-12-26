@@ -23,6 +23,25 @@ final class FocusStyleTests: XCTestCase {
         XCTAssertEqual(paddings(focused: false, within: false), [nil, nil, nil])
         XCTAssertEqual(paddings(focused: true, within: true, disabled: true), [nil, nil, nil])
     }
+
+    /// Adding a text colour rebuilds the view, which would take the focus away. Changing one does not.
+    func testFocusChangesValuesButNotStructure() throws {
+        func resolve(_ resting: String, focused: Bool) throws -> ResolvedSwiftStyle {
+            let style = try JSONDecoder().decode(Value.self, from: Data(#"""
+            {"e":[{"c":{},"d":{\#(resting)}},{"c":{"interaction":"focus"},"d":{"color":[1,0,0,1],"layout":"row","paddingTop":1}}]}
+            """#.utf8))
+            return resolveWireStyle(
+                style, theme: TesseraThemeContext(), scheme: .light, isRegular: true, reduceMotion: false,
+                isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: focused, groups: [:]
+            )
+        }
+        let plain = try resolve("", focused: true)
+        XCTAssertNil(plain.foreground)
+        XCTAssertNil(plain.layout)
+        XCTAssertEqual(plain.paddingTop, 1)
+        XCTAssertEqual(try resolve(#""color":[0,0,1,1]"#, focused: true).foreground?.r, 1)
+        XCTAssertEqual(try resolve(#""color":[0,0,1,1]"#, focused: false).foreground?.r, 0)
+    }
 }
 
 #if os(macOS)
@@ -79,6 +98,25 @@ extension FocusStyleTests {
         screen.window.makeFirstResponder(nil)
         XCTAssertEqual(screen.added(expecting: 0), 0)
         XCTAssertTrue(screen.sent.contains { $0.contains(#""blur""#) })
+    }
+
+    /// A style that would rebuild the focused input must not cost it the focus, or the rest of its focus style.
+    @MainActor
+    func testStylesThatWouldRebuildKeepTheFocus() throws {
+        for style in [#""color":[1,0,0,1]"#, #""fontSize":20"#, #""zIndex":2"#, #""layout":"row""#, #""hidden":true"#] {
+            let screen = try Screen(##"""
+            ["create",1,"ts:box"],["props",1,{"style":{"h":"b","e":[{"c":{"interaction":"focusWithin"},"d":{\##(style),"marginTop":100}}]}}],
+            ["create",2,"ts:input"],["props",2,{"label":"Name","style":{"h":"i","e":[{"c":{"interaction":"focus"},"d":{\##(style),"marginTop":10}}]}}],
+            ["events",2,["focus","blur"]],["create",3,"ts:text"],["create",4,"#text"],["text",4,"Below"],
+            ["insert",3,4,null],["insert",1,2,null],["insert",1,3,null],["insert",0,1,null]
+            """##)
+            defer { screen.window.close() }
+            screen.window.selectNextKeyView(nil)
+            XCTAssertEqual(screen.added(expecting: 110), 110, style)
+            screen.wait(0.2)
+            XCTAssertEqual(screen.added(expecting: 110), 110, style)
+            XCTAssertFalse(screen.sent.contains { $0.contains(#""blur""#) }, style)
+        }
     }
 
     @MainActor
