@@ -103,7 +103,7 @@ extension FocusStyleTests {
     /// A style that would rebuild the focused input must not cost it the focus, or the rest of its focus style.
     @MainActor
     func testStylesThatWouldRebuildKeepTheFocus() throws {
-        for style in [#""color":[1,0,0,1]"#, #""fontSize":20"#, #""zIndex":2"#, #""layout":"row""#, #""hidden":true"#] {
+        for style in [#""color":[1,0,0,1]"#, #""fontSize":20"#, #""zIndex":2"#, #""layout":"row""#, #""justify":"between""#, #""hidden":true"#] {
             let screen = try Screen(##"""
             ["create",1,"ts:box"],["props",1,{"style":{"h":"b","e":[{"c":{"interaction":"focusWithin"},"d":{\##(style),"marginTop":100}}]}}],
             ["create",2,"ts:input"],["props",2,{"label":"Name","style":{"h":"i","e":[{"c":{"interaction":"focus"},"d":{\##(style),"marginTop":10}}]}}],
@@ -123,7 +123,7 @@ extension FocusStyleTests {
     func testPressableAroundTheFocusIsNotFocused() throws {
         let screen = try Screen(#"""
         ["create",1,"ts:pressable"],["props",1,{"style":{"h":"p","e":[
-          {"c":{"interaction":"focus"},"d":{"paddingTop":1000}},{"c":{"interaction":"focusWithin"},"d":{"paddingTop":100}}]}}],
+          {"c":{"interaction":"focus"},"d":{"paddingTop":1000}},{"c":{"interaction":"focusWithin"},"d":{"paddingBottom":100}}]}}],
         ["create",2,"ts:input"],["props",2,{"label":"Name","style":{"h":"i","e":[{"c":{"interaction":"focus"},"d":{"paddingTop":10}}]}}],
         ["insert",1,2,null],["insert",0,1,null]
         """#)
