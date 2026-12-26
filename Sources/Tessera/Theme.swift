@@ -383,6 +383,12 @@ private struct TesseraGroupsKey: EnvironmentKey {
     static let defaultValue: [String: Set<String>] = [:]
 }
 
+/// The id of the input or pressable in the subtree that has focus. Read for its own styles and those of its ancestors.
+struct TesseraFocusKey: PreferenceKey {
+    static let defaultValue: Int? = nil
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = value ?? nextValue() }
+}
+
 extension EnvironmentValues {
     var tesseraTheme: TesseraThemeContext {
         get { self[TesseraThemeKey.self] }

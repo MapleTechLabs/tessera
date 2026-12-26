@@ -161,6 +161,66 @@ private func isEmptyCondition(_ cond: Value) -> Bool {
     return true
 }
 
+/// True when a wire style has a `focusWithin` entry of its own or for a group, so that other elements ignore focus moving inside them.
+func usesFocusWithin(_ styleProp: Value?) -> Bool {
+    guard case .array(let entries) = styleProp?.objectValue?["e"] else { return false }
+    return entries.contains {
+        let condition = $0.objectValue?["c"]?.objectValue
+        return condition?["interaction"]?.stringValue == "focusWithin" ||
+            condition?["group"]?.objectValue?["state"]?.stringValue == "focusWithin"
+    }
+}
+
+extension ResolvedSwiftStyle {
+    /// Undoes what would rebuild the view compared to `resting`. SwiftUI rebuilds a view when one of its optional modifiers
+    /// comes or goes, or its stack turns, and rebuilding the view that has focus takes the focus away.
+    fileprivate mutating func keepStructure(of resting: Self) {
+        func keep<T>(_ path: WritableKeyPath<Self, T?>) {
+            if (self[keyPath: path] == nil) != (resting[keyPath: path] == nil) { self[keyPath: path] = resting[keyPath: path] }
+        }
+        layout = resting.layout
+        justify = resting.justify
+        hidden = resting.hidden
+        if (widthPercent ?? heightPercent == nil) != (resting.widthPercent ?? resting.heightPercent == nil) {
+            widthPercent = resting.widthPercent
+            heightPercent = resting.heightPercent
+        }
+        keep(\.aspectRatio)
+        keep(\.zIndex)
+        keep(\.foreground)
+        keep(\.italic)
+        keep(\.textAlign)
+        keep(\.letterSpacing)
+        if (fontSize == nil, fontWeight == nil, fontMono == nil) != (resting.fontSize == nil, resting.fontWeight == nil, resting.fontMono == nil) {
+            fontSize = resting.fontSize
+            fontWeight = resting.fontWeight
+            fontMono = resting.fontMono
+        }
+        if hasLineSpacing != resting.hasLineSpacing {
+            fontSize = resting.fontSize
+            lineHeight = resting.lineHeight
+        }
+        if (lineClamp == nil && truncate != true) != (resting.lineClamp == nil && resting.truncate != true) {
+            lineClamp = resting.lineClamp
+            truncate = resting.truncate
+        }
+        if (numeric == true) != (resting.numeric == true) { numeric = resting.numeric }
+        if shouldClip != resting.shouldClip {
+            overflow = resting.overflow
+            radiusTopStart = resting.radiusTopStart
+            radiusTopEnd = resting.radiusTopEnd
+            radiusBottomStart = resting.radiusBottomStart
+            radiusBottomEnd = resting.radiusBottomEnd
+        }
+        if shadow?.filter({ !$0.inset }).count ?? 0 != resting.shadow?.filter({ !$0.inset }).count ?? 0 { shadow = resting.shadow }
+    }
+
+    private var hasLineSpacing: Bool {
+        guard let lineHeight, let fontSize else { return false }
+        return lineHeight > fontSize
+    }
+}
+
 /// Evaluates canonical wire `props["style"]` against the active theme, scheme, size class,
 /// primitive states, interaction states, and ancestor groups (with automatic `disabled` inertness).
 func resolveWireStyle(
@@ -174,6 +234,7 @@ func resolveWireStyle(
     isHovered: Bool,
     isPressed: Bool,
     isFocused: Bool,
+    isFocusWithin: Bool = false,
     groups: [String: Set<String>]
 ) -> ResolvedSwiftStyle {
     guard case .object(let obj) = styleProp else { return ResolvedSwiftStyle() }
@@ -187,8 +248,8 @@ func resolveWireStyle(
         if isFocused {
             activeStates.insert("focus")
             activeStates.insert("focusVisible")
-            activeStates.insert("focusWithin")
         }
+        if isFocused || isFocusWithin { activeStates.insert("focusWithin") }
     }
 
     var writes: [String: Value] = [:]
@@ -411,6 +472,13 @@ func resolveWireStyle(
         }
     }
 
+    if isFocused || isFocusWithin {
+        out.keepStructure(of: resolveWireStyle(
+            styleProp, theme: theme, scheme: scheme, isRegular: isRegular, reduceMotion: reduceMotion, isDisabled: isDisabled,
+            isSelected: isSelected, isHovered: isHovered, isPressed: isPressed, isFocused: false,
+            groups: groups.mapValues { $0.subtracting(["focusWithin"]) }
+        ))
+    }
     return out
 }
 
@@ -746,6 +814,8 @@ public struct TesseraButtonStyle: ButtonStyle {
     let isRegular: Bool
     let reduceMotion: Bool
     let isHovered: Bool
+    let isFocused: Bool
+    let isFocusWithin: Bool
     let groups: [String: Set<String>]
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -759,7 +829,8 @@ public struct TesseraButtonStyle: ButtonStyle {
             isSelected: node.flag("selected"),
             isHovered: isHovered,
             isPressed: configuration.isPressed,
-            isFocused: false,
+            isFocused: isFocused,
+            isFocusWithin: isFocusWithin,
             groups: groups
         )
         configuration.label
