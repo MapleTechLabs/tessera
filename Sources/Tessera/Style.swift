@@ -629,7 +629,7 @@ private struct OptionalZIndex: ViewModifier {
     }
 }
 
-private struct TypographyModifier: ViewModifier {
+struct TypographyModifier: ViewModifier {
     let style: ResolvedSwiftStyle
 
     func body(content: Content) -> some View {
