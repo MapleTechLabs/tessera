@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { composeStyles, defineTokens, dynamic, style, type Style } from "@mapletechlabs/tessera/style"
+import { composeStyles, createTheme, defineTokens, dynamic, style, type Style } from "@mapletechlabs/tessera/style"
+import { getThemeData } from "../src/style/theme.ts"
 import {
 	acquireDocumentStyleSheet,
 	compileStyleAtoms,
@@ -169,6 +170,52 @@ describe("createWebStyleSheet", () => {
 		expect(headText()).not.toContain("#123456")
 		mount(composeStyles(plain, dynamic(() => ({ color: tokens.color.accent }))())!)
 		expect(headText()).toContain("#123456")
+	})
+
+	describe("a theme change", () => {
+		const tokens = defineTokens({ color: { accent: "#123456" } })
+		const light = createTheme(tokens, { name: "light", color: { accent: "#ffffff" } })
+		const dark = createTheme(tokens, { name: "dark", color: { accent: "#000000" } })
+		const SWITCHING = "data-ts-theme-switching"
+
+		/** What the browser is made to apply, in order: the theme then, and whether fades are off. */
+		const watched = () => {
+			const node = doc.body.appendChild(doc.createElement("div"))
+			const applied: Array<readonly [theme: string | undefined, instant: boolean]> = []
+			Object.defineProperty(node, "offsetHeight", {
+				get: () => (applied.push([node.dataset.tsTheme?.replace(/-.*/, ""), node.hasAttribute(SWITCHING)]), 0),
+			})
+			return { node, applied }
+		}
+		const idOf = (theme: typeof light) => getThemeData(theme).id
+
+		it("applies what is pending first, then the theme alone without fades, and leaves nothing behind", () => {
+			const { node, applied } = watched()
+			const steps: Array<[from: typeof light | undefined, to: typeof light | undefined]> = [
+				[undefined, light], [light, dark], [dark, undefined],
+			]
+			for (const [from, to] of steps) {
+				applied.length = 0
+				sheet.applyTheme(node, to)
+				const name = (theme: typeof light | undefined) => theme && idOf(theme).replace(/-.*/, "")
+				expect(applied).toEqual([[name(from), false], [name(to), true]])
+				expect(node.hasAttribute(SWITCHING)).toBe(false)
+				expect(node.dataset.tsTheme).toBe(to && idOf(to))
+			}
+			expect(headText().split(`[${SWITCHING}] *`)).toHaveLength(2)
+		})
+
+		it("does nothing extra for the same theme or an element that is not on the page yet", () => {
+			const { node, applied } = watched()
+			node.remove()
+			sheet.applyTheme(node, light)
+			expect(applied).toEqual([])
+			expect(headText()).not.toContain(SWITCHING)
+			doc.body.append(node)
+			sheet.applyTheme(node, light)
+			expect(applied).toEqual([])
+			expect(node.dataset.tsTheme).toBe(idOf(light))
+		})
 	})
 })
 

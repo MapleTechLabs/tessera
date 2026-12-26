@@ -32,6 +32,10 @@ interface AtomChunk {
 	readonly atoms: CompiledAtom[]
 }
 
+/** On an element while its theme changes. Durations only: a transition that is already running keeps its own. */
+const SWITCHING = "data-ts-theme-switching"
+const SWITCHING_CSS = `[${SWITCHING}], [${SWITCHING}] *, [${SWITCHING}] ::before, [${SWITCHING}] ::after, [${SWITCHING}]::before, [${SWITCHING}]::after { transition-duration: 0s !important; transition-delay: 0s !important; }`
+
 const NONE: readonly string[] = []
 const NO_VARS: Readonly<Record<string, string>> = {}
 
@@ -167,13 +171,37 @@ export const createWebStyleSheet = (doc: Document = document): WebStyleSheet => 
 		appliedVars.set(node, nextVars)
 	}
 
+	/**
+	 * Runs `change` so that what it changes under `node` shows at once. Otherwise every control starts one
+	 * fade per colour, on screen or not, which takes seconds with thousands of them.
+	 */
+	const withoutFades = (node: HTMLElement, change: () => void) => {
+		if (!emittedTokens.has(SWITCHING)) {
+			emittedTokens.add(SWITCHING)
+			appendTokenCss(SWITCHING_CSS)
+		}
+		// Reading a size makes the browser apply what is pending. The first read lets the other changes of this
+		// render, such as a switch's thumb, start their transitions; the second applies only the theme.
+		void node.offsetHeight
+		node.setAttribute(SWITCHING, "")
+		change()
+		void node.offsetHeight
+		node.removeAttribute(SWITCHING)
+	}
+
 	const applyTheme = (node: HTMLElement, theme: AnyTheme | undefined) => {
-		if (!theme) {
+		const data = theme && getThemeData(theme)
+		// A new element gets its theme before it is on the page, so there is nothing to fade from.
+		if (node.isConnected && node.dataset.tsTheme !== data?.id) withoutFades(node, () => setTheme(node, data))
+		else setTheme(node, data)
+	}
+
+	const setTheme = (node: HTMLElement, data: ThemeData | undefined) => {
+		if (!data) {
 			delete node.dataset.tsTheme
 			delete node.dataset.tsScheme
 			return
 		}
-		const data = getThemeData(theme)
 		ensureTheme(data)
 		node.dataset.tsTheme = data.id
 		if (data.colorScheme === "dark" || data.colorScheme === "light") {

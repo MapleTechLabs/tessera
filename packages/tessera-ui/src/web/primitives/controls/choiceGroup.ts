@@ -7,6 +7,7 @@
  */
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
+import { drawnList } from "../drawn-list.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
 import { fire } from "./field.ts"
 import { uniqueId } from "../../unique-id.ts"
@@ -58,6 +59,7 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 	node.append(label, description, options, error)
 
 	let choices: ReadonlyArray<Choice> = []
+	const drawnOptions = drawnList()
 	let selected: ReadonlyArray<string> = []
 	let multiple = false
 	let style: Style = "list"
@@ -258,8 +260,14 @@ export const primitive = definePrimitive("choiceGroup", ({ document, tag, outer 
 				mark()
 			} else if (name === "columns") option(node, "columns", value)
 			else {
-				if (name === "options") choices = choicesOf(value)
-				else if (name === "multiple") {
+				if (name === "options") {
+					if (drawnOptions.same(value)) {
+						// Focus may have moved since: the tab stop follows it.
+						if (multiple) mark()
+						return
+					}
+					choices = choicesOf(drawnOptions.take(value))
+				} else if (name === "multiple") {
 					multiple = value === true
 					flag(node, "multiple", value)
 				} else if (name === "appearance" || name === "style") {

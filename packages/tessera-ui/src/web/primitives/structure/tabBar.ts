@@ -5,6 +5,7 @@
 import { glyph, svg } from "../../icons.ts"
 import { attachReorder, reorderCss } from "../list/reorder.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
+import { drawnList } from "../drawn-list.ts"
 import { ensureSheet, fire, hitArea, isPlainClick, textOf } from "../list/runtime.ts"
 import { uniqueId } from "../../unique-id.ts"
 
@@ -125,6 +126,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 	node.append(panel, bar, collapsed)
 
 	let tabs: ReadonlyArray<Tab> = []
+	const drawnTabs = drawnList()
 	let selected = ""
 	let reorderable = false
 
@@ -142,8 +144,15 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 		axis: "horizontal",
 	})
 
+	const currentTab = () => (tabs.some((tab) => tab.id === selected) ? selected : tabs[0]?.id)
+
+	/** Shows `current` in the collapsed bar, also after a choice the Model did not take. */
+	const markCollapsed = (current = currentTab()) => {
+		if (current !== undefined && select.value !== current) select.value = current
+	}
+
 	const mark = () => {
-		const current = tabs.some((tab) => tab.id === selected) ? selected : tabs[0]?.id
+		const current = currentTab()
 		for (const button of buttons()) {
 			const on = button.dataset.tsKey === current
 			button.setAttribute("aria-selected", String(on))
@@ -153,7 +162,7 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 				panel.setAttribute("aria-labelledby", button.id)
 			} else delete button.dataset.selected
 		}
-		if (current !== undefined) select.value = current
+		markCollapsed(current)
 	}
 
 	// A tab with `href` is a link (middle click, copy link); a plain click still raises `change`, even
@@ -255,7 +264,8 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 		content: panel,
 		set: (name, value) => {
 			if (name === "tabs") {
-				tabs = tabsOf(value)
+				if (drawnTabs.same(value)) return markCollapsed()
+				tabs = tabsOf(drawnTabs.take(value))
 				draw()
 			} else if (name === "selected") {
 				selected = textOf(value)

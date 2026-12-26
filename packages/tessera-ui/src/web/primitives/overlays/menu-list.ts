@@ -33,6 +33,7 @@ import { triggerMotion } from "@mapletechlabs/tessera/web/motion"
 import { ariaKeys } from "../aria-keys.ts"
 import { snap } from "../controls/slider.ts"
 import { flag, part } from "../define.ts"
+import { drawnList } from "../drawn-list.ts"
 import { ensureSheet } from "../list/runtime.ts"
 import { isRendered } from "./overlay.ts"
 import { uniqueId } from "../../unique-id.ts"
@@ -148,6 +149,16 @@ const layoutKeyOf = (groups: MenuListGroups) =>
 		]),
 	)
 
+/** A slider entry moves before the Model answers, so equal entries may still have to put it back. */
+const hasRange = (groups: MenuListGroups) =>
+	groups.some((group) =>
+		group.entries.some(
+			(entry) =>
+				entry.range !== undefined ||
+				("entries" in entry && entry.entries?.some((leaf) => leaf.range !== undefined) === true),
+		),
+	)
+
 const hasIcon = (entries: ReadonlyArray<MenuListEntry>) => entries.some((entry) => entry.icon !== undefined)
 
 export const createMenuList = (
@@ -172,6 +183,7 @@ export const createMenuList = (
 	outer.append(panel, submenu)
 
 	let groups: MenuListGroups = []
+	const drawnGroups = drawnList()
 	let layer: Layer | undefined
 	let stopPlacing: (() => void) | undefined
 	let options: OpenOptions | undefined
@@ -586,7 +598,10 @@ export const createMenuList = (
 	return {
 		panel,
 		setEntries: (value) => {
-			const next = value ?? []
+			let next = value ?? []
+			if (hasRange(next)) drawnGroups.forget()
+			else if (drawnGroups.same(next)) return
+			else next = drawnGroups.take(next)
 			if (options !== undefined && layer !== undefined && patch(next)) return
 			groups = next
 			render()
