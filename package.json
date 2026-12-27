@@ -4,9 +4,13 @@
 	"private": true,
 	"license": "FSL-1.1-ALv2",
 	"repository": "github:MapleTechLabs/tessera",
-	"sideEffects": false,
+	"sideEffects": [
+		"./src/native/globals.ts"
+	],
 	"files": [
 		"src",
+		"Sources",
+		"Package.swift",
 		"packages/tessera-ui/src",
 		"packages/tessera-ui/LICENSE",
 		"packages/tessera-ui/README.md",
@@ -81,5 +85,8 @@
 	},
 	"workspaces": [
 		"packages/*"
-	]
+	],
+	"dependencies": {
+		"core-js": "3.52.0"
+	}
 }

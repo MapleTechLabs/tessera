@@ -17,6 +17,18 @@ public enum Value: Hashable, Sendable {
         }
     }
 
+    /// The same as Foundation and JavaScriptCore take it.
+    var json: Any {
+        switch self {
+        case .string(let text): text
+        case .number(let number): number
+        case .bool(let flag): flag
+        case .null: NSNull()
+        case .object(let fields): fields.mapValues(\.json)
+        case .array(let list): list.map(\.json)
+        }
+    }
+
     /// A field of an object. Nil where there is none, or where it is null.
     public subscript(key: String) -> Value? {
         guard case .object(let fields) = self, let value = fields[key], value != .null else { return nil }
@@ -50,4 +62,20 @@ public enum Value: Hashable, Sendable {
         if case .object(let fields) = self { return fields }
         return nil
     }
+}
+
+extension Value: ExpressibleByStringLiteral, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
+    ExpressibleByBooleanLiteral, ExpressibleByNilLiteral, ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral {
+    public init(stringLiteral value: String) { self = .string(value) }
+    public init(floatLiteral value: Double) { self = .number(value) }
+    public init(integerLiteral value: Int) { self = .number(Double(value)) }
+    public init(booleanLiteral value: Bool) { self = .bool(value) }
+    public init(nilLiteral: ()) { self = .null }
+    public init(arrayLiteral elements: Value...) { self = .array(elements) }
+    public init(dictionaryLiteral elements: (String, Value)...) {
+        self = .object(Dictionary(elements) { $1 })
+    }
+
+    /// Text that may not be there.
+    public init(_ text: String?) { self = text.map(Value.string) ?? .null }
 }
