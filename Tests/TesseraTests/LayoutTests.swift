@@ -198,5 +198,41 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(ruler.frames[5], CGRect(x: 100, y: 9, width: 40, height: 12))
         XCTAssertEqual(ruler.frames[7], CGRect(x: 144, y: 0, width: 25, height: 30))
     }
+
+    /// A view that asks for no end of room gets what a line has, as `100%` would. Sharing that out once never ended.
+    @MainActor func testEndlessViewsTakeTheRoomThereIs() throws {
+        func frames(_ line: String, _ endless: String = "", _ box: String = #""width":60,"height":20,"shrink":0"#) throws -> [Int: CGRect] {
+            let ruler = Ruler(width: 300, height: nil)
+            defer { ruler.close() }
+            var found: [Int: CGRect] = [:]
+            ruler.host.register("endless") { element in
+                Color.clear
+                    .frame(idealWidth: .infinity, maxWidth: .infinity, idealHeight: 20, maxHeight: 20)
+                    .modifier(element.surface)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { found[element.id] = $0 }
+            }
+            ruler.host.register("tall") { element in
+                Color.clear
+                    .frame(idealWidth: 20, maxWidth: 20, idealHeight: .infinity, maxHeight: .infinity)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { found[element.id] = $0 }
+            }
+            let kind = line.contains("column") ? "tall" : "endless"
+            let operations = #"["create",1,"ts:box"],["props",1,{"style":\#(style(line))}],["insert",0,1,null],["create",2,"ts:\#(kind)"],["props",2,{"style":\#(style(endless))}],["insert",1,2,null],["create",3,"ts:box"],["props",3,{"style":\#(style(box))}],["insert",1,3,null]"#
+            try ruler.apply(JSONSerialization.jsonObject(with: Data("[\(operations)]".utf8)) as! [[Any]])
+            return found.merging(ruler.frames) { $1 }
+        }
+        let row = try frames(#""layout":"row""#)
+        XCTAssertEqual(row[2], CGRect(x: 0, y: 0, width: 240, height: 20))
+        XCTAssertEqual(row[3], CGRect(x: 240, y: 0, width: 60, height: 20))
+        // It has a line of its own where lines wrap.
+        let wrapped = try frames(#""layout":"row","wrap":true"#)
+        XCTAssertEqual(wrapped[2], CGRect(x: 0, y: 0, width: 300, height: 20))
+        XCTAssertEqual(wrapped[3], CGRect(x: 0, y: 20, width: 60, height: 20))
+        let growing = try frames(#""layout":"row""#, #""grow":1"#)
+        XCTAssertEqual(growing[2]?.width, 240)
+        let column = try frames(#""layout":"column","height":100"#)
+        XCTAssertEqual(column[2]?.height, 80)
+        XCTAssertEqual(column[3], CGRect(x: 0, y: 80, width: 60, height: 20))
+    }
 }
 #endif
