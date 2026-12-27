@@ -228,12 +228,14 @@ struct Staging {
         var events: Set<String>?
         var children: [Int]
         var parent: Int?
+        let formerParent: Int?
         var movesChildren = false
 
         init(tag: String) {
             self.tag = tag
             node = nil
             children = []
+            formerParent = nil
         }
 
         @MainActor
@@ -241,7 +243,8 @@ struct Staging {
             tag = node.tag
             self.node = node
             children = node.children.map(\.id)
-            parent = node.parent?.id
+            formerParent = node.parent?.id
+            parent = formerParent
         }
     }
 
@@ -347,6 +350,11 @@ struct Staging {
     /// The elements there were before that stand somewhere else now.
     func moved(_ nodes: [Int: TesseraNode]) -> [TesseraNode] {
         drafts.filter { $0.value.isMoved && !removed.contains($0.key) }.keys.sorted().compactMap { nodes[$0] }
+    }
+
+    /// Those of them that stand in another element. One inserted again where it was is not drawn again.
+    func rehomed(_ nodes: [Int: TesseraNode]) -> [TesseraNode] {
+        moved(nodes).filter { drafts[$0.id].map { $0.parent != $0.formerParent } == true }
     }
 
     /// Writes the drafts to the nodes, each property once and only where it changed.
