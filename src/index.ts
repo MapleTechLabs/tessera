@@ -5,6 +5,7 @@ export * from "./vocabulary/options.ts"
 export * from "./runtime.ts"
 export * as TesseraCommand from "./vocabulary/TesseraCommand.ts"
 export * as HostComponent from "./hostComponent.ts"
+export { type NearRow, nearRow, nearRows, type NearRowsOptions } from "./near-rows.ts"
 export {
 	bindDesignSystem,
 	component,

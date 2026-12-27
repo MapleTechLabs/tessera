@@ -33,6 +33,9 @@ export const InputChange = Schema.Struct({
 })
 const inputValue = Schema.Struct({ value: Schema.String })
 
+/** The rows of a box that are on the screen or about a screen away from it, by their places among its children. */
+export const NearRange = Schema.Struct({ first: Schema.Int, last: Schema.Int })
+
 const boxSemantics = {
 	role: value(Schema.Literals(["table", "row", "columnheader", "cell", "group", "status"])),
 	sort: value(Schema.Literals(["ascending", "descending"])),
@@ -63,7 +66,7 @@ export const primitives = {
 			align: option(Schema.Literals(["start", "center", "end", "stretch"]), "stretch"),
 			scroll: option(Schema.Literals(["vertical", "horizontal", "none"]), "none"),
 		},
-		events: { dismiss: empty, reachStart: empty, reachEnd: empty },
+		events: { dismiss: empty, reachStart: empty, reachEnd: empty, near: NearRange },
 	}),
 	text: defineElement({
 		content: "text",
@@ -278,7 +281,7 @@ export const strictPrimitives = {
 			align: option(Schema.Literals(["start", "center", "end", "stretch"]), "stretch"),
 			scroll: option(Schema.Literals(["vertical", "horizontal", "none"]), "none"),
 		},
-		events: { dismiss: empty, reachStart: empty, reachEnd: empty },
+		events: { dismiss: empty, reachStart: empty, reachEnd: empty, near: NearRange },
 	}),
 	text: defineElement({
 		content: "text",

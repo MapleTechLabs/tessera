@@ -33,8 +33,13 @@ public final class TesseraScript {
     }
 
     private let runner: Runner
+    private let timer = DrawTimer()
     private var exposed: [String: [String: Function]] = [:]
     private let settings: [String: Value]
+    #if os(iOS)
+    /// Set once in `init`, and read again only in `deinit`.
+    private nonisolated(unsafe) var leaving: (any NSObjectProtocol)?
+    #endif
 
     /// `settings` are for the script to read, such as the address of its server.
     public init(
@@ -51,9 +56,34 @@ public final class TesseraScript {
             runner.perform { $0.open(href) }
             return true
         }
+        timer.drew = { took, changes in runner.perform { $0.drew(took, changes) } }
+        #if os(iOS)
+        leaving = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in MainActor.assumeIsolated { TesseraScript.leave(runner) } }
+        #endif
     }
 
-    deinit { runner.stop() }
+    deinit {
+        #if os(iOS)
+        if let leaving { NotificationCenter.default.removeObserver(leaving) }
+        #endif
+        runner.stop()
+    }
+
+    #if os(iOS)
+    /// Keeps the app running until the script has done what it wants to, or the system's patience ends.
+    private static func leave(_ runner: Runner) {
+        let app = UIApplication.shared
+        var task = UIBackgroundTaskIdentifier.invalid
+        let end: @MainActor () -> Void = {
+            app.endBackgroundTask(task)
+            task = .invalid
+        }
+        task = app.beginBackgroundTask { MainActor.assumeIsolated(end) }
+        runner.perform { $0.leave { DispatchQueue.main.async { MainActor.assumeIsolated(end) } } }
+    }
+    #endif
 
     /// Lets the script call into the app, by `nativeObject(name)`. Call it before `start`.
     public func expose(_ name: String, _ functions: [String: Function]) { exposed[name] = functions }
@@ -77,7 +107,9 @@ public final class TesseraScript {
     /// is ready is kept for it.
     public func open(_ href: String) { runner.perform { $0.open(href) } }
 
-    private func draw(_ batch: TesseraBatch) {
+    private func draw(_ batch: TesseraBatch) { timer.time(batch) { apply(batch) } }
+
+    private func apply(_ batch: TesseraBatch) {
         do {
             try host.apply(batch)
         } catch {
@@ -108,6 +140,8 @@ private final class Runner: @unchecked Sendable {
     /// Calls from before the script was ready for them.
     private var early: [(method: String, argument: String)] = []
     private var timers: [Int: Timer] = [:]
+    /// Timers without a delay. The next turn of the run loop has them, sooner than it would see a timer.
+    private var immediate: [Int: () -> Void] = [:]
     private var requests: [Int: URLSessionTask] = [:]
     private var streams: [Int: Task<Void, Never>] = [:]
     private var lastId = 0
@@ -125,6 +159,7 @@ private final class Runner: @unchecked Sendable {
             for stream in runner.streams.values { stream.cancel() }
             runner.session.invalidateAndCancel()
             (runner.timers, runner.streams, runner.requests) = ([:], [:], [:])
+            runner.immediate = [:]
             (runner.handlers, runner.context) = (nil, nil)
             runner.thread.stop()
         }
@@ -157,6 +192,18 @@ private final class Runner: @unchecked Sendable {
 
     func open(_ href: String) { call("open", href) }
 
+    /// Neither this nor `leave` waits for a script that is not ready: it has nothing to say about either yet.
+    func drew(_ milliseconds: Double, _ changes: Int) {
+        guard let handlers, handlers.hasProperty("drew") else { return }
+        handlers.invokeMethod("drew", withArguments: [milliseconds, changes])
+    }
+
+    func leave(_ done: @escaping @Sendable () -> Void) {
+        guard let handlers, handlers.hasProperty("leave") else { return done() }
+        let answer: @convention(block) () -> Void = done
+        handlers.invokeMethod("leave", withArguments: [answer])
+    }
+
     private func call(_ method: String, _ argument: String) {
         if let handlers { handlers.invokeMethod(method, withArguments: [argument]) } else { early.append((method, argument)) }
     }
@@ -185,6 +232,7 @@ private final class Runner: @unchecked Sendable {
             return { [unowned self] in time($0, $1, repeats: repeats) }
         }
         let stop: @convention(block) (JSValue) -> Void = { [unowned self] id in
+            immediate[Int(id.toInt32())] = nil
             timers.removeValue(forKey: Int(id.toInt32()))?.invalidate()
         }
         set("setTimeout", timer(repeats: false))
@@ -212,6 +260,11 @@ private final class Runner: @unchecked Sendable {
         let delay = max(milliseconds.isFinite ? milliseconds : 0, repeats ? 4 : 0) / 1000
         let arguments = (JSContext.currentArguments() as? [JSValue] ?? []).dropFirst(2)
         let work = OnScriptThread(value: (callback, Array(arguments)))
+        if delay == 0 {
+            immediate[id] = { work.value.0.call(withArguments: work.value.1) }
+            thread.next { [unowned self] in immediate.removeValue(forKey: id)?() }
+            return id
+        }
         let timer = Timer(timeInterval: delay, repeats: repeats) { [unowned self] _ in
             if !repeats { timers[id] = nil }
             work.value.0.call(withArguments: work.value.1)
@@ -227,6 +280,18 @@ private final class Runner: @unchecked Sendable {
         let post: @convention(block) (String) -> Void = { [unowned self] json in
             do { deliver(try reader.read(json)) }
             catch { Self.log.fault("The script wrote a batch that cannot be read: \(String(describing: error), privacy: .public)") }
+        }
+        let whenIdle: @convention(block) (JSValue) -> Void = { [unowned self] run in
+            let work = OnScriptThread(value: run)
+            // The thread is about to sleep, though it also says so when something is due at once.
+            let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, .max) {
+                [unowned self] observer, _ in
+                let now = Date()
+                guard immediate.isEmpty, !timers.values.contains(where: { $0.fireDate <= now }) else { return }
+                CFRunLoopObserverInvalidate(observer)
+                work.value.call(withArguments: [])
+            }
+            CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer, .defaultMode)
         }
         let connect: @convention(block) (JSValue) -> Void = { [unowned self] given in
             handlers = given
@@ -269,7 +334,7 @@ private final class Runner: @unchecked Sendable {
         let set: @convention(block) (String, String) -> Void = { storage.write($0, $1) }
         let remove: @convention(block) (String) -> Void = { storage.write($0, nil) }
         return [
-            "post": post, "connect": connect, "openUrl": openUrl, "request": request, "cancel": cancel,
+            "post": post, "whenIdle": whenIdle, "connect": connect, "openUrl": openUrl, "request": request, "cancel": cancel,
             "encodeUtf8": encode, "decodeUtf8": decode, "randomBytes": random,
             "storage": ["keys": keys, "get": get, "set": set, "remove": remove] as [String: Any],
         ]
@@ -412,6 +477,12 @@ private final class ScriptThread: Thread, @unchecked Sendable {
         cancel()
         // Work sent to a run loop does not end its wait, so without this it would never look.
         CFRunLoopStop(loop)
+    }
+
+    /// Runs something after what the thread is doing now. Called on it.
+    func next(_ work: @escaping () -> Void) {
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.defaultMode.rawValue, work)
+        CFRunLoopWakeUp(loop)
     }
 
     func perform(_ work: @escaping @Sendable () -> Void) {

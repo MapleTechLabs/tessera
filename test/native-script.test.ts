@@ -51,6 +51,29 @@ describe("a bundled script in a bare context", () => {
 		expect(app.requests.some(({ url }) => url.includes("upload"))).toBe(false)
 	})
 
+	it("sends all that changes before it rests as one batch", async () => {
+		const app = launch()
+		await expect.poll(app.text).toBe("offline Pressed 0")
+		const { length } = app.batches
+		const button = app.shown().find(({ tag }) => tag === "ts:pressable")!
+		for (let press = 0; press < 3; press++) app.fire(button, "press")
+		await expect.poll(app.text).toBe("offline Pressed 3")
+		expect(app.batches).toHaveLength(length + 1)
+	})
+
+	it("shows something soon, even if it never rests", async () => {
+		await expect.poll(launch({ settings: { origin: "https://api.test", busy: true } }).text).toBe("offline Pressed 0")
+	})
+
+	it("hears how long the screen was busy, and finishes as the app is left", async () => {
+		const app = launch()
+		await expect.poll(app.text).toBe("offline Pressed 0")
+		app.drew(12.5, 3)
+		expect(app.storage.get("drew")).toBe("12.5 3")
+		await app.leave()
+		expect(app.storage.get("left")).toBe("yes")
+	})
+
 	it("starts without a network", async () => {
 		await expect.poll(launch().text).toBe("offline Pressed 0")
 	})

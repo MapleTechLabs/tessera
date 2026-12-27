@@ -7,6 +7,10 @@ export interface ScriptHandlers {
 	readonly receive: (message: string) => void
 	/** Follows a link that was pressed, or one the system opened the app with. */
 	readonly open: (href: string) => void
+	/** The screen was busy this long with the batches before. */
+	readonly drew?: (milliseconds: number, changes: number) => void
+	/** The app went to the background, and may stop once `done` is called. */
+	readonly leave?: (done: () => void) => void
 }
 
 export interface NativeBridge {
@@ -16,6 +20,8 @@ export interface NativeBridge {
 	readonly app: Readonly<Record<string, unknown>>
 	/** One encoded batch for the screen. */
 	readonly post: (batch: string) => void
+	/** Runs something once the script has nothing left to compute, and would wait for a timer or for Swift. */
+	readonly whenIdle: (run: () => void) => void
 	/** Links that were opened before this are handed over now. */
 	readonly connect: (handlers: ScriptHandlers) => void
 	/** Opens an address outside of the app. */

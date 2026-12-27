@@ -51,6 +51,8 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 	const early: Array<string> = []
 	const storage = new Map(Object.entries(options.storage ?? {}))
 	const timers = new Set<ReturnType<typeof setTimeout>>()
+	/** Those that run at once. While there are any, the script still computes. */
+	const due = new Set<ReturnType<typeof setTimeout>>()
 	const cancelled = new Set<number>()
 	let handlers: ScriptHandlers | undefined
 
@@ -62,6 +64,17 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 			const applied = tree.applyResult(batch)
 			if (Result.isFailure(applied)) throw applied.failure
 			batches.push(batch)
+		},
+		whenIdle: (run) => {
+			const look = () => (due.size === 0 ? run() : soon())
+			const soon = () => {
+				const timer = setTimeout(() => {
+					timers.delete(timer)
+					look()
+				}, 0)
+				timers.add(timer)
+			}
+			soon()
 		},
 		connect: (given) => {
 			handlers = given
@@ -97,13 +110,21 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 	}
 	/** `least` is the shortest delay a phone gives, in milliseconds. */
 	const kept = (make: typeof setTimeout | typeof setInterval, least: number) => (run: () => void, delay?: number) => {
-		const timer = make(run, Math.max(Number.isFinite(delay) ? Number(delay) : 0, least))
+		const wait = Math.max(Number.isFinite(delay) ? Number(delay) : 0, least)
+		const timer = make(() => {
+			due.delete(timer)
+			run()
+		}, wait)
 		timers.add(timer)
+		if (wait === 0) due.add(timer)
 		return timer
 	}
 	const context = createContext({
 		setTimeout: kept(setTimeout, 0),
-		clearTimeout,
+		clearTimeout: (timer: ReturnType<typeof setTimeout>) => {
+			due.delete(timer)
+			clearTimeout(timer)
+		},
 		setInterval: kept(setInterval, 4),
 		clearInterval,
 		console,
@@ -144,6 +165,11 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 		/** Something someone does on the screen. */
 		fire: (node: ShownNode | number, event: string, payload: Readonly<Record<string, Json>> = {}): void =>
 			receive(["fire", typeof node === "number" ? node : node.id, event, payload, tree.lastSeq]),
+		/** Says the screen was busy this long with the batches before. */
+		drew: (milliseconds: number, changes = 1): void => handlers?.drew?.(milliseconds, changes),
+		/** Sends the app to the background, and waits for what the script still does there. */
+		leave: (): Promise<void> =>
+			new Promise((done) => (handlers?.leave === undefined ? done() : handlers.leave(done))),
 		/** Stops the script's timers and requests. Call it after each test. */
 		stop: (): void => {
 			for (const timer of timers) clearTimeout(timer)

@@ -69,6 +69,30 @@ final class ScriptTests: XCTestCase {
         for count in counts { XCTAssertTrue((1...40).contains(count), "\(counts)") }
     }
 
+    /// A script that goes on at once is not idle, though its thread sleeps for a moment each time.
+    func testIsIdleOnceNothingIsDue() async {
+        let script = run("""
+        const log = []
+        let hops = 0
+        const hop = () => { log.push("hop"); if (++hops < 5) setTimeout(hop, 0) }
+        __tessera.whenIdle(() => { log.push("idle"); setTimeout(() => note("log", log), 30) })
+        setTimeout(hop, 0)
+        clearTimeout(setTimeout(() => log.push("never"), 0))
+        setTimeout(() => log.push("later"), 20)
+        """)
+        let log = await wait(for: "log", script)
+        XCTAssertEqual(log, "hop,hop,hop,hop,hop,idle,later")
+    }
+
+    func testTellsTheScriptHowLongADrawTook() async throws {
+        let script = run("""
+        __tessera.connect({ receive() {}, open() {}, drew: (took, changes) => note("drew", `${took > 0} ${changes}`) })
+        for (const seq of [1, 2]) __tessera.post(JSON.stringify({ v: 3, seq, ops: [["create", seq, "ts:box"], ["insert", 0, seq, null]] }))
+        """)
+        let drew = await wait(for: "drew", script)
+        XCTAssertTrue(["true 4", "true 2"].contains(drew), drew ?? "nothing")
+    }
+
     func testDrawsBatchesAndSendsEventsBack() async throws {
         let script = run("""
         __tessera.connect({ receive: (message) => note("message", message), open: (href) => note("link", href) })
