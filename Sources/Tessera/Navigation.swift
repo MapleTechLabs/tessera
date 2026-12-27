@@ -90,18 +90,29 @@ struct TabsView: View {
 
 /// Pictures as tab bars take them.
 @MainActor
-private enum TabIcon {
+enum TabIcon {
     private static var made: [String: Image] = [:]
 
     static func image(_ address: String) -> Image? {
         if let known = made[address] { return known }
-        guard Pictures.ready(address) != nil else { return nil }
-        let renderer = ImageRenderer(content: TesseraPicture(address, isTemplate: true).frame(width: 24, height: 24))
-        renderer.scale = 3
-        guard let picture = renderer.cgImage else { return nil }
+        guard let picture = drawn(address) else { return nil }
         let image = Image(decorative: picture, scale: 3).renderingMode(.template)
         made[address] = image
         return image
+    }
+
+    /// Drawn without the GPU, which `cgImage` of the renderer needs and a virtual Mac may not have.
+    static func drawn(_ address: String) -> CGImage? {
+        guard Pictures.ready(address) != nil, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                data: nil, width: 72, height: 72, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else { return nil }
+        context.scaleBy(x: 3, y: 3)
+        ImageRenderer(content: TesseraPicture(address, isTemplate: true).frame(width: 24, height: 24))
+            .render(rasterizationScale: 3) { _, draw in draw(context) }
+        return context.makeImage()
     }
 }
 
