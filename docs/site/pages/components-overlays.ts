@@ -90,7 +90,7 @@ UiMenu.render(h, {
       }
     }
     .disabled(ctx.isDisabled)
-    .modifier(ctx.styleModifier)
+    .modifier(ctx.surface)
   }`,
 				},
 			],

@@ -152,7 +152,7 @@ const SwiftUIToggle = AppleElements.component(ToggleLogic).make({
 //    SwiftUI: Effect.provide(Toggle.toLayer(SwiftUIToggle))
 ```
 
-On SwiftUI, register any native SwiftUI view on `TesseraHost` with `host.register(...)` — `TesseraNodeContext` gives you typed props, `ctx.children`, `ctx.slot("name")`, `ctx.emit(...)`, and `.modifier(ctx.styleModifier)` for Tessera styles:
+On SwiftUI, register any native SwiftUI view on `TesseraHost` with `host.register(...)` — `TesseraElement` gives you typed props, `ctx.children`, `ctx.slot("name")`, `ctx.emit(...)`, and `.modifier(ctx.surface)` for Tessera styles:
 
 ```swift
 let host = TesseraHost(send: sendToJS)
@@ -161,6 +161,10 @@ let host = TesseraHost(send: sendToJS)
             get: { ctx.bool("checked") },
             set: { ctx.emit("change", ["checked": $0]) }
         ))
-        .modifier(ctx.styleModifier)
+        .modifier(ctx.surface)
     }
 ```
+
+A view is drawn again when something it read from `ctx` changes, and not otherwise. If it shows state of your own, keep that state in an `@Observable` object or pass it through the environment.
+
+To decide yourself which children to draw and where, use the nodes. `ctx.node.children` are the element's `TesseraNode`s, `TesseraChildren(nodes)` draws any of them, and `ctx.style` is the resolved style. A `TesseraResolver` in a view of your own resolves elements where that view stands.

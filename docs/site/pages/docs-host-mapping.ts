@@ -10,7 +10,7 @@ const toc: TocItem[] = [
 	{ id: "shared-logic", label: "Shared State Machines & Layer Kits" },
 	{ id: "extend-primitives", label: "extendPrimitives & Web Extensions" },
 	{ id: "swiftui-register", label: "SwiftUI TesseraHost.register(...)" },
-	{ id: "node-context", label: "TesseraNodeContext Reference" },
+	{ id: "node-context", label: "TesseraElement Reference" },
 	{ id: "ui-apple", label: "UiPortableLayer vs UiAppleLayer" },
 ]
 
@@ -192,7 +192,7 @@ const webLayer = WebHost.layer().pipe(
 	const swiftSection = section(
 		"swiftui-register",
 		"SwiftUI TesseraHost.register(...)",
-		"On iOS 17+ and macOS 14+, chain <code class=\"ic\">host.register(\"tag\") { ctx in ... }</code> on your <code class=\"ic\">TesseraHost</code> to render any custom or built-in tag with genuine SwiftUI controls while preserving Tessera's scoped themes, styles, slots, and wire v2 events.",
+		"On iOS 18+ and macOS 15+, chain <code class=\"ic\">host.register(\"tag\") { ctx in ... }</code> on your <code class=\"ic\">TesseraHost</code> to render any custom or built-in tag with genuine SwiftUI controls while preserving Tessera's scoped themes, styles, slots, and wire v2 events.",
 		codeTabs([
 			{
 				label: "SwiftUI Registration",
@@ -207,7 +207,7 @@ let host = TesseraHost(send: sendToJS)
       set: { ctx.emit("change", ["checked": $0]) }
     ))
     .disabled(ctx.isDisabled)
-    .modifier(ctx.styleModifier)
+    .modifier(ctx.surface)
   }
   .register("appleSheet") { ctx in
     Color.clear.frame(width: 0, height: 0)
@@ -227,7 +227,7 @@ let host = TesseraHost(send: sendToJS)
         }
         .padding(ctx.space("4") ?? 16)
         .interactiveDismissDisabled(ctx.bool("persistent"))
-        .modifier(ctx.styleModifier)
+        .modifier(ctx.surface)
       }
   }
   .register("appleDatePicker") { ctx in
@@ -239,7 +239,7 @@ let host = TesseraHost(send: sendToJS)
       displayedComponents: .date
     )
     .disabled(ctx.isDisabled)
-    .modifier(ctx.styleModifier)
+    .modifier(ctx.surface)
   }`,
 			},
 		]),
@@ -247,19 +247,20 @@ let host = TesseraHost(send: sendToJS)
 
 	const contextSection = section(
 		"node-context",
-		"TesseraNodeContext Reference",
-		"Every <code class=\"ic\">host.register(...)</code> closure receives a <code class=\"ic\">@MainActor TesseraNodeContext</code> with typed accessors for props, active scoped theme tokens, child/slot views, wire events, and Tessera's style modifiers.",
+		"TesseraElement Reference",
+		"Every <code class=\"ic\">host.register(...)</code> closure receives a <code class=\"ic\">@MainActor TesseraElement</code> with typed accessors for props, active scoped theme tokens, child/slot views, wire events, and Tessera's style modifiers.",
 		apiTable(
 			["Member", "Type", "Purpose"],
 			[
 				[inlineCode("ctx.string(key) / bool(key) / number(key) / int(key)"), "Typed accessors", "Read decoded wire v2 props from `node.props` safely."],
-				[inlineCode("ctx.isDisabled / ctx.isSelected / ctx.isHovered"), inlineCode("Bool"), "Canonical primitive & pointer states synced with the host."],
+				[inlineCode("ctx.isDisabled / ctx.isSelected / ctx.states"), "States", "What is happening to the element: selected, disabled, hover, press and focus."],
+				[inlineCode("ctx.style / ctx.textStyle"), inlineCode("TesseraStyle / TesseraTextStyle"), "The resolved style, with tokens looked up and conditions decided, and the type inherited from the elements around it."],
+				[inlineCode("ctx.node"), inlineCode("TesseraNode"), "The element's observable node: its props, events, children and parent. A view is drawn again only when something it reads changes."],
 				[inlineCode("ctx.color(name) / space(name) / radius(name) / duration(name)"), "Scoped theme lookups", "Resolve active scoped theme tokens (including nested `.theme(...)` overrides)."],
-				[inlineCode("ctx.children"), inlineCode("TesseraChildListView"), "Renders all direct non-slot children inside your SwiftUI container."],
+				[inlineCode("ctx.children"), inlineCode("some View"), "Renders all direct non-slot children inside your SwiftUI container."],
 				[inlineCode("ctx.slot(name) / ctx.hasSlot(name)"), "Named slots", "Conditionally check and render named `ts:slot` children (`body`, `footer`, etc.)."],
-				[inlineCode("ctx.emit(event, payload)"), inlineCode("Void"), "Fires a wire v2 event back to `native.receive` with `observed: tree.sequence`."],
-				[inlineCode("ctx.styleModifier"), inlineCode("TesseraAppliedStyleModifier"), "Applies any Tessera `.style(...)` attached to the element onto a native SwiftUI view."],
-				[inlineCode("ctx.buttonStyle"), inlineCode("TesseraButtonStyle"), "Exposes Tessera's 120fps `ButtonStyle` (including `press:` animations) for custom buttons."],
+				[inlineCode("ctx.emit(event, payload)"), inlineCode("Void"), "Fires a wire v2 event back to `native.receive` when the script listens to it."],
+				[inlineCode("ctx.surface"), inlineCode("some ViewModifier"), "Applies any Tessera `.style(...)` attached to the element onto a native SwiftUI view."],
 			],
 		),
 	)

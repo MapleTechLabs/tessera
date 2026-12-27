@@ -1,768 +1,494 @@
 import SwiftUI
 
-struct ResolvedGradientSpec {
-    let angle: Double
-    let stops: [Gradient.Stop]
+/// A length of the element itself, or a share of the room its parent has.
+public enum TesseraLength: Hashable, Sendable {
+    case points(CGFloat)
+    case fraction(CGFloat)
+
+    func resolved(in room: CGFloat?) -> CGFloat? {
+        switch self {
+        case .points(let points): points
+        case .fraction(let fraction): room.map { $0 * fraction }
+        }
+    }
 }
 
-struct ResolvedRingSpec {
-    let color: WireRGBA
-    let width: CGFloat
-    let inset: Bool
+/// `align`, `alignSelf` and `justify`.
+public enum TesseraAlignment: String, Hashable, Sendable {
+    case start, center, end, stretch, baseline, between, around, evenly
 }
 
-struct ResolvedFocusRingSpec {
-    let color: WireRGBA
-    let width: CGFloat
-    let offset: CGFloat
-}
+/// `pin`: an element that lies over its parent instead of standing in line with its siblings.
+public struct TesseraPin: Hashable, Sendable {
+    public var top: CGFloat?
+    public var bottom: CGFloat?
+    public var start: CGFloat?
+    public var end: CGFloat?
+    /// How far from the parent's middle, for an `anchor` in the middle.
+    public var centerX: CGFloat?
+    public var centerY: CGFloat?
 
-struct ResolvedBorderEdgeSpec {
-    let color: WireRGBA
-    let width: CGFloat
-    let dashed: Bool
-}
-
-private func parsePercent(_ value: Value) -> CGFloat? {
-    guard let s = value.stringValue, s.hasSuffix("%"), let n = Double(s.dropLast()) else { return nil }
-    return CGFloat(n / 100.0)
-}
-
-private func parseBorderEdge(_ value: Value, theme: TesseraThemeContext, scheme: ColorScheme) -> ResolvedBorderEdgeSpec? {
-    guard case .object(let obj) = value,
-          let cVal = obj["color"],
-          let color = theme.resolveColor(cVal, scheme: scheme) else { return nil }
-    let width = obj["width"]?.cgFloatValue ?? 1
-    let dashed = obj["style"]?.stringValue == "dashed"
-    return ResolvedBorderEdgeSpec(color: color, width: width, dashed: dashed)
-}
-
-/// Evaluated SwiftUI style values for one node at a point in time.
-struct ResolvedSwiftStyle {
-    var layout: String?
-    var align: String?
-    var justify: String?
-    var columnGap: CGFloat?
-    var rowGap: CGFloat?
-    var grow: CGFloat?
-    var hidden: Bool?
-
-    var width: CGFloat?
-    var widthFull = false
-    var widthPercent: CGFloat?
-    var height: CGFloat?
-    var heightFull = false
-    var heightPercent: CGFloat?
-    var minWidth: CGFloat?
-    var maxWidth: CGFloat?
-    var maxWidthFull = false
-    var minHeight: CGFloat?
-    var maxHeight: CGFloat?
-    var maxHeightFull = false
-    var aspectRatio: CGFloat?
-
-    var paddingTop: CGFloat?
-    var paddingBottom: CGFloat?
-    var paddingStart: CGFloat?
-    var paddingEnd: CGFloat?
-
-    var marginTop: CGFloat?
-    var marginBottom: CGFloat?
-    var marginStart: CGFloat?
-    var marginEnd: CGFloat?
-
-    var overflow: String?
-    var zIndex: Double?
-    var pointerEvents: String?
-
-    var material: WireMaterialSpec?
-    var background: WireRGBA?
-    var backgroundOverlay: WireRGBA?
-    var backgroundGradient: ResolvedGradientSpec?
-    var foreground: WireRGBA?
-    var borderColor: WireRGBA?
-    var borderWidth: CGFloat?
-    var borderDashed = false
-    var borderTop: ResolvedBorderEdgeSpec?
-    var borderBottom: ResolvedBorderEdgeSpec?
-    var borderStart: ResolvedBorderEdgeSpec?
-    var borderEnd: ResolvedBorderEdgeSpec?
-    var radiusTopStart: CGFloat?
-    var radiusTopEnd: CGFloat?
-    var radiusBottomStart: CGFloat?
-    var radiusBottomEnd: CGFloat?
-    var cornerRound = false
-    var ring: ResolvedRingSpec?
-    var focusRing: ResolvedFocusRingSpec?
-    var shadow: [WireShadowLayerSpec]?
-    var opacity: Double?
-    var scale: CGFloat?
-    var rotate: Double?
-    var translateX: CGFloat?
-    var translateY: CGFloat?
-
-    var fontSize: CGFloat?
-    var fontWeight: Font.Weight?
-    var fontMono: Bool?
-    var lineHeight: CGFloat?
-    var letterSpacing: CGFloat?
-    var italic: Bool?
-    var uppercase: Bool?
-    var numeric: Bool?
-    var textAlign: TextAlignment?
-    var lineClamp: Int?
-    var truncate: Bool?
-    var transitionDuration: Double?
-
-    var hasAnyPadding: Bool {
-        paddingTop != nil || paddingBottom != nil || paddingStart != nil || paddingEnd != nil
+    public init(
+        top: CGFloat? = nil, bottom: CGFloat? = nil, start: CGFloat? = nil, end: CGFloat? = nil,
+        centerX: CGFloat? = nil, centerY: CGFloat? = nil
+    ) {
+        (self.top, self.bottom, self.start, self.end) = (top, bottom, start, end)
+        (self.centerX, self.centerY) = (centerX, centerY)
     }
 
-    var hasAnyCornerRadius: Bool {
-        (radiusTopStart ?? 0) > 0 || (radiusTopEnd ?? 0) > 0 ||
-            (radiusBottomStart ?? 0) > 0 || (radiusBottomEnd ?? 0) > 0
+    public static let fill = TesseraPin(top: 0, bottom: 0, start: 0, end: 0)
+}
+
+/// What an element's parent has to know to give it a size and a place.
+public struct TesseraPlacement: Equatable, Sendable {
+    public var width: TesseraLength?
+    public var height: TesseraLength?
+    public var minWidth: TesseraLength?
+    public var maxWidth: TesseraLength?
+    public var minHeight: TesseraLength?
+    public var maxHeight: TesseraLength?
+    /// Width divided by height.
+    public var aspectRatio: CGFloat?
+    public var grow: CGFloat = 0
+    public var shrink: CGFloat = 1
+    /// Whether what grows starts from nothing instead of from the size of its content.
+    public var growsFromZero = false
+    public var alignSelf: TesseraAlignment?
+    public var margin = EdgeInsets()
+    public var pin: TesseraPin?
+    /// Content that cannot be narrower than it is, such as a label that stays on one line.
+    public var isRigid = false
+
+    public init(
+        width: TesseraLength? = nil, height: TesseraLength? = nil, grow: CGFloat = 0, shrink: CGFloat = 1,
+        alignSelf: TesseraAlignment? = nil, margin: EdgeInsets = EdgeInsets(), pin: TesseraPin? = nil
+    ) {
+        (self.width, self.height, self.grow, self.shrink) = (width, height, grow, shrink)
+        (self.alignSelf, self.margin, self.pin) = (alignSelf, margin, pin)
     }
 
-    var shouldClip: Bool {
-        overflow == "clip" || hasAnyCornerRadius
+    /// Takes no room, wherever it stands.
+    public static let none = TesseraPlacement(
+        width: .points(0), height: .points(0), pin: TesseraPin(top: 0, start: 0)
+    )
+}
+
+/// How an element arranges its children.
+public struct TesseraArrangement: Equatable, Sendable {
+    public enum Direction: Hashable, Sendable { case row, column, grid }
+
+    public enum Columns: Hashable, Sendable {
+        case count(Int)
+        /// As many as fit. `collapses` gives the room of columns nothing stands in to the others.
+        case atLeast(CGFloat, collapses: Bool)
     }
 
-    var shape: UnevenRoundedRectangle {
+    public var direction = Direction.column
+    public var align = TesseraAlignment.stretch
+    public var justify = TesseraAlignment.start
+    public var columnGap: CGFloat = 0
+    public var rowGap: CGFloat = 0
+    public var wraps = false
+    public var columns = Columns.count(1)
+    /// Padding and borders together: what is between the edge and the children.
+    public var inset = EdgeInsets()
+
+    public init(
+        _ direction: Direction = .column, align: TesseraAlignment = .stretch, justify: TesseraAlignment = .start,
+        gap: CGFloat = 0, inset: EdgeInsets = EdgeInsets()
+    ) {
+        (self.direction, self.align, self.justify, self.inset) = (direction, align, justify, inset)
+        (columnGap, rowGap) = (gap, gap)
+    }
+}
+
+/// The type an element's words are set in. What is nil comes from the elements around it.
+public struct TesseraTextStyle: Hashable, Sendable {
+    public enum LineHeight: Hashable, Sendable { case points(CGFloat), multiple(CGFloat) }
+    public enum Tracking: Hashable, Sendable { case points(CGFloat), ems(CGFloat) }
+
+    public var size: CGFloat?
+    public var lineHeight: LineHeight?
+    public var tracking: Tracking?
+    /// From 100 to 900.
+    public var weight: Int?
+    /// `sans`, `mono` or the name of a font token.
+    public var font: String?
+    public var color: TesseraColor?
+    public var alignment: TextAlignment?
+    public var isItalic: Bool?
+    public var isStruck: Bool?
+    public var isUppercase: Bool?
+    /// Digits that are all as wide.
+    public var isNumeric: Bool?
+    public var staysOnOneLine: Bool?
+
+    public init(
+        size: CGFloat? = nil, lineHeight: LineHeight? = nil, weight: Int? = nil, font: String? = nil,
+        color: TesseraColor? = nil
+    ) {
+        (self.size, self.lineHeight, self.weight, self.font, self.color) = (size, lineHeight, weight, font, color)
+    }
+
+    /// This style, with what it leaves open taken from `outer`.
+    public func over(_ outer: TesseraTextStyle) -> TesseraTextStyle {
+        var style = self
+        style.size = size ?? outer.size
+        style.lineHeight = lineHeight ?? outer.lineHeight
+        style.tracking = tracking ?? outer.tracking
+        style.weight = weight ?? outer.weight
+        style.font = font ?? outer.font
+        style.color = color ?? outer.color
+        style.alignment = alignment ?? outer.alignment
+        style.isItalic = isItalic ?? outer.isItalic
+        style.isStruck = isStruck ?? outer.isStruck
+        style.isUppercase = isUppercase ?? outer.isUppercase
+        style.isNumeric = isNumeric ?? outer.isNumeric
+        style.staysOnOneLine = staysOnOneLine ?? outer.staysOnOneLine
+        return style
+    }
+}
+
+public struct TesseraLine: Hashable, Sendable {
+    public var color: TesseraColor
+    public var width: CGFloat
+    public var isDashed = false
+
+    public init(color: TesseraColor, width: CGFloat = 1, isDashed: Bool = false) {
+        (self.color, self.width, self.isDashed) = (color, width, isDashed)
+    }
+}
+
+public struct TesseraShadow: Hashable, Sendable {
+    public var color: TesseraColor
+    public var x: CGFloat
+    public var y: CGFloat
+    public var blur: CGFloat
+    public var spread: CGFloat
+    public var isInset: Bool
+
+    public init(
+        color: TesseraColor, x: CGFloat = 0, y: CGFloat = 0, blur: CGFloat = 0, spread: CGFloat = 0,
+        isInset: Bool = false
+    ) {
+        (self.color, self.x, self.y, self.blur, self.spread, self.isInset) = (color, x, y, blur, spread, isInset)
+    }
+}
+
+public struct TesseraCorners: Hashable, Sendable {
+    public var topStart: CGFloat = 0
+    public var topEnd: CGFloat = 0
+    public var bottomStart: CGFloat = 0
+    public var bottomEnd: CGFloat = 0
+    /// Circular corners instead of continuous ones.
+    public var areRound = false
+
+    public init(_ radius: CGFloat = 0) {
+        (topStart, topEnd, bottomStart, bottomEnd) = (radius, radius, radius, radius)
+    }
+
+    public var areSquare: Bool { topStart <= 0 && topEnd <= 0 && bottomStart <= 0 && bottomEnd <= 0 }
+
+    public var shape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
-            topLeadingRadius: radiusTopStart ?? 0,
-            bottomLeadingRadius: radiusBottomStart ?? 0,
-            bottomTrailingRadius: radiusBottomEnd ?? 0,
-            topTrailingRadius: radiusTopEnd ?? 0,
-            style: cornerRound ? .circular : .continuous
+            topLeadingRadius: topStart, bottomLeadingRadius: bottomStart, bottomTrailingRadius: bottomEnd,
+            topTrailingRadius: topEnd, style: areRound ? .circular : .continuous
         )
     }
 }
 
-private func mapFontWeight(_ value: Int) -> Font.Weight {
-    switch value {
-    case ..<250: return .ultraLight
-    case 250..<350: return .light
-    case 350..<450: return .regular
-    case 450..<550: return .medium
-    case 550..<650: return .semibold
-    case 650..<750: return .bold
-    case 750..<850: return .heavy
-    default: return .black
-    }
-}
+/// Everything an element's style says, with its tokens looked up and its conditions decided.
+public struct TesseraStyle: Equatable, Sendable {
+    public enum Overflow: String, Sendable { case visible, clip, scrollX, scrollY, scroll }
+    public enum ImageFit: String, Sendable { case cover, contain, fill, none }
 
-private func isNull(_ v: Value) -> Bool {
-    if case .null = v { return true }
-    return false
-}
+    public struct Gradient: Hashable, Sendable {
+        public struct Stop: Hashable, Sendable {
+            public let color: TesseraColor
+            /// From 0 to 1.
+            public let at: Double
 
-private func isEmptyCondition(_ cond: Value) -> Bool {
-    if case .object(let c) = cond { return c.isEmpty }
-    return true
-}
-
-/// Evaluates canonical wire `props["style"]` against the active theme, scheme, size class,
-/// primitive states, interaction states, and ancestor groups (with automatic `disabled` inertness).
-func resolveWireStyle(
-    _ styleProp: Value?,
-    theme: TesseraThemeContext,
-    scheme: ColorScheme,
-    isRegular: Bool,
-    reduceMotion: Bool,
-    isDisabled: Bool,
-    isSelected: Bool,
-    isHovered: Bool,
-    isPressed: Bool,
-    isFocused: Bool,
-    groups: [String: Set<String>]
-) -> ResolvedSwiftStyle {
-    guard case .object(let obj) = styleProp else { return ResolvedSwiftStyle() }
-
-    var activeStates = Set<String>()
-    if isDisabled { activeStates.insert("disabled") }
-    if isSelected { activeStates.insert("selected") }
-    if !isDisabled {
-        if isHovered { activeStates.insert("hover") }
-        if isPressed { activeStates.insert("press") }
-        if isFocused {
-            activeStates.insert("focus")
-            activeStates.insert("focusVisible")
-            activeStates.insert("focusWithin")
+            public init(color: TesseraColor, at: Double) { (self.color, self.at) = (color, at) }
         }
+
+        /// In degrees, clockwise from pointing up.
+        public let angle: Double
+        public let stops: [Stop]
+
+        public init(angle: Double, stops: [Stop]) { (self.angle, self.stops) = (angle, stops) }
     }
 
-    var writes: [String: Value] = [:]
-
-    func matches(_ cond: Value) -> Bool {
-        guard case .object(let c) = cond else { return true }
-        if case .string(let sc) = c["scheme"] {
-            if (sc == "dark") != (scheme == .dark) { return false }
-        }
-        if case .string(let sz) = c["sizeClass"] {
-            if (sz == "regular") != isRegular { return false }
-        }
-        if case .bool(true) = c["reducedMotion"], !reduceMotion { return false }
-        if case .string(let st) = c["state"], !activeStates.contains(st) { return false }
-        if case .string(let inter) = c["interaction"] {
-            if isDisabled || !activeStates.contains(inter) { return false }
-        }
-        if case .object(let g) = c["group"], case .string(let gState) = g["state"] {
-            if isDisabled && gState != "selected" { return false }
-            let gKey: String
-            if case .string(let name) = g["name"] { gKey = name } else { gKey = "*" }
-            guard let active = groups[gKey], active.contains(gState) else { return false }
-            if case .bool(true) = g["selected"], !active.contains("selected") { return false }
-        }
-        return true
+    struct Material: Hashable, Sendable {
+        let isClear: Bool
+        let tint: TesseraColor?
+        let fallback: TesseraColor
     }
 
-    // Apply tier-0 (empty condition), then `d` (dynamic), then tiers 1..8 (env/group/hover/press/selected/disabled)
-    // matching JS Engine and Web 12-bucket cascade order identically!
-    let dynDict: [String: Value]? = {
-        if case .object(let d) = obj["d"] { return d }
-        return nil
-    }()
-    var dynamicApplied = false
-
-    if case .array(let entries) = obj["e"] {
-        for entry in entries {
-            guard case .object(let e) = entry, let cond = e["c"] else { continue }
-            if !dynamicApplied && !isEmptyCondition(cond), let dyn = dynDict {
-                for (k, v) in dyn { writes[k] = v }
-                dynamicApplied = true
-            }
-            if matches(cond), case .object(let decls) = e["d"] {
-                for (k, v) in decls { writes[k] = v }
-            }
-        }
-    }
-    if !dynamicApplied, let dyn = dynDict {
-        for (k, v) in dyn { writes[k] = v }
+    struct FocusRing: Hashable, Sendable {
+        let line: TesseraLine
+        let offset: CGFloat
     }
 
-    var out = ResolvedSwiftStyle()
+    // MARK: Layout
 
-    // Text role defaults first; explicit overrides beat them, and explicit `.null` restores the role default
-    if case .object(let ref) = writes["text"], case .string(let name) = ref["name"],
-       let role = theme.textRole(name) {
-        let metrics = isRegular ? role.regular : role.compact
-        out.fontSize = metrics.size
-        out.lineHeight = metrics.lineHeight
-        out.letterSpacing = metrics.tracking
-        if let w = role.weight { out.fontWeight = mapFontWeight(w) }
-        if let f = role.font { out.fontMono = f == "mono" }
-        out.uppercase = role.uppercase
-        out.numeric = role.numeric
+    /// Nil where the style does not say.
+    public var isHidden: Bool?
+    public var placement = TesseraPlacement()
+    public var arrangement = TesseraArrangement()
+    /// Whether the style names a layout, so its own default does not apply.
+    var hasLayout = false
+    /// `layout: contents`: no box of its own, only its children in its place.
+    var isContents = false
+    public var overflow = Overflow.visible
+    var hidesScrollIndicators = false
+    public var zIndex: Double?
+    /// `pointerEvents`: nil leaves it to the elements around this one.
+    public var ignoresTouches: Bool?
+
+    // MARK: Text
+
+    public var text = TesseraTextStyle()
+    public var lineLimit: Int?
+    var isSelectable: Bool?
+    public var placeholderColor: TesseraColor?
+    var caretColor: TesseraColor?
+
+    // MARK: Paint
+
+    public var background: TesseraColor?
+    public var backgroundOverlay: TesseraColor?
+    public var backgroundGradient: Gradient?
+    var material: Material?
+    public var border: TesseraLine?
+    public var borderTop: TesseraLine?
+    public var borderBottom: TesseraLine?
+    public var borderStart: TesseraLine?
+    public var borderEnd: TesseraLine?
+    /// A line between the children of a column.
+    public var divider: TesseraLine?
+    var dividerInsetStart: CGFloat = 0
+    var dividerInsetEnd: CGFloat = 0
+    public var corners = TesseraCorners()
+    public var ring: TesseraLine?
+    var isRingInset = false
+    var focusRing: FocusRing?
+    public var shadows: [TesseraShadow] = []
+    public var opacity = 1.0
+    public var scale: CGFloat = 1
+    /// In degrees.
+    public var rotation = 0.0
+    var translateX = TesseraLength.points(0)
+    var translateY = TesseraLength.points(0)
+    public var imageFit: ImageFit?
+    public var imagePosition = UnitPoint.center
+    /// How a change of the style is animated.
+    public var transition: Animation?
+
+    public init() {}
+
+    init(_ style: Declarations) {
+        self.init()
+        readLayout(style)
+        readText(style)
+        readPaint(style)
+        readTransition(style)
     }
 
-    if let v = writes["layout"]?.stringValue { out.layout = v }
-    if let v = writes["align"]?.stringValue { out.align = v }
-    if let v = writes["justify"]?.stringValue { out.justify = v }
-    if let v = writes["columnGap"] { out.columnGap = theme.resolveLength(v) }
-    if let v = writes["rowGap"] { out.rowGap = theme.resolveLength(v) }
-    if let v = writes["grow"]?.cgFloatValue { out.grow = v }
-    if let v = writes["hidden"]?.boolValue { out.hidden = v }
-
-    if let v = writes["width"] {
-        if v.stringValue == "full" { out.widthFull = true }
-        else if let pct = parsePercent(v) { out.widthPercent = pct }
-        else { out.width = theme.resolveLength(v) }
-    }
-    if let v = writes["height"] {
-        if v.stringValue == "full" { out.heightFull = true }
-        else if let pct = parsePercent(v) { out.heightPercent = pct }
-        else { out.height = theme.resolveLength(v) }
-    }
-    if let v = writes["minWidth"], !isNull(v) { out.minWidth = theme.resolveLength(v) }
-    if let v = writes["maxWidth"], !isNull(v) {
-        if v.stringValue == "full" { out.maxWidthFull = true }
-        else if v.stringValue != "none" { out.maxWidth = theme.resolveLength(v) }
-    }
-    if let v = writes["minHeight"], !isNull(v) { out.minHeight = theme.resolveLength(v) }
-    if let v = writes["maxHeight"], !isNull(v) {
-        if v.stringValue == "full" { out.maxHeightFull = true }
-        else if v.stringValue != "none" { out.maxHeight = theme.resolveLength(v) }
-    }
-    if let v = writes["aspectRatio"], !isNull(v) { out.aspectRatio = v.cgFloatValue }
-
-    if let v = writes["paddingTop"], !isNull(v) { out.paddingTop = theme.resolveLength(v) }
-    if let v = writes["paddingBottom"], !isNull(v) { out.paddingBottom = theme.resolveLength(v) }
-    if let v = writes["paddingStart"], !isNull(v) { out.paddingStart = theme.resolveLength(v) }
-    if let v = writes["paddingEnd"], !isNull(v) { out.paddingEnd = theme.resolveLength(v) }
-
-    if let v = writes["marginTop"], !isNull(v) { out.marginTop = theme.resolveLength(v) }
-    if let v = writes["marginBottom"], !isNull(v) { out.marginBottom = theme.resolveLength(v) }
-    if let v = writes["marginStart"], !isNull(v) { out.marginStart = theme.resolveLength(v) }
-    if let v = writes["marginEnd"], !isNull(v) { out.marginEnd = theme.resolveLength(v) }
-
-    if let v = writes["overflow"]?.stringValue { out.overflow = v }
-    if let v = writes["zIndex"], !isNull(v) { out.zIndex = v.doubleValue }
-    if let v = writes["pointerEvents"]?.stringValue { out.pointerEvents = v }
-
-    if let v = writes["material"], !isNull(v),
-       case .object(let ref) = v, case .string(let name) = ref["name"] {
-        out.material = theme.material(name)
-    }
-    if let v = writes["background"], !isNull(v) { out.background = theme.resolveColor(v, scheme: scheme) }
-    if let v = writes["backgroundOverlay"], !isNull(v) { out.backgroundOverlay = theme.resolveColor(v, scheme: scheme) }
-    if let v = writes["backgroundGradient"], !isNull(v),
-       case .object(let g) = v, let angle = g["angle"]?.doubleValue,
-       case .array(let rawStops) = g["stops"], !rawStops.isEmpty {
-        let count = rawStops.count
-        var stops: [Gradient.Stop] = []
-        for (i, item) in rawStops.enumerated() {
-            guard case .object(let s) = item, let cVal = s["color"],
-                  let c = theme.resolveColor(cVal, scheme: scheme) else { continue }
-            let loc = s["at"]?.doubleValue ?? (count > 1 ? Double(i) / Double(count - 1) : 0)
-            stops.append(Gradient.Stop(color: c.color, location: loc))
-        }
-        if !stops.isEmpty { out.backgroundGradient = ResolvedGradientSpec(angle: angle, stops: stops) }
-    }
-    if let v = writes["color"], !isNull(v) { out.foreground = theme.resolveColor(v, scheme: scheme) }
-    if let v = writes["borderColor"], !isNull(v) { out.borderColor = theme.resolveColor(v, scheme: scheme) }
-    if let v = writes["borderWidth"]?.cgFloatValue { out.borderWidth = v }
-    if writes["borderStyle"]?.stringValue == "dashed" { out.borderDashed = true }
-    if let v = writes["borderTop"], !isNull(v) { out.borderTop = parseBorderEdge(v, theme: theme, scheme: scheme) }
-    if let v = writes["borderBottom"], !isNull(v) { out.borderBottom = parseBorderEdge(v, theme: theme, scheme: scheme) }
-    if let v = writes["borderStart"], !isNull(v) { out.borderStart = parseBorderEdge(v, theme: theme, scheme: scheme) }
-    if let v = writes["borderEnd"], !isNull(v) { out.borderEnd = parseBorderEdge(v, theme: theme, scheme: scheme) }
-
-    if let v = writes["radiusTopStart"], !isNull(v) { out.radiusTopStart = theme.resolveRadius(v) }
-    if let v = writes["radiusTopEnd"], !isNull(v) { out.radiusTopEnd = theme.resolveRadius(v) }
-    if let v = writes["radiusBottomStart"], !isNull(v) { out.radiusBottomStart = theme.resolveRadius(v) }
-    if let v = writes["radiusBottomEnd"], !isNull(v) { out.radiusBottomEnd = theme.resolveRadius(v) }
-    if writes["cornerShape"]?.stringValue == "round" { out.cornerRound = true }
-
-    if let v = writes["ring"], !isNull(v), case .object(let r) = v,
-       let cVal = r["color"], let color = theme.resolveColor(cVal, scheme: scheme) {
-        out.ring = ResolvedRingSpec(
-            color: color,
-            width: r["width"]?.cgFloatValue ?? 1,
-            inset: r["inset"]?.boolValue ?? false
+    private mutating func readLayout(_ style: Declarations) {
+        isHidden = style.bool("hidden")
+        placement.width = style.length("width")
+        placement.height = style.length("height")
+        placement.minWidth = style.length("minWidth")
+        placement.maxWidth = style.length("maxWidth")
+        placement.minHeight = style.length("minHeight")
+        placement.maxHeight = style.length("maxHeight")
+        placement.aspectRatio = style.number("aspectRatio").flatMap { $0 > 0 ? $0 : nil }
+        placement.grow = style.number("grow") ?? 0
+        placement.shrink = style.number("shrink") ?? 1
+        placement.alignSelf = style.string("alignSelf").flatMap(TesseraAlignment.init)
+        placement.margin = EdgeInsets(
+            top: style.points("marginTop") ?? 0, leading: style.points("marginStart") ?? 0,
+            bottom: style.points("marginBottom") ?? 0, trailing: style.points("marginEnd") ?? 0
         )
-    }
-    if let v = writes["focusRing"], !isNull(v), case .object(let f) = v,
-       let cVal = f["color"], let color = theme.resolveColor(cVal, scheme: scheme) {
-        out.focusRing = ResolvedFocusRingSpec(
-            color: color,
-            width: f["width"]?.cgFloatValue ?? 2,
-            offset: f["offset"]?.cgFloatValue ?? 2
-        )
+        placement.pin = TesseraStyle.pin(style)
+
+        let layout = style.string("layout")
+        hasLayout = layout != nil
+        isContents = layout == "contents"
+        arrangement.direction = switch layout {
+        case "row", "inline-row": .row
+        case "grid": .grid
+        default: .column
+        }
+        arrangement.align = style.string("align").flatMap(TesseraAlignment.init) ?? .stretch
+        arrangement.justify = style.string("justify").flatMap(TesseraAlignment.init) ?? .start
+        arrangement.columnGap = style.points("columnGap") ?? 0
+        arrangement.rowGap = style.points("rowGap") ?? 0
+        arrangement.wraps = style.bool("wrap") == true
+        if let count = style.number("columns") {
+            arrangement.columns = .count(max(Int(min(count, 1024)), 1))
+        } else if let columns = style["columns"], let least = columns["minWidth"].flatMap(style.context.theme.resolveLength) {
+            arrangement.columns = .atLeast(max(least, 1), collapses: columns["mode"]?.stringValue == "fit")
+        }
+
+        overflow = style.string("overflow").flatMap(Overflow.init) ?? .visible
+        hidesScrollIndicators = style.string("scrollbar") == "hidden"
+        zIndex = style["zIndex"]?.doubleValue
+        ignoresTouches = style.string("pointerEvents").map { $0 == "none" }
+        imageFit = style.string("objectFit").flatMap(ImageFit.init)
+        if let position = style.string("objectPosition") { imagePosition = TesseraStyle.position(position) }
     }
 
-    if let v = writes["shadow"], !isNull(v) {
-        if case .object(let ref) = v, case .string(let name) = ref["name"] {
-            out.shadow = theme.shadow(name, scheme: scheme)
-        } else if case .array(let arr) = v {
-            out.shadow = arr.compactMap { item -> WireShadowLayerSpec? in
-                guard case .object(let d) = item, let cVal = d["color"],
-                      let color = theme.resolveColor(cVal, scheme: scheme) else { return nil }
-                return WireShadowLayerSpec(
-                    x: d["x"]?.cgFloatValue ?? 0,
-                    y: d["y"]?.cgFloatValue ?? 0,
-                    blur: d["blur"]?.cgFloatValue ?? 0,
-                    spread: d["spread"]?.cgFloatValue ?? 0,
-                    color: color,
-                    inset: d["inset"]?.boolValue ?? false
-                )
+    private static func pin(_ style: Declarations) -> TesseraPin? {
+        guard let value = style["pin"] else { return nil }
+        if value.stringValue == "fill" { return .fill }
+        func points(_ key: String) -> CGFloat? { value[key].flatMap(style.context.theme.resolveLength) }
+        guard let anchor = value["anchor"]?.stringValue else {
+            return TesseraPin(top: points("top"), bottom: points("bottom"), start: points("start"), end: points("end"))
+        }
+        let (x, y) = (points("offsetX") ?? 0, points("offsetY") ?? 0)
+        var pin = TesseraPin()
+        if anchor.hasPrefix("top") { pin.top = y } else if anchor.hasPrefix("bottom") { pin.bottom = y } else { pin.centerY = y }
+        if anchor == "start" || anchor.hasSuffix("Start") { pin.start = x }
+        else if anchor == "end" || anchor.hasSuffix("End") { pin.end = x }
+        else { pin.centerX = x }
+        return pin
+    }
+
+    /// `object-position` in percentages or words.
+    private static func position(_ text: String) -> UnitPoint {
+        let words: [Substring: CGFloat] = ["left": 0, "top": 0, "center": 0.5, "right": 1, "bottom": 1]
+        var parts = text.split(separator: " ").compactMap { part -> CGFloat? in
+            words[part] ?? (part.hasSuffix("%") ? Double(part.dropLast()).map { CGFloat($0 / 100) } : nil)
+        }
+        guard let first = parts.first else { return .center }
+        if parts.count == 1 { parts = text == "top" || text == "bottom" ? [0.5, first] : [first, 0.5] }
+        // Words may come in either order, such as `top left`.
+        else if text.hasPrefix("top") || text.hasPrefix("bottom") || text.hasSuffix("left") || text.hasSuffix("right") {
+            parts.swapAt(0, 1)
+        }
+        return UnitPoint(x: parts[0], y: parts[1])
+    }
+
+    private mutating func readText(_ style: Declarations) {
+        if let name = style["text"]?["name"]?.stringValue, let role = style.context.theme.textRole(name) {
+            let metrics = style.context.isRegular ? role.regular : role.compact
+            text.size = metrics.size
+            text.lineHeight = .points(metrics.lineHeight)
+            // As on the web, what a role leaves out is plain, but for the weight and the font around it.
+            text.tracking = .points(metrics.tracking ?? 0)
+            text.isUppercase = role.uppercase
+            text.isNumeric = role.numeric
+            text.weight = role.weight
+            text.font = role.font
+        }
+        if let font = style["font"] { text.font = font.stringValue ?? font["name"]?.stringValue }
+        if let size = style.number("fontSize") { text.size = size }
+        if let weight = style.number("fontWeight") { text.weight = Int(weight) }
+        else if let name = style["fontWeight"]?["name"]?.stringValue { text.weight = style.context.theme.weight(name) }
+        if let points = style.number("lineHeight") { text.lineHeight = .points(points) }
+        else if let multiple = style["lineHeight"]?["multiple"]?.cgFloatValue { text.lineHeight = .multiple(multiple) }
+        if let points = style.number("letterSpacing") { text.tracking = .points(points) }
+        else if style.string("letterSpacing") == "wider" { text.tracking = .ems(0.05) }
+        if let italic = style.bool("italic") { text.isItalic = italic }
+        if let uppercase = style.bool("uppercase") { text.isUppercase = uppercase }
+        if let numeric = style.bool("numeric") { text.isNumeric = numeric }
+        text.color = style.color("color")
+        text.alignment = style.string("textAlign").map { $0 == "center" ? .center : $0 == "end" ? .trailing : .leading }
+        let truncates = style.bool("truncate") == true
+        lineLimit = style.number("lineClamp").map { max(Int($0), 1) } ?? (truncates ? 1 : nil)
+        if let space = style.string("whiteSpace") { text.staysOnOneLine = space == "nowrap" || space == "pre" }
+        if let wrap = style.string("textWrap") { text.staysOnOneLine = wrap == "nowrap" }
+        isSelectable = style.bool("selectable")
+        placeholderColor = style.color("placeholderColor")
+        caretColor = style.color("caretColor")
+    }
+
+    private mutating func readPaint(_ style: Declarations) {
+        background = style.color("background")
+        backgroundOverlay = style.color("backgroundOverlay")
+        if let gradient = style["backgroundGradient"], let stops = gradient["stops"]?.arrayValue {
+            let last = max(Double(stops.count - 1), 1)
+            let read = stops.enumerated().compactMap { index, stop -> Gradient.Stop? in
+                guard let color = stop["color"].flatMap(style.color) else { return nil }
+                return Gradient.Stop(color: color, at: stop["at"]?.doubleValue ?? Double(index) / last)
             }
+            if !read.isEmpty { backgroundGradient = Gradient(angle: gradient["angle"]?.doubleValue ?? 180, stops: read) }
         }
-    }
-
-    if let v = writes["opacity"]?.doubleValue { out.opacity = v }
-    if let v = writes["scale"], !isNull(v), let n = v.cgFloatValue { out.scale = n }
-    if let v = writes["rotate"], !isNull(v), let n = v.doubleValue { out.rotate = n }
-    if let v = writes["translateX"], !isNull(v) { out.translateX = theme.resolveLength(v) }
-    if let v = writes["translateY"], !isNull(v) { out.translateY = theme.resolveLength(v) }
-
-    if let v = writes["font"], !isNull(v) {
-        if case .string(let f) = v { out.fontMono = f == "mono" }
-        else if case .object(let ref) = v, case .string(let name) = ref["name"] { out.fontMono = name == "mono" }
-    }
-    if let v = writes["fontSize"], !isNull(v), let n = v.cgFloatValue { out.fontSize = n }
-    if let v = writes["fontWeight"], !isNull(v) {
-        if let n = v.doubleValue { out.fontWeight = mapFontWeight(Int(n)) }
-        else if case .object(let ref) = v, case .string(let name) = ref["name"], let w = theme.weight(name) {
-            out.fontWeight = mapFontWeight(w)
-        }
-    }
-    if let v = writes["lineHeight"], !isNull(v) {
-        if let n = v.cgFloatValue { out.lineHeight = n }
-        else if case .object(let obj) = v, let mult = obj["multiple"]?.cgFloatValue {
-            out.lineHeight = mult * (out.fontSize ?? 14)
-        }
-    }
-    if let v = writes["letterSpacing"], !isNull(v) {
-        if let n = v.cgFloatValue { out.letterSpacing = n }
-        else if v.stringValue == "wider" { out.letterSpacing = 0.6 }
-    }
-    if let v = writes["italic"]?.boolValue { out.italic = v }
-    if let v = writes["uppercase"], !isNull(v), let b = v.boolValue { out.uppercase = b }
-    if let v = writes["numeric"], !isNull(v), let b = v.boolValue { out.numeric = b }
-    if let v = writes["textAlign"]?.stringValue {
-        out.textAlign = v == "center" ? .center : v == "end" ? .trailing : .leading
-    }
-    if let v = writes["lineClamp"], !isNull(v), let n = v.doubleValue { out.lineClamp = Int(n) }
-    if let v = writes["truncate"]?.boolValue { out.truncate = v }
-    if let v = writes["transition"], !isNull(v), case .object(let tr) = v, let dur = tr["duration"] {
-        if let ms = dur.doubleValue { out.transitionDuration = ms / 1000.0 }
-        else if case .object(let ref) = dur, case .string(let name) = ref["name"], let ms = theme.duration(name) {
-            out.transitionDuration = ms / 1000.0
-        }
-    }
-
-    return out
-}
-
-extension WireShadowLayerSpec {
-    init(x: CGFloat, y: CGFloat, blur: CGFloat, spread: CGFloat, color: WireRGBA, inset: Bool) {
-        self.x = x; self.y = y; self.blur = blur; self.spread = spread; self.color = color; self.inset = inset
-    }
-}
-
-/// Applies a `ResolvedSwiftStyle` to any Tessera primitive in strict visual order.
-struct TesseraStyleModifier: ViewModifier {
-    let style: ResolvedSwiftStyle
-    let scheme: ColorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    @ViewBuilder private var backgroundFill: some View {
-        let shape = style.shape
-        if let mat = style.material {
-            if reduceTransparency {
-                shape.fill(mat.fallback.resolve(for: scheme).color)
-            } else {
-                shape.fill(mat.variant == "clear" ? .thinMaterial : .ultraThinMaterial)
-                    .overlay {
-                        if let tint = mat.tint {
-                            shape.fill(tint.resolve(for: scheme).color)
-                        }
-                    }
-            }
-        } else if let bg = style.background {
-            shape.fill(bg.color)
-        } else {
-            Color.clear
-        }
-    }
-
-    @ViewBuilder private var backgroundLayers: some View {
-        let shape = style.shape
-        ZStack {
-            backgroundFill
-            if let grad = style.backgroundGradient {
-                let rad = (grad.angle - 90) * .pi / 180
-                let dx = cos(rad) * 0.5, dy = sin(rad) * 0.5
-                shape.fill(
-                    LinearGradient(
-                        stops: grad.stops,
-                        startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
-                        endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
-                    )
-                )
-            }
-            if let overlay = style.backgroundOverlay {
-                shape.fill(overlay.color)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private var frameAlignment: Alignment {
-        let isRow = style.layout == "row" || style.layout == "inline-row"
-        let h: HorizontalAlignment
-        let v: VerticalAlignment
-        if isRow {
-            h = style.justify == "center" ? .center : style.justify == "end" ? .trailing : .leading
-            v = style.align == "start" ? .top : style.align == "end" ? .bottom : .center
-        } else {
-            h = style.align == "center" ? .center : style.align == "end" ? .trailing : .leading
-            v = style.justify == "center" ? .center : style.justify == "end" ? .bottom : .top
-        }
-        return Alignment(horizontal: h, vertical: v)
-    }
-
-    func body(content: Content) -> some View {
-        let shape = style.shape
-        let hasMargin = style.marginTop != nil || style.marginBottom != nil ||
-            style.marginStart != nil || style.marginEnd != nil
-        let animKey = "\(style.scale ?? 1)|\(style.opacity ?? 1)|\(style.translateX ?? 0)|\(style.translateY ?? 0)|\(style.background?.r ?? -1)|\(style.background?.g ?? -1)|\(style.background?.b ?? -1)|\(style.background?.a ?? -1)"
-
-        content
-            .modifier(TypographyModifier(style: style))
-            .padding(style.hasAnyPadding ? EdgeInsets(
-                top: style.paddingTop ?? 0,
-                leading: style.paddingStart ?? 0,
-                bottom: style.paddingBottom ?? 0,
-                trailing: style.paddingEnd ?? 0
-            ) : EdgeInsets())
-            .frame(
-                minWidth: style.minWidth,
-                maxWidth: (style.widthFull || style.maxWidthFull || (style.grow ?? 0) > 0) ? .infinity : style.maxWidth,
-                minHeight: style.minHeight,
-                maxHeight: (style.heightFull || style.maxHeightFull) ? .infinity : style.maxHeight,
-                alignment: frameAlignment
+        if let name = style["material"]?["name"]?.stringValue, let spec = style.context.theme.material(name) {
+            material = Material(
+                isClear: spec.variant == "clear", tint: spec.tint?.resolve(for: style.scheme),
+                fallback: spec.fallback.resolve(for: style.scheme)
             )
-            .frame(width: style.width, height: style.height, alignment: frameAlignment)
-            .modifier(OptionalProportionalSize(widthPercent: style.widthPercent, heightPercent: style.heightPercent))
-            .modifier(OptionalAspectRatio(ratio: style.aspectRatio))
-            .background(backgroundLayers)
-            .modifier(OptionalClipShape(shouldClip: style.shouldClip, shape: shape))
-            .overlay {
-                if let borderColor = style.borderColor, let bw = style.borderWidth, bw > 0 {
-                    if style.borderDashed {
-                        shape.strokeBorder(borderColor.color, style: StrokeStyle(lineWidth: bw, dash: [4, 3]))
-                            .allowsHitTesting(false)
-                    } else {
-                        shape.strokeBorder(borderColor.color, lineWidth: bw).allowsHitTesting(false)
-                    }
-                }
-            }
-            .overlay(alignment: .top) {
-                if let edge = style.borderTop, edge.width > 0 {
-                    Rectangle().fill(edge.color.color).frame(height: edge.width).allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if let edge = style.borderBottom, edge.width > 0 {
-                    Rectangle().fill(edge.color.color).frame(height: edge.width).allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .leading) {
-                if let edge = style.borderStart, edge.width > 0 {
-                    Rectangle().fill(edge.color.color).frame(width: edge.width).allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .trailing) {
-                if let edge = style.borderEnd, edge.width > 0 {
-                    Rectangle().fill(edge.color.color).frame(width: edge.width).allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                if let ring = style.ring {
-                    shape.strokeBorder(ring.color.color, lineWidth: ring.width).allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                if let focusRing = style.focusRing {
-                    shape.inset(by: -focusRing.offset)
-                        .stroke(focusRing.color.color, lineWidth: focusRing.width)
-                        .allowsHitTesting(false)
-                }
-            }
-            .modifier(ShadowModifier(layers: style.shadow))
-            .opacity(style.opacity ?? 1)
-            .scaleEffect(style.scale ?? 1)
-            .rotationEffect(.degrees(style.rotate ?? 0))
-            .offset(x: style.translateX ?? 0, y: style.translateY ?? 0)
-            .modifier(OptionalZIndex(z: style.zIndex))
-            .allowsHitTesting(style.pointerEvents != "none")
-            .padding(hasMargin ? EdgeInsets(
-                top: style.marginTop ?? 0,
-                leading: style.marginStart ?? 0,
-                bottom: style.marginBottom ?? 0,
-                trailing: style.marginEnd ?? 0
-            ) : EdgeInsets())
-            .animation(
-                !reduceMotion && style.transitionDuration != nil
-                    ? .easeOut(duration: style.transitionDuration!)
-                    : nil,
-                value: animKey
-            )
-    }
-}
-
-private struct ProportionalSizeLayout: Layout {
-    let widthPercent: CGFloat?
-    let heightPercent: CGFloat?
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = widthPercent.flatMap { pct in proposal.width.map { max(0, $0 * pct) } }
-        let h = heightPercent.flatMap { pct in proposal.height.map { max(0, $0 * pct) } }
-        let childProposal = ProposedViewSize(width: w ?? proposal.width, height: h ?? proposal.height)
-        let measured = subviews.first?.sizeThatFits(childProposal) ?? .zero
-        return CGSize(width: w ?? measured.width, height: h ?? measured.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let childProposal = ProposedViewSize(width: bounds.width, height: bounds.height)
-        for subview in subviews {
-            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: childProposal)
         }
-    }
-}
-
-private struct OptionalProportionalSize: ViewModifier {
-    let widthPercent: CGFloat?
-    let heightPercent: CGFloat?
-    func body(content: Content) -> some View {
-        if widthPercent != nil || heightPercent != nil {
-            ProportionalSizeLayout(widthPercent: widthPercent, heightPercent: heightPercent) {
-                content
-            }
-        } else {
-            content
+        let isDashed = style.string("borderStyle") == "dashed"
+        if let width = style.number("borderWidth"), width > 0, let color = style.color("borderColor") {
+            border = TesseraLine(color: color, width: width, isDashed: isDashed)
         }
-    }
-}
-
-private struct OptionalClipShape: ViewModifier {
-    let shouldClip: Bool
-    let shape: UnevenRoundedRectangle
-    func body(content: Content) -> some View {
-        if shouldClip { content.clipShape(shape) } else { content }
-    }
-}
-
-private struct OptionalAspectRatio: ViewModifier {
-    let ratio: CGFloat?
-    func body(content: Content) -> some View {
-        if let ratio { content.aspectRatio(ratio, contentMode: .fit) } else { content }
-    }
-}
-
-private struct OptionalZIndex: ViewModifier {
-    let z: Double?
-    func body(content: Content) -> some View {
-        if let z { content.zIndex(z) } else { content }
-    }
-}
-
-private struct TypographyModifier: ViewModifier {
-    let style: ResolvedSwiftStyle
-
-    func body(content: Content) -> some View {
-        let base = content
-            .modifier(OptionalForeground(color: style.foreground?.color))
-            .modifier(OptionalFont(size: style.fontSize, weight: style.fontWeight, mono: style.fontMono))
-            .modifier(OptionalItalic(italic: style.italic))
-            .modifier(OptionalTextAlign(align: style.textAlign))
-            .modifier(OptionalLineSpacing(lineHeight: style.lineHeight, fontSize: style.fontSize))
-            .modifier(OptionalTracking(tracking: style.letterSpacing))
-            .textCase(style.uppercase == true ? .uppercase : nil)
-            .modifier(OptionalLineLimit(limit: style.lineClamp ?? (style.truncate == true ? 1 : nil)))
-        if style.numeric == true {
-            base.monospacedDigit()
-        } else {
-            base
-        }
-    }
-}
-
-private struct OptionalItalic: ViewModifier {
-    let italic: Bool?
-    func body(content: Content) -> some View {
-        if let italic { content.italic(italic) } else { content }
-    }
-}
-
-private struct OptionalTextAlign: ViewModifier {
-    let align: TextAlignment?
-    func body(content: Content) -> some View {
-        if let align { content.multilineTextAlignment(align) } else { content }
-    }
-}
-
-private struct OptionalLineSpacing: ViewModifier {
-    let lineHeight: CGFloat?
-    let fontSize: CGFloat?
-    func body(content: Content) -> some View {
-        if let lh = lineHeight, let fs = fontSize, lh > fs {
-            content.lineSpacing(lh - fs)
-        } else {
-            content
-        }
-    }
-}
-
-private struct OptionalTracking: ViewModifier {
-    let tracking: CGFloat?
-    func body(content: Content) -> some View {
-        if let tracking { content.tracking(tracking) } else { content }
-    }
-}
-
-private struct OptionalLineLimit: ViewModifier {
-    let limit: Int?
-    func body(content: Content) -> some View {
-        if let limit { content.lineLimit(limit) } else { content }
-    }
-}
-
-private struct OptionalForeground: ViewModifier {
-    let color: Color?
-    func body(content: Content) -> some View {
-        if let color { content.foregroundStyle(color) } else { content }
-    }
-}
-
-private struct OptionalFont: ViewModifier {
-    let size: CGFloat?
-    let weight: Font.Weight?
-    let mono: Bool?
-    func body(content: Content) -> some View {
-        if let size {
-            let base = content.font(.system(size: size, design: mono == true ? .monospaced : .default))
-            if let weight { base.fontWeight(weight) } else { base }
-        } else if let weight {
-            let base = content.fontWeight(weight)
-            if let mono { base.monospaced(mono) } else { base }
-        } else if let mono {
-            content.monospaced(mono)
-        } else {
-            content
-        }
-    }
-}
-
-private struct OptionalDropShadow: ViewModifier {
-    let layer: WireShadowLayerSpec?
-    func body(content: Content) -> some View {
-        if let l = layer {
-            content.shadow(color: l.color.color, radius: l.blur / 2, x: l.x, y: l.y)
-        } else {
-            content
-        }
-    }
-}
-
-private struct ShadowModifier: ViewModifier {
-    let layers: [WireShadowLayerSpec]?
-    func body(content: Content) -> some View {
-        let drops = layers?.filter { !$0.inset } ?? []
-        content
-            .modifier(OptionalDropShadow(layer: drops.count > 0 ? drops[0] : nil))
-            .modifier(OptionalDropShadow(layer: drops.count > 1 ? drops[1] : nil))
-            .modifier(OptionalDropShadow(layer: drops.count > 2 ? drops[2] : nil))
-    }
-}
-
-/// Custom ButtonStyle exposing `configuration.isPressed` directly to `TesseraStyleModifier` at 120fps.
-public struct TesseraButtonStyle: ButtonStyle {
-    let node: Node
-    let theme: TesseraThemeContext
-    let scheme: ColorScheme
-    let isRegular: Bool
-    let reduceMotion: Bool
-    let isHovered: Bool
-    let groups: [String: Set<String>]
-
-    public func makeBody(configuration: Configuration) -> some View {
-        let resolved = resolveWireStyle(
-            node.props["style"],
-            theme: theme,
-            scheme: scheme,
-            isRegular: isRegular,
-            reduceMotion: reduceMotion,
-            isDisabled: node.flag("disabled"),
-            isSelected: node.flag("selected"),
-            isHovered: isHovered,
-            isPressed: configuration.isPressed,
-            isFocused: false,
-            groups: groups
+        borderTop = style.line("borderTop")
+        borderBottom = style.line("borderBottom")
+        borderStart = style.line("borderStart")
+        borderEnd = style.line("borderEnd")
+        // A border without a colour still takes its room, as a transparent one does on the web.
+        let edge = style.number("borderWidth") ?? 0
+        arrangement.inset = EdgeInsets(
+            top: (style.points("paddingTop") ?? 0) + (borderTop?.width ?? edge),
+            leading: (style.points("paddingStart") ?? 0) + (borderStart?.width ?? edge),
+            bottom: (style.points("paddingBottom") ?? 0) + (borderBottom?.width ?? edge),
+            trailing: (style.points("paddingEnd") ?? 0) + (borderEnd?.width ?? edge)
         )
-        configuration.label
-            .modifier(TesseraStyleModifier(style: resolved, scheme: scheme))
+        divider = style.color("divideColor").map { TesseraLine(color: $0) }
+        dividerInsetStart = style.points("divideInsetStart") ?? 0
+        dividerInsetEnd = style.points("divideInsetEnd") ?? 0
+        corners.topStart = style.radius("radiusTopStart")
+        corners.topEnd = style.radius("radiusTopEnd")
+        corners.bottomStart = style.radius("radiusBottomStart")
+        corners.bottomEnd = style.radius("radiusBottomEnd")
+        corners.areRound = style.string("cornerShape") == "round"
+        ring = style.line("ring")
+        isRingInset = style["ring"]?["inset"]?.boolValue == true
+        if let ring = style["focusRing"], let color = ring["color"].flatMap(style.color) {
+            focusRing = FocusRing(
+                line: TesseraLine(color: color, width: ring["width"]?.cgFloatValue ?? 2),
+                offset: ring["offset"]?.cgFloatValue ?? 2
+            )
+        }
+        shadows = TesseraStyle.shadows(style)
+        opacity = style["opacity"]?.doubleValue ?? 1
+        scale = style.number("scale") ?? 1
+        rotation = style["rotate"]?.doubleValue ?? 0
+        translateX = style.length("translateX") ?? .points(0)
+        translateY = style.length("translateY") ?? .points(0)
+    }
+
+    private static func shadows(_ style: Declarations) -> [TesseraShadow] {
+        if let name = style["shadow"]?["name"]?.stringValue {
+            return (style.context.theme.shadow(name, scheme: style.scheme) ?? []).map {
+                TesseraShadow(color: $0.color, x: $0.x, y: $0.y, blur: $0.blur, spread: $0.spread, isInset: $0.inset)
+            }
+        }
+        return (style["shadow"]?.arrayValue ?? []).compactMap { layer in
+            guard let color = layer["color"].flatMap(style.color) else { return nil }
+            func points(_ key: String) -> CGFloat { layer[key]?.cgFloatValue ?? 0 }
+            return TesseraShadow(
+                color: color, x: points("x"), y: points("y"), blur: points("blur"), spread: points("spread"),
+                isInset: layer["inset"]?.boolValue == true
+            )
+        }
+    }
+
+    private mutating func readTransition(_ style: Declarations) {
+        guard let value = style["transition"] else { return }
+        let easing = value["easing"]
+        let duration = value["duration"].flatMap { duration -> Double? in
+            duration.doubleValue ?? duration["name"]?.stringValue.flatMap(style.context.theme.duration)
+        }
+        if let stiffness = easing?["stiffness"]?.doubleValue, let damping = easing?["damping"]?.doubleValue {
+            transition = .interpolatingSpring(
+                mass: easing?["mass"]?.doubleValue ?? 1, stiffness: stiffness, damping: damping
+            )
+        } else if let duration {
+            transition = .easeOut(duration: duration / 1000)
+        }
     }
 }

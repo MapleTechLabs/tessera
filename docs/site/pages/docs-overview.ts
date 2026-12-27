@@ -158,11 +158,11 @@ let host = TesseraHost(send: sendToJS)
       set: { ctx.emit("change", ["checked": $0]) }
     ))
     .disabled(ctx.isDisabled)
-    .modifier(ctx.styleModifier)
+    .modifier(ctx.surface)
   }
 
 struct PreferencesRoot: View {
-  @ObservedObject var host: TesseraHost
+  let host: TesseraHost
   var body: some View { TesseraView(host: host) }
 }`,
 				},

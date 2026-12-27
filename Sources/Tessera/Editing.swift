@@ -12,7 +12,8 @@ struct InputState: Equatable {
         self.edit = edit
     }
 
-    init?(_ node: Node) {
+    @MainActor
+    init?(_ node: TesseraNode) {
         guard case .object(let state) = node.props["state"],
               case .string(let text) = state["text"],
               case .number(let rev) = state["rev"], let r = Int(exactly: rev), r >= 0,

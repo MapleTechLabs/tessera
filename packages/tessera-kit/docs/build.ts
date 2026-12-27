@@ -275,8 +275,8 @@ const catalog: readonly ComponentDoc[] = [
     value: m.targets,
     options: [
       { value: "web", label: "Web (Atomic CSS)" },
-      { value: "ios", label: "iOS 17+ (SwiftUI)" },
-      { value: "macos", label: "macOS 14+ (SwiftUI)" },
+      { value: "ios", label: "iOS 18+ (SwiftUI)" },
+      { value: "macos", label: "macOS 15+ (SwiftUI)" },
     ],
   },
   { change: ({ value }) => Msg.SetTargets({ value }) },
@@ -2273,7 +2273,7 @@ function openModal(kind) {
           '<div class="row" style="justify-content:space-between"><span class="' + CLS.heading + '">Inspector Sheet</span><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnGhostXs + '">×</button></div>' +
           '<span class="' + CLS.smMuted + '">Inset sheet panel with KitAppleLayer native SwiftUI option.</span>' +
         '</div>' +
-        '<div data-ts="box" class="' + CLS.dialogPanel + '"><span class="' + CLS.smMuted + '">Design System: tessera-kit · Targets: Web, iOS 17+, macOS 14+</span></div>' +
+        '<div data-ts="box" class="' + CLS.dialogPanel + '"><span class="' + CLS.smMuted + '">Design System: tessera-kit · Targets: Web, iOS 18+, macOS 15+</span></div>' +
         '<div data-ts="box" class="' + CLS.dialogFooter + '"><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnDefaultSm + '">Done</button></div>' +
       '</div>';
   } else if (kind === "drawer") {
