@@ -1,0 +1,83 @@
+/** Runs a bundled app in a context as bare as a phone's. */
+import path from "node:path"
+import { runInNewContext } from "node:vm"
+import { build } from "vite"
+import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { type LaunchOptions, launchNative, type NativeLaunch } from "../src/native/testing.ts"
+
+const bundle = async (entry: string): Promise<string> => {
+	const built = await build({
+		configFile: false,
+		logLevel: "silent",
+		define: { "process.env.NODE_ENV": '"production"' },
+		build: { write: false, minify: false, lib: { entry: path.join(import.meta.dirname, entry), formats: ["iife"], name: "app" } },
+	})
+	const output = (Array.isArray(built) ? built : [built]).flatMap((one) => ("output" in one ? one.output : []))
+	const chunk = output.find((one) => one.type === "chunk")
+	if (chunk?.type !== "chunk") throw new Error("nothing was bundled")
+	return chunk.code
+}
+
+let source = ""
+beforeAll(async () => {
+	source = await bundle("fixtures/native-app.ts")
+}, 60_000)
+
+let app: NativeLaunch | undefined
+afterEach(() => app?.stop())
+const launch = (options: LaunchOptions = {}) => (app = launchNative(source, { settings: { origin: "https://api.test" }, ...options }))
+
+describe("a bundled script in a bare context", () => {
+	it("asks for what it needs, draws it and reacts", async () => {
+		const app = launch({
+			app: { user: { name: () => Promise.resolve("Ada & co") } },
+			respond: ({ url }) => (url.includes("greeting") ? { body: "Hello äöü" } : undefined),
+		})
+		await expect.poll(app.text).toBe("Hello äöü Pressed 0")
+		expect(app.requests[0]).toMatchObject({ method: "GET", url: "https://api.test/greeting?for=Ada%20%26%20co" })
+		app.fire(app.shown().find(({ tag }) => tag === "ts:pressable")!, "press")
+		await expect.poll(app.text).toBe("Hello äöü Pressed 1")
+	})
+
+	it("keeps a link until it is ready, and can send a body and store a value", async () => {
+		const app = launch({ respond: () => ({ body: "Hi" }) })
+		app.open("/sets?page=2")
+		await expect.poll(() => app.storage.get("last")).toBe("/sets")
+		await expect.poll(() => app.requests).toContainEqual(
+			expect.objectContaining({ method: "POST", url: "https://api.test/visits", body: '{"href":"/sets?page=2"}' }),
+		)
+		// A body that cannot be sent is an error, and no request without it.
+		await expect.poll(() => app.storage.get("refused")).toContain("cannot send a Stream body")
+		expect(app.requests.some(({ url }) => url.includes("upload"))).toBe(false)
+	})
+
+	it("starts without a network", async () => {
+		await expect.poll(launch().text).toBe("offline Pressed 0")
+	})
+
+	it("waits at least 4 ms between the calls of an interval, as a phone does", async () => {
+		app = launchNative(`let count = 0
+			for (const delay of [undefined, 0, Infinity]) setInterval(() => __tessera.storage.set("count", String(++count)), delay)`)
+		await new Promise((done) => setTimeout(done, 100))
+		app.stop()
+		const count = Number(app.storage.get("count"))
+		expect(count).toBeGreaterThan(0)
+		expect(count).toBeLessThan(90)
+	})
+
+	it("gives no answer to a request once it is stopped", async () => {
+		app = launchNative(`const say = (what) => () => __tessera.storage.set("answer", what)
+			__tessera.request("GET", "https://api.test", {}, null, say("done"), say("failed"))`)
+		app.stop()
+		await new Promise((done) => setTimeout(done, 20))
+		expect(app.requests).toHaveLength(1)
+		expect(app.storage.get("answer")).toBeUndefined()
+	})
+
+	it("says what the context lacks", () => {
+		expect(() => runInNewContext(source, { console })).toThrow("No Tessera bridge")
+		expect(() => runInNewContext(source, { console, __tessera: { storage: {} } })).toThrow(
+			"It lacks setTimeout, clearTimeout, setInterval, clearInterval, performance",
+		)
+	})
+})

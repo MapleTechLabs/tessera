@@ -178,6 +178,14 @@ export class Tree {
 		}
 	}
 
+	/** Every node under `id` but the root, in reading order. */
+	shown(id = 0): ReadonlyArray<Omit<Node, "children" | "parent">> {
+		const node = this.nodes.get(id)
+		if (node === undefined) return []
+		const inside = node.children.flatMap((child) => this.shown(child))
+		return id === 0 ? inside : [node, ...inside]
+	}
+
 	/** The tree under `id`, one node per line, as Swift's `Tree.outline` prints it. */
 	outline(id = 0, depth = 0): ReadonlyArray<string> {
 		const node = this.nodes.get(id)
