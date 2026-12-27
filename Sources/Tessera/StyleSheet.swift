@@ -94,7 +94,9 @@ final class StyleSheet: Sendable {
         var rules: [Rule] = []
         for entry in style["e"]?.arrayValue ?? [] {
             let condition = Condition(entry["c"])
-            let declarations = entry["d"]?.objectValue ?? [:]
+            var declarations = entry["d"]?.objectValue ?? [:]
+            // Hiding what has the focus takes it away, which would show it again at once.
+            if !condition.states.isDisjoint(with: [.focus, .focusWithin]) { declarations["hidden"] = nil }
             if condition.isEmpty { base.merge(declarations) { $1 } }
             else { rules.append(Rule(condition: condition, declarations: declarations)) }
         }

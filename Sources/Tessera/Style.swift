@@ -128,6 +128,8 @@ public struct TesseraTextStyle: Hashable, Sendable {
     public var staysOnOneLine: Bool?
     /// Lines that are about as long as each other.
     public var isBalanced: Bool?
+    /// Draws a bar of this colour for each line, in place of the words. For text that is still loading.
+    public var bars: TesseraColor?
 
     public init(
         size: CGFloat? = nil, lineHeight: LineHeight? = nil, weight: Int? = nil, font: String? = nil,
@@ -152,6 +154,7 @@ public struct TesseraTextStyle: Hashable, Sendable {
         style.isNumeric = isNumeric ?? outer.isNumeric
         style.staysOnOneLine = staysOnOneLine ?? outer.staysOnOneLine
         style.isBalanced = isBalanced ?? outer.isBalanced
+        style.bars = bars ?? outer.bars
         return style
     }
 }
@@ -300,7 +303,7 @@ public struct TesseraStyle: Equatable, Sendable {
     var translateX = TesseraLength.points(0)
     var translateY = TesseraLength.points(0)
     public var imageFit: ImageFit?
-    public var imagePosition = UnitPoint.center
+    public var imagePosition: UnitPoint?
     /// `host.swift`: what only this host does.
     var hoverEffect = false
     var focusEffectDisabled = false

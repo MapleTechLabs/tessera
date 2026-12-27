@@ -79,12 +79,13 @@ private struct Arranged: View {
     let nodes: [TesseraNode]
     var viewport: TesseraLayout.Viewport?
     var window: TesseraLayout.Window?
-    /// A long list that gets shorter stays one, or it would make all its children anew.
-    @State private var wasLong = false
+    /// What it was when it first had many children. To change that later would make all of them anew.
+    @State private var decided: Bool?
 
     var body: some View {
+        let staysLong = decided ?? isLong
         // What is pinned stands over all of the list, which no cell can give it.
-        let isLong = (wasLong || nodes.count > Arranged.many) && !nodes.contains(where: \.mayBePinned)
+        let isLong = staysLong && !nodes.contains(where: \.mayBePinned)
         let arrangement = style.arrangement
         Group {
             if isLong, arrangement.direction == .grid {
@@ -103,7 +104,14 @@ private struct Arranged: View {
                 }
             }
         }
-        .onChange(of: isLong, initial: true) { if isLong { wasLong = true } }
+        .onChange(of: nodes.count, initial: true) { if nodes.count > Arranged.many { decided = staysLong } }
+    }
+
+    /// A field that scrolls out of a long list would lose the focus, so a list with one is not long.
+    private var isLong: Bool {
+        guard nodes.count > Arranged.many else { return false }
+        guard let node = nodes[0].parent, let host = node.host else { return true }
+        return !host.hasField(inside: node)
     }
 }
 

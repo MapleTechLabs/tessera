@@ -59,6 +59,34 @@ final class Stage {
         draw()
     }
 
+    /// The size, in points, of the part of the window whose colours match.
+    func extent(_ matches: (NSColor) -> Bool) -> CGSize {
+        let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+        var (xs, ys) = (Set<Int>(), Set<Int>())
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide where bitmap.colorAt(x: x, y: y).map(matches) == true {
+                xs.insert(x)
+                ys.insert(y)
+            }
+        }
+        return CGSize(width: CGFloat(xs.count) / scale, height: CGFloat(ys.count) / scale)
+    }
+
+    /// Clicks at a point, from the top left.
+    func click(_ x: CGFloat, _ y: CGFloat) {
+        let point = NSPoint(x: x, y: Self.size.height - y)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )!
+            window.sendEvent(event)
+            draw()
+        }
+    }
+
     var picture: Data {
         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: bitmap)

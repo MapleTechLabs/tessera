@@ -12,10 +12,10 @@ struct ElementView: View {
             case "#text": BareText(node: node)
             case "ts:text": TextView(node: node)
             case "ts:pressable": PressableView(node: node)
-            case "ts:image": Picture(node: node)
+            case "ts:image": PictureView(node: node)
             case "ts:input": InputView(node: node)
             case "ts:slot": Slot(node: node)
-            case "ts:box" where node.flag("modal"): Modal(node: node)
+            case "ts:box" where node.isModal: ModalInPlace(node: node)
             default:
                 let _ = node.tag == "#root" || node.tag == "ts:box" ? () : Undrawn.report(tag: node.tag)
                 BoxView(node: node)
@@ -36,7 +36,6 @@ struct Standing: ViewModifier {
             .modifier(HoverTracker(
                 isOn: node.props["group"] != nil || node.sheet?.states.contains(.hover) == true, isHovered: $isHovered
             ))
-            .allowsHitTesting(element.style.ignoresTouches != true)
             .zIndex(element.style.depth)
             .stylePlacement(element.style.placement)
     }
@@ -56,17 +55,33 @@ private struct RegisteredView: View {
     let renderer: TesseraHost.Renderer
     private let resolver = TesseraResolver()
     @State private var isHovered = false
+    @FocusState private var isFocusInside: Bool
 
     init(node: TesseraNode, renderer: @escaping TesseraHost.Renderer) { (self.node, self.renderer) = (node, renderer) }
 
     var body: some View {
+        if node.host?.isBox(node.tag) == false {
+            // Not a thing of its own: its children stand where it does.
+            let element = resolver.element(node)
+            if element.style.isHidden != true { renderer(element).environment(\.presentsModals, true) }
+        } else {
+            box
+        }
+    }
+
+    @ViewBuilder private var box: some View {
         let _ = node.host?.onDraw?(node.id)
         let tracksHover = node.props["group"] != nil || node.sheet?.states.contains(.hover) == true
         let element = resolver.element(node, states: isHovered ? .hover : [])
         if element.style.isHidden != true {
             renderer(element)
                 .onHover { if tracksHover { isHovered = $0 } }
+                .focused($isFocusInside)
+                .onChange(of: isFocusInside) { _, holds in node.setHoldsFocus(holds) }
                 .environment(\.tesseraInherited, element.passedDown)
+                .environment(\.presentsModals, true)
+                // One with children leaves it to them, since each may turn touches on again.
+                .allowsHitTesting(!element.ignoresTouches || !node.children.isEmpty)
                 .environment(\.colorScheme, element.colorScheme)
                 .modifier(Depth(value: node.mayHaveDepth ? element.style.depth : nil))
                 .stylePlacement(element.style.placement)
@@ -142,14 +157,17 @@ private struct PressableView: View {
     private let resolver = TesseraResolver()
     @Environment(\.openURL) private var openURL
     @State private var isHovered = false
+    @FocusState private var isFocused: Bool
 
     init(node: TesseraNode) { self.node = node }
 
     var body: some View {
         let _ = node.host?.onDraw?(node.id)
-        let element = resolver.element(node, states: isHovered ? .hover : [])
+        // What has the focus inside of a pressable is not the pressable.
+        let isFocused = isFocused && !node.children.contains(where: \.holdsFocus)
+        let element = resolver.element(node, states: states(isFocused))
         if element.style.isHidden != true {
-            button(element)
+            button(element, states(isFocused))
                 .disabled(element.isDisabled)
                 .modifier(Named(node: node))
                 .accessibilityAddTraits(element.isSelected ? .isSelected : [])
@@ -158,17 +176,25 @@ private struct PressableView: View {
                     node.emit("hover", ["active": hovering])
                 }
                 .modifier(LongPress(isOn: node.events.contains("longPress")) { node.emit("longPress") })
-                .allowsHitTesting(element.style.ignoresTouches != true)
+                .focused($isFocused)
+                .onChange(of: isFocused) { _, holds in node.setHoldsFocus(holds) }
+                .allowsHitTesting(!element.ignoresTouches)
                 .zIndex(element.style.depth)
                 .stylePlacement(element.style.placement)
         }
     }
 
-    @ViewBuilder private func button(_ element: TesseraElement) -> some View {
+    private func states(_ isFocused: Bool) -> TesseraStates {
+        var states: TesseraStates = isHovered ? .hover : []
+        if isFocused { states.insert(.focus) }
+        return states
+    }
+
+    @ViewBuilder private func button(_ element: TesseraElement, _ states: TesseraStates) -> some View {
         if element.hasStyle {
             // The style draws the children, since only it knows of the press.
             Button(action: press) { EmptyView() }
-                .buttonStyle(PressableStyle(node: node, isHovered: isHovered))
+                .buttonStyle(PressableStyle(node: node, states: states))
                 .focusEffectDisabled(element.style.focusEffectDisabled)
                 #if os(iOS)
                 .hoverEffect(isEnabled: element.style.hoverEffect)
@@ -179,8 +205,10 @@ private struct PressableView: View {
     }
 
     private func press() {
-        if node.events.contains("press") { node.emit("press") }
-        else if let url = URL(string: node.string("href")) { openURL(url) }
+        if node.events.contains("press") { return node.emit("press") }
+        let address = node.string("href")
+        if address.isEmpty || node.host?.onLink?(address) == true { return }
+        if let url = URL(string: address) { openURL(url) }
     }
 }
 
@@ -202,26 +230,24 @@ extension TesseraElement {
 /// Draws a pressable with its press, without going through the script.
 private struct PressableStyle: ButtonStyle {
     let node: TesseraNode
-    let isHovered: Bool
+    let states: TesseraStates
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(node: node, isHovered: isHovered, isPressed: configuration.isPressed)
+        Face(node: node, states: states, isPressed: configuration.isPressed)
     }
 
     private struct Face: View {
         let node: TesseraNode
-        let isHovered: Bool
+        let states: TesseraStates
         let isPressed: Bool
         private let resolver = TesseraResolver()
 
-        init(node: TesseraNode, isHovered: Bool, isPressed: Bool) {
-            (self.node, self.isHovered, self.isPressed) = (node, isHovered, isPressed)
+        init(node: TesseraNode, states: TesseraStates, isPressed: Bool) {
+            (self.node, self.states, self.isPressed) = (node, states, isPressed)
         }
 
         var body: some View {
-            var states: TesseraStates = isHovered ? .hover : []
-            let _ = isPressed ? states.formUnion(.press) : ()
-            let element = resolver.element(node, states: states).arrangedInline
+            let element = resolver.element(node, states: isPressed ? states.union(.press) : states).arrangedInline
             Contents(element: element).modifier(element.paint).contentShape(.rect)
         }
     }
@@ -264,74 +290,5 @@ private struct LongPress: ViewModifier {
 extension View {
     @ViewBuilder func accessibilityLabelIfPresent(_ label: String) -> some View {
         if label.isEmpty { self } else { accessibilityLabel(Text(verbatim: label)) }
-    }
-}
-
-/// A sheet the script opens and closes. Someone can only ask it to close.
-private struct Modal: View {
-    let node: TesseraNode
-    private let resolver = TesseraResolver()
-    /// How often someone closed it. Reading it draws this again, which reopens a sheet the script keeps open.
-    @State private var asked = 0
-
-    init(node: TesseraNode) { self.node = node }
-
-    var body: some View {
-        let _ = node.host?.onDraw?(node.id)
-        let element = resolver.element(node)
-        let isOpen = element.style.isHidden != true
-        Color.clear
-            .sheet(isPresented: Binding(get: { asked >= 0 && isOpen }, set: { if !$0 { ask(isOpen) } })) {
-                Contents(element: element).modifier(element.paint).interactiveDismissDisabled(node.flag("persistent"))
-            }
-            .stylePlacement(.none)
-    }
-
-    private func ask(_ isOpen: Bool) {
-        guard isOpen, !node.flag("persistent") else { return }
-        node.emit("dismiss")
-        asked += 1
-    }
-}
-
-private struct Picture: View {
-    let node: TesseraNode
-    private let resolver = TesseraResolver()
-    @State private var isHovered = false
-
-    init(node: TesseraNode) { self.node = node }
-
-    private var inline: Image? {
-        let src = node.string("src")
-        let prefix = "data:image/png;base64,"
-        guard src.hasPrefix(prefix), let data = Data(base64Encoded: String(src.dropFirst(prefix.count)))
-        else { return nil }
-        #if os(macOS)
-        return NSImage(data: data).map { Image(nsImage: $0) }
-        #else
-        return UIImage(data: data).map { Image(uiImage: $0) }
-        #endif
-    }
-
-    private func picture(_ image: Image) -> some View {
-        image.renderingMode(node.flag("template") ? .template : .original).resizable().scaledToFit()
-    }
-
-    var body: some View {
-        let _ = node.host?.onDraw?(node.id)
-        let element = resolver.element(node, states: isHovered ? .hover : [])
-        if element.style.isHidden != true {
-            Group {
-                if let inline {
-                    picture(inline)
-                } else {
-                    AsyncImage(url: URL(string: node.string("src"))) { picture($0) } placeholder: { Color.clear }
-                }
-            }
-            .foregroundStyle(element.textStyle.color?.color ?? .primary)
-            .accessibilityLabel(Text(verbatim: node.string("alt")))
-            .accessibilityHidden(node.string("alt").isEmpty)
-            .modifier(Standing(element: element, isHovered: $isHovered))
-        }
     }
 }

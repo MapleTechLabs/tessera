@@ -15,6 +15,12 @@ The Swift package lays boxes out by the web's flex and grid rules and paints the
 - **Corners** are continuous unless the style says `cornerShape: "round"`.
 - **Text** follows the text size of the device, line heights and spacing included. Limit it with SwiftUI's `dynamicTypeSize`. Before iOS 26 and macOS 26 there is no exact line height, so one is made from line spacing.
 - **`textWrap: "pretty"`** wraps as usual.
+- **A box with `modal`** is a sheet as high as its content, which on iPhone and iPad scrolls once it is higher than the screen. On macOS it does not scroll, so give a high one a scroller of its own. It opens even while the row it stands in is far out of view. One inside a registered view opens only while that view is on screen. A sheet keeps its last content while it closes.
+- **Images** are PNG, JPEG and whatever else the system reads, and SVG with shapes, fills, lines and transforms. SVG text, gradients, filters and style sheets are left out. All of it works from a web address and from a `data:` one. A picture in a scroller loads when it comes near the screen.
+- **Inputs** of one line are about 20 letters wide where the style gives no width, like the web's.
+- **Links**: `host.onLink` gets the address of a pressed `href`, to hand the app's own pages to its router. The system opens what it does not take.
+- **Focus** in `focus`, `focusVisible` and `focusWithin` styles is the keyboard's. A style that comes with the focus cannot hide the element. A list of more than 30 children with an input in it makes all of them, since an input that is taken away loses the focus.
+- **Colour schemes**: a theme with a `colorScheme` overrides the device's for everything inside of it, system controls included.
 - **Not drawn**: `selectionBackground`, `selectionColor`, `scrollPadding`, `overflowWrap` and motion bindings. A debug build logs each one once, and also every element no view is registered for.
 
 | Component | Web | SwiftUI | Interaction and accessibility |
@@ -41,11 +47,11 @@ The Swift package lays boxes out by the web's flex and grid rules and paints the
 | Heatmap | Seven-column grid | Seven-column grid | Each day is a button with the supplied day label. |
 | Icon | Mask | Template image | Decorative. Label its enclosing control. |
 | IconTile | Padded icon | Padded icon | A press handler adds a named button. |
-| Image | Image | AsyncImage or inline PNG | Set alternative text or use an empty string for decoration. |
+| Image | Image | Cached picture, inline SVG or PNG | Set alternative text or use an empty string for decoration. |
 | Item | Button or link | Button | Trailing actions are separate controls. Long press uses the web context menu event. |
 | Lightbox | Modal dialog | Sheet | Previous, Next and Close buttons. Gesture zoom requires a specialized renderer. |
 | Link | Anchor | Button with URL fallback | A press handler takes over navigation. |
-| List | Vertical scroll | ScrollView | Reordering uses move buttons. The screen handles refresh and edge events. |
+| List | Vertical scroll | ScrollView | Reordering uses move buttons. The screen handles refresh and edge events. On macOS 15, an element that a registered view puts into a `VStack` of its own may lose its `@State` once its row in a long list is far out of view. `TesseraLayout` keeps it. |
 | ListDivider | Label | Label | Provide the separator text or use the unread marker. |
 | Menu | Disclosure | Disclosure group | Web supports arrows, Home, End and Escape. Use UiMenu for a native popup. |
 | Navigation | Active page | Active page | Back sends the target depth. The screen manages history. |

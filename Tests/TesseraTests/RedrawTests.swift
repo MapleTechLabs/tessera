@@ -136,7 +136,8 @@ final class RedrawTests: XCTestCase {
         stage.draw()
         XCTAssertEqual(stage.sent.last, #"["fire",30,"dismiss",{},1]"#)
         try stage.apply(#"["text",12,"Changed"]"#)
-        XCTAssertEqual(sheets(1).count, 1)
+        stage.draw(30)
+        XCTAssertEqual(stage.window.sheets.count, 1)
         try stage.apply(#"["props",30,{"hidden":true}]"#)
         XCTAssertEqual(sheets(0).count, 0)
     }

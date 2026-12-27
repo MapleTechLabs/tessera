@@ -1,0 +1,92 @@
+#if os(macOS)
+import SwiftUI
+import XCTest
+@testable import Tessera
+
+final class PressTests: XCTestCase {
+    @MainActor private func stage() -> Stage {
+        let stage = Stage()
+        addTeardownBlock { @MainActor in stage.close() }
+        return stage
+    }
+
+    private func pinned(_ props: String = "", _ style: String = "") -> String {
+        #"{\#(props)"style":{"h":"\#(abs(style.hashValue))","e":[{"c":{},"d":{"pin":{"top":0,"start":0},"width":100,"height":100\#(style)}}]}}"#
+    }
+
+    /// A button under a cover. The cover lets touches through, all but those on its own button.
+    @MainActor
+    func testPointerEventsAreInheritedAndTurnedOnAgain() throws {
+        let stage = stage()
+        try stage.apply(#"""
+        ["create",1,"ts:box"],["props",1,{"style":{"h":"r","e":[{"c":{},"d":{"width":300,"height":300}}]}}],
+        ["create",2,"ts:pressable"],["props",2,\#(pinned())],["events",2,["press"]],
+        ["create",3,"ts:box"],["props",3,\#(pinned("", #","background":[1,0,0,1],"pointerEvents":"none""#))],
+        ["create",4,"ts:pressable"],["props",4,{"style":{"h":"p","e":[{"c":{},"d":{"width":100,"height":40,"pointerEvents":"auto"}}]}}],["events",4,["press"]],
+        ["create",5,"ts:pressable"],["props",5,{"style":{"h":"q","e":[{"c":{},"d":{"width":100,"height":20}}]}}],["events",5,["press"]],
+        ["insert",3,4,null],["insert",3,5,null],["insert",1,2,null],["insert",1,3,null],["insert",0,1,null]
+        """#)
+        stage.click(50, 20)
+        stage.click(50, 50)
+        stage.click(50, 80)
+        XCTAssertEqual(stage.sent.map { $0.prefix(10) }, [#"["fire",4,"#, #"["fire",2,"#, #"["fire",2,"#])
+    }
+
+    /// The same goes for what is in the cover: words of their own, a text, words around a button, and a picture.
+    @MainActor
+    func testWordsAndPicturesLetTouchesThrough() throws {
+        let words = #"["text",9,"MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM"]"#
+        let text = ##"["props",4,{"style":{"h":"t","e":[{"c":{},"d":{"fontSize":30}}]}}],["create",9,"#text"],\##(words),["insert",4,9,null]"##
+        for inside in [
+            ##"["create",4,"#text"],["text",4,"MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM"]"##,
+            #"["create",4,"ts:text"],\#(text)"#,
+            #"["create",4,"ts:text"],\#(text),["create",5,"ts:pressable"],["insert",4,5,null]"#,
+            #"["create",4,"ts:image"],["props",4,{"src":"data:image/svg+xml,%3Csvg viewBox='0 0 1 1'%3E%3Cpath d='M0 0h1v1H0z'/%3E%3C/svg%3E","width":100,"height":100}]"#,
+        ] {
+            for events in ["none", "auto"] {
+                let cover = pinned("", ",\"pointerEvents\":\"\(events)\"")
+                let stage = stage()
+                try stage.apply(#"""
+                ["create",1,"ts:box"],["props",1,{"style":{"h":"r","e":[{"c":{},"d":{"width":300,"height":300}}]}}],
+                ["create",2,"ts:pressable"],["props",2,\#(pinned())],["events",2,["press"]],
+                ["create",3,"ts:box"],["props",3,\#(cover)],
+                \#(inside),["insert",3,4,null],["insert",1,2,null],["insert",1,3,null],["insert",0,1,null]
+                """#)
+                stage.click(20, 12)
+                XCTAssertEqual(stage.sent.count, events == "none" ? 1 : 0, events + inside)
+            }
+        }
+    }
+
+    /// What a box paints is in the way of what is under it.
+    @MainActor
+    func testPaintedBoxTakesTouches() throws {
+        let stage = stage()
+        try stage.apply(#"""
+        ["create",1,"ts:box"],["props",1,{"style":{"h":"r","e":[{"c":{},"d":{"width":300,"height":300}}]}}],
+        ["create",2,"ts:pressable"],["props",2,\#(pinned())],["events",2,["press"]],
+        ["create",3,"ts:box"],["props",3,\#(pinned("", #","background":[1,0,0,1]"#))],
+        ["insert",1,2,null],["insert",1,3,null],["insert",0,1,null]
+        """#)
+        stage.click(50, 50)
+        XCTAssertEqual(stage.sent, [])
+    }
+
+    @MainActor
+    func testLinksAreOfferedToTheApp() throws {
+        let stage = stage()
+        var links: [String] = []
+        stage.host.onLink = { links.append($0); return true }
+        try stage.apply(#"""
+        ["create",2,"ts:pressable"],["props",2,\#(pinned(#""href":"/sets?page=2","#))],["insert",0,2,null]
+        """#)
+        stage.click(50, 50)
+        XCTAssertEqual(links, ["/sets?page=2"])
+        // A press handler takes the place of the link.
+        try stage.apply(#"["events",2,["press"]]"#)
+        stage.click(50, 50)
+        XCTAssertEqual(links.count, 1)
+        XCTAssertEqual(stage.sent.count, 1)
+    }
+}
+#endif

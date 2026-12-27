@@ -13,29 +13,33 @@ struct InputView: View {
         let _ = node.host?.onDraw?(node.id)
         let element = resolver.element(node, states: isHovered ? .hover : [])
         if element.style.isHidden != true {
-            Input(node: node, onFiles: node.host?.onFiles)
-                .modifier(Ambient(text: element.textStyle, host: node.host))
-                .padding(element.style.arrangement.inset)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Input(element: element, onFiles: node.host?.onFiles)
+                .tint(element.style.caretColor?.color)
+                .focusEffectDisabled(element.style.focusEffectDisabled)
+                .allowsHitTesting(!element.ignoresTouches)
                 .modifier(Standing(element: element, isHovered: $isHovered))
         }
     }
 }
 
 private struct Input: View {
-    let node: TesseraNode
+    let element: TesseraElement
+    private let node: TesseraNode
     let onFiles: (([URL]) -> Void)?
     @State private var draft: String
     @State private var editing: Editing?
     @State private var picking = false
     @FocusState private var focused: Bool
 
-    init(node: TesseraNode, onFiles: (([URL]) -> Void)?) {
+    init(element: TesseraElement, onFiles: (([URL]) -> Void)?) {
+        self.element = element
+        let node = element.node
         self.node = node
         self.onFiles = onFiles
-        let state = InputState(node)
-        _draft = State(initialValue: state?.text ?? node.string("value"))
-        _editing = State(initialValue: state.map(Editing.init))
+        let value = node.string("value"), typed = node.typed
+        let editing = InputState(node).map { typed?.editing ?? Editing($0) }
+        _draft = State(initialValue: editing?.current.text ?? (typed?.value == value ? typed?.text : nil) ?? value)
+        _editing = State(initialValue: editing)
     }
 
     private var text: Binding<String> {
@@ -100,20 +104,32 @@ private struct Input: View {
 
     @ViewBuilder private var control: some View {
         switch node.string("kind") {
-        case "password": SecureField(node.string("placeholder"), text: text)
-        case "multiline": TextField(node.string("placeholder"), text: text, axis: .vertical)
+        case "password": SecureField("", text: text, prompt: prompt).textContentType(.password)
+        case "multiline": TextField("", text: text, prompt: prompt, axis: .vertical)
         case "range": slider
         case "date", "dateTime", "time": date
         case "file": files
         default:
+            // Only prose is corrected, as in a browser.
+            let isProse = ["", "text"].contains(node.string("kind"))
             #if os(iOS)
-            TextField(node.string("placeholder"), text: text)
+            TextField("", text: text, prompt: prompt)
                 .keyboardType(keyboards[node.string("kind")] ?? .default)
+                .textInputAutocapitalization(isProse ? .sentences : .never)
+                .autocorrectionDisabled(!isProse)
             #else
-            TextField(node.string("placeholder"), text: text)
+            TextField("", text: text, prompt: prompt).autocorrectionDisabled(!isProse)
             #endif
         }
     }
+
+    private var prompt: Text {
+        let words = Text(verbatim: node.string("placeholder"))
+        return element.style.placeholderColor.map { words.foregroundStyle($0.color) } ?? words
+    }
+
+    private var takesText: Bool { !["range", "date", "dateTime", "time", "file"].contains(node.string("kind")) }
+    private var isLocked: Bool { node.flag("disabled") || node.flag("readOnly") }
 
     #if os(iOS)
     private let keyboards: [String: UIKeyboardType] = ["email": .emailAddress, "url": .URL, "number": .decimalPad]
@@ -143,7 +159,21 @@ private struct Input: View {
     }
 
     var body: some View {
-        control.focused($focused)
+        FieldRoom {
+            control.focused($focused)
+            if takesText, node.string("kind") != "multiline" {
+                Text(verbatim: FieldRoom.letters).lineLimit(1).fixedSize().hidden()
+            }
+        }
+            // Its style paints the field.
+            .textFieldStyle(.plain)
+            .modifier(Ambient(text: element.textStyle, host: node.host))
+            .padding(element.style.arrangement.inset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // All of the field takes a tap, not only its line of text.
+            .background {
+                if takesText, !isLocked { Color.clear.contentShape(.rect).onTapGesture { focused = true } }
+            }
             .onChange(of: focused) { _, value in
                 if !value && editing == nil && node.string("kind") == "number" &&
                     node.props["value"] != nil && node.events.contains("change") { draft = node.string("value") }
@@ -152,15 +182,44 @@ private struct Input: View {
             }
             .onChange(of: node.string("value")) { _, value in draft = value }
             .onChange(of: InputState(node)) { _, state in receive(state) }
-            .onAppear { if node.flag("autofocus") { focused = true } }
+            .onChange(of: Typed(text: draft, editing: editing, value: node.string("value"))) { node.typed = $1 }
+            .onAppear {
+                // The model may have moved on while the field was away.
+                if editing != nil { receive(InputState(node)) }
+                guard node.flag("autofocus"), !node.wasFocused else { return }
+                node.wasFocused = true
+                focused = true
+            }
             .monospaced(node.flag("mono"))
             .submitLabel(returnKey)
             .onSubmit {
                 if let editing { node.emit("commit", editing.current.payload) }
                 else { node.emit("submit", ["value": draft]) }
             }
-            .disabled(node.flag("disabled") || node.flag("readOnly"))
+            .disabled(isLocked)
             .accessibilityLabelIfPresent(node.string("label"))
             .accessibilityHint(Text(verbatim: node.string("hint")))
+    }
+}
+
+/// Holds a field. Where nothing gives it a width, HTML makes it 20 average letters wide whatever it holds.
+private struct FieldRoom: Layout {
+    static let letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count > 1 else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
+        let width = proposal.width.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+            ?? subviews[1].sizeThatFits(.unspecified).width * 20 / CGFloat(FieldRoom.letters.count)
+        return CGSize(width: width, height: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+    }
+
+    func explicitAlignment(
+        of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) -> CGFloat? {
+        subviews.first.map { bounds.minY + $0.dimensions(in: ProposedViewSize(bounds.size))[guide] }
     }
 }
