@@ -2,6 +2,8 @@ import Foundation
 
 enum WireError: Error {
     case invalidBatch, invalidOperation, unknownNode(Int), unsupportedElement(String)
+    /// The script was built with another release of Tessera than this package.
+    case otherVersion(script: Int, package: Int)
 }
 
 /// One change to the tree. `src/native/wire.ts` describes them.
@@ -33,22 +35,30 @@ public struct TesseraBatch: Sendable {
 }
 
 /// Reads batches. It belongs to no actor, so a script can read its batches on its own thread and leave only
-/// the changes themselves to the main one. Keep one reader for one host: equal styles become one sheet.
+/// the changes themselves to the main one. Keep one reader for one host: it remembers the styles it was sent.
 public final class TesseraBatchReader {
-    private var sheets: [Value: StyleSheet] = [:]
+    /// `WIRE_VERSION` in `src/native/wire.ts`.
+    private static let version = 3
+    /// The styles by the numbers the script gave them.
+    private var sheets: [Int: StyleSheet] = [:]
 
     public init() {}
 
     public func read(_ json: String) throws -> TesseraBatch {
         guard let root = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
-              root["v"] as? Int == 2, let sequence = root["seq"] as? Int, let operations = root["ops"] as? [Any]
+              let version = root["v"] as? Int
         else { throw WireError.invalidBatch }
-        return TesseraBatch(
-            sequence: sequence, resets: root["reset"] as? Bool == true, operations: try operations.map(operation)
-        )
+        guard version == TesseraBatchReader.version
+        else { throw WireError.otherVersion(script: version, package: TesseraBatchReader.version) }
+        guard let sequence = root["seq"] as? Int, let operations = root["ops"] as? [Any]
+        else { throw WireError.invalidBatch }
+        let resets = root["reset"] as? Bool == true
+        if resets { sheets = [:] }
+        return TesseraBatch(sequence: sequence, resets: resets, operations: try operations.compactMap(operation))
     }
 
-    private func operation(_ raw: Any) throws -> Operation {
+    /// Nil for a style, which is kept here and changes nothing by itself.
+    private func operation(_ raw: Any) throws -> Operation? {
         guard let parts = raw as? [Any], parts.count > 1, let name = parts[0] as? String, let id = parts[1] as? Int
         else { throw WireError.invalidOperation }
         func part<T>(_ index: Int, _ type: T.Type = T.self) throws -> T {
@@ -68,17 +78,21 @@ public final class TesseraBatchReader {
         case "props":
             var props = try part(2, [String: Any].self).mapValues(Value.init(json:))
             guard let style = props.removeValue(forKey: "style") else { return .props(id, props, style: .keep) }
-            return .props(id, props, style: .set(sheet(style)))
+            return .props(id, props, style: .set(try sheet(style)))
+        case "style":
+            sheets[id] = StyleSheet(Value(json: try part(2, [String: Any].self)))
+            return nil
         default: throw WireError.invalidOperation
         }
     }
 
-    private func sheet(_ style: Value) -> StyleSheet? {
+    /// The style behind a prop: a number, or `{s, d}` with the values set while rendering. One written out whole
+    /// works as well, which is for batches written by hand.
+    private func sheet(_ style: Value) throws -> StyleSheet? {
         if style == .null { return nil }
-        if let known = sheets[style] { return known }
-        let sheet = StyleSheet(style)
-        // A value set while rendering, such as how far a bar is, makes a new style each time.
-        if style["d"] == nil { sheets[style] = sheet }
-        return sheet
+        if style["e"] != nil { return StyleSheet(style) }
+        guard let number = style.intValue ?? style["s"]?.intValue, let known = sheets[number]
+        else { throw WireError.invalidOperation }
+        return style["d"]?.objectValue.map { StyleSheet(known, setting: $0) } ?? known
     }
 }

@@ -71,7 +71,7 @@ private final class Screen {
 
     func apply(_ ops: String...) throws {
         sequence += 1
-        try host.apply(#"{"v":2,"seq":\#(sequence),"ops":[\#(ops.filter { !$0.isEmpty }.joined(separator: ","))]}"#)
+        try host.apply(#"{"v":3,"seq":\#(sequence),"ops":[\#(ops.filter { !$0.isEmpty }.joined(separator: ","))]}"#)
         draw()
     }
 

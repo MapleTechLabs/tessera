@@ -57,7 +57,7 @@ describe("wire goldens", () => {
 	})
 
 	it("rejects a batch out of sequence", () => {
-		const exit = Effect.runSyncExit(new Tree().apply({ v: 2, seq: 2, ops: [] }))
+		const exit = Effect.runSyncExit(new Tree().apply({ v: 3, seq: 2, ops: [] }))
 		expect(Exit.isFailure(exit)).toBe(true)
 		if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain("out of order")
 	})

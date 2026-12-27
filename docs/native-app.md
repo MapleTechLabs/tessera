@@ -2,6 +2,8 @@
 
 The Swift package draws a Tessera view with SwiftUI and can run its script too. An app needs Swift only for elements of its own, and for what belongs to the phone, such as a sign-in SDK.
 
+Take the npm package and the Swift package from the same commit. What passes between them changes with releases, and a script of another version is refused, with both versions in the system log.
+
 ## The script
 
 `TesseraScript` runs a bundle in JavaScriptCore on a thread of its own. JavaScriptCore has no web APIs, so import the ones Tessera brings before anything else:

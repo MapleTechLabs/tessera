@@ -145,7 +145,7 @@ final class RedrawTests: XCTestCase {
     /// Random changes, then a comparison with a new screen that is sent the same tree in one batch.
     @MainActor func testRandomChangesLookLikeANewScreen() throws {
         for seed in 0..<8 {
-            var random = Random(state: UInt64(seed + 1)), next = 2, live: [Int: String] = [1: "ts:box"]
+            var random = Random(state: UInt64(seed + 1)), next = 2, live: [Int: String] = [1: "ts:box"], worn: [Int: String] = [:]
             let stage = stage()
             func quoted(_ text: String) -> String { "\"" + text + "\"" }
             func style() -> String {
@@ -157,6 +157,7 @@ final class RedrawTests: XCTestCase {
                     ("style", style()), ("theme", random.pick([quoted("dark"), quoted("wide"), "null"])), ("group", random.pick(["true", "null"])),
                     ("selected", random.pick(["true", "null"])), ("hidden", random.pick(["true", "null", "null"])), ("title", quoted("\(random.next() % 9)"))
                 ])
+                if key == "style" { worn[id] = value }
                 return #"["props",\#(id),{"\#(key)":\#(value)}]"#
             }
             func themes() -> String {
@@ -193,7 +194,7 @@ final class RedrawTests: XCTestCase {
                 var isSame = false
                 for _ in 0..<8 where !isSame {
                     let fresh = Stage()
-                    try fresh.apply(whole(stage.host.root))
+                    try fresh.apply(whole(stage.host.root, worn))
                     for _ in 0..<10 where stage.picture != fresh.picture { stage.draw(); fresh.draw() }
                     isSame = stage.picture == fresh.picture
                     fresh.close()
@@ -204,7 +205,7 @@ final class RedrawTests: XCTestCase {
     }
 
     /// The batch that makes this tree from nothing.
-    @MainActor private func whole(_ root: TesseraNode) throws -> String {
+    @MainActor private func whole(_ root: TesseraNode, _ styles: [Int: String]) throws -> String {
         func plain(_ value: Value) -> Any {
             switch value {
             case .string(let v): v
@@ -218,9 +219,9 @@ final class RedrawTests: XCTestCase {
         var ops: [[Any]] = []
         func add(_ node: TesseraNode) {
             if node.id != 0 { ops.append(["create", node.id, node.tag]) }
-            var props = node.props
-            if let sheet = node.sheet { props["style"] = sheet.source }
-            ops.append(["props", node.id, props.mapValues(plain)])
+            var props = node.props.mapValues(plain)
+            if let style = styles[node.id] { props["style"] = try! JSONSerialization.jsonObject(with: Data(style.utf8)) }
+            ops.append(["props", node.id, props])
             if node.tag == "#text" { ops.append(["text", node.id, node.text]) }
             for child in node.children { add(child); ops.append(["insert", node.id, child.id, NSNull()]) }
         }

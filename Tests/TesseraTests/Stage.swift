@@ -55,7 +55,7 @@ final class Stage {
 
     func apply(_ ops: String, reset: Bool = false) throws {
         drawn = []
-        try host.apply(#"{"v":2,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
+        try host.apply(#"{"v":3,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
         draw()
     }
 

@@ -1,8 +1,840 @@
 {
   "initial": {
-    "v": 2,
+    "v": 3,
     "seq": 1,
     "ops": [
+      [
+        "style",
+        1,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "color": {
+                  "$token": "color",
+                  "name": "foreground"
+                },
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "semibold"
+                },
+                "text": {
+                  "$token": "text",
+                  "name": "title"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        2,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "color": {
+                  "$token": "color",
+                  "name": "muted-foreground"
+                },
+                "text": {
+                  "$token": "text",
+                  "name": "sm"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        3,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "columnGap": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "grow": 1,
+                "layout": "column",
+                "rowGap": {
+                  "$token": "space",
+                  "name": "1"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        4,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "secondary"
+                },
+                "borderColor": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "borderWidth": 1,
+                "color": {
+                  "$token": "color",
+                  "name": "secondary-foreground"
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "medium"
+                },
+                "height": 22,
+                "justify": "center",
+                "layout": "inline-row",
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "shrink": 0,
+                "text": {
+                  "$token": "text",
+                  "name": "xs"
+                },
+                "whiteSpace": "nowrap"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        5,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "start",
+                "columnGap": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "justify": "between",
+                "layout": "row",
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "3"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        6,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "color": {
+                  "$token": "color",
+                  "name": "foreground"
+                },
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "medium"
+                },
+                "text": {
+                  "$token": "text",
+                  "name": "label"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        7,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "columnGap": {
+                  "$token": "space",
+                  "name": "0"
+                },
+                "layout": "column",
+                "rowGap": {
+                  "$token": "space",
+                  "name": "0"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        8,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "thumb"
+                },
+                "height": 18,
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "shadow": {
+                  "$token": "shadow",
+                  "name": "xs"
+                },
+                "shrink": 0,
+                "width": 18
+              }
+            },
+            {
+              "c": {
+                "sizeClass": "regular"
+              },
+              "d": {
+                "height": 16,
+                "width": 16
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        9,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "input"
+                },
+                "height": 22,
+                "justify": "start",
+                "layout": "row",
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "shrink": 0,
+                "transition": {
+                  "duration": {
+                    "$token": "duration",
+                    "name": "normal"
+                  },
+                  "easing": {
+                    "$token": "easing",
+                    "name": "out"
+                  },
+                  "property": [
+                    "colors",
+                    "shadow"
+                  ]
+                },
+                "width": 38
+              }
+            },
+            {
+              "c": {
+                "sizeClass": "regular"
+              },
+              "d": {
+                "height": 20,
+                "width": 34
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        10,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "columnGap": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "cursor": "pointer",
+                "justify": "between",
+                "layout": "row",
+                "rowGap": {
+                  "$token": "space",
+                  "name": "3"
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "focusVisible"
+              },
+              "d": {
+                "focusRing": {
+                  "color": {
+                    "$token": "color",
+                    "name": "ring"
+                  },
+                  "offset": 1,
+                  "width": 2
+                }
+              }
+            },
+            {
+              "c": {
+                "state": "disabled"
+              },
+              "d": {
+                "cursor": "not-allowed",
+                "opacity": 0.64
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        11,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "color": {
+                  "$token": "color",
+                  "name": "muted-foreground"
+                },
+                "numeric": true,
+                "text": {
+                  "$token": "text",
+                  "name": "xs"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        12,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "columnGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "justify": "between",
+                "layout": "row",
+                "rowGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "width": "full"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        13,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "primary"
+                },
+                "height": "full",
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "full"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        14,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "muted"
+                },
+                "height": 6,
+                "overflow": "clip",
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "width": "full"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        15,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "columnGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "layout": "column",
+                "rowGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "width": "full"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        16,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "columnGap": {
+                  "$token": "space",
+                  "name": "4"
+                },
+                "layout": "column",
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "4"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "4"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "4"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        17,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "primary"
+                },
+                "borderColor": {
+                  "$token": "color",
+                  "name": "primary"
+                },
+                "borderWidth": 1,
+                "color": {
+                  "$token": "color",
+                  "name": "primary-foreground"
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "1.5"
+                },
+                "cursor": "pointer",
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "medium"
+                },
+                "height": 32,
+                "justify": "center",
+                "layout": "inline-row",
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "2.5"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "2.5"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "1.5"
+                },
+                "shadow": {
+                  "$token": "shadow",
+                  "name": "control"
+                },
+                "shrink": 0,
+                "text": {
+                  "$token": "text",
+                  "name": "sm"
+                },
+                "transition": {
+                  "duration": {
+                    "$token": "duration",
+                    "name": "fast"
+                  },
+                  "easing": {
+                    "$token": "easing",
+                    "name": "out"
+                  },
+                  "property": [
+                    "colors",
+                    "shadow",
+                    "transform",
+                    "opacity"
+                  ]
+                },
+                "whiteSpace": "nowrap"
+              }
+            },
+            {
+              "c": {
+                "sizeClass": "regular"
+              },
+              "d": {
+                "height": 28
+              }
+            },
+            {
+              "c": {
+                "interaction": "hover"
+              },
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "primary-hover"
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "focusVisible"
+              },
+              "d": {
+                "focusRing": {
+                  "color": {
+                    "$token": "color",
+                    "name": "ring"
+                  },
+                  "offset": 1,
+                  "width": 2
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "press"
+              },
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "primary-hover"
+                },
+                "scale": 0.985
+              }
+            },
+            {
+              "c": {
+                "state": "disabled"
+              },
+              "d": {
+                "cursor": "not-allowed",
+                "opacity": 0.64
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        18,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "frame"
+                },
+                "borderTop": {
+                  "color": {
+                    "$token": "color",
+                    "name": "border"
+                  },
+                  "style": "solid",
+                  "width": 1
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "justify": "between",
+                "layout": "row",
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "4"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "6"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "4"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "3"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        19,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "card"
+                },
+                "borderColor": {
+                  "$token": "color",
+                  "name": "border"
+                },
+                "borderWidth": 1,
+                "color": {
+                  "$token": "color",
+                  "name": "card-foreground"
+                },
+                "layout": "column",
+                "overflow": "clip",
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "2xl"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "2xl"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "2xl"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "2xl"
+                },
+                "shadow": {
+                  "$token": "shadow",
+                  "name": "surface"
+                }
+              }
+            }
+          ]
+        }
+      ],
       [
         "props",
         0,
@@ -1373,28 +2205,7 @@
         4,
         {
           "heading": "3",
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "color": {
-                    "$token": "color",
-                    "name": "foreground"
-                  },
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "semibold"
-                  },
-                  "text": {
-                    "$token": "text",
-                    "name": "title"
-                  }
-                }
-              }
-            ],
-            "h": "1yscau1"
-          }
+          "style": 1
         }
       ],
       [
@@ -1428,24 +2239,7 @@
         "props",
         6,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "color": {
-                    "$token": "color",
-                    "name": "muted-foreground"
-                  },
-                  "text": {
-                    "$token": "text",
-                    "name": "sm"
-                  }
-                }
-              }
-            ],
-            "h": "1lvbjj"
-          }
+          "style": 2
         }
       ],
       [
@@ -1458,26 +2252,7 @@
         "props",
         3,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "1"
-                  },
-                  "grow": 1,
-                  "layout": "column",
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "1"
-                  }
-                }
-              }
-            ],
-            "h": "1yrq1j6"
-          }
+          "style": 3
         }
       ],
       [
@@ -1522,77 +2297,7 @@
         "props",
         8,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "secondary"
-                  },
-                  "borderColor": [
-                    0,
-                    0,
-                    0,
-                    0
-                  ],
-                  "borderWidth": 1,
-                  "color": {
-                    "$token": "color",
-                    "name": "secondary-foreground"
-                  },
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "1"
-                  },
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "medium"
-                  },
-                  "height": 22,
-                  "justify": "center",
-                  "layout": "inline-row",
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "1"
-                  },
-                  "shrink": 0,
-                  "text": {
-                    "$token": "text",
-                    "name": "xs"
-                  },
-                  "whiteSpace": "nowrap"
-                }
-              }
-            ],
-            "h": "18354t6"
-          }
+          "style": 4
         }
       ],
       [
@@ -1605,43 +2310,7 @@
         "props",
         2,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "start",
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "3"
-                  },
-                  "justify": "between",
-                  "layout": "row",
-                  "paddingBottom": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "paddingTop": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "3"
-                  }
-                }
-              }
-            ],
-            "h": "1jlby3m"
-          }
+          "style": 5
         }
       ],
       [
@@ -1690,28 +2359,7 @@
         "props",
         14,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "color": {
-                    "$token": "color",
-                    "name": "foreground"
-                  },
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "medium"
-                  },
-                  "text": {
-                    "$token": "text",
-                    "name": "label"
-                  }
-                }
-              }
-            ],
-            "h": "1hblk2v"
-          }
+          "style": 6
         }
       ],
       [
@@ -1724,25 +2372,7 @@
         "props",
         13,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "0"
-                  },
-                  "layout": "column",
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "0"
-                  }
-                }
-              }
-            ],
-            "h": "9wrzn6"
-          }
+          "style": 7
         }
       ],
       [
@@ -1765,52 +2395,7 @@
         "props",
         17,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "thumb"
-                  },
-                  "height": 18,
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "shadow": {
-                    "$token": "shadow",
-                    "name": "xs"
-                  },
-                  "shrink": 0,
-                  "width": 18
-                }
-              },
-              {
-                "c": {
-                  "sizeClass": "regular"
-                },
-                "d": {
-                  "height": 16,
-                  "width": 16
-                }
-              }
-            ],
-            "h": "1jc6tug"
-          }
+          "style": 8
         }
       ],
       [
@@ -1823,81 +2408,7 @@
         "props",
         16,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "input"
-                  },
-                  "height": 22,
-                  "justify": "start",
-                  "layout": "row",
-                  "paddingBottom": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "paddingTop": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "shrink": 0,
-                  "transition": {
-                    "duration": {
-                      "$token": "duration",
-                      "name": "normal"
-                    },
-                    "easing": {
-                      "$token": "easing",
-                      "name": "out"
-                    },
-                    "property": [
-                      "colors",
-                      "shadow"
-                    ]
-                  },
-                  "width": 38
-                }
-              },
-              {
-                "c": {
-                  "sizeClass": "regular"
-                },
-                "d": {
-                  "height": 20,
-                  "width": 34
-                }
-              }
-            ],
-            "h": "1twoibj"
-          }
+          "style": 9
         }
       ],
       [
@@ -1910,52 +2421,7 @@
         "props",
         12,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "3"
-                  },
-                  "cursor": "pointer",
-                  "justify": "between",
-                  "layout": "row",
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "3"
-                  }
-                }
-              },
-              {
-                "c": {
-                  "interaction": "focusVisible"
-                },
-                "d": {
-                  "focusRing": {
-                    "color": {
-                      "$token": "color",
-                      "name": "ring"
-                    },
-                    "offset": 1,
-                    "width": 2
-                  }
-                }
-              },
-              {
-                "c": {
-                  "state": "disabled"
-                },
-                "d": {
-                  "cursor": "not-allowed",
-                  "opacity": 0.64
-                }
-              }
-            ],
-            "h": "6bexjv"
-          },
+          "style": 10,
           "selected": false,
           "label": "Dark mode"
         }
@@ -2008,28 +2474,7 @@
         "props",
         20,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "color": {
-                    "$token": "color",
-                    "name": "foreground"
-                  },
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "medium"
-                  },
-                  "text": {
-                    "$token": "text",
-                    "name": "label"
-                  }
-                }
-              }
-            ],
-            "h": "1hblk2v"
-          }
+          "style": 6
         }
       ],
       [
@@ -2063,25 +2508,7 @@
         "props",
         22,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "color": {
-                    "$token": "color",
-                    "name": "muted-foreground"
-                  },
-                  "numeric": true,
-                  "text": {
-                    "$token": "text",
-                    "name": "xs"
-                  }
-                }
-              }
-            ],
-            "h": "gatpjv"
-          }
+          "style": 11
         }
       ],
       [
@@ -2094,28 +2521,7 @@
         "props",
         19,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "justify": "between",
-                  "layout": "row",
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "width": "full"
-                }
-              }
-            ],
-            "h": "9iq8xl"
-          }
+          "style": 12
         }
       ],
       [
@@ -2142,35 +2548,7 @@
             "d": {
               "width": "60%"
             },
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "primary"
-                  },
-                  "height": "full",
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  }
-                }
-              }
-            ],
-            "h": "3mj3rv"
+            "s": 13
           }
         }
       ],
@@ -2184,39 +2562,7 @@
         "props",
         24,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "muted"
-                  },
-                  "height": 6,
-                  "overflow": "clip",
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "width": "full"
-                }
-              }
-            ],
-            "h": "166pxbm"
-          }
+          "style": 14
         }
       ],
       [
@@ -2230,26 +2576,7 @@
         18,
         {
           "label": "Readiness",
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "layout": "column",
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "width": "full"
-                }
-              }
-            ],
-            "h": "1uz5n4l"
-          }
+          "style": 15
         }
       ],
       [
@@ -2262,41 +2589,7 @@
         "props",
         11,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "4"
-                  },
-                  "layout": "column",
-                  "paddingBottom": {
-                    "$token": "space",
-                    "name": "4"
-                  },
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "paddingTop": {
-                    "$token": "space",
-                    "name": "4"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "4"
-                  }
-                }
-              }
-            ],
-            "h": "l7gsyx"
-          }
+          "style": 16
         }
       ],
       [
@@ -2346,151 +2639,7 @@
         "props",
         27,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "primary"
-                  },
-                  "borderColor": {
-                    "$token": "color",
-                    "name": "primary"
-                  },
-                  "borderWidth": 1,
-                  "color": {
-                    "$token": "color",
-                    "name": "primary-foreground"
-                  },
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "1.5"
-                  },
-                  "cursor": "pointer",
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "medium"
-                  },
-                  "height": 32,
-                  "justify": "center",
-                  "layout": "inline-row",
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "2.5"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "2.5"
-                  },
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "md"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "md"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "md"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "md"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "1.5"
-                  },
-                  "shadow": {
-                    "$token": "shadow",
-                    "name": "control"
-                  },
-                  "shrink": 0,
-                  "text": {
-                    "$token": "text",
-                    "name": "sm"
-                  },
-                  "transition": {
-                    "duration": {
-                      "$token": "duration",
-                      "name": "fast"
-                    },
-                    "easing": {
-                      "$token": "easing",
-                      "name": "out"
-                    },
-                    "property": [
-                      "colors",
-                      "shadow",
-                      "transform",
-                      "opacity"
-                    ]
-                  },
-                  "whiteSpace": "nowrap"
-                }
-              },
-              {
-                "c": {
-                  "sizeClass": "regular"
-                },
-                "d": {
-                  "height": 28
-                }
-              },
-              {
-                "c": {
-                  "interaction": "hover"
-                },
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "primary-hover"
-                  }
-                }
-              },
-              {
-                "c": {
-                  "interaction": "focusVisible"
-                },
-                "d": {
-                  "focusRing": {
-                    "color": {
-                      "$token": "color",
-                      "name": "ring"
-                    },
-                    "offset": 1,
-                    "width": 2
-                  }
-                }
-              },
-              {
-                "c": {
-                  "interaction": "press"
-                },
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "primary-hover"
-                  },
-                  "scale": 0.985
-                }
-              },
-              {
-                "c": {
-                  "state": "disabled"
-                },
-                "d": {
-                  "cursor": "not-allowed",
-                  "opacity": 0.64
-                }
-              }
-            ],
-            "h": "1co22ju"
-          },
+          "style": 17,
           "label": "Deploy"
         }
       ],
@@ -2504,55 +2653,7 @@
         "props",
         26,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "frame"
-                  },
-                  "borderTop": {
-                    "color": {
-                      "$token": "color",
-                      "name": "border"
-                    },
-                    "style": "solid",
-                    "width": 1
-                  },
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "3"
-                  },
-                  "justify": "between",
-                  "layout": "row",
-                  "paddingBottom": {
-                    "$token": "space",
-                    "name": "4"
-                  },
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "6"
-                  },
-                  "paddingTop": {
-                    "$token": "space",
-                    "name": "4"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "3"
-                  }
-                }
-              }
-            ],
-            "h": "1hoi5yj"
-          }
+          "style": 18
         }
       ],
       [
@@ -2565,51 +2666,7 @@
         "props",
         1,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "card"
-                  },
-                  "borderColor": {
-                    "$token": "color",
-                    "name": "border"
-                  },
-                  "borderWidth": 1,
-                  "color": {
-                    "$token": "color",
-                    "name": "card-foreground"
-                  },
-                  "layout": "column",
-                  "overflow": "clip",
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "2xl"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "2xl"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "2xl"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "2xl"
-                  },
-                  "shadow": {
-                    "$token": "shadow",
-                    "name": "surface"
-                  }
-                }
-              }
-            ],
-            "h": "unj9qf"
-          },
+          "style": 19,
           "theme": "kit-light-i1l1a4"
         }
       ],
@@ -2629,9 +2686,161 @@
     1
   ],
   "updated": {
-    "v": 2,
+    "v": 3,
     "seq": 2,
     "ops": [
+      [
+        "style",
+        20,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "info-subtle"
+                },
+                "borderColor": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "borderWidth": 1,
+                "color": {
+                  "$token": "color",
+                  "name": "info-foreground"
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "medium"
+                },
+                "height": 22,
+                "justify": "center",
+                "layout": "inline-row",
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "shrink": 0,
+                "text": {
+                  "$token": "text",
+                  "name": "xs"
+                },
+                "whiteSpace": "nowrap"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        21,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "primary"
+                },
+                "height": 22,
+                "justify": "end",
+                "layout": "row",
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "full"
+                },
+                "shrink": 0,
+                "transition": {
+                  "duration": {
+                    "$token": "duration",
+                    "name": "normal"
+                  },
+                  "easing": {
+                    "$token": "easing",
+                    "name": "out"
+                  },
+                  "property": [
+                    "colors",
+                    "shadow"
+                  ]
+                },
+                "width": 38
+              }
+            },
+            {
+              "c": {
+                "sizeClass": "regular"
+              },
+              "d": {
+                "height": 20,
+                "width": 34
+              }
+            }
+          ]
+        }
+      ],
       [
         "props",
         0,
@@ -3976,158 +4185,14 @@
         "props",
         8,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "info-subtle"
-                  },
-                  "borderColor": [
-                    0,
-                    0,
-                    0,
-                    0
-                  ],
-                  "borderWidth": 1,
-                  "color": {
-                    "$token": "color",
-                    "name": "info-foreground"
-                  },
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "1"
-                  },
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "medium"
-                  },
-                  "height": 22,
-                  "justify": "center",
-                  "layout": "inline-row",
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "sm"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "1"
-                  },
-                  "shrink": 0,
-                  "text": {
-                    "$token": "text",
-                    "name": "xs"
-                  },
-                  "whiteSpace": "nowrap"
-                }
-              }
-            ],
-            "h": "x369rg"
-          }
+          "style": 20
         }
       ],
       [
         "props",
         16,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "primary"
-                  },
-                  "height": 22,
-                  "justify": "end",
-                  "layout": "row",
-                  "paddingBottom": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "paddingTop": {
-                    "$token": "space",
-                    "name": "0.5"
-                  },
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "shrink": 0,
-                  "transition": {
-                    "duration": {
-                      "$token": "duration",
-                      "name": "normal"
-                    },
-                    "easing": {
-                      "$token": "easing",
-                      "name": "out"
-                    },
-                    "property": [
-                      "colors",
-                      "shadow"
-                    ]
-                  },
-                  "width": 38
-                }
-              },
-              {
-                "c": {
-                  "sizeClass": "regular"
-                },
-                "d": {
-                  "height": 20,
-                  "width": 34
-                }
-              }
-            ],
-            "h": "169r2we"
-          }
+          "style": 21
         }
       ],
       [
@@ -4150,35 +4215,7 @@
             "d": {
               "width": "100%"
             },
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "primary"
-                  },
-                  "height": "full",
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "full"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "full"
-                  }
-                }
-              }
-            ],
-            "h": "aejbuy"
+            "s": 13
           }
         }
       ],
