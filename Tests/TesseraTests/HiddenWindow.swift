@@ -17,11 +17,13 @@ final class HiddenWindow: NSWindow {
 
     /// SwiftUI has the GPU draw a `Canvas` that is on the screen, and aborts on a Mac without a usable one, such as in
     /// CI. Nobody sees these windows, and the pictures tests take of them are drawn by the processor.
+    /// How often one would have been drawn is counted.
+    private(set) static var canvasesDrawn = 0
     private static let staysOffTheGPU: Void = {
         guard let layer = NSClassFromString("RBLayer"), let display = class_getInstanceMethod(layer, #selector(CALayer.display))
         else { return }
-        let nothing: @convention(block) (CALayer) -> Void = { _ in }
-        method_setImplementation(display, imp_implementationWithBlock(nothing))
+        let count: @convention(block) (CALayer) -> Void = { _ in MainActor.assumeIsolated { canvasesDrawn += 1 } }
+        method_setImplementation(display, imp_implementationWithBlock(count))
     }()
 
     private func hide(_ window: NSWindow) {

@@ -50,6 +50,27 @@ final class RedrawTests: XCTestCase {
         XCTAssertEqual(stage.drawn, [])
     }
 
+    /// Also where a change moves nothing, and a canvas keeps its size.
+    @MainActor func testDrawsTheCanvasAgainForAColour() throws {
+        let stage = stage()
+        func paint(_ color: String) -> String {
+            #"["props",1,{"style":{"h":"\#(color)","e":[{"c":{},"d":{"width":100,"height":50,"background":[\#(color),1]}}]}}]"#
+        }
+        try stage.apply(#"["create",1,"ts:box"],["insert",0,1,null],"# + paint("1,0,0"))
+        stage.draw(20)
+        var before = HiddenWindow.canvasesDrawn
+        XCTAssertGreaterThan(before, 0)
+        try stage.apply("")
+        stage.draw(20)
+        XCTAssertEqual(HiddenWindow.canvasesDrawn, before, "nothing changed")
+        for color in ["0,0,1", "0,1,0"] {
+            before = HiddenWindow.canvasesDrawn
+            try stage.apply(paint(color))
+            stage.draw(20)
+            XCTAssertGreaterThan(HiddenWindow.canvasesDrawn, before, color)
+        }
+    }
+
     /// A reset sends the whole tree again, with ids that are already on screen.
     @MainActor func testResetDrawsEverythingAgain() throws {
         let stage = stage()

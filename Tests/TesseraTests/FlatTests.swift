@@ -55,6 +55,29 @@ final class FlatTests: XCTestCase {
         }
     }
 
+    /// Also over children that are none, one or many in the layout.
+    @MainActor func testDividesAsViewsDo() throws {
+        func box(_ id: Int, in parent: Int, _ style: String = "") -> String { make("box", id, in: parent, blue + #","height":30"# + style) }
+        let slot = #"["create",20,"ts:slot"],["insert",1,20,null]"#
+        let children: [String: [String]] = [
+            "plain": [box(10, in: 1), box(11, in: 1), box(12, in: 1)],
+            "contents": [box(10, in: 1), make("box", 20, in: 1, #""layout":"contents""#), box(21, in: 20), box(22, in: 20), box(12, in: 1)],
+            "slot": [box(10, in: 1), slot, box(21, in: 20), box(22, in: 20), box(12, in: 1)],
+            "hidden": [box(10, in: 1), box(11, in: 1, #","hidden":true"#), box(12, in: 1), box(13, in: 1)],
+        ]
+        func look(_ ops: [String], _ line: String) throws -> Data {
+            try stage([make("box", 1, in: 0, #""layout":"column","rowGap":9"# + line)] + ops).picture
+        }
+        for (name, ops) in children {
+            let line = #","divideColor":[1,0,0,1]"#
+            let flat = try look(ops, line)
+            XCTAssertNotEqual(flat, try look(ops, ""), "no lines: " + name)
+            Flattener.most = 0
+            defer { Flattener.most = 80 }
+            XCTAssertLessThan(apart(flat, try look(ops, line)), 0.05, name)
+        }
+    }
+
     /// A button in a drawing is a view over it, where the layout has its place.
     @MainActor func testButtonsStandInTheirPlace() throws {
         let stage = try stage([

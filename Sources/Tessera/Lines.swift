@@ -32,7 +32,7 @@ final class Lines {
     private let isStruck: Bool
     private var known: [CGFloat: [Line]] = [:]
     private lazy var widest: CGFloat = words.split(whereSeparator: \.isWhitespace).indices.count < 2
-        ? Lines.width(CTTypesetterCreateLine(setter, CFRange()))
+        ? Lines.width(CTTypesetterCreateLine(setter, CFRange(location: 0, length: text.length)))
         : widestWord()
 
     init(_ runs: [Run], style: TesseraTextStyle, lineHeight: CGFloat?, size: CGFloat, limit: Int?) {
