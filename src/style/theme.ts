@@ -708,17 +708,16 @@ const serializeDeclsForWire = (decls: Record<string, unknown>): Record<string, u
 	return out
 }
 
-const wireStyleCache = new WeakMap<object, Record<string, unknown>>()
+const wireStyleCache = new WeakMap<object, { readonly e: unknown; readonly d?: unknown }>()
 
+/** `e` are its entries, and `d` the values that were set while rendering. */
 export const serializeStyleForWire = (style: {
-	readonly hash: string
 	readonly entries: readonly { readonly condition: unknown; readonly declarations: Record<string, unknown> }[]
 	readonly dynamic?: Record<string, unknown> | undefined
-}): Record<string, unknown> => {
+}): { readonly e: unknown; readonly d?: unknown } => {
 	const hit = wireStyleCache.get(style)
 	if (hit) return hit
-	const serialized: Record<string, unknown> = {
-		h: style.hash,
+	const serialized = {
 		e: style.entries.map((entry) => ({
 			c: entry.condition,
 			d: serializeDeclsForWire(entry.declarations),

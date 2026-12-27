@@ -72,7 +72,7 @@ final class ScriptTests: XCTestCase {
     func testDrawsBatchesAndSendsEventsBack() async throws {
         let script = run("""
         __tessera.connect({ receive: (message) => note("message", message), open: (href) => note("link", href) })
-        __tessera.post(JSON.stringify({ v: 2, seq: 1, ops: [
+        __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [
           ["create", 1, "ts:pressable"], ["events", 1, ["press"]], ["insert", 0, 1, null]] }))
         """)
         for _ in 0..<200 where script.host.root.children.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
@@ -98,7 +98,7 @@ final class ScriptTests: XCTestCase {
     func testMessagesWaitForTheScript() async throws {
         let script = TesseraScript(storage: notes.storage)
         let press = #"["create",1,"ts:pressable"],["events",1,["press"]],["insert",0,1,null]"#
-        try script.host.apply(TesseraBatchReader().read(#"{"v":2,"seq":1,"ops":[\#(press)]}"#))
+        try script.host.apply(TesseraBatchReader().read(#"{"v":3,"seq":1,"ops":[\#(press)]}"#))
         try XCTUnwrap(script.host.root.children.first).emit("press")
         script.open("/one")
         _ = run("""
@@ -114,7 +114,7 @@ final class ScriptTests: XCTestCase {
     func testAsksForEverythingAfterARefusedBatch() async {
         let script = run("""
         __tessera.connect({ receive: (message) => note("message", message), open() {} })
-        __tessera.post(JSON.stringify({ v: 2, seq: 1, ops: [["text", 99, "nobody"]] }))
+        __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [["text", 99, "nobody"]] }))
         """)
         let message = await wait(for: "message", script)
         XCTAssertEqual(message, #"["resync",0]"#)

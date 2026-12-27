@@ -1,8 +1,146 @@
 {
   "initial": {
-    "v": 2,
+    "v": 3,
     "seq": 1,
     "ops": [
+      [
+        "style",
+        1,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "primary"
+                },
+                "borderColor": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "borderWidth": 1,
+                "color": {
+                  "$token": "color",
+                  "name": "primary-fg"
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "strong"
+                },
+                "height": 36,
+                "justify": "center",
+                "layout": "inline-row",
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "lg"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "lg"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "lg"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "lg"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "shadow": {
+                  "$token": "shadow",
+                  "name": "control"
+                },
+                "text": {
+                  "$token": "text",
+                  "name": "label"
+                },
+                "transition": {
+                  "duration": {
+                    "$token": "duration",
+                    "name": "fast"
+                  },
+                  "easing": {
+                    "$token": "easing",
+                    "name": "out"
+                  },
+                  "property": [
+                    "colors",
+                    "transform",
+                    "opacity"
+                  ]
+                },
+                "whiteSpace": "nowrap"
+              }
+            },
+            {
+              "c": {
+                "interaction": "hover"
+              },
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "primary-hover"
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "focusVisible"
+              },
+              "d": {
+                "focusRing": {
+                  "color": {
+                    "$token": "color",
+                    "name": "focus-ring"
+                  },
+                  "offset": 2,
+                  "width": 2
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "press"
+              },
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "primary-hover"
+                },
+                "scale": 0.98
+              }
+            },
+            {
+              "c": {
+                "state": "disabled"
+              },
+              "d": {
+                "opacity": 0.5
+              }
+            }
+          ]
+        }
+      ],
       [
         "props",
         0,
@@ -1437,141 +1575,7 @@
         "props",
         1,
         {
-          "style": {
-            "e": [
-              {
-                "c": {},
-                "d": {
-                  "align": "center",
-                  "background": {
-                    "$token": "color",
-                    "name": "primary"
-                  },
-                  "borderColor": [
-                    0,
-                    0,
-                    0,
-                    0
-                  ],
-                  "borderWidth": 1,
-                  "color": {
-                    "$token": "color",
-                    "name": "primary-fg"
-                  },
-                  "columnGap": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "fontWeight": {
-                    "$token": "weight",
-                    "name": "strong"
-                  },
-                  "height": 36,
-                  "justify": "center",
-                  "layout": "inline-row",
-                  "paddingEnd": {
-                    "$token": "space",
-                    "name": "3"
-                  },
-                  "paddingStart": {
-                    "$token": "space",
-                    "name": "3"
-                  },
-                  "radiusBottomEnd": {
-                    "$token": "radius",
-                    "name": "lg"
-                  },
-                  "radiusBottomStart": {
-                    "$token": "radius",
-                    "name": "lg"
-                  },
-                  "radiusTopEnd": {
-                    "$token": "radius",
-                    "name": "lg"
-                  },
-                  "radiusTopStart": {
-                    "$token": "radius",
-                    "name": "lg"
-                  },
-                  "rowGap": {
-                    "$token": "space",
-                    "name": "2"
-                  },
-                  "shadow": {
-                    "$token": "shadow",
-                    "name": "control"
-                  },
-                  "text": {
-                    "$token": "text",
-                    "name": "label"
-                  },
-                  "transition": {
-                    "duration": {
-                      "$token": "duration",
-                      "name": "fast"
-                    },
-                    "easing": {
-                      "$token": "easing",
-                      "name": "out"
-                    },
-                    "property": [
-                      "colors",
-                      "transform",
-                      "opacity"
-                    ]
-                  },
-                  "whiteSpace": "nowrap"
-                }
-              },
-              {
-                "c": {
-                  "interaction": "hover"
-                },
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "primary-hover"
-                  }
-                }
-              },
-              {
-                "c": {
-                  "interaction": "focusVisible"
-                },
-                "d": {
-                  "focusRing": {
-                    "color": {
-                      "$token": "color",
-                      "name": "focus-ring"
-                    },
-                    "offset": 2,
-                    "width": 2
-                  }
-                }
-              },
-              {
-                "c": {
-                  "interaction": "press"
-                },
-                "d": {
-                  "background": {
-                    "$token": "color",
-                    "name": "primary-hover"
-                  },
-                  "scale": 0.98
-                }
-              },
-              {
-                "c": {
-                  "state": "disabled"
-                },
-                "d": {
-                  "opacity": 0.5
-                }
-              }
-            ],
-            "h": "10472ld"
-          }
+          "style": 1
         }
       ],
       [
@@ -1597,7 +1601,7 @@
     1
   ],
   "updated": {
-    "v": 2,
+    "v": 3,
     "seq": 2,
     "ops": [
       [

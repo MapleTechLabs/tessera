@@ -159,7 +159,7 @@ final class NavigationTests: XCTestCase {
         addTeardownBlock { @MainActor in stage.close() }
         try stage.apply(#"""
         ["create",1,"ts:stack"],["props",1,{"name":"a"}],["create",2,"ts:screen"],
-        ["props",2,{"style":{"h":"g","e":[{"c":{},"d":{"backgroundGradient":{"angle":180,"stops":[{"color":[1,0,0,1]},{"color":[1,0,0,1]}]}}}]}}],
+        ["style",900,{"e":[{"c":{},"d":{"backgroundGradient":{"angle":180,"stops":[{"color":[1,0,0,1]},{"color":[1,0,0,1]}]}}}]}],["props",2,{"style":900}],
         ["insert",1,2,null],["insert",0,1,null]
         """#)
         stage.draw(20)

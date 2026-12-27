@@ -28,7 +28,7 @@ final class Ruler {
     }
 
     func apply(_ operations: [[Any]]) throws {
-        let batch: [String: Any] = ["v": 2, "seq": host.sequence + 1, "ops": operations]
+        let batch: [String: Any] = ["v": 3, "seq": host.sequence + 1, "ops": operations]
         try host.apply(String(decoding: JSONSerialization.data(withJSONObject: batch), as: UTF8.self))
         for _ in 0..<2 {
             view.layoutSubtreeIfNeeded()

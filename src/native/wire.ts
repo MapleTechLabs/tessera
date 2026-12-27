@@ -1,10 +1,10 @@
 /**
- * The native wire, v2 ("Native host and the wire"): the single source,
+ * The native wire, v3 ("Native host and the wire"): the single source,
  * backed by Effect `Schema` codecs and typed `WireError`.
  */
 import { Effect, Result, Schema } from "effect"
 
-export const WIRE_VERSION = 2 as const
+export const WIRE_VERSION = 3 as const
 
 export type Json = null | boolean | number | string | ReadonlyArray<Json> | { readonly [key: string]: Json }
 
@@ -13,7 +13,7 @@ export const commandNames = ["focus", "blur", "scrollTo", "measure", "select"] a
 export const CommandNameSchema = Schema.Literals(commandNames)
 export type CommandName = typeof CommandNameSchema.Type
 
-export const opNames = ["create", "props", "text", "insert", "remove", "events", "detach", "command"] as const
+export const opNames = ["create", "props", "text", "insert", "remove", "events", "detach", "command", "style"] as const
 
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const JsonValue: Schema.Codec<Json, unknown> = Schema.Any as never
@@ -38,6 +38,11 @@ const CommandOp = Schema.Tuple([
 	CommandNameSchema,
 	Schema.optional(JsonValue),
 ])
+const StyleOp = Schema.Tuple([
+	Schema.Literal("style"),
+	NonNegativeInt,
+	Schema.Struct({ e: Schema.Array(JsonValue) }),
+])
 
 export const RawOpSchema = Schema.Union([
 	CreateOp,
@@ -48,6 +53,7 @@ export const RawOpSchema = Schema.Union([
 	EventsOp,
 	DetachOp,
 	CommandOp,
+	StyleOp,
 ])
 
 /**
@@ -55,6 +61,9 @@ export const RawOpSchema = Schema.Union([
  * container `#container`. `props` carries only changed keys and `null` deletes one; a `controlled` prop
  * (`value {text, rev, edit}`) never goes back in revision. `remove` frees the whole subtree; `insert` of
  * an existing or detached id moves it; `detach` takes a subtree out of the tree and keeps it alive.
+ *
+ * `style` gives a style a number of its own, once and before the first element with it: most elements of a
+ * page share theirs. A `style` prop is that number, or `{s, d}` with the values set while rendering in `d`.
  */
 export type Op =
 	| readonly ["create", id: number, tag: string]
@@ -65,6 +74,7 @@ export type Op =
 	| readonly ["events", id: number, names: ReadonlyArray<string>]
 	| readonly ["detach", id: number]
 	| readonly ["command", request: number, id: number, name: CommandName, args: Json]
+	| readonly ["style", style: number, declared: { readonly e: ReadonlyArray<Json> }]
 
 export const RawBatchSchema = Schema.Struct({
 	v: Schema.Literal(WIRE_VERSION),
@@ -75,7 +85,8 @@ export const RawBatchSchema = Schema.Struct({
 
 /**
  * One flush. `seq` is exactly the previous plus one; Swift rejects a gap and an unknown `v`. A `reset`
- * batch, the answer to `resync`, is the whole tree: Swift drops its own and takes it at any `seq`.
+ * batch, the answer to `resync`, is the whole tree and every style: Swift drops its own and takes it at any
+ * `seq`.
  */
 export interface Batch {
 	readonly v: typeof WIRE_VERSION
@@ -244,6 +255,8 @@ export const describeOp = (op: Op): string => {
 			return `detach ${op[1]}`
 		case "command":
 			return `command ${op[1]} ${op[2]} ${op[3]} ${describe(op[4])}`
+		case "style":
+			return `style ${op[1]} ${describe(op[2])}`
 	}
 }
 

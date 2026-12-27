@@ -546,7 +546,7 @@ describe("@mapletechlabs/tessera-kit", () => {
 		)
 	})
 
-	it("matches the SwiftUI cross-platform wire v2 fixture (Tests/TesseraTests/Fixtures/kit.json)", async () => {
+	it("matches the SwiftUI cross-platform wire fixture (Tests/TesseraTests/Fixtures/kit.json)", async () => {
 		const Msg = UiSchema.TaggedEnum({
 			ToggleDark: { checked: Schema.Boolean },
 		})

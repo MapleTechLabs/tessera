@@ -17,6 +17,7 @@ interface Node {
 
 export class Tree {
 	private nodes = new Map<number, Node>([[0, this.make(0, "#root")]])
+	private styles = new Map<number, { readonly e: ReadonlyArray<Json> }>()
 	readonly detached = new Set<number>()
 	lastSeq = 0
 
@@ -48,6 +49,7 @@ export class Tree {
 			for (const [id, n] of this.nodes)
 				staged.nodes.set(id, { ...n, props: { ...n.props }, children: [...n.children] })
 			for (const id of this.detached) staged.detached.add(id)
+			staged.styles = new Map(this.styles)
 		}
 		for (const op of batch.ops) {
 			if (batch.reset && op[0] === "remove") {
@@ -63,6 +65,7 @@ export class Tree {
 			if (Result.isFailure(applied)) return applied
 		}
 		this.nodes = staged.nodes
+		this.styles = staged.styles
 		this.detached.clear()
 		for (const id of staged.detached) this.detached.add(id)
 		this.lastSeq = batch.seq
@@ -97,6 +100,15 @@ export class Tree {
 		this.detached.delete(node.id)
 	}
 
+	/** A style prop with the style it names in the number's place. One written out whole stays as it is. */
+	private styleOf(value: Json): Result.Result<Json, WireError> {
+		if (typeof value === "object" && value !== null && "e" in value) return Result.succeed(value)
+		const { s, d } = (typeof value === "object" ? value : { s: value }) as { readonly s?: Json; readonly d?: Json }
+		const known = this.styles.get(s as number)
+		if (known === undefined) return Result.fail(new WireError({ reason: `unknown style ${describe(s ?? null)}` }))
+		return Result.succeed(d === undefined ? known : { ...known, d })
+	}
+
 	private applyOp(op: Op): Result.Result<void, WireError> {
 		if ((op[0] === "remove" || op[0] === "detach") && op[1] === 0) {
 			return Result.fail(new WireError({ reason: "root" }))
@@ -116,7 +128,11 @@ export class Tree {
 				if (Result.isFailure(node)) return Result.fail(node.failure)
 				for (const [key, value] of Object.entries(op[2])) {
 					if (value === null) delete node.success.props[key]
-					else node.success.props[key] = value
+					else if (key === "style") {
+						const style = this.styleOf(value)
+						if (Result.isFailure(style)) return Result.fail(style.failure)
+						node.success.props[key] = style.success
+					} else node.success.props[key] = value
 				}
 				return Result.void
 			}
@@ -175,6 +191,12 @@ export class Tree {
 				const node = this.lookup(op[2])
 				return Result.isFailure(node) ? Result.fail(node.failure) : Result.void
 			}
+			case "style":
+				if (op[1] <= 0 || this.styles.has(op[1])) {
+					return Result.fail(new WireError({ reason: `duplicate style ${op[1]}` }))
+				}
+				this.styles.set(op[1], op[2])
+				return Result.void
 		}
 	}
 

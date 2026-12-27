@@ -229,6 +229,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					if (!validateNode) return
 					const changed = new Set<NativeNode>()
 					for (const op of ops) {
+						if (op[0] === "style") continue
 						const n = nodes.get(op[0] === "insert" || op[0] === "command" ? op[2] : op[1])
 						if (!n) continue
 						if (n.tag === "ts:slot" && n.parent) changed.add(n.parent)
@@ -275,6 +276,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						for (const [id, t] of sentThemes) all[id] = t
 						ops = [["props", container.id, { $themes: toJson(all) }], ...ops]
 					}
+					if (newStyles.length > 0) ops = [...newStyles, ...ops]
 					scheduled = false
 					validateOrReject(ops)
 					if (requiresReset) {
@@ -282,6 +284,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						return
 					}
 					pending = []
+					newStyles = []
 					for (const op of ops)
 						if (op[0] === "command" && commandOps.has(op[1])) sentIn.set(op[1], seq + 1)
 					emitBatch({ v: WIRE_VERSION, seq: ++seq, ops })
@@ -438,6 +441,27 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					schedule()
 				}
 
+				/** Every style that was sent, by what it says. */
+				const sentStyles = new Map<string, Op>()
+				const styleNumbers = new WeakMap<object, number>()
+				let newStyles: Array<Op> = []
+
+				const styleNumber = (entries: unknown): number => {
+					const known = styleNumbers.get(entries as object)
+					if (known !== undefined) return known
+					const e = toJson(entries) as ReadonlyArray<Json>
+					const key = JSON.stringify(e)
+					let op = sentStyles.get(key)
+					if (op === undefined) {
+						op = ["style", sentStyles.size + 1, { e }]
+						sentStyles.set(key, op)
+						newStyles.push(op)
+					}
+					const number = op[1] as number
+					styleNumbers.set(entries as object, number)
+					return number
+				}
+
 				const ensureTokenSystemWire = (data: TokenSystemData) => {
 					if (sentThemes.has(data.id)) return
 					publishThemeTable(rootToWireTheme(data))
@@ -459,7 +483,9 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					if (name === Tessera.STYLE_PROP) {
 						if (isStyle(value)) {
 							for (const owner of getStyleTokenOwners(value)) ensureTokenSystemWire(owner)
-							return sendProp(target, name, serializeStyleForWire(value as any))
+							const { e, d } = serializeStyleForWire(value as any)
+							const s = styleNumber(e)
+							return sendProp(target, name, d === undefined ? s : { s, d })
 						}
 						return sendProp(target, name, undefined)
 					}
@@ -652,7 +678,8 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					pending = []
 					scheduled = false
 					themesDirty = false
-					const ops: Array<Op> = []
+					newStyles = []
+					const ops: Array<Op> = [...sentStyles.values()]
 					if (sentThemes.size > 0) {
 						const themes: Record<string, WireTheme> = {}
 						for (const [id, t] of sentThemes) themes[id] = t

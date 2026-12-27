@@ -74,8 +74,6 @@ final class StyleSheet: Sendable {
     /// The key a group without a name goes by.
     static let nearestGroup = "*"
 
-    /// The style as it came.
-    let source: Value
     private let base: [String: Value]
     private let rules: [Rule]
     /// The states and groups this style asks about. Nothing else can change how it resolves.
@@ -88,8 +86,7 @@ final class StyleSheet: Sendable {
     let paints: Paints
     @MainActor private var resolved: [StyleContext: TesseraStyle] = [:]
 
-    init(_ style: Value) {
-        source = style
+    convenience init(_ style: Value) {
         var base: [String: Value] = [:]
         var rules: [Rule] = []
         for entry in style["e"]?.arrayValue ?? [] {
@@ -100,8 +97,15 @@ final class StyleSheet: Sendable {
             if condition.isEmpty { base.merge(declarations) { $1 } }
             else { rules.append(Rule(condition: condition, declarations: declarations)) }
         }
-        // Values set while rendering beat the plain ones and lose to those with a condition.
-        base.merge(style["d"]?.objectValue ?? [:]) { $1 }
+        self.init(base: base.merging(style["d"]?.objectValue ?? [:]) { $1 }, rules: rules)
+    }
+
+    /// `style` with values set while rendering, which beat the plain ones and lose to those with a condition.
+    convenience init(_ style: StyleSheet, setting values: [String: Value]) {
+        self.init(base: style.base.merging(values) { $1 }, rules: style.rules)
+    }
+
+    private init(base: [String: Value], rules: [Rule]) {
         self.base = base
         self.rules = rules
         states = rules.reduce(into: TesseraStates()) { $0.formUnion($1.condition.states) }
