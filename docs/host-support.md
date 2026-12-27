@@ -11,7 +11,9 @@ The Swift package lays boxes out by the web's flex and grid rules and paints the
 - **Pins** are placed in the element's parent. On the web that is the nearest positioned ancestor, so give the parent `position: relative` there. `alignSelf` does nothing for a pinned element.
 - **Percentages of a height** work wherever the parent has got a height, also from its own content. CSS ignores them there.
 - **Sideways scrolling** runs on to the edge of the screen instead of being cut off at the box, unless the box paints a background, border or shadow.
-- **Long lists**: a column or grid with more than 30 children makes them as they come near the screen. One with a child that may be pinned makes all of them. Give the list a scrolling ancestor.
+- **Long lists**: a column or grid with more than 8 children makes them as they come near the screen. One with a child that may be pinned makes all of them. Give the list a scrolling ancestor.
+- **Drawings**: boxes, words, icons and `data:` pictures that nobody can press, focus or scroll are drawn together in one canvas, up to 80 elements at a time, since a SwiftUI view for each costs many times as much. They are laid out as before, and VoiceOver reads each text. Pressables, inputs, pictures from the web and elements of your own stay views in their place. A view in a drawing lies over it, so a box that covers, fades or cuts off one is a view too.
+- **Large pages** are drawn a screenful at a time: what one sees first, and the rest as soon as the main thread has nothing else to do.
 - **Corners** are continuous unless the style says `cornerShape: "round"`.
 - **Text** follows the text size of the device, line heights and spacing included. Limit it with SwiftUI's `dynamicTypeSize`. Before iOS 26 and macOS 26 there is no exact line height, so one is made from line spacing.
 - **`textWrap: "pretty"`** wraps as usual.
@@ -19,7 +21,7 @@ The Swift package lays boxes out by the web's flex and grid rules and paints the
 - **Images** are PNG, JPEG and whatever else the system reads, and SVG with shapes, fills, lines and transforms. SVG text, gradients, filters and style sheets are left out. All of it works from a web address and from a `data:` one. A picture in a scroller loads when it comes near the screen.
 - **Inputs** of one line are about 20 letters wide where the style gives no width, like the web's.
 - **Links**: `host.onLink` gets the address of a pressed `href`, to hand the app's own pages to its router. The system opens what it does not take.
-- **Focus** in `focus`, `focusVisible` and `focusWithin` styles is the keyboard's. A style that comes with the focus cannot hide the element. A list of more than 30 children with an input in it makes all of them, since an input that is taken away loses the focus.
+- **Focus** in `focus`, `focusVisible` and `focusWithin` styles is the keyboard's. A style that comes with the focus cannot hide the element. A list of more than 8 children with an input in it makes all of them, since an input that is taken away loses the focus.
 - **Tabs and pages**: `ts:tabs`, `ts:stack` and `ts:screen` are the system's own bars and stacks. See [An iPhone app](native-app.md#tabs-pages-and-back).
 - **Colour schemes**: a theme with a `colorScheme` overrides the device's for everything inside of it, system controls included.
 - **Not drawn**: `selectionBackground`, `selectionColor`, `scrollPadding`, `overflowWrap` and motion bindings. A debug build logs each one once, and also every element no view is registered for.

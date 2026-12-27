@@ -121,7 +121,7 @@ public struct TesseraElement {
 
     /// Its children as if they stood in its place, for an element registered as no box.
     public var passthrough: some View {
-        Nodes(nodes: node.children).environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
+        Nodes(nodes: node.shown).environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
     }
 
     /// Its children, without those in a slot.

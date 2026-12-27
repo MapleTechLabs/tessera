@@ -151,6 +151,36 @@ final class ListTests: XCTestCase {
         XCTAssertGreaterThan(stage.count("reachEnd"), 0)
     }
 
+    /// The script makes the rows around the ones in view, and hears of each only once.
+    @MainActor func testTellsWhichRowsAreNear() throws {
+        let listens = #"["events",1,["near"]]"#
+        func told(_ stage: Screen) -> [ClosedRange<Int>] {
+            stage.sent.compactMap { message in
+                guard let fired = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? [Any], fired.count > 3,
+                      fired[2] as? String == "near", let rows = fired[3] as? [String: Int] else { return nil }
+                return rows["first"]!...rows["last"]!
+            }
+        }
+        let long = stage()
+        try long.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],\#(listens),["insert",0,1,null]"#,
+                       (100..<400).map { Screen.row($0) }.joined(separator: ","), Screen.filler())
+        XCTAssertEqual(told(long).map(\.lowerBound).min(), 0)
+        let first = try XCTUnwrap(told(long).map(\.upperBound).max())
+        XCTAssertGreaterThan(first, 20)
+        XCTAssertLessThan(first, 60)
+        long.scroll(to: 6000)
+        XCTAssertTrue(told(long).contains { $0.contains(150) })
+        let count = told(long).count
+        XCTAssertLessThan(count, 8)
+        long.scroll(to: 0)
+        long.scroll(to: 6000)
+        XCTAssertEqual(told(long).count, count)
+
+        let short = stage()
+        try short.apply(#"["create",1,"ts:box"],\#(listens),["insert",0,1,null]"#, (100..<105).map { Screen.row($0) }.joined(separator: ","))
+        XCTAssertEqual(told(short), [0...4])
+    }
+
     @MainActor func testRowStateSurvivesScrolling() throws {
         let stage = stage()
         try stage.list(100..<400)

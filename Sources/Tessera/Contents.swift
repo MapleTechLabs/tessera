@@ -7,10 +7,10 @@ struct Contents: View {
 
     var body: some View {
         let style = element.style
-        let nodes = nodes ?? element.node.children
+        let nodes = nodes ?? element.node.shown
         Group {
             switch style.overflow {
-            case .visible, .clip: Arranged(style: style, nodes: nodes)
+            case .visible, .clip: Arranged(element: element, style: style, nodes: nodes)
             case .scrollX: Scrolling(element: element, nodes: nodes, axes: .horizontal)
             case .scrollY: Scrolling(element: element, nodes: nodes, axes: .vertical)
             case .scroll: Scrolling(element: element, nodes: nodes, axes: [.horizontal, .vertical])
@@ -54,7 +54,7 @@ private struct Scrolling: View {
 
     private func scroller(_ style: TesseraStyle) -> some View {
         let node = element.node
-        return ScrollView(axes) { Arranged(style: style, nodes: nodes, viewport: viewport, window: window) }
+        return ScrollView(axes) { Arranged(element: element, style: style, nodes: nodes, viewport: viewport, window: window) }
             .scrollIndicators(style.hidesScrollIndicators ? .hidden : .automatic)
             .scrollClipDisabled(axes == .horizontal)
             .scrollBounceBehavior(.basedOnSize, axes: axes)
@@ -72,26 +72,33 @@ private struct Scrolling: View {
 }
 
 private struct Arranged: View {
-    /// More children than this are made only once they are near the screen.
-    private static let many = 30
-
+    let element: TesseraElement
     let style: TesseraStyle
     let nodes: [TesseraNode]
     var viewport: TesseraLayout.Viewport?
     var window: TesseraLayout.Window?
-    /// What it was when it first had many children. To change that later would make all of them anew.
-    @State private var decided: Bool?
+    private let flattener = Flattener()
+
+    init(
+        element: TesseraElement, style: TesseraStyle, nodes: [TesseraNode], viewport: TesseraLayout.Viewport? = nil,
+        window: TesseraLayout.Window? = nil
+    ) {
+        (self.element, self.style, self.nodes, self.viewport, self.window) = (element, style, nodes, viewport, window)
+    }
 
     var body: some View {
-        let staysLong = decided ?? isLong
         // What is pinned stands over all of the list, which no cell can give it.
-        let isLong = staysLong && !nodes.contains(where: \.mayBePinned)
+        let isLong = isLong && !nodes.contains(where: \.mayBePinned)
         let arrangement = style.arrangement
+        // Without cells that come and go, all of it is drawn at once.
+        let _ = isLong && arrangement.direction != .row ? () : nodes.first?.parent?.isWhollyNear()
         Group {
             if isLong, arrangement.direction == .grid {
                 LongGrid(arrangement: arrangement, nodes: nodes)
             } else if isLong, arrangement.direction == .column {
                 LongColumn(style: style, nodes: nodes, viewport: viewport)
+            } else if window == nil, let flat = flattener.view(element, children: nodes) {
+                flat
             } else {
                 TesseraLayout(arrangement, viewport: viewport, window: window) {
                     Nodes(nodes: nodes)
@@ -104,14 +111,18 @@ private struct Arranged: View {
                 }
             }
         }
-        .onChange(of: nodes.count, initial: true) { if nodes.count > Arranged.many { decided = staysLong } }
     }
 
     /// A field that scrolls out of a long list would lose the focus, so a list with one is not long.
     private var isLong: Bool {
-        guard nodes.count > Arranged.many else { return false }
-        guard let node = nodes[0].parent, let host = node.host else { return true }
-        return !host.hasField(inside: node)
+        let node = nodes.first?.parent
+        // What it was when it first had many children. To change that later would make all of them anew.
+        if let decided = node?.isLong { return decided }
+        guard max(nodes.count, node?.shownFirst == nil ? 0 : node?.children.count ?? 0) > TesseraNode.many else { return false }
+        guard let node, let host = node.host else { return true }
+        let isLong = !host.hasField(inside: node)
+        node.isLong = isLong
+        return isLong
     }
 }
 
@@ -193,6 +204,7 @@ private struct Cell: View {
                 .overlay(alignment: .top) { line }
                 // Cells of a row are as high as the highest of them.
                 .frame(maxHeight: .infinity, alignment: .top)
+                .onAppear { node.parent?.cameIntoView(node) }
         }
     }
 }

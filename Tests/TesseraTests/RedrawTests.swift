@@ -22,12 +22,30 @@ final class RedrawTests: XCTestCase {
 
     @MainActor func testDrawsOnlyWhatChanged() throws {
         let stage = stage()
+        // As views of their own. What is drawn as one is also drawn again as one.
+        Flattener.most = 0
+        defer { Flattener.most = 80 }
         try stage.apply(screen)
         XCTAssertEqual(stage.drawn, [0, 1, 10, 11, 20, 21])
         try stage.apply(#"["text",12,"Changed"]"#)
         XCTAssertEqual(stage.drawn, [11])
         try stage.apply(#"["insert",1,20,10]"#)
         XCTAssertEqual(stage.drawn, [])
+        try stage.apply("")
+        XCTAssertEqual(stage.drawn, [])
+    }
+
+    /// A change draws the drawing it is in, and leaves the ones in and around it alone.
+    @MainActor func testDrawsOnlyTheDrawingThatChanged() throws {
+        let stage = stage()
+        try stage.apply(screen + ##",["create",30,"ts:pressable"],["create",31,"ts:text"],["create",32,"#text"],["text",32,"In"],["insert",31,32,null],["insert",30,31,null],["insert",10,30,null]"##)
+        XCTAssertEqual(stage.drawn, [0, 1, 10, 11, 20, 21, 30, 31])
+        try stage.apply(#"["text",32,"Changed"]"#)
+        XCTAssertEqual(stage.drawn.intersection([10, 11, 20, 21]), [])
+        XCTAssertTrue(stage.drawn.contains(31))
+        try stage.apply(#"["text",22,"Changed"]"#)
+        XCTAssertEqual(stage.drawn.intersection([30, 31]), [])
+        XCTAssertTrue(stage.drawn.contains(21))
         try stage.apply("")
         XCTAssertEqual(stage.drawn, [])
     }

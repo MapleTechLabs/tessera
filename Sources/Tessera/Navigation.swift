@@ -171,6 +171,9 @@ struct ScreenView: View {
     private let resolver = TesseraResolver()
     @State private var docked: [Docked] = []
     @State private var isScrolled = false
+    /// Whether the system has said how large the page is. It first asks a new one with no room at all, and all of the
+    /// content would be laid out for that, only to be laid out again.
+    @State private var hasRoom = false
 
     init(node: TesseraNode) { self.node = node }
 
@@ -178,6 +181,7 @@ struct ScreenView: View {
         let _ = node.host?.onDraw?(node.id)
         let element = resolver.element(node)
         page(element)
+            .onGeometryChange(for: Bool.self) { $0.size.width > 0 } action: { if $0 { hasRoom = true } }
             .onPreferenceChange(DockedKey.self) { docked = $0 }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom(element) }
             .background { Background(style: element.style, current: element.textStyle.color).ignoresSafeArea() }
@@ -186,7 +190,9 @@ struct ScreenView: View {
     }
 
     @ViewBuilder private func page(_ element: TesseraElement) -> some View {
-        if node.flag("fixed") {
+        if !hasRoom {
+            Color.clear
+        } else if node.flag("fixed") {
             Contents(element: element, nodes: node.content).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
@@ -258,8 +264,9 @@ private struct Bar: ViewModifier {
     @ToolbarContentBuilder private func items(_ slot: String, _ place: ToolbarItemPlacement) -> some ToolbarContent {
         let nodes = node.slot(slot)
         if !nodes.isEmpty {
-            ToolbarItem(placement: place) {
-                HStack { TesseraChildren(nodes) }.environment(\.tesseraInherited, inherited)
+            // Each is an item of its own. A bar shows only the system's buttons of an item that has any.
+            ToolbarItemGroup(placement: place) {
+                ForEach(nodes) { TesseraChildren([$0]) }.environment(\.tesseraInherited, inherited)
             }
         }
     }

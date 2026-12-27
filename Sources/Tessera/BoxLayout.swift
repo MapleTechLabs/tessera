@@ -73,10 +73,44 @@ public struct TesseraLayout: Layout {
         var height: CGFloat?
     }
 
+    /// One of the things to lay out: a view, or a part of a drawing that is no view of its own.
+    enum Child {
+        case view(LayoutSubview)
+        case drawn(Flat)
+
+        var divider: Int? {
+            switch self {
+            case .view(let view): view[DividerIndex.self]
+            case .drawn(let flat): flat.divider
+            }
+        }
+
+        var placement: TesseraPlacement {
+            switch self {
+            case .view(let view): view[OwnPlacement.self] ?? view[StylePlacement.self]
+            case .drawn(let flat): flat.placement
+            }
+        }
+
+        func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
+            switch self {
+            case .view(let view): view.sizeThatFits(proposal)
+            case .drawn(let flat): flat.size(offered: TesseraLayout.offer(proposal.width, proposal.height))
+            }
+        }
+
+        /// How far its first line of text is down at a size. It is the bottom of what has no text.
+        func baseline(_ size: CGSize) -> CGFloat {
+            switch self {
+            case .view(let view): view.dimensions(in: ProposedViewSize(size))[.firstTextBaseline]
+            case .drawn(let flat): flat.baseline(size) ?? size.height
+            }
+        }
+    }
+
     public struct Frames {
         var size = CGSize.zero
         var frames: [CGRect] = []
-        var baseline: CGFloat?
     }
 
     public struct Cache {
@@ -86,7 +120,7 @@ public struct TesseraLayout: Layout {
 
     private struct Item {
         let index: Int
-        let view: LayoutSubview
+        let view: Child
         var place: TesseraPlacement
         var size = CGSize.zero
         var origin = CGPoint.zero
@@ -105,13 +139,14 @@ public struct TesseraLayout: Layout {
     public func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-        let offer = offer(proposal.width, proposal.height)
-        let size = frames(offer, subviews, &cache).size
-        guard hugs, let only = subviews.first else { return size }
-        let place = placement(of: only)
+        let offer = TesseraLayout.offer(proposal.width, proposal.height)
+        let children = subviews.map(Child.view)
+        let size = frames(offer, children, &cache).size
+        guard hugs, let only = children.first else { return size }
+        let place = only.placement
         if place.grow > 0 { return size }
         // Only the item's own size counts, not the room it was offered.
-        let content = frames(Offer(width: offer.width, height: nil), subviews, &cache)
+        let content = frames(Offer(width: offer.width, height: nil), children, &cache)
         var isRelative = false
         if case .fraction = place.height { isRelative = true }
         return CGSize(
@@ -123,7 +158,7 @@ public struct TesseraLayout: Layout {
     public func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache
     ) {
-        let found = frames(offer(bounds.width, bounds.height), subviews, &cache)
+        let found = placed(bounds.size, subviews.map(Child.view), &cache)
         for (view, frame) in zip(subviews, found.frames) {
             view.place(
                 at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
@@ -138,26 +173,66 @@ public struct TesseraLayout: Layout {
         cache: inout Cache
     ) -> CGFloat? {
         guard guide == .firstTextBaseline else { return nil }
-        return frames(offer(bounds.width, bounds.height), subviews, &cache).baseline.map { bounds.minY + $0 }
+        return baseline(bounds.size, subviews.map(Child.view), &cache).map { bounds.minY + $0 }
     }
 
-    private func placement(of view: LayoutSubview) -> TesseraPlacement { view[OwnPlacement.self] ?? view[StylePlacement.self] }
+    /// Looked for only when asked: every box around it would otherwise look through all that is in it.
+    func baseline(_ size: CGSize, _ children: [Child], _ cache: inout Cache) -> CGFloat? {
+        guard let first = children.indices.first(where: {
+            children[$0].divider == nil && children[$0].placement.pin == nil
+        }) else { return nil }
+        let frame = placed(size, children, &cache).frames[first]
+        return frame.minY + children[first].baseline(frame.size)
+    }
 
-    private func offer(_ width: CGFloat?, _ height: CGFloat?) -> Offer {
+    /// Where everything goes in a box of this size.
+    func placed(_ size: CGSize, _ children: [Child], _ cache: inout Cache) -> Frames {
+        let offer = TesseraLayout.offer(size.width, size.height)
+        return nearly(offer, cache) ?? frames(offer, children, &cache)
+    }
+
+    static func offer(_ width: CGFloat?, _ height: CGFloat?) -> Offer {
         func finite(_ side: CGFloat?) -> CGFloat? { side.flatMap { $0.isFinite ? max($0, 0) : nil } }
         return Offer(width: finite(width), height: finite(height))
     }
 
-    private func frames(_ offer: Offer, _ subviews: Subviews, _ cache: inout Cache) -> Frames {
+    func frames(_ offer: Offer, _ subviews: [Child], _ cache: inout Cache) -> Frames {
         let viewport = window?.room ?? viewport
         if cache.viewport != viewport { cache = Cache(viewport: viewport) }
         if let known = cache.frames[offer] { return known }
-        let found = arrange(offer, subviews, viewport)
+        let found = natural(offer, subviews, cache) ?? arrange(offer, subviews, viewport)
         cache.frames[offer] = found
         return found
     }
 
-    private func arrange(_ offer: Offer, _ subviews: Subviews, _ viewport: Viewport?) -> Frames {
+    /// What is known for the height the content takes by itself, if that is the height it is offered. Most boxes are
+    /// asked for the one and then given the other.
+    private func natural(_ offer: Offer, _ subviews: [Child], _ cache: Cache) -> Frames? {
+        guard arrangement.direction != .row, let height = offer.height,
+              let known = cache.frames[Offer(width: offer.width, height: nil)], abs(known.size.height - height) < 0.01
+        else { return nil }
+        let isSame = subviews.allSatisfy {
+            let place = $0.placement
+            return !place.growsFromZero && ![place.height, place.minHeight, place.maxHeight].contains {
+                if case .fraction = $0 { true } else { false }
+            }
+        }
+        return isSame ? known : nil
+    }
+
+    /// What is known for a size less than a pixel or so away. SwiftUI rounds each frame to pixels, and everything in
+    /// it would be measured again for that.
+    private func nearly(_ offer: Offer, _ cache: Cache) -> Frames? {
+        guard cache.viewport == window?.room ?? viewport else { return nil }
+        if let known = cache.frames[offer] { return known }
+        func isNear(_ one: CGFloat?, _ other: CGFloat?) -> Bool {
+            guard let one, let other else { return false }
+            return abs(one - other) < 0.5
+        }
+        return cache.frames.first { isNear($0.key.width, offer.width) && isNear($0.key.height, offer.height) }?.value
+    }
+
+    private func arrange(_ offer: Offer, _ subviews: [Child], _ viewport: Viewport?) -> Frames {
         let inset = arrangement.inset
         var inner = Offer(
             width: offer.width.map { max($0 - inset.leading - inset.trailing, 0) },
@@ -166,13 +241,13 @@ public struct TesseraLayout: Layout {
         var flowing: [Item] = []
         var pinned: [Item] = []
         var dividers: [(at: Int, above: Int)] = []
-        let hasDividers = subviews.contains { $0[DividerIndex.self] != nil }
+        let hasDividers = subviews.contains { $0.divider != nil }
         for (index, view) in subviews.enumerated() {
-            if let above = view[DividerIndex.self] {
+            if let above = view.divider {
                 dividers.append((index, above))
                 continue
             }
-            var item = Item(index: index, view: view, place: placement(of: view))
+            var item = Item(index: index, view: view, place: view.placement)
             // The web draws the line as a border of the child below it.
             if hasDividers, item.place.pin == nil, !flowing.isEmpty { item.place.margin.top += 1 }
             if item.place.pin == nil { flowing.append(item) } else { pinned.append(item) }
@@ -220,10 +295,6 @@ public struct TesseraLayout: Layout {
                 x: inset.leading + flowing[above].origin.x, y: inset.top + flowing[above].origin.y - 1,
                 width: flowing[above].size.width, height: 1
             )
-        }
-        if let first = flowing.first {
-            let dimensions = first.view.dimensions(in: ProposedViewSize(first.size))
-            found.baseline = found.frames[first.index].minY + dimensions[.firstTextBaseline]
         }
         // What is pinned stands inside of the borders, over the padding.
         let borders = arrangement.borders
@@ -363,8 +434,7 @@ public struct TesseraLayout: Layout {
     private func baselines(_ items: [Item], _ line: Range<Int>) -> [Int: CGFloat] {
         var found: [Int: CGFloat] = [:]
         for index in line where (items[index].place.alignSelf ?? arrangement.align) == .baseline {
-            let dimensions = items[index].view.dimensions(in: ProposedViewSize(items[index].size))
-            found[index] = dimensions[.firstTextBaseline] + items[index].place.margin.top
+            found[index] = items[index].view.baseline(items[index].size) + items[index].place.margin.top
         }
         return found
     }
@@ -549,7 +619,7 @@ public struct TesseraLayout: Layout {
     // MARK: One item
 
     /// The size content has with nothing around it, rounded up so that its text does not wrap at that width.
-    private func natural(_ view: LayoutSubview, height: CGFloat?) -> CGSize {
+    private func natural(_ view: Child, height: CGFloat?) -> CGSize {
         let size = view.sizeThatFits(ProposedViewSize(width: nil, height: height))
         return CGSize(width: size.width.rounded(.up), height: size.height)
     }
@@ -560,7 +630,7 @@ public struct TesseraLayout: Layout {
         return natural <= room ? natural : min(natural, max(room, minContent(item.view)))
     }
 
-    private func minContent(_ view: LayoutSubview) -> CGFloat {
+    private func minContent(_ view: Child) -> CGFloat {
         view.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width.rounded(.up)
     }
 

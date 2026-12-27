@@ -16,6 +16,10 @@ public final class TesseraNode: Identifiable {
     /// The words of a `#text`.
     public internal(set) var text = ""
     public internal(set) var children: [TesseraNode] = []
+    /// How many of the children are drawn, while the rest wait for their turn. Nil is all of them.
+    var shownFirst: Int?
+    /// The children that are drawn by now.
+    var shown: [TesseraNode] { shownFirst.map { Array(children.prefix($0)) } ?? children }
     /// Whether this element or one inside it has the keyboard's focus.
     public internal(set) var holdsFocus = false
     var sheet: StyleSheet?
@@ -33,12 +37,67 @@ public final class TesseraNode: Identifiable {
     /// Whether `autofocus` was done. A row that comes back into view must not take the focus again.
     @ObservationIgnored var wasFocused = false
     @ObservationIgnored var typed: Typed?
+    /// Whether it makes its children only as they come near the screen, once it has had enough of them to say.
+    @ObservationIgnored var isLong: Bool?
+    /// Whether it was too large to be one drawing.
+    @ObservationIgnored private var isLarge = false
+    /// The rows it told the script someone is near.
+    @ObservationIgnored private var toldNear = IndexSet()
 
     init(id: Int, tag: String, host: TesseraHost?) {
         self.id = id
         self.tag = tag
         self.host = host
     }
+
+    /// Whether it is few enough elements, and none that needs the room of a page, to be one drawing. It is asked
+    /// without observing them, and a no stays: to change it later would make every view in it anew.
+    func isSmall(_ most: Int) -> Bool {
+        if isLarge { return false }
+        var left = most
+        if fits(&left), host?.hasField(inside: self) != true { return true }
+        isLarge = true
+        return false
+    }
+
+    private func fits(_ left: inout Int) -> Bool {
+        left -= 1
+        guard left >= 0, !_events.contains("near"), !["ts:tabs", "ts:stack", "ts:screen"].contains(tag), !isModal
+        else { return false }
+        // Many rows are made as they come into view, if they are more than words.
+        if _children.count > TesseraNode.many, _children.contains(where: { !$0.isWords }) { return false }
+        for child in _children where !child.fits(&left) { return false }
+        return true
+    }
+
+    /// Its children, if they may be drawn one after another: all but those of a small drawing.
+    var parts: [TesseraNode]? {
+        guard ["ts:box", "ts:stack", "ts:screen", "ts:tabs", "#root"].contains(tag) || host?.isBox(tag) == false,
+              !isSmall(Flattener.most)
+        else { return nil }
+        return children
+    }
+
+    /// Whether SwiftUI makes its rows only as they come into view.
+    var isLazy: Bool { children.count > TesseraNode.many && sheet?.isRow != true && !isStrip }
+
+    /// Whether some of its children may be drawn later than others.
+    var mayWait: Bool { tag == "ts:box" || host?.isBox(tag) == false }
+
+    var isStrip: Bool { sheet?.isStrip == true }
+
+    /// How many elements it is, as far as that is of interest.
+    func count(upTo most: Int) -> Int {
+        var count = 1
+        // The others of a long list are not made yet.
+        for child in _children.prefix(TesseraNode.many) where count < most { count += child.count(upTo: most - count) }
+        return count
+    }
+
+    private var isWords: Bool { tag == "#text" || tag == "ts:text" }
+
+    /// More children than this are made only once they are near the screen.
+    static let many = 8
 
     public func string(_ key: String) -> String { props[key]?.stringValue ?? "" }
     public func flag(_ key: String) -> Bool { props[key]?.boolValue == true }
@@ -67,6 +126,42 @@ public final class TesseraNode: Identifiable {
 
     /// Tells the script about an event it listens to. Others go nowhere.
     public func emit(_ event: String, _ payload: [String: Any] = [:]) { host?.fire(self, event, payload) }
+
+    /// How many rows beyond one on the screen count as near it. The script needs a moment to make them.
+    private static let nearby = 12
+
+    /// A row of a long list has just come into view.
+    func cameIntoView(_ row: TesseraNode) {
+        guard let index = children.firstIndex(where: { $0 === row }) else { return }
+        // The rows after it have no views yet that would load their pictures.
+        for next in children[index...].dropFirst().prefix(8) { next.loadPictures() }
+        guard events.contains("near") else { return }
+        let step = TesseraNode.nearby
+        // In steps, or the rows of one screen would each send a message of their own.
+        let last = (index + TesseraNode.nearby) / step * step + step - 1
+        tellNear(max(index - TesseraNode.nearby, 0) / step * step...min(last, children.count - 1))
+    }
+
+    /// All of its rows are drawn, wherever they are. It is told while they are, so the script hears of it later.
+    func isWhollyNear() {
+        guard events.contains("near"), !children.isEmpty, !toldNear.contains(integersIn: children.indices) else { return }
+        Task { tellNear(0...max(children.count - 1, 0)) }
+    }
+
+    private func loadPictures() {
+        if tag == "ts:image" {
+            let address = string("src")
+            if !address.isEmpty, Pictures.ready(address) == nil { Task { await Pictures.shared.picture(address) } }
+        }
+        for child in children { child.loadPictures() }
+    }
+
+    /// Tells it once of each row, so that a scroll does not send a message for every row it passes.
+    func tellNear(_ rows: ClosedRange<Int>) {
+        guard events.contains("near"), !toldNear.contains(integersIn: rows) else { return }
+        toldNear.insert(integersIn: rows)
+        emit("near", ["first": rows.lowerBound, "last": rows.upperBound])
+    }
 
     /// Marks this node and those around it. A field takes the focus before another gives it up, so what still
     /// holds it elsewhere is left alone.
@@ -211,6 +306,13 @@ struct Staging {
         }
     }
 
+    /// The new elements that stand in ones there were before.
+    func tops(_ nodes: [Int: TesseraNode]) -> [TesseraNode] {
+        drafts.filter { id, draft in
+            draft.node == nil && !removed.contains(id) && draft.parent.map { drafts[$0]?.node != nil || drafts[$0] == nil } == true
+        }.keys.sorted().compactMap { nodes[$0] }
+    }
+
     /// Writes the drafts to the nodes, each property once and only where it changed.
     func commit(host: TesseraHost) -> [Int: TesseraNode] {
         var nodes = known
@@ -240,7 +342,10 @@ struct Staging {
             if let events = draft.events, events != node.events { node.events = events }
             if draft.movesChildren {
                 let children = draft.children.compactMap { nodes[$0] }
-                if !children.elementsEqual(node.children, by: ===) { node.children = children }
+                if !children.elementsEqual(node.children, by: ===) {
+                    node.children = children
+                    if node.shownFirst != nil { node.shownFirst = nil }
+                }
             }
             node.parent = draft.parent.flatMap { nodes[$0] }
         }

@@ -1,0 +1,59 @@
+#if os(macOS)
+import XCTest
+@testable import Tessera
+
+/// A large batch is drawn a screen at a time.
+final class RevealTests: XCTestCase {
+    /// `count` boxes, each with a text in it.
+    private func page(_ id: Int, _ count: Int, in parent: Int) -> String {
+        ([##"["create",\##(id),"ts:box"]"##] + (0..<count).flatMap { index -> [String] in
+            let box = id + 1 + index * 3
+            return [
+                ##"["create",\##(box),"ts:box"],["create",\##(box + 1),"ts:text"],["create",\##(box + 2),"#text"],["text",\##(box + 2),"\##(index)"]"##,
+                ##"["insert",\##(box + 1),\##(box + 2),null],["insert",\##(box),\##(box + 1),null],["insert",\##(id),\##(box),null]"##,
+            ]
+        } + [##"["insert",\##(parent),\##(id),null]"##]).joined(separator: ",")
+    }
+
+    @MainActor private func apply(_ stage: Stage, _ ops: String) throws {
+        try stage.host.apply(##"{"v":3,"seq":\##(stage.host.sequence + 1),"ops":[\##(ops)]}"##)
+    }
+
+    @MainActor func testDrawsWhatOneSeesFirstAndThenTheRest() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        // Four parts, so that none of them is long enough to be a list.
+        let parts = (0..<4).map { page(1000 * ($0 + 1), 7, in: 1) }
+        let many = (0..<4).map { page(100_000 * ($0 + 1), 400, in: 1) }
+        try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + (parts + many).joined(separator: ","))
+        let page = try XCTUnwrap(stage.host.nodes[1])
+        XCTAssertNotNil(page.shownFirst)
+        XCTAssertLessThan(page.shown.count, 8)
+        for _ in 0..<100 where page.shownFirst != nil { stage.draw() }
+        XCTAssertNil(page.shownFirst)
+        XCTAssertEqual(page.shown.count, 8)
+        XCTAssertEqual(stage.host.nodes.values.filter { $0.shownFirst != nil }.map(\.id), [])
+    }
+
+    /// Also one that is gone or changed before the rest of it was drawn.
+    @MainActor func testForgetsWhatIsGone() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        let many = (0..<4).map { page(100_000 * ($0 + 1), 400, in: 1) }
+        try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + many.joined(separator: ","))
+        let gone = try XCTUnwrap(stage.host.nodes[1])
+        XCTAssertNotNil(gone.shownFirst)
+        try stage.apply(#"["remove",1],["create",2,"ts:box"],["insert",0,2,null]"#)
+        stage.draw(5)
+        XCTAssertFalse(stage.drawn.contains(400_000))
+        XCTAssertEqual(stage.host.root.shown.map(\.id), [2])
+    }
+
+    @MainActor func testDrawsASmallPageAtOnce() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + page(1000, 7, in: 1))
+        XCTAssertEqual(stage.host.nodes.values.filter { $0.shownFirst != nil }.map(\.id), [])
+    }
+}
+#endif
