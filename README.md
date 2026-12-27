@@ -109,7 +109,7 @@ let host = TesseraHost(send: sendToJS)
 let root = TesseraView(host: host)
 ```
 
-The SwiftUI host implements the five core primitives, wire v2 updates, and open native component registration via `host.register("tag") { ctx in ... }` (so you can map any component to native SwiftUI views like `Toggle`, `DatePicker`, `NavigationStack`, or `.sheet` while keeping Effect UI screens host-agnostic with `HostComponent.Service` + `Layer`). It refuses imperative ref commands. The [settings screen](packages/tessera-ui/src/components.test.ts), [host mapping test](test/host-mapping.test.ts), and [Swift tests](Tests/TesseraTests/HostTests.swift) verify both shared primitives and custom native views.
+The SwiftUI host implements the five core primitives, wire updates, and open native component registration via `host.register("tag") { ctx in ... }` (so you can map any component to native SwiftUI views like `Toggle`, `DatePicker`, `NavigationStack`, or `.sheet` while keeping Effect UI screens host-agnostic with `HostComponent.Service` + `Layer`). It refuses imperative ref commands. The [settings screen](packages/tessera-ui/src/components.test.ts), [host mapping test](test/host-mapping.test.ts), and [Swift tests](Tests/TesseraTests/HostTests.swift) verify both shared primitives and custom native views.
 
 To run a whole app on an iPhone, script included, see [the iPhone guide](docs/native-app.md). For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers typed tokens, scoped themes, composable styles, variants, and CSS, Swift, and JSON generation. The [materials guide](docs/materials.md) explains host fallbacks. Import the Rune adapter from `@mapletechlabs/tessera/rune`.
 
@@ -125,7 +125,7 @@ bun pm pack --destination ./dist
 
 ## Migrating from the combined package
 
-This split changes imports. Existing UI components keep their builder syntax and wire version 2. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags or platform-specific behavior.
+This split changes imports. Existing UI components keep their builder syntax. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags or platform-specific behavior.
 
 | API | Import from |
 | --- | --- |

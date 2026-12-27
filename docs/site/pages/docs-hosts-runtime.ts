@@ -1,5 +1,5 @@
 /**
- * Main Docs — Runtime Hosts, Wire v2 Protocol, Testing & Shared WebStyleSheet (`hosts-runtime.html`).
+ * Main Docs — Runtime Hosts, Wire Protocol, Testing & Shared WebStyleSheet (`hosts-runtime.html`).
  */
 import { renderPage, type TocItem } from "../layout.ts"
 import { apiTable, callout, codeTabs, inlineCode, section } from "../ui.ts"
@@ -7,7 +7,7 @@ import { apiTable, callout, codeTabs, inlineCode, section } from "../ui.ts"
 const toc: TocItem[] = [
 	{ id: "web-host", label: "WebHost & WebPrimitives" },
 	{ id: "native-host", label: "NativeHost & NativeTransport" },
-	{ id: "wire-v2", label: "Wire v2 Protocol" },
+	{ id: "wire", label: "Wire Protocol" },
 	{ id: "testing", label: "NativeTestHarness & Effect Testing" },
 	{ id: "web-stylesheet", label: "Shared WebStyleSheet & Scoped Themes" },
 ]
@@ -65,7 +65,7 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 	const nativeHostSection = section(
 		"native-host",
 		"NativeHost, NativeTransport & Capabilities",
-		"<code class=\"ic\">@mapletechlabs/tessera/native/host</code> runs Tessera completely DOM-less, diffing props canonically and flushing minimal Wire v2 batches over any JS ↔ Swift bridge.",
+		"<code class=\"ic\">@mapletechlabs/tessera/native/host</code> runs Tessera completely DOM-less, diffing props canonically and flushing minimal wire batches over any JS ↔ Swift bridge.",
 		apiTable(
 			["Service / Export", "Members / Signature", "Notes"],
 			[
@@ -79,14 +79,15 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 	)
 
 	const wireSection = section(
-		"wire-v2",
-		"Wire v2 Protocol Reference",
-		"Every flush from <code class=\"ic\">NativeHost</code> emits a <code class=\"ic\">Batch</code> (<code class=\"ic\">{ v: 2, seq, reset?, ops }</code>). Node <code class=\"ic\">0</code> is always the root container (carrying lazy <code class=\"ic\">$themes</code> registrations). Swift enforces strict sequential <code class=\"ic\">seq</code> ordering and requests a full <code class=\"ic\">reset: true</code> tree on any gap.",
+		"wire",
+		"Wire Protocol Reference",
+		"Every flush from <code class=\"ic\">NativeHost</code> emits a <code class=\"ic\">Batch</code> (<code class=\"ic\">{ v: 3, seq, reset?, ops }</code>). Node <code class=\"ic\">0</code> is always the root container (carrying lazy <code class=\"ic\">$themes</code> registrations). Swift enforces strict sequential <code class=\"ic\">seq</code> ordering and requests a full <code class=\"ic\">reset: true</code> tree on any gap.",
 		apiTable(
 			["Direction", "Tuple Shape", "Meaning"],
 			[
 				["JS → Swift", "`[\"create\", id, tag]`", "Allocates node `id` (`ts:box`, `ts:appleToggle`, `#text`, `#container`)."],
-				["JS → Swift", "`[\"props\", id, changed]`", "Sparse diff of changed props (`null` deletes a key; `controlled` props never regress revision)."],
+				["JS → Swift", "`[\"props\", id, changed]`", "Sparse diff of changed props (`null` deletes a key; `controlled` props never regress revision). `style` is a style's number, or `{ s, d }` with the values of `dynamic(...)` in `d`."],
+				["JS → Swift", "`[\"style\", n, { e }]`", "Gives a style the number `n`, once and before the first element that has it."],
 				["JS → Swift", "`[\"events\", id, names]`", "Replaces active event listener list on node `id`."],
 				["JS → Swift", "`[\"text\", id, text]`", "Updates a `#text` literal node's string."],
 				["JS → Swift", "`[\"insert\", parent, id, before]`", "Inserts or moves `id` into `parent` before sibling `before` (or appends when `null`)."],
@@ -94,7 +95,7 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 				["JS → Swift", "`[\"command\", reqId, id, name, args]`", "Imperative ref command (`focus | blur | scrollTo | measure | select`)."],
 				["Swift → JS", "`[\"fire\", id, event, payload, seq]`", "Delivers a user event tagged with Swift's last applied `seq`."],
 				["Swift → JS", "`[\"reply\", reqId, ok, result]`", "Single response resolving pending command `reqId`."],
-				["Swift → JS", "`[\"resync\", seq]`", "Requests a `reset: true` full-tree snapshot (including `$themes` replay)."],
+				["Swift → JS", "`[\"resync\", seq]`", "Requests a `reset: true` full-tree snapshot (including `$themes` and every style)."],
 			],
 		),
 	)
@@ -125,7 +126,7 @@ it("maps UiToggle to ts:appleToggle and handles native change events", async () 
     const toggleOp = batches[0]!.ops.find((op) => op[0] === "create" && op[2] === "ts:appleToggle")
     expect(toggleOp).toBeDefined()
 
-    // Simulate SwiftUI.Toggle sending wire v2 fire message back to JS
+    // Simulate SwiftUI.Toggle sending a wire fire message back to JS
     yield* native.receive(
       JSON.stringify(["fire", toggleOp![1], "change", { checked: false }, batches[0]!.seq]),
     )
@@ -177,10 +178,10 @@ h.box.theme(model.useRose ? rose : undefined).style(uiStyles.card).children(/* .
 
 	return renderPage({
 		path: "hosts-runtime.html",
-		title: "Runtime Hosts & Wire v2",
+		title: "Runtime Hosts & Wire",
 		eyebrow: "Docs · Hosts & Compilers",
 		description:
-			"Complete API reference for WebHost, custom WebPrimitives, NativeHost, NativeTransport, Wire v2 opcodes, NativeTestHarness testing, and shared WebStyleSheet lifecycle.",
+			"Complete API reference for WebHost, custom WebPrimitives, NativeHost, NativeTransport, Wire opcodes, NativeTestHarness testing, and shared WebStyleSheet lifecycle.",
 		section: "docs",
 		toc,
 		content: webHostSection + nativeHostSection + wireSection + testingSection + styleSheetSection,

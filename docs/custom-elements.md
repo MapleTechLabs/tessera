@@ -35,6 +35,14 @@ const Profile = App.component({
 
 Use `App.subset(["caption"])` to restrict the available builders for a screen. To create a component library, export your definitions and the result of `defineVocabulary` from your own package. Apps can combine definitions before creating their vocabulary.
 
+To use your elements inside a screen of another vocabulary, build that part with `compose` from `extendPrimitives(...)`. Name the messages in a first call, and the rest is inferred, also what the children require from their host:
+
+```ts
+const shell = extendPrimitives({ bar: defineElement({ content: "elements" }) })
+
+view: (h) => shell.compose<Message>()((e) => e.bar.children(page(h)))
+```
+
 ## Connect a custom host
 
 On the web, implement each element once. The registry handles slots and platform extensions. A renderer receives prop changes and owns the DOM for its element.
@@ -63,7 +71,7 @@ const webLayer = WebHost.layer().pipe(
 const screen = Renderer.mount(Profile, { name: "Ada" }, document.body).pipe(Effect.provide(webLayer))
 ```
 
-On native, pass the same definitions to the bridge. The client implements `ts:row`, `ts:caption`, and `ts:portrait`, applies wire batches, and returns events through `native.receive`. The bridge decodes events with the declared schemas.
+On native, pass the same definitions to the bridge. Events of an element whose definition is missing are dropped with a warning in the log. The client implements `ts:row`, `ts:caption`, and `ts:portrait`, applies wire batches, and returns events through `native.receive`. The bridge decodes events with the declared schemas.
 
 ```ts
 import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
