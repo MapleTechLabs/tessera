@@ -179,6 +179,9 @@ final class ListTests: XCTestCase {
         let short = stage()
         try short.apply(#"["create",1,"ts:box"],\#(listens),["insert",0,1,null]"#, (100..<105).map { Screen.row($0) }.joined(separator: ","))
         XCTAssertEqual(told(short), [0...4])
+        // The script takes no event from before it moved what the list stands in.
+        try short.apply(#"["create",2,"ts:box"],["insert",0,2,null],["insert",2,1,null]"#)
+        XCTAssertEqual(told(short), [0...4, 0...4])
     }
 
     @MainActor func testRowStateSurvivesScrolling() throws {

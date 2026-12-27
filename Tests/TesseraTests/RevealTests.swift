@@ -26,12 +26,12 @@ final class RevealTests: XCTestCase {
         let parts = (0..<4).map { page(1000 * ($0 + 1), 7, in: 1) }
         let many = (0..<4).map { page(100_000 * ($0 + 1), 400, in: 1) }
         try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + (parts + many).joined(separator: ","))
-        let page = try XCTUnwrap(stage.host.nodes[1])
-        XCTAssertNotNil(page.shownFirst)
-        XCTAssertLessThan(page.shown.count, 8)
-        for _ in 0..<100 where page.shownFirst != nil { stage.draw() }
-        XCTAssertNil(page.shownFirst)
-        XCTAssertEqual(page.shown.count, 8)
+        let top = try XCTUnwrap(stage.host.nodes[1])
+        XCTAssertNotNil(top.shownFirst)
+        XCTAssertLessThan(top.shown.count, 8)
+        for _ in 0..<100 where top.shownFirst != nil { stage.draw() }
+        XCTAssertNil(top.shownFirst)
+        XCTAssertEqual(top.shown.count, 8)
         XCTAssertEqual(stage.host.nodes.values.filter { $0.shownFirst != nil }.map(\.id), [])
     }
 
@@ -64,7 +64,7 @@ final class RevealTests: XCTestCase {
     @MainActor func testDrawsManyShortStripsAtOnce() throws {
         let stage = Stage()
         defer { stage.close() }
-        let strips = (0..<8).map { page(1000 * ($0 + 1), 3, in: 1) + ##",["props",\##(1000 * ($0 + 1)),{"scroll":"horizontal"}]"## }
+        let strips = (0..<8).map { page(1000 * ($0 + 1), 30, in: 1) + ##",["props",\##(1000 * ($0 + 1)),{"scroll":"horizontal"}]"## }
         try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + strips.joined(separator: ","))
         XCTAssertEqual(stage.host.nodes.values.filter { $0.shownFirst != nil }.map(\.id), [])
     }

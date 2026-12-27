@@ -4,6 +4,20 @@ import XCTest
 @testable import Tessera
 
 final class PressTests: XCTestCase {
+    /// The app's own view decides what opens the addresses in it.
+    @MainActor func testOpensLinksAsTheViewAroundItSays() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        var opened: [String] = []
+        stage.host.register("router") { element in
+            VStack { element.children }.environment(\.openURL, OpenURLAction { opened.append($0.absoluteString); return .handled })
+        }
+        let style = #""style":{"h":"link","e":[{"c":{},"d":{"width":300,"height":400,"background":[1,0,0,1]}}]}"#
+        try stage.apply(#"["create",1,"ts:router"],["create",2,"ts:pressable"],["props",2,{"href":"https://example.com/",\#(style)}],["insert",1,2,null],["insert",0,1,null]"#)
+        stage.click(150, 200)
+        XCTAssertEqual(opened, ["https://example.com/"])
+    }
+
     @MainActor private func stage() -> Stage {
         let stage = Stage()
         addTeardownBlock { @MainActor in stage.close() }

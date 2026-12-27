@@ -226,7 +226,7 @@ private struct PressableView: View {
         if node.events.contains("press") { return node.emit("press") }
         let address = node.string("href")
         if address.isEmpty || node.host?.onLink?(address) == true { return }
-        if let url = URL(string: address) { node.host?.openURL?(url) }
+        if let url = URL(string: address) { node.nearestOpenURL?(url) }
     }
 }
 

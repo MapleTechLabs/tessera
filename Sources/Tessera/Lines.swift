@@ -155,7 +155,10 @@ final class Lines {
     private func cut(_ at: Int, _ width: CGFloat) -> Line {
         let rest = CTTypesetterCreateLine(setter, CFRange(location: at, length: text.length - at))
         let dots = NSAttributedString(string: "\u{2026}", attributes: text.attributes(at: at, effectiveRange: nil))
-        return line(CTLineCreateTruncatedLine(rest, width, .end, CTLineCreateWithAttributedString(dots)) ?? rest)
+        if let cut = CTLineCreateTruncatedLine(rest, width, .end, CTLineCreateWithAttributedString(dots)) { return line(cut) }
+        // Not even the ellipsis fits.
+        let whole = line(rest), nothing = CTLineCreateWithAttributedString(NSAttributedString())
+        return Line(line: CTLineCreateTruncatedLine(rest, width, .end, nil) ?? nothing, width: 0, ascent: whole.ascent, height: whole.height)
     }
 
     private func line(_ line: CTLine) -> Line {

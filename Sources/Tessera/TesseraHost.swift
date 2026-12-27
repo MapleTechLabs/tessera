@@ -24,7 +24,8 @@ public final class TesseraHost {
     @ObservationIgnored public var onFiles: (([URL]) -> Void)?
 
     /// The app's own faces, such as for the font tokens of its design system. It gets a style and the size to draw
-    /// it at, which follows the text size someone set. Nil leaves the style to the system's font. Set it before the
+    /// it at, which follows the text size someone set. The style has the size, weight and name of the font, and whether
+    /// it is italic or has figures of one width. Nil leaves the style to the system's font. Set it before the
     /// first batch.
     @ObservationIgnored public var font: ((TesseraTextStyle, CGFloat) -> CTFont?)?
     @ObservationIgnored var cuts: [Typeface.Cut: CTFont] = [:]
@@ -33,7 +34,8 @@ public final class TesseraHost {
     /// dealt with it. The system opens the others.
     @ObservationIgnored public var onLink: ((String) -> Bool)?
 
-    /// What the view around it opens addresses with. A pressable that asked for it itself would be drawn twice.
+    /// What the view around it opens addresses with. A pressable that asked for it itself would be drawn twice, so
+    /// a view of the app notes it for what it holds.
     @ObservationIgnored var openURL: OpenURLAction?
 
     /// Whether an element only stands in for content that is still loading. A `screen` takes no title from it.
@@ -90,6 +92,10 @@ public final class TesseraHost {
         TesseraNode.noteHeadings(in: nodes.values)
         reveal.start(staging.tops(nodes))
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
+        for node in staging.moved(nodes) {
+            node.openURL = nil
+            node.tellNearAgain()
+        }
         for request in staging.commands { post(["reply", request, false, "unsupported"]) }
     }
 

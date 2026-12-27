@@ -21,7 +21,7 @@ const numbers = (from: number, to: number) => Array.from({ length: to - from }, 
 
 const List = screen({
 	name: "List",
-	props: Schema.Struct({ count: Schema.Int, start: Schema.UndefinedOr(Schema.Int) }),
+	props: Schema.Struct({ count: Schema.Int, start: Schema.UndefinedOr(Schema.Int), size: Schema.UndefinedOr(Schema.Int) }),
 	model: Schema.Struct({ count: Schema.Int }),
 	message: Message,
 }).make({
@@ -41,6 +41,7 @@ const List = screen({
 			blank: style({ height: 40 }),
 			label: "Rows",
 			start: h.props.start,
+			size: h.props.size,
 		}),
 })
 const settle = Effect.sleep("25 millis")
@@ -55,11 +56,11 @@ afterEach(() => vi.unstubAllGlobals())
 describe("nearRows on a phone", () => {
 	beforeEach(() => vi.stubGlobal("__tessera", {}))
 
-	const onPhone = (count: number, start: number | undefined, check: (phone: Phone) => Effect.Effect<void>) =>
+	const onPhone = (count: number, start: number | undefined, check: (phone: Phone) => Effect.Effect<void>, size?: number) =>
 		Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const app = yield* Renderer.mount(List, { count, start }, native.container)
+			const app = yield* Renderer.mount(List, { count, start, size }, native.container)
 			yield* settle
 			const list = () => native.container.children[0]!
 			const texts = (node: ReturnType<typeof list>): string => node.text + node.children.map(texts).join("")
@@ -104,6 +105,18 @@ describe("nearRows on a phone", () => {
 			}),
 		))
 
+	it("makes one at a time where the size makes no sense", () =>
+		onPhone(
+			5,
+			0,
+			(phone) =>
+				Effect.gen(function* () {
+					yield* phone.near(1, 2)
+					expect(phone.rows()).toEqual(["", "Row 1", "Row 2", "", ""])
+				}),
+			-1,
+		))
+
 	it("keeps what was near when the list gets shorter and longer", () =>
 		onPhone(1025, undefined, (phone) =>
 			Effect.gen(function* () {
@@ -135,7 +148,7 @@ describe("nearRows in a browser", () => {
 			const root = document.createElement("main")
 			document.body.append(root)
 			yield* Effect.addFinalizer(() => Effect.sync(() => root.remove()))
-			yield* Renderer.mount(List, { count, start: undefined }, root)
+			yield* Renderer.mount(List, { count, start: undefined, size: undefined }, root)
 			yield* check(root)
 		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 

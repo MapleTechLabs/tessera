@@ -40,6 +40,8 @@ final class FlatTests: XCTestCase {
             "row": [make("box", 10, in: 1, #""layout":"row","columnGap":8,"align":"center","justify":"between""#), make("box", 11, in: 10, red + #","width":40,"height":40"#), text(20, in: 10, "Between"), make("box", 12, in: 10, blue + #","width":20,"height":20"#)],
             "words": [text(20, in: 1, "A text that is long enough to need more than a single line of this narrow screen", #""fontSize":17,"lineHeight":26"#), text(30, in: 1, "Heavy", #""fontWeight":700,"fontSize":24"#)],
             "clamped": [text(20, in: 1, "A text that is long enough to need more than a single line of this narrow screen", #""lineClamp":1"#)],
+            "cut words": [text(20, in: 1, "MMMMMMMMMMMMMMMMMMMM", #""overflow":"clip","width":90,"height":40,"whiteSpace":"nowrap","fontSize":60,"fontWeight":900"#)],
+            "icon in the colour of its text": [make("image", 10, in: 1, #""width":48,"height":48,"color":[1,0,0,1]"#), #"["props",10,{"src":"\#(icon.replacingOccurrences(of: "%230a0'", with: "currentColor' opacity='0.5'"))"}]"#],
             "icon": [make("image", 10, in: 1, #""width":48,"height":48"#), #"["props",10,{"src":"\#(icon)"}]"#],
         ]
         for (name, ops) in looks {
@@ -80,6 +82,21 @@ final class FlatTests: XCTestCase {
         XCTAssertEqual(cut.extent(Self.isBlue), CGSize(width: 30, height: 30))
     }
 
+    /// Also where its own depth says nothing of it, or puts it under the drawing.
+    @MainActor func testKeepsTheOrderOfViewsAndDrawing() throws {
+        let pinned = try stage([
+            make("box", 1, in: 0, #""width":100,"height":100"#), make("pressable", 10, in: 1, blue + #","width":60,"height":60"#),
+            make("box", 11, in: 1, red + #","pin":{"top":0,"start":0},"width":60,"height":30,"zIndex":0"#),
+        ])
+        XCTAssertEqual(pinned.extent(Self.isBlue), CGSize(width: 60, height: 30))
+        let under = try stage([
+            make("box", 1, in: 0, #""width":100,"height":100"#), make("box", 11, in: 1, red + #","width":60,"height":30"#),
+            make("pressable", 10, in: 1, blue + #","width":60,"height":60,"marginTop":-30,"zIndex":-1"#),
+        ])
+        XCTAssertEqual(under.extent(Self.isRed), CGSize(width: 60, height: 30))
+        XCTAssertEqual(under.extent(Self.isBlue), CGSize(width: 60, height: 30))
+    }
+
     /// A picture of words says nothing by itself. Buttons in it speak for themselves.
     @MainActor func testSaysItsWords() throws {
         let stage = try stage([
@@ -97,6 +114,10 @@ final class FlatTests: XCTestCase {
         XCTAssertEqual(said.map(\.words), ["Worth", "Cards"])
         XCTAssertEqual(said.map(\.isHeading), [false, true])
         XCTAssertEqual(holes, [40])
+        // What is not to be seen is not said either.
+        try stage.apply(##"["create",50,"ts:text"],["props",50,{"style":{"h":"50","e":[{"c":{},"d":{"hidden":true}}]}}],["create",51,"#text"],["text",51," hidden"],["insert",50,51,null],["insert",20,50,null]"##)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(said.map(\.words), ["Worth", "Cards"])
     }
 
     private struct Reader: View {
@@ -112,6 +133,15 @@ final class FlatTests: XCTestCase {
             let _ = read(flat)
             flat
         }
+    }
+
+    /// Where not even the ellipsis has room, the rest of the words does not take it anyway.
+    @MainActor func testDrawsNothingWhereNothingFits() {
+        let font = CTFontCreateWithName("Helvetica" as CFString, 16, nil), black = TesseraColor(r: 0, g: 0, b: 0, a: 1)
+        let run = Lines.Run(words: "Charizard ex 199", font: font, tracking: 0, color: black)
+        let lines = Lines([run], style: TesseraTextStyle(), lineHeight: 20, size: 16, limit: 1)
+        XCTAssertLessThanOrEqual(lines.bounds(in: CGRect(x: 0, y: 0, width: 3, height: 20)).width, 3)
+        XCTAssertEqual(lines.size(offered: 3).height, 20)
     }
 
     /// What stands on one line is never made narrower than that line, as with `white-space: nowrap`.

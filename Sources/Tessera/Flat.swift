@@ -159,21 +159,20 @@ final class Flat {
 
     private func drawWhole(_ context: GraphicsContext) {
         if let look, look.paints.contains(.behind) { look.drawBehind(context, frame) }
+        var inner = context
+        if let look, look.paints.contains(.clip), look.style.overflow == .clip {
+            inner.clip(to: look.style.corners.shape.path(in: frame))
+        }
         switch content {
         case .box:
-            var inner = context
-            if let look, look.paints.contains(.clip), look.style.overflow == .clip {
-                inner.clip(to: look.style.corners.shape.path(in: frame))
-            }
             let isDeep = children.contains { $0.depth != 0 }
             let order = isDeep ? children.enumerated().sorted { ($0.element.depth, $0.offset) < ($1.element.depth, $1.offset) }
                 .map(\.element) : children
             for child in order { child.draw(inner) }
-        case .words(let lines): lines.draw(context, in: content(of: frame))
+        case .words(let lines): lines.draw(inner, in: content(of: frame))
         case let .picture(picture, fit, position, isTemplate):
-            var inner = context
             if let corners = look?.style.corners, !corners.areSquare { inner.clip(to: corners.shape.path(in: frame)) }
-            picture.draw(inner, in: content(of: frame), fit, position, isTemplate ? look?.current : nil)
+            picture.draw(inner, in: content(of: frame), fit, position, look?.current, isTemplate: isTemplate)
         case .line(let line, _): context.fill(Path(content(of: frame)), with: .color(line.color.color))
         case .views: break
         }
@@ -254,7 +253,8 @@ extension Flat.Look {
 
 extension Picture {
     fileprivate func draw(
-        _ context: GraphicsContext, in frame: CGRect, _ fit: TesseraStyle.ImageFit, _ position: UnitPoint, _ ink: TesseraColor?
+        _ context: GraphicsContext, in frame: CGRect, _ fit: TesseraStyle.ImageFit, _ position: UnitPoint,
+        _ current: TesseraColor?, isTemplate: Bool
     ) {
         guard size.width > 0, size.height > 0, frame.width > 0, frame.height > 0 else { return }
         let drawn = fit.frame(size, position, in: frame)
@@ -270,8 +270,8 @@ extension Picture {
                 .translatedBy(x: -drawing.box.minX, y: -drawing.box.minY)
             for shape in drawing.shapes {
                 func shading(_ own: Drawing.Ink) -> GraphicsContext.Shading {
-                    if ink == nil, case .color(let color) = own { return .color(color.withAlpha(shape.opacity).color) }
-                    return ink.map { .color($0.withAlpha(shape.opacity).color) } ?? .foreground
+                    if !isTemplate, case .color(let color) = own { return .color(color.withAlpha(shape.opacity).color) }
+                    return .color(current?.withAlpha(shape.opacity).color ?? .primary.opacity(shape.opacity))
                 }
                 if let fill = shape.fill {
                     context.fill(shape.path.applying(turn), with: shading(fill), style: FillStyle(eoFill: shape.isEvenOdd))

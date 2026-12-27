@@ -37,6 +37,8 @@ public final class TesseraNode: Identifiable {
     /// Whether `autofocus` was done. A row that comes back into view must not take the focus again.
     @ObservationIgnored var wasFocused = false
     @ObservationIgnored var typed: Typed?
+    /// What it opens addresses with, if a view of the app holds it.
+    @ObservationIgnored var openURL: OpenURLAction?
     /// Whether it makes its children only as they come near the screen, once it has had enough of them to say.
     @ObservationIgnored var isLong: Bool?
     /// Whether it was too large to be one drawing.
@@ -81,6 +83,7 @@ public final class TesseraNode: Identifiable {
     /// Whether SwiftUI makes its rows only as they come into view.
     var isLazy: Bool {
         children.count > TesseraNode.many && sheet?.isRow != true && string("axis") != "horizontal" && !isStrip
+            && (isLong ?? (host?.hasField(inside: self) != true)) && !children.contains(where: \.mayBePinned)
     }
 
     /// Whether some of its children may be drawn later than others.
@@ -166,6 +169,22 @@ public final class TesseraNode: Identifiable {
         emit("near", ["first": rows.lowerBound, "last": rows.upperBound])
     }
 
+    /// The script takes no event from before it moved the list, so it may not have heard of these rows.
+    func tellNearAgain() {
+        for rows in toldNear.rangeView { emit("near", ["first": rows.lowerBound, "last": rows.upperBound - 1]) }
+        for child in _children { child.tellNearAgain() }
+    }
+
+    /// That of the nearest view of the app around it, or what the whole view has.
+    var nearestOpenURL: OpenURLAction? {
+        var next: TesseraNode? = self
+        while let current = next {
+            if let openURL = current.openURL { return openURL }
+            next = current.parent
+        }
+        return host?.openURL
+    }
+
     /// Marks this node and those around it. A field takes the focus before another gives it up, so what still
     /// holds it elsewhere is left alone.
     func setHoldsFocus(_ focused: Bool) {
@@ -198,6 +217,7 @@ struct Staging {
         let node: TesseraNode?
         var props: [String: Value]?
         var style = StyleChange.keep
+        var isMoved = false
         var text: String?
         var events: Set<String>?
         var children: [Int]
@@ -295,7 +315,9 @@ struct Staging {
                     list.children.append(child)
                 }
                 list.movesChildren = true
-                try draft(child).parent = parent
+                let moved = try draft(child)
+                moved.parent = parent
+                moved.isMoved = moved.node != nil
             case .detach(let id): try detach(id)
             case .remove(let id):
                 guard !batch.resets else { throw WireError.invalidOperation }
@@ -314,6 +336,11 @@ struct Staging {
         drafts.filter { id, draft in
             draft.node == nil && !removed.contains(id) && draft.parent.map { drafts[$0]?.node != nil || drafts[$0] == nil } == true
         }.keys.sorted().compactMap { nodes[$0] }
+    }
+
+    /// The elements there were before that stand somewhere else now.
+    func moved(_ nodes: [Int: TesseraNode]) -> [TesseraNode] {
+        drafts.filter { $0.value.isMoved && !removed.contains($0.key) }.keys.sorted().compactMap { nodes[$0] }
     }
 
     /// Writes the drafts to the nodes, each property once and only where it changed.

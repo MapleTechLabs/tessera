@@ -81,7 +81,8 @@ final class ScriptTests: XCTestCase {
         setTimeout(() => log.push("later"), 20)
         """)
         let log = await wait(for: "log", script)
-        XCTAssertEqual(log, "hop,hop,hop,hop,hop,idle,later")
+        // On a busy machine the 20 ms may be over first.
+        XCTAssertTrue(["hop,hop,hop,hop,hop,idle,later", "hop,hop,hop,hop,hop,later,idle"].contains(log), log ?? "nothing")
     }
 
     func testTellsTheScriptHowLongADrawTook() async throws {

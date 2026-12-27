@@ -21,7 +21,7 @@ struct Typeface {
 
     /// The font itself, which a drawing needs.
     var cut: CTFont {
-        let key = Cut(size: size, weight: text.weight ?? 400, font: text.font, isItalic: text.isItalic == true, isNumeric: text.isNumeric == true)
+        let key = Cut(size: size, weight: text.weight, font: text.font, isItalic: text.isItalic == true, isNumeric: text.isNumeric == true)
         if let known = host?.cuts[key] { return known }
         let cut = make()
         host?.cuts[key] = cut
@@ -30,14 +30,18 @@ struct Typeface {
 
     struct Cut: Hashable {
         let size: CGFloat
-        let weight: Int
+        let weight: Int?
         let font: String?
         let isItalic: Bool
         let isNumeric: Bool
     }
 
     private func make() -> CTFont {
-        var font = host?.font?(text, size) ?? Typeface.system(size, weight: text.weight ?? 400, isMono: text.font == "mono")
+        // The app is only told what tells one font from another here.
+        var asked = TesseraTextStyle()
+        (asked.size, asked.weight, asked.font) = (size / scale, text.weight, text.font)
+        (asked.isItalic, asked.isNumeric) = (text.isItalic == true, text.isNumeric == true)
+        var font = host?.font?(asked, size) ?? Typeface.system(size, weight: text.weight ?? 400, isMono: text.font == "mono")
         if text.isItalic == true { font = CTFontCreateCopyWithSymbolicTraits(font, 0, nil, .traitItalic, .traitItalic) ?? font }
         guard text.isNumeric == true else { return font }
         let digits = CTFontDescriptorCreateCopyWithFeature(

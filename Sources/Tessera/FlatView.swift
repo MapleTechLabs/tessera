@@ -219,11 +219,11 @@ private struct Maker {
                     node.host?.onDraw?(node.id)
                     return [flat]
                 }
-                // Under the drawing there is no place for a view.
-                if element.style.depth < 0 { isRefused = true }
             default: break
             }
         }
+        // A view lies over the drawing, so nothing of it can lie under what is drawn.
+        if node.mayHaveDepth, resolver.element(node, in: inherited).style.depth < 0 { isRefused = true }
         holes.append(FlatView.Hole(index: holes.count, node: node, inherited: inherited, colorScheme: scheme))
         return [Flat(.views(holes.count - 1))]
     }
@@ -232,7 +232,7 @@ private struct Maker {
     func needsLift(_ element: TesseraElement, asRoot: Bool) -> Bool {
         let style = element.style, margin = style.placement.margin
         if style.overflow == .clip || style.opacity < 1 { return element.tag == "ts:box" || !asRoot }
-        return !asRoot && (style.depth != 0 || [margin.top, margin.leading, margin.bottom, margin.trailing].contains { $0 < 0 })
+        return !asRoot && (style.depth != 0 || style.placement.pin != nil || [margin.top, margin.leading, margin.bottom, margin.trailing].contains { $0 < 0 })
     }
 
     /// Whether it does nothing that takes a view.
@@ -260,7 +260,7 @@ private struct Maker {
         let node = element.node, style = element.style
         let look = element.isPainted || style.depth != 0 || !style.corners.areSquare || node.tag == "ts:image"
             ? Flat.Look(style: style, paints: element.paint.paints, current: element.textStyle.color) : nil
-        if style.depth != 0 || style.overflow == .clip || style.opacity < 1 { liftsAny = true }
+        if style.depth != 0 || style.placement.pin != nil || style.overflow == .clip || style.opacity < 1 { liftsAny = true }
         let margin = style.placement.margin
         if [margin.top, margin.leading, margin.bottom, margin.trailing].contains(where: { $0 < 0 }) { liftsAny = true }
         let flat: Flat
@@ -271,7 +271,7 @@ private struct Maker {
             flat = Flat(.words(lines), placement: style.placement, look: look, inset: style.arrangement.inset)
             if style.opacity > 0 {
                 spoken.append(FlatView.Spoken(
-                    id: node.id, words: node.words, isHeading: node.props["heading"] != nil, isPicture: false, flat: flat
+                    id: node.id, words: runs.map(\.0).joined(), isHeading: node.props["heading"] != nil, isPicture: false, flat: flat
                 ))
             }
         case "ts:image":

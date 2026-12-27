@@ -121,17 +121,22 @@ public struct TesseraElement {
 
     /// Its children as if they stood in its place, for an element registered as no box.
     public var passthrough: some View {
-        Nodes(nodes: node.shown).environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
+        Held(node.shown, Nodes(nodes: node.shown))
+            .environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
     }
 
     /// Its children, without those in a slot.
     public var children: some View {
-        TesseraChildren(node.children.filter { $0.tag != "ts:slot" }).environment(\.tesseraInherited, passedDown)
+        held(node.children.filter { $0.tag != "ts:slot" })
     }
 
     /// The children in the slot `name`.
     public func slot(_ name: String) -> some View {
-        TesseraChildren(slots(name).flatMap(\.children)).environment(\.tesseraInherited, passedDown)
+        held(slots(name).flatMap(\.children))
+    }
+
+    private func held(_ nodes: [TesseraNode]) -> some View {
+        Held(nodes, TesseraChildren(nodes)).environment(\.tesseraInherited, passedDown)
     }
 
     /// Whether the slot `name` holds anything to draw.
@@ -141,6 +146,20 @@ public struct TesseraElement {
 
     private func slots(_ name: String) -> [TesseraNode] {
         node.children.filter { $0.tag == "ts:slot" && $0.string("name") == name }
+    }
+}
+
+/// The nodes a view of the app holds. Notes for them what addresses are opened with in there.
+private struct Held<Content: View>: View {
+    let nodes: [TesseraNode]
+    let content: Content
+    @Environment(\.openURL) private var openURL
+
+    init(_ nodes: [TesseraNode], _ content: Content) { (self.nodes, self.content) = (nodes, content) }
+
+    var body: some View {
+        let _ = nodes.forEach { $0.openURL = openURL }
+        content
     }
 }
 

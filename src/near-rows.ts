@@ -115,7 +115,8 @@ export const nearRows = <Msg, R = never>(
 ): View.Child<Msg, R> =>
 	Near(h, {
 		key,
-		props: { count: rows.length, start, size },
+		// Groups of none would never reach the last row.
+		props: { count: rows.length, start, size: Math.max(1, Math.trunc(size)) },
 		view: ({ isMade, watched }) =>
 			compose<Msg>()((box) => {
 				let hasBlanks = false
