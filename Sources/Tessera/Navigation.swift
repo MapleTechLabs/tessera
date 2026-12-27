@@ -11,6 +11,13 @@ extension TesseraNode {
         children.filter { $0.tag == "ts:slot" && $0.string("name") == name }.flatMap(\.children)
     }
 
+    /// Someone chose a tab of this bar. The one that is open is told too, as the script goes back to its first page, but
+    /// is not felt: nothing else was chosen.
+    func choose(tab: String) {
+        if tab != string("active") { host?.feedback?(.selection) }
+        emit("select", ["tab": tab])
+    }
+
     /// Whether this page or tab is behind another one, where its sheets wait.
     var isCovered: Bool {
         guard let parent else { return false }
@@ -77,8 +84,7 @@ struct TabsView: View {
     private var active: String { node.string("active") }
 
     private var selection: Binding<String> {
-        // Choosing the tab that is open is told too: the script goes back to its first page.
-        Binding { active } set: { node.emit("select", ["tab": $0]) }
+        Binding { active } set: { node.choose(tab: $0) }
     }
 
     private func icon(_ item: Value, isActive: Bool) -> Image? {

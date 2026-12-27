@@ -59,7 +59,7 @@ You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@maplete
 | --- | --- | --- | --- |
 | `h.box` | Flex, grid, details, dialog | Stack, grid, disclosure, sheet | Layout, scrolling, visibility, hints and dismissal |
 | `h.text` | Span | Text | Weight, size, monospace, emphasis, strikethrough and truncation |
-| `h.pressable` | Button or link | Button | Label, selection, disabled state, press, long press and hover |
+| `h.pressable` | Button or link | Button | Label, selection, disabled state, press, long press, hover and haptics |
 | `h.image` | Image or mask | AsyncImage or template | URL or inline PNG, alternative text and dimensions |
 | `h.input` | Input or textarea | TextField, SecureField, Slider, DatePicker or file importer | Text, edits, submission, focus, selection of files and numeric ranges |
 

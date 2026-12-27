@@ -5,6 +5,7 @@
  * Toolbar / ToolbarGroup / ToolbarSeparator / ToolbarButton / ToolbarLink.
  */
 import { Schema } from "effect"
+import type { Feedback } from "@mapletechlabs/tessera"
 import { kitComponent, type KitNode } from "../component.ts"
 import { kitStyles } from "../style/index.ts"
 
@@ -37,6 +38,8 @@ export interface ButtonProps {
 	readonly loading?: boolean | undefined
 	readonly selected?: boolean | undefined
 	readonly expanded?: boolean | undefined
+	/** What a press feels like on a phone, where it is not that of any button. */
+	readonly feedback?: Feedback | undefined
 	readonly href?: string | undefined
 	readonly ariaLabel?: string | undefined
 	readonly leading?: KitNode<any> | undefined
@@ -64,6 +67,8 @@ export const Button = kitComponent<
 			.style(kitStyles.button({ variant: p.variant ?? "default", size: p.size ?? "default" }))
 			.disabled(isDisabled)
 			.label(p.ariaLabel ?? p.label)
+		const feedback = p.feedback ?? (p.variant === "destructive" ? "warning" : undefined)
+		if (feedback !== undefined) el = el.feedback(feedback)
 		if (p.selected !== undefined) el = el.selected(p.selected)
 		if (p.expanded !== undefined) el = el.expanded(p.expanded)
 		if (p.href) el = el.href(p.href)

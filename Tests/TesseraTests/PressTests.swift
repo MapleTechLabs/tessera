@@ -123,5 +123,44 @@ final class PressTests: XCTestCase {
         XCTAssertEqual(links.count, 1)
         XCTAssertEqual(stage.sent.count, 1)
     }
+
+    /// A choice ticks, a button taps and a link is silent, unless the script says otherwise.
+    @MainActor
+    func testAPressIsFelt() throws {
+        let cases: [(props: String, listens: Bool, felt: [TesseraFeedback])] = [
+            ("", true, [.light]),
+            (#""selected":false,"#, true, [.selection]),
+            (#""selected":true,"href":"/a","#, false, [.selection]),
+            (#""href":"/a","#, false, []),
+            ("", false, []),
+            (#""feedback":"success","#, true, [.success]),
+            (#""feedback":"none","selected":true,"#, true, []),
+            (#""disabled":true,"#, true, []),
+        ]
+        for (props, listens, felt) in cases {
+            let stage = stage()
+            var played: [TesseraFeedback] = []
+            stage.host.feedback = { played.append($0) }
+            stage.host.onLink = { _ in true }
+            try stage.apply(#"""
+            ["create",2,"ts:pressable"],["props",2,\#(pinned(props))],["events",2,[\#(listens ? #""press""# : "")]],["insert",0,2,null]
+            """#)
+            stage.click(50, 50)
+            XCTAssertEqual(played, felt, props)
+        }
+    }
+
+    /// An app may have none at all, and its own views play through the same function.
+    @MainActor
+    func testTheAppDecidesWhatIsPlayed() throws {
+        let stage = stage()
+        var played: [TesseraFeedback] = []
+        try stage.apply(#"["create",2,"ts:card"],["props",2,{"title":"a"}],["insert",0,2,null]"#)
+        stage.host.feedback = { played.append($0) }
+        stage.context?.play(.heavy)
+        stage.host.feedback = nil
+        stage.context?.play(.heavy)
+        XCTAssertEqual(played, [.heavy])
+    }
 }
 #endif

@@ -32,6 +32,14 @@ describe("disclosures", () => {
 	})
 })
 
+describe("haptics", () => {
+	it("warns of a destructive press only, unless told otherwise", () => {
+		expect(pressable(Button({ label: "Save" })).feedback).toBeUndefined()
+		expect(pressable(Button({ label: "Delete", variant: "destructive" })).feedback).toBe("warning")
+		expect(pressable(Button({ label: "Delete", variant: "destructive", feedback: "none" })).feedback).toBe("none")
+	})
+})
+
 describe("menus", () => {
 	it("announces a pressed state on checkable items only", () => {
 		expect(pressable(MenuItem({ label: "Duplicate" })).selected).toBeUndefined()

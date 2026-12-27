@@ -34,6 +34,10 @@ public final class TesseraHost {
     /// dealt with it. The system opens the others.
     @ObservationIgnored public var onLink: ((String) -> Bool)?
 
+    /// Plays what someone feels as they press something or choose a tab. Set your own to change some of it, or nil for
+    /// none.
+    @ObservationIgnored public var feedback: (@MainActor (TesseraFeedback) -> Void)? = { $0.play() }
+
     /// What the view around it opens addresses with. A pressable that asked for it itself would be drawn twice, so
     /// a view of the app notes it for what it holds.
     @ObservationIgnored var openURL: OpenURLAction?

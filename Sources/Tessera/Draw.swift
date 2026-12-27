@@ -193,7 +193,10 @@ private struct PressableView: View {
                     isHovered = hovering
                     node.emit("hover", ["active": hovering])
                 }
-                .modifier(LongPress(isOn: node.events.contains("longPress")) { node.emit("longPress") })
+                .modifier(LongPress(isOn: node.events.contains("longPress")) {
+                    play(node.longPressFeedback)
+                    node.emit("longPress")
+                })
                 .focused($isFocused)
                 .onChange(of: isFocused) { _, holds in node.setHoldsFocus(holds) }
                 .allowsHitTesting(!element.ignoresTouches)
@@ -222,7 +225,13 @@ private struct PressableView: View {
         }
     }
 
+    /// At once, and not when the script has answered.
+    private func play(_ feedback: TesseraFeedback?) {
+        if let feedback { node.host?.feedback?(feedback) }
+    }
+
     private func press() {
+        play(node.pressFeedback)
         if node.events.contains("press") { return node.emit("press") }
         let address = node.string("href")
         if address.isEmpty || node.host?.onLink?(address) == true { return }
@@ -251,6 +260,7 @@ private struct PressableStyle: ButtonStyle {
     let states: TesseraStates
 
     func makeBody(configuration: Configuration) -> some View {
+        let _ = configuration.isPressed ? node.preparePress() : ()
         Face(node: node, states: states, isPressed: configuration.isPressed)
     }
 
