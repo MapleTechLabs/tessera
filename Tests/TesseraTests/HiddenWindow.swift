@@ -9,10 +9,20 @@ final class HiddenWindow: NSWindow {
     init(_ size: CGSize, styleMask: NSWindow.StyleMask = .titled) {
         // A process that may not be activated has no menu bar, and its key window does not get what someone types.
         NSApplication.shared.setActivationPolicy(.prohibited)
+        HiddenWindow.staysOffTheGPU
         super.init(contentRect: CGRect(origin: .zero, size: size), styleMask: styleMask, backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         hide(self)
     }
+
+    /// SwiftUI has the GPU draw a `Canvas` that is on the screen, and aborts on a Mac without a usable one, such as in
+    /// CI. Nobody sees these windows, and the pictures tests take of them are drawn by the processor.
+    private static let staysOffTheGPU: Void = {
+        guard let layer = NSClassFromString("RBLayer"), let display = class_getInstanceMethod(layer, #selector(CALayer.display))
+        else { return }
+        let nothing: @convention(block) (CALayer) -> Void = { _ in }
+        method_setImplementation(display, imp_implementationWithBlock(nothing))
+    }()
 
     private func hide(_ window: NSWindow) {
         window.alphaValue = 0
