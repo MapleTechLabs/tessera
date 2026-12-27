@@ -239,7 +239,9 @@ private struct Bar: ViewModifier {
                 #if os(iOS)
                 ToolbarItem(placement: .principal) {
                     let isShown = isScrolled || !named.isEmpty
-                    Text(verbatim: title)
+                    // Made empty, it would often get no room for a heading that comes later. Without it, iOS shows
+                    // the name of the way back here.
+                    Text(verbatim: title.isEmpty ? " " : title)
                         .font(Typeface(text: type, scale: 1, host: node.host).font)
                         .lineLimit(1)
                         .opacity(isShown ? 1 : 0)
