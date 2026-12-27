@@ -536,35 +536,44 @@ public struct TesseraLayout: Layout {
     }
 
     /// Shares out what is left of a line, or takes back what is too much: CSS Flexible Box Layout, 9.7.
+    ///
+    /// A view of the app's own may ask for no end of room. It starts from all there is, as `100%` does.
     private func flex(_ items: [Flexible], room: CGFloat?) -> [CGFloat] {
-        var sizes = items.map { max(min($0.base, $0.most), $0.floor, 0) }
+        let bases = items.map { item in item.base.isFinite ? item.base : max(room ?? item.base, 0) }
+        var sizes = zip(items, bases).map { max(min($1, $0.most), $0.floor, 0) }
         guard let room else { return sizes }
         let grows = sizes.reduce(0, +) < room - 0.01
         guard grows || sizes.reduce(0, +) > room + 0.01 else { return sizes }
         let factors = items.map { grows ? $0.grow : $0.shrink }
         guard factors.contains(where: { $0 > 0 }) else { return sizes }
-        let least = grows ? items.map(\.floor) : zip(items, factors).map { $1 > 0 ? max($0.least(), $0.floor) : 0 }
+        let least = grows ? items.map(\.floor) : zip(items, factors).map { item, factor in
+            guard factor > 0 else { return 0 }
+            let least = item.least()
+            return max(least.isFinite ? least : 0, item.floor)
+        }
         var open = Set(items.indices.filter {
-            factors[$0] > 0 && (grows ? items[$0].base <= sizes[$0] : items[$0].base >= sizes[$0])
+            factors[$0] > 0 && (grows ? bases[$0] <= sizes[$0] : bases[$0] >= sizes[$0])
         })
         while !open.isEmpty {
-            let taken = items.indices.reduce(0) { $0 + (open.contains($1) ? items[$1].base : sizes[$1]) }
+            let taken = items.indices.reduce(0) { $0 + (open.contains($1) ? bases[$1] : sizes[$1]) }
             let sum = open.reduce(0) { $0 + factors[$1] }
             let free = (room - taken) * min(sum, 1)
-            let weights = open.reduce(0) { $0 + factors[$1] * (grows ? 1 : items[$1].base) }
+            let weights = open.reduce(0) { $0 + factors[$1] * (grows ? 1 : bases[$1]) }
             guard weights > 0 else { break }
             var violation: CGFloat = 0
             var over: Set<Int> = []
             var under: Set<Int> = []
             for index in open {
-                let share = factors[index] * (grows ? 1 : items[index].base) / weights
-                let wanted = items[index].base + free * share
+                let share = factors[index] * (grows ? 1 : bases[index]) / weights
+                let wanted = bases[index] + free * share
                 sizes[index] = max(min(wanted, items[index].most), least[index], 0)
                 violation += sizes[index] - wanted
                 if sizes[index] < wanted { over.insert(index) } else if sizes[index] > wanted { under.insert(index) }
             }
-            if abs(violation) < 0.01 { break }
-            open.subtract(violation > 0 ? under : over)
+            let settled = violation > 0 ? under : over
+            // Without any, every round would be like this one.
+            if abs(violation) < 0.01 || settled.isEmpty { break }
+            open.subtract(settled)
         }
         return sizes
     }
