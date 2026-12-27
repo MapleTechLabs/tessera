@@ -381,7 +381,7 @@ const clearGlass = createTheme(t, {
 				{
 					label: "Host Contract",
 					lang: "swift",
-					code: `// SwiftUI (TesseraStyleModifier & @mapletechlabs/tessera/swift):
+					code: `// SwiftUI (Sources/Tessera & @mapletechlabs/tessera/swift):
 // Renders .regularMaterial / .ultraThinMaterial / tinted glass with automatic
 // Reduce Transparency fallback to the themed fallback Color.
 let mat = TesseraUiTokens.material("floating", theme: .dense)

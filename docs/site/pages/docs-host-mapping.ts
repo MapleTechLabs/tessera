@@ -192,7 +192,7 @@ const webLayer = WebHost.layer().pipe(
 	const swiftSection = section(
 		"swiftui-register",
 		"SwiftUI TesseraHost.register(...)",
-		"On iOS 18+ and macOS 15+, chain <code class=\"ic\">host.register(\"tag\") { ctx in ... }</code> on your <code class=\"ic\">TesseraHost</code> to render any custom or built-in tag with genuine SwiftUI controls while preserving Tessera's scoped themes, styles, slots, and wire v2 events.",
+		"On iOS 18+ and macOS 15+, chain <code class=\"ic\">host.register(\"tag\") { ctx in ... }</code> on your <code class=\"ic\">TesseraHost</code> to render any custom or built-in tag with genuine SwiftUI controls while preserving Tessera's scoped themes, styles, slots, and wire events.",
 		codeTabs([
 			{
 				label: "SwiftUI Registration",
@@ -252,14 +252,14 @@ let host = TesseraHost(send: sendToJS)
 		apiTable(
 			["Member", "Type", "Purpose"],
 			[
-				[inlineCode("ctx.string(key) / bool(key) / number(key) / int(key)"), "Typed accessors", "Read decoded wire v2 props from `node.props` safely."],
+				[inlineCode("ctx.string(key) / bool(key) / number(key) / int(key)"), "Typed accessors", "Read decoded wire props from `node.props` safely."],
 				[inlineCode("ctx.isDisabled / ctx.isSelected / ctx.states"), "States", "What is happening to the element: selected, disabled, hover, press and focus."],
 				[inlineCode("ctx.style / ctx.textStyle"), inlineCode("TesseraStyle / TesseraTextStyle"), "The resolved style, with tokens looked up and conditions decided, and the type inherited from the elements around it."],
 				[inlineCode("ctx.node"), inlineCode("TesseraNode"), "The element's observable node: its props, events, children and parent. A view is drawn again only when something it reads changes."],
 				[inlineCode("ctx.color(name) / space(name) / radius(name) / duration(name)"), "Scoped theme lookups", "Resolve active scoped theme tokens (including nested `.theme(...)` overrides)."],
 				[inlineCode("ctx.children"), inlineCode("some View"), "Renders all direct non-slot children inside your SwiftUI container."],
 				[inlineCode("ctx.slot(name) / ctx.hasSlot(name)"), "Named slots", "Conditionally check and render named `ts:slot` children (`body`, `footer`, etc.)."],
-				[inlineCode("ctx.emit(event, payload)"), inlineCode("Void"), "Fires a wire v2 event back to `native.receive` when the script listens to it."],
+				[inlineCode("ctx.emit(event, payload)"), inlineCode("Void"), "Fires a wire event back to `native.receive` when the script listens to it."],
 				[inlineCode("ctx.surface"), inlineCode("some ViewModifier"), "Applies any Tessera `.style(...)` attached to the element onto a native SwiftUI view."],
 			],
 		),

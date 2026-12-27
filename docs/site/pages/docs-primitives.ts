@@ -70,7 +70,7 @@ export const buildDocsPrimitives = (): string => {
 	const pressableSection = section(
 		"pressable",
 		"h.pressable",
-		"Interactive button or link container (<code class=\"ic\">content: \"elements\"</code>). Renders <code class=\"ic\">&lt;button&gt;</code> (or <code class=\"ic\">&lt;a&gt;</code> when <code class=\"ic\">.href(...)</code> is set) on Web, and <code class=\"ic\">SwiftUI.Button</code> with <code class=\"ic\">TesseraButtonStyle</code> on Apple platforms.",
+		"Interactive button or link container (<code class=\"ic\">content: \"elements\"</code>). Renders <code class=\"ic\">&lt;button&gt;</code> (or <code class=\"ic\">&lt;a&gt;</code> when <code class=\"ic\">.href(...)</code> is set) on Web, and <code class=\"ic\">SwiftUI.Button</code> on Apple platforms.",
 		apiTable(
 			["Method / Event", "Signature", "Notes"],
 			[
@@ -172,7 +172,7 @@ export const DraftForm = screen({
 			[
 				[inlineCode("component(opts)"), "`component({ props, events?, view: (h, props, emit) => NoTextContent })`", "Creates a typed stateless view. Automatically forwards caller `key`, `style`, `theme`, and `group` (`ComponentStyleProps`) onto its root element."],
 				[inlineCode("screen(def).make(impl)"), "`screen({ name, props, model, message, events?, slots? }).make({ init, update, view, subscriptions? })`", "Creates a stateful Effect UI component whose `h` view helper exposes the 5 shared primitives."],
-				[inlineCode("compose(fn)"), "`compose<Msg, A>((h: Builders<Msg>) => A)`", "Builds reusable view fragments with the immutable 5 primitive builders outside a `screen` body."],
+				[inlineCode("compose(fn)"), "`compose((h) => view)` / `compose<Msg>()((h) => view)`", "Builds reusable view fragments with the immutable 5 primitive builders outside a `screen` body. The second form names the messages and infers the rest, what the view requires included."],
 				[inlineCode("bindDesignSystem(ds)"), "`{ screen, component, compose, mount }`", "Produces strict, nominally-branded equivalents that forbid raw pixel props and enforce `LayoutStyle` component overrides (`styleSlot: \"layout\" | \"full\" | \"none\"`, `children: \"elements\" | \"text\" | \"none\"`)."],
 			],
 		) +

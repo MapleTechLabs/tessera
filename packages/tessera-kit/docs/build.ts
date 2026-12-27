@@ -979,7 +979,7 @@ const previewTemplates: Record<string, string> = {
 			<span data-ts="box" class="${cls(kitStyles.kbdGroup)}"><span data-ts="box" class="${cls(kitStyles.kbd)}">⌘</span><span data-ts="box" class="${cls(kitStyles.kbd)}">K</span></span>
 			<span data-ts="box" class="${cls(kitStyles.kbdGroup)}"><span data-ts="box" class="${cls(kitStyles.kbd)}">⇧</span><span data-ts="box" class="${cls(kitStyles.kbd)}">⌘</span><span data-ts="box" class="${cls(kitStyles.kbd)}">P</span></span>
 			<span data-ts="box" class="${cls(kitStyles.spinner({ size: "sm" }))}">◌</span>
-			<span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">Syncing wire v2…</span>
+			<span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">Syncing wire…</span>
 		</div>
 		<div data-ts="box" class="${cls(kitStyles.separatorRow)}">
 			<div data-ts="box" class="${cls(kitStyles.separatorLine)}"></div>
@@ -1869,7 +1869,7 @@ const page = `<!doctype html>
 
     <footer class="site-footer">
       <span><strong>@mapletechlabs/tessera-kit</strong> · Built on Tessera &amp; Effect UI</span>
-      <span>55 components · Web Atomic CSS + SwiftUI Wire v2</span>
+      <span>55 components · Web Atomic CSS + SwiftUI Wire</span>
     </footer>
   </main>
 
@@ -2099,7 +2099,7 @@ function renderDocs(options) {
   document.getElementById("doc-panel-platform").innerHTML =
     '<div class="swatch" style="justify-content:space-between"><strong>Shared Primitives</strong><code>' + escHtml(doc.primitives) + '</code></div>' +
     '<div class="swatch" style="justify-content:space-between"><strong>WebHost Target</strong><code>Atomic CSS + Semantic DOM</code></div>' +
-    '<div class="swatch" style="justify-content:space-between"><strong>SwiftUI Target</strong><code>TesseraHost Wire v2 + Environment</code></div>' +
+    '<div class="swatch" style="justify-content:space-between"><strong>SwiftUI Target</strong><code>TesseraHost Wire + Environment</code></div>' +
     (doc.appleHost ? '<div class="swatch" style="justify-content:space-between"><strong>Native Apple Override</strong><code>' + escHtml(doc.appleHost) + '</code></div>' : '');
   document.getElementById("doc-exports").innerHTML = doc.exports
     .map((e) => '<span data-ts="box" class="' + CLS.badgeOutlineSm + '"><code>' + escHtml(e) + '</code></span>')
@@ -2184,7 +2184,7 @@ function wireInteractiveControls(scope) {
     btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
   });
   scope.querySelectorAll("[data-spawn-toast]").forEach((btn) => {
-    btn.addEventListener("click", () => spawnToast("Synced across hosts", "WebHost atomic CSS + SwiftUI wire v2 ready."));
+    btn.addEventListener("click", () => spawnToast("Synced across hosts", "WebHost atomic CSS + SwiftUI wire ready."));
   });
 }
 

@@ -144,8 +144,11 @@ export const extendPrimitives = <const Extra extends Definitions>(extra: Extra) 
 	const merged = { ...primitives, ...extra } as Omit<typeof primitives, keyof Extra> & Extra
 	const vocab = defineVocabulary(merged)
 	type ExtendedBuilders<Msg> = Omit<TesseraTags<typeof merged, Msg>, "el" | "extension" | "custom">
-	const composeExtended = <Msg, A>(view: (h: ExtendedBuilders<Msg>) => A): A =>
-		view(vocab.vocabulary.tags as unknown as ExtendedBuilders<Msg>)
+	function composeExtended<Msg>(): <A>(view: (h: ExtendedBuilders<Msg>) => A) => A
+	function composeExtended<Msg, A>(view: (h: ExtendedBuilders<Msg>) => A): A
+	function composeExtended(view?: (h: any) => unknown): unknown {
+		return composed(vocab.vocabulary.tags, view)
+	}
 	return { ...vocab, compose: composeExtended }
 }
 
@@ -153,11 +156,24 @@ export const extendPrimitives = <const Extra extends Definitions>(extra: Extra) 
 export const screen = base.component
 
 export type Builders<Msg> = Pick<TesseraTags<typeof primitives, Msg>, keyof typeof primitives>
-/** Build a view with the immutable shared elements, including when adapting an existing schema. */
-export function compose<Msg, A>(view: (h: Builders<Msg>) => A): A {
-	// Effect UI erases the tag-specific methods in Vocabulary.tags. Builders are immutable
-	// and unbound until the view attaches this screen's message handlers.
-	return view(base.vocabulary.tags as unknown as Builders<Msg>)
+
+/**
+ * Effect UI erases the tag-specific methods in `Vocabulary.tags`. Builders are immutable and unbound until the
+ * view attaches this screen's message handlers.
+ */
+const composed = (tags: unknown, view: ((h: any) => unknown) | undefined): unknown =>
+	view === undefined ? (later: (h: any) => unknown) => later(tags) : view(tags)
+
+/**
+ * Build a view with the immutable shared elements, including when adapting an existing schema.
+ *
+ * To name the messages and leave the rest to be inferred, what the view requires included, call it twice:
+ * `compose<Msg>()((h) => ...)`.
+ */
+export function compose<Msg>(): <A>(view: (h: Builders<Msg>) => A) => A
+export function compose<Msg, A>(view: (h: Builders<Msg>) => A): A
+export function compose(view?: (h: any) => unknown): unknown {
+	return composed(base.vocabulary.tags, view)
 }
 
 export type ComponentEvents = Readonly<Record<string, Schema.Top>>
@@ -340,7 +356,10 @@ export interface StrictStatelessComponent<
 
 export interface BoundDesignSystemUI<Brand extends string, S extends TokenSchema> {
 	readonly screen: ReturnType<typeof Component.withElements<StrictElements<Brand, S>>>
-	readonly compose: <Msg, A>(view: (h: StrictBuilders<Brand, S, Msg>) => A) => A
+	readonly compose: {
+		<Msg>(): <A>(view: (h: StrictBuilders<Brand, S, Msg>) => A) => A
+		<Msg, A>(view: (h: StrictBuilders<Brand, S, Msg>) => A): A
+	}
 	/**
 	 * Type-safe `Renderer.mount` restricted to screens created with this design system's `screen(...)`.
 	 * Passing a screen created with raw `screen(...)` or a different design system is a TypeScript error.
@@ -392,8 +411,8 @@ export function bindDesignSystem<Brand extends string, S extends TokenSchema, Sc
 	const strictVocab = strictBase.vocabulary as unknown as View.Vocabulary<StrictElements<Brand, S>>
 	const boundScreen = Component.withElements<StrictElements<Brand, S>>(strictVocab)
 
-	const boundCompose = <Msg, A>(view: (h: StrictBuilders<Brand, S, Msg>) => A): A =>
-		view(strictBase.vocabulary.tags as unknown as StrictBuilders<Brand, S, Msg>)
+	const boundCompose = ((view?: (h: any) => unknown) =>
+		composed(strictBase.vocabulary.tags, view)) as BoundDesignSystemUI<Brand, S>["compose"]
 
 	const assertStyleInput = (input: unknown, slot: StrictStyleSlot): void => {
 		if (!input) return

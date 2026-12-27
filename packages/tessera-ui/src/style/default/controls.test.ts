@@ -199,7 +199,7 @@ describe("Tessera UI host-mapped controls & default style kit", () => {
 			expect(menuOp).toBeDefined()
 			expect(sheetOp).toBeDefined()
 
-			// Fire native SwiftUI Toggle, DatePicker, and Menu events over wire v2!
+			// Fire native SwiftUI Toggle, DatePicker, and Menu events over wire!
 			yield* native.receive(JSON.stringify(["fire", toggleOp![1], "change", { checked: true }, batches[0]!.seq]))
 			yield* Effect.sleep("25 millis")
 			const seq2 = (yield* harness.peekBatches).at(-1)!.seq

@@ -45,7 +45,7 @@ export const buildDocsCompilers = (): string => {
 				[
 					inlineCode("WebHost.layer() / NativeHost"),
 					"Zero-config runtime hosts",
-					"Scope-managed `<style data-ts-bucket>` injection on Web; lazy `$themes` wire v2 registration & `resync()` replay on SwiftUI.",
+					"Scope-managed `<style data-ts-bucket>` injection on Web; lazy `$themes` wire registration & `resync()` replay on SwiftUI.",
 				],
 			],
 		),
@@ -193,7 +193,7 @@ const livePalette = rune.palette.evaluateAll({ primary: "#E11D48" }, "dark")`,
 	<div data-ts="box" class="${cls(uiStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">SwiftUI Runtime</span>
 		<span data-ts="text" class="${cls(uiStyles.text({ role: "title" }))}">NativeHost + TesseraHost</span>
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Lazily registers pre-resolved <code class="ic">WireTheme</code> tables on <code class="ic">#root</code> (replayed automatically on <code class="ic">resync()</code>) and sends canonical <code class="ic">style</code>, <code class="ic">theme</code>, and <code class="ic">group</code> props rendered by <code class="ic">TesseraStyleModifier</code> &amp; <code class="ic">TesseraButtonStyle</code>.</span>
+		<span data-ts="text" class="${cls(uiStyles.text({ role: "body", tone: "muted" }))}">Lazily registers pre-resolved <code class="ic">WireTheme</code> tables on <code class="ic">#root</code> (replayed automatically on <code class="ic">resync()</code>) and sends canonical <code class="ic">style</code>, <code class="ic">theme</code>, and <code class="ic">group</code> props which <code class="ic">TesseraHost</code> resolves and draws.</span>
 	</div>
 </div>` +
 			callout(

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
-import { component, screen } from "@mapletechlabs/tessera"
+import { component, compose, extendPrimitives, screen } from "@mapletechlabs/tessera"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { expect, it } from "vitest"
@@ -154,4 +154,10 @@ it("dismisses a modal from its backdrop unless it is persistent or the press beg
 	expect(await attempt(false, 150, 150)).toBe("open")
 	expect(await attempt(false, 150, 10)).toBe("open")
 	expect(await attempt(true, 10, 10)).toBe("open")
+})
+
+it("gives a composed view the same elements when the messages are named first", () => {
+	expect(compose<never>()((h) => h)).toBe(compose((h) => h))
+	const own = extendPrimitives({})
+	expect(own.compose<never>()((h) => h)).toBe(own.compose((h) => h))
 })

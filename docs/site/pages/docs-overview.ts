@@ -86,7 +86,7 @@ export const buildDocsOverview = (notices: string): string => {
 			[
 				[inlineCode("h.box"), "Flex, grid, `<details>`, `<dialog>`", "`VStack`, `HStack`, `LazyVGrid`, `DisclosureGroup`, `.sheet`", "Layout, scrolling, modal/dismiss, scoped `.theme()` & `.group()`"],
 				[inlineCode("h.text"), "`<span>`", "`SwiftUI.Text`", "Typography roles, weight, monospace, italic, strikethrough, truncation"],
-				[inlineCode("h.pressable"), "`<button>` or `<a>`", "`SwiftUI.Button` + `TesseraButtonStyle`", "Accessible label, selected, disabled, press, longPress, hover, 120fps press scale"],
+				[inlineCode("h.pressable"), "`<button>` or `<a>`", "`SwiftUI.Button`", "Accessible label, selected, disabled, press, longPress, hover, 120fps press scale"],
 				[inlineCode("h.image"), "`<img>` or CSS mask", "`AsyncImage` or template `Image`", "URL or inline base64 PNG, alt text, template tinting, dimensions"],
 				[inlineCode("h.input"), "`<input>` or `<textarea>`", "`TextField`, `SecureField`, `Slider`, `DatePicker`, file importer", "Value or revision-rebased `InputState`, submit, focus, files, ranges"],
 			],
@@ -126,7 +126,7 @@ export const buildDocsOverview = (notices: string): string => {
 		demoCard({
 			title: "Cross-Platform Screen + Host Mounting",
 			subtitle: "Switch code tabs below to compare the shared screen, WebHost, NativeHost, and SwiftUI registration",
-			badge: "Wire v2",
+			badge: "Wire",
 			centered: true,
 			preview: quickstartPreview,
 			tabs: [
@@ -180,7 +180,7 @@ struct PreferencesRoot: View {
 				[inlineCode("@mapletechlabs/tessera"), "Core primitives, composition & DI", "`component`, `screen`, `bindDesignSystem`, `extendPrimitives`, `HostComponent`"],
 				[inlineCode("@mapletechlabs/tessera/style"), "Tamagui × StyleX & strict DS engine", "`defineTokens`, `createDesignSystem`, `createTheme`, `style`, `variants`, `dynamic`, `createStyles`"],
 				[inlineCode("@mapletechlabs/tessera/web/host"), "Web DOM & shared `WebStyleSheet` host", "`WebHost.layer({ designSystem? })` + `/web/primitives` (`extendWebPrimitives`)"],
-				[inlineCode("@mapletechlabs/tessera/native/host"), "Wire v2 native bridge for SwiftUI", "`NativeHost`, `NativeTransport`, `nativeCapabilitiesLayer` + Swift `Sources/Tessera`"],
+				[inlineCode("@mapletechlabs/tessera/native/host"), "Wire native bridge for SwiftUI", "`NativeHost`, `NativeTransport`, `nativeCapabilitiesLayer` + Swift `Sources/Tessera`"],
 				[inlineCode("@mapletechlabs/tessera/{css,swift,json,rune}"), "Static compilers & GPU adapter", "`generateCss`, `generateSwift`, `generateJson`, `readJson`, `bindRune`"],
 				[inlineCode("@mapletechlabs/tessera/ui"), "Tessera UI controls & fluent UI builders", "`Button`, `Badge`, `Banner`, `Toggle`, `TextField`, `ChoiceGroup`, `Dialog`, `Sheet`, `Menu`, `TabBar`"],
 				[inlineCode("@mapletechlabs/tessera/ui/style"), "Strict Tessera UI DesignSystem & Apple kits", "`ui`, `uiTokens`, `uiThemes`, `uiStyles`, `uiLayouts`, `UiPortableLayer`, `UiAppleLayer`"],
@@ -192,7 +192,7 @@ struct PreferencesRoot: View {
 					lang: "sh",
 					code: `bun install --frozen-lockfile
 bun run check        # icons + strict TypeScript + Vitest suite
-swift test           # SwiftUI host & wire v2 parity checks
+swift test           # SwiftUI host & wire parity checks
 bun run docs         # builds static docs site into docs/site/out/`,
 				},
 			]),
@@ -206,7 +206,7 @@ bun run docs         # builds static docs site into docs/site/out/`,
 	${linkCard("primitives.html", "Primitives & Builders API", "Every prop & event on h.box, h.text, h.pressable, h.image, h.input, InputState & TesseraCommand.", "API Reference")}
 	${linkCard("style-reference.html", "Style Properties Reference", "Exhaustive tables for StyleDeclarations, condition blocks, helpers, StyleEngine & errors.", "API Reference")}
 	${linkCard("design-system.html", "Strict Design Systems", "Lock down tokens, scales & layout-only overrides with createDesignSystem.", "New · PR #16")}
-	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire v2", "WebHost.layer, extendWebPrimitives, NativeHost, Wire v2 opcodes & NativeTestHarness.", "API Reference")}
+	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire", "WebHost.layer, extendWebPrimitives, NativeHost, Wire opcodes & NativeTestHarness.", "API Reference")}
 	${linkCard("host-mapping.html", "Host Component Mapping", "Swap portable 5-primitive controls to native SwiftUI or Web DOM via Effect Layer.", "Docs")}
 	${linkCard("components/index.html", "Tessera UI Components Reference", "Interactive previews, props tables & live ui.createTheme(...) presets for every control.", "Components")}
 </div>`,

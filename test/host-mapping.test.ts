@@ -247,7 +247,7 @@ describe("Idiomatic @effect/ui HostComponent mapping & extensible primitives", (
 			expect(createCard).toBeDefined()
 			expect(createToggle).toBeDefined()
 
-			// Simulate SwiftUI Toggle firing `change` with `{ checked: true }` back over wire v2!
+			// Simulate SwiftUI Toggle firing `change` with `{ checked: true }` back over wire!
 			const toggleId = createToggle![1]
 			yield* native.receive(JSON.stringify(["fire", toggleId, "change", { checked: true }, batches[0]!.seq]))
 			yield* Effect.sleep("25 millis")
