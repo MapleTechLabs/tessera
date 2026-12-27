@@ -51,8 +51,8 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 	const early: Array<string> = []
 	const storage = new Map(Object.entries(options.storage ?? {}))
 	const timers = new Set<ReturnType<typeof setTimeout>>()
-	/** Those that run at once. While there are any, the script still computes. */
-	const due = new Set<ReturnType<typeof setTimeout>>()
+	/** When the script's own timers run. While one of them should have, the script still computes. */
+	const due = new Map<ReturnType<typeof setTimeout>, number>()
 	const cancelled = new Set<number>()
 	let handlers: ScriptHandlers | undefined
 
@@ -66,7 +66,10 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 			batches.push(batch)
 		},
 		whenIdle: (run) => {
-			const look = () => (due.size === 0 ? run() : soon())
+			const look = () => {
+				const now = performance.now()
+				return [...due.values()].some((at) => at <= now) ? soon() : run()
+			}
 			const soon = () => {
 				const timer = setTimeout(() => {
 					timers.delete(timer)
@@ -112,11 +115,12 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 	const kept = (make: typeof setTimeout | typeof setInterval, least: number) => (run: () => void, delay?: number) => {
 		const wait = Math.max(Number.isFinite(delay) ? Number(delay) : 0, least)
 		const timer = make(() => {
-			due.delete(timer)
+			if (make === setInterval) due.set(timer, performance.now() + wait)
+			else due.delete(timer)
 			run()
 		}, wait)
 		timers.add(timer)
-		if (wait === 0) due.add(timer)
+		due.set(timer, performance.now() + wait)
 		return timer
 	}
 	/** Either of the two stops a timer of any kind. */

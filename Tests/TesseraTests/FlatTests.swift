@@ -97,6 +97,20 @@ final class FlatTests: XCTestCase {
         XCTAssertEqual(under.extent(Self.isBlue), CGSize(width: 60, height: 30))
     }
 
+    /// The app may move what the element's own style does not.
+    @MainActor func testMovesWhatARestyleMoves() throws {
+        let stage = Stage()
+        addTeardownBlock { @MainActor in stage.close() }
+        stage.host.register("larger") { element in
+            element.passingDown { $0.restyles.append(TesseraRestyle("larger") { node, style in if node.id == 10 { style.scale = 2 } }) }.box()
+        }
+        try stage.apply([
+            make("larger", 1, in: 0, #""padding":0,"paddingTop":60,"paddingStart":60,"width":200,"height":200"#),
+            make("box", 10, in: 1, red + #","width":40,"height":40"#),
+        ].joined(separator: ","))
+        XCTAssertEqual(stage.extent(Self.isRed), CGSize(width: 80, height: 80))
+    }
+
     /// A picture of words says nothing by itself. Buttons in it speak for themselves.
     @MainActor func testSaysItsWords() throws {
         let stage = try stage([

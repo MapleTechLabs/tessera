@@ -1054,6 +1054,7 @@ export const EMPTY_STYLE: Style = lazyStyle(() => [])
 /**
  * Define an immutable, canonicalized, cross-platform `Style` value.
  * Always returns a `Style` (never a function). Use `variants(...)` for parameterized styles.
+ * `def` may be read later on, so it must not change.
  */
 export function style(def: StyleDef): Style {
 	return defineStyle(() => def)

@@ -88,6 +88,16 @@ describe("a bundled script in a bare context", () => {
 		expect(count).toBeLessThan(90)
 	})
 
+	it("is not idle while a timer is late, and does not wait for one that is not", async () => {
+		app = launchNative(`const log = []
+			__tessera.whenIdle(() => { log.push("idle"); __tessera.storage.set("log", log.join()) })
+			setTimeout(() => log.push("late"), 10)
+			setTimeout(() => log.push("later"), 5000)
+			setInterval(() => {}, 1000)
+			for (const start = performance.now(); performance.now() - start < 30;);`)
+		await expect.poll(() => app!.storage.get("log")).toBe("late,idle")
+	})
+
 	it("does not wait for the timers of a script that was stopped", async () => {
 		app = launchNative(`setTimeout(() => {}, 0)
 			Promise.resolve().then(() => Promise.resolve()).then(() => __tessera.whenIdle(() => __tessera.storage.set("idle", "yes")))`)

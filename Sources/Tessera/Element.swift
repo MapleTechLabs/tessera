@@ -109,7 +109,7 @@ public struct TesseraElement {
 
     /// Draws the element as Tessera draws a box: its own children, or `nodes`, laid out and painted by its style.
     public func box(_ nodes: [TesseraNode]? = nil) -> some View {
-        Contents(element: self, nodes: nodes).modifier(paint)
+        Held(nodes ?? node.shown, Contents(element: self, nodes: nodes)).modifier(paint)
     }
 
     /// This element with a change to what everything inside of it inherits.
@@ -136,7 +136,7 @@ public struct TesseraElement {
     }
 
     private func held(_ nodes: [TesseraNode]) -> some View {
-        Held(nodes, TesseraChildren(nodes)).environment(\.tesseraInherited, passedDown)
+        TesseraChildren(nodes).environment(\.tesseraInherited, passedDown)
     }
 
     /// Whether the slot `name` holds anything to draw.
@@ -150,7 +150,7 @@ public struct TesseraElement {
 }
 
 /// The nodes a view of the app holds. Notes for them what addresses are opened with in there.
-private struct Held<Content: View>: View {
+struct Held<Content: View>: View {
     let nodes: [TesseraNode]
     let content: Content
     @Environment(\.openURL) private var openURL

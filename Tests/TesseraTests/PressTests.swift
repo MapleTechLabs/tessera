@@ -4,18 +4,35 @@ import XCTest
 @testable import Tessera
 
 final class PressTests: XCTestCase {
-    /// The app's own view decides what opens the addresses in it.
+    /// The app's own view decides what opens the addresses in it, however it draws them, until they are moved out of it.
     @MainActor func testOpensLinksAsTheViewAroundItSays() throws {
-        let stage = Stage()
-        defer { stage.close() }
-        var opened: [String] = []
-        stage.host.register("router") { element in
-            VStack { element.children }.environment(\.openURL, OpenURLAction { opened.append($0.absoluteString); return .handled })
-        }
         let style = #""style":{"h":"link","e":[{"c":{},"d":{"width":300,"height":400,"background":[1,0,0,1]}}]}"#
-        try stage.apply(#"["create",1,"ts:router"],["create",2,"ts:pressable"],["props",2,{"href":"https://example.com/",\#(style)}],["insert",1,2,null],["insert",0,1,null]"#)
-        stage.click(150, 200)
-        XCTAssertEqual(opened, ["https://example.com/"])
+        let link = #"["create",2,"ts:pressable"],["props",2,{"href":"https://example.com/",\#(style)}]"#
+        let ways: [(String, @MainActor (TesseraElement) -> AnyView)] = [
+            ("children", { element in AnyView(VStack { element.children }) }), ("box", { AnyView($0.box()) }),
+            ("by hand", { element in AnyView(VStack { TesseraChildren(element.node.children) }) }), ("slot", { element in AnyView(VStack { element.slot("top") }) }),
+        ]
+        for (name, draw) in ways {
+            let stage = Stage()
+            defer { stage.close() }
+            var (inside, outside) = (0, 0)
+            stage.host.register("outer") { element in
+                element.box().environment(\.openURL, OpenURLAction { _ in outside += 1; return .handled })
+            }
+            stage.host.register("router") { element in
+                draw(element).environment(\.openURL, OpenURLAction { _ in inside += 1; return .handled })
+            }
+            let inSlot = name == "slot"
+            let slot = #"["create",3,"ts:slot"],["props",3,{"name":"top"}],["insert",3,2,null],["insert",1,3,null]"#
+            try stage.apply(#"["create",9,"ts:outer"],["create",1,"ts:router"],\#(link),"#
+                + (inSlot ? slot : #"["insert",1,2,null]"#) + #",["insert",9,1,null],["insert",0,9,null]"#)
+            stage.click(150, 200)
+            XCTAssertEqual([inside, outside], [1, 0], name)
+            // Under a plain box in the outer one.
+            try stage.apply(#"["create",4,"ts:box"],["insert",4,\#(inSlot ? 3 : 2),null],["insert",9,4,1],["remove",1]"#)
+            stage.click(150, 200)
+            XCTAssertEqual([inside, outside], [1, 1], name + ", moved")
+        }
     }
 
     @MainActor private func stage() -> Stage {

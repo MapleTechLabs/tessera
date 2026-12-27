@@ -112,12 +112,12 @@ enum TabIcon {
               )
         else { return nil }
         context.scaleBy(x: scale, y: scale)
-        let frame = TesseraStyle.ImageFit.contain.frame(picture.size, .topLeading, in: CGRect(x: 0, y: 0, width: side, height: side))
+        let frame = TesseraStyle.ImageFit.contain.frame(picture.size, .center, in: CGRect(x: 0, y: 0, width: side, height: side))
         switch picture {
-        case .bitmap(let image): context.draw(image, in: frame.offsetBy(dx: 0, dy: side - frame.height))
+        case .bitmap(let image): context.draw(image, in: frame)
         case .drawing(let drawing):
             guard drawing.box.width > 0, drawing.box.height > 0 else { return nil }
-            context.translateBy(x: 0, y: side)
+            context.translateBy(x: frame.minX, y: side - frame.minY)
             context.scaleBy(x: frame.width / drawing.box.width, y: -frame.height / drawing.box.height)
             context.translateBy(x: -drawing.box.minX, y: -drawing.box.minY)
             context.clip(to: drawing.box)

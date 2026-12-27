@@ -175,6 +175,12 @@ public final class TesseraNode: Identifiable {
         for child in _children { child.tellNearAgain() }
     }
 
+    /// It stands in another view now. What a slot holds is noted on its children.
+    func forgetOpenURL() {
+        openURL = nil
+        if tag == "ts:slot" { for child in _children { child.forgetOpenURL() } }
+    }
+
     /// That of the nearest view of the app around it, or what the whole view has.
     var nearestOpenURL: OpenURLAction? {
         var next: TesseraNode? = self

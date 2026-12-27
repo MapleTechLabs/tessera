@@ -93,7 +93,7 @@ public final class TesseraHost {
         reveal.start(staging.tops(nodes))
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
         for node in staging.moved(nodes) {
-            node.openURL = nil
+            node.forgetOpenURL()
             node.tellNearAgain()
         }
         for request in staging.commands { post(["reply", request, false, "unsupported"]) }

@@ -224,7 +224,7 @@ public struct TesseraChildren: View {
 
     public init(_ nodes: [TesseraNode]) { self.nodes = nodes }
 
-    public var body: some View { ForEach(nodes) { Alone(node: $0) } }
+    public var body: some View { Held(nodes, ForEach(nodes) { Alone(node: $0) }) }
 
     private struct Alone: View {
         let node: TesseraNode

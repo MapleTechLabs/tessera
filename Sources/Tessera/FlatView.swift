@@ -240,7 +240,8 @@ private struct Maker {
         let node = element.node, style = element.style
         guard node.host?.renderer(for: node.tag) == nil, node.events.isEmpty, node.props["group"] == nil,
               node.sheet?.states.isDisjoint(with: [.hover, .press, .focus, .focusWithin]) != false,
-              node.sheet?.properties.isDisjoint(with: Maker.moving) != false,
+              // A restyle may move what its own style does not.
+              node.sheet?.properties.isDisjoint(with: Maker.moving) != false, !style.isMoved,
               Flat.Look.canDraw(style), !(style.isFilledWithText && element.textStyle.color == nil),
               !(style.textBorder != nil && element.textStyle.color == nil)
         else { return false }
