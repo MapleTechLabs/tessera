@@ -49,6 +49,26 @@ final class RevealTests: XCTestCase {
         XCTAssertEqual(stage.host.root.shown.map(\.id), [2])
     }
 
+    /// A strip has a part of the screen, so what stands below it is there at once.
+    @MainActor func testGivesAStripOnlyItsPart() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        let strip = page(1000, 400, in: 1) + ##",["props",1000,{"scroll":"horizontal"}]"##
+        try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + strip + "," + page(100_000, 7, in: 1))
+        XCTAssertNotNil(stage.host.nodes[1000]?.shownFirst)
+        XCTAssertNil(stage.host.nodes[1]?.shownFirst)
+        XCTAssertNil(stage.host.nodes[100_000]?.shownFirst)
+    }
+
+    /// Strips of a few cards leave the room they did not need to those below.
+    @MainActor func testDrawsManyShortStripsAtOnce() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        let strips = (0..<8).map { page(1000 * ($0 + 1), 3, in: 1) + ##",["props",\##(1000 * ($0 + 1)),{"scroll":"horizontal"}]"## }
+        try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + strips.joined(separator: ","))
+        XCTAssertEqual(stage.host.nodes.values.filter { $0.shownFirst != nil }.map(\.id), [])
+    }
+
     @MainActor func testDrawsASmallPageAtOnce() throws {
         let stage = Stage()
         defer { stage.close() }

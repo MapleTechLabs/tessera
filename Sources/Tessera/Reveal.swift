@@ -34,9 +34,10 @@ final class Reveal {
     private func show(_ node: TesseraNode, _ left: inout Int) {
         guard let children = node.parts else { return left -= node.count(upTo: max(left, 1)) }
         guard node.isStrip else { return show(children, of: node, from: 0, &left) }
-        var own = min(Reveal.strip, max(left, 0))
-        left -= own
+        let most = min(Reveal.strip, max(left, 0))
+        var own = most
         show(children, of: node, from: 0, &own)
+        left -= most - max(own, 0)
     }
 
     private func show(_ children: [TesseraNode], of node: TesseraNode, from start: Int, _ left: inout Int) {

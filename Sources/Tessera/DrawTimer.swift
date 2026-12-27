@@ -15,10 +15,11 @@ final class DrawTimer {
     /// Runs `apply`, which starts a draw or is one more part of the one under way.
     func time(_ batch: TesseraBatch, apply: () -> Void) {
         changes += batch.operations.count
-        let isFirst = started == nil
-        if isFirst { started = (.now, Self.computed) }
+        guard started == nil else { return apply() }
+        started = (.now, Self.computed)
+        let interval = Self.signposter.beginInterval("draw")
         apply()
-        if isFirst { whenIdle(Self.signposter.beginInterval("draw")) }
+        whenIdle(interval)
     }
 
     private func whenIdle(_ interval: OSSignpostIntervalState) {

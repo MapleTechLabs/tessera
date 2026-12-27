@@ -79,12 +79,15 @@ public final class TesseraNode: Identifiable {
     }
 
     /// Whether SwiftUI makes its rows only as they come into view.
-    var isLazy: Bool { children.count > TesseraNode.many && sheet?.isRow != true && !isStrip }
+    var isLazy: Bool {
+        children.count > TesseraNode.many && sheet?.isRow != true && string("axis") != "horizontal" && !isStrip
+    }
 
     /// Whether some of its children may be drawn later than others.
     var mayWait: Bool { tag == "ts:box" || host?.isBox(tag) == false }
 
-    var isStrip: Bool { sheet?.isStrip == true }
+    /// Whether it scrolls sideways, which its style or the element itself says.
+    var isStrip: Bool { sheet?.isStrip == true || string("scroll") == "horizontal" }
 
     /// How many elements it is, as far as that is of interest.
     func count(upTo most: Int) -> Int {

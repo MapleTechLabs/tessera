@@ -186,12 +186,12 @@ private struct Maker {
 
     mutating func children(_ element: TesseraElement, _ nodes: [TesseraNode]) -> [Flat] {
         let inherited = element.passedDown
-        var flats = nodes.flatMap { flats($0, inherited, element.colorScheme) }
+        var drawn = nodes.flatMap { flats($0, inherited, element.colorScheme) }
         if let line = element.style.divider, element.style.arrangement.direction == .column, nodes.count > 1 {
             let inset = EdgeInsets(top: 0, leading: element.style.dividerInsetStart, bottom: 0, trailing: element.style.dividerInsetEnd)
-            flats += (1..<nodes.count).map { Flat(.line(line, above: $0), inset: inset) }
+            drawn += (1..<nodes.count).map { Flat(.line(line, above: $0), inset: inset) }
         }
-        return flats
+        return drawn
     }
 
     private mutating func flats(_ node: TesseraNode, _ inherited: TesseraInherited, _ scheme: ColorScheme) -> [Flat] {
