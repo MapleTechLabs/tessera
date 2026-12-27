@@ -101,17 +101,39 @@ enum TabIcon {
         return image
     }
 
-    /// Drawn without the GPU, which `cgImage` of the renderer needs and a virtual Mac may not have.
+    /// Only how much of a pixel it covers matters. A renderer of SwiftUI takes many times as long as the paths do.
     static func drawn(_ address: String) -> CGImage? {
-        guard Pictures.ready(address) != nil, let space = CGColorSpace(name: CGColorSpace.sRGB),
+        let side = 24.0, scale = 3.0
+        guard let picture = Pictures.ready(address), picture.size.width > 0, picture.size.height > 0,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
-                data: nil, width: 72, height: 72, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                data: nil, width: Int(side * scale), height: Int(side * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               )
         else { return nil }
-        context.scaleBy(x: 3, y: 3)
-        ImageRenderer(content: TesseraPicture(address, isTemplate: true).frame(width: 24, height: 24))
-            .render(rasterizationScale: 3) { _, draw in draw(context) }
+        context.scaleBy(x: scale, y: scale)
+        let frame = TesseraStyle.ImageFit.contain.frame(picture.size, .topLeading, in: CGRect(x: 0, y: 0, width: side, height: side))
+        switch picture {
+        case .bitmap(let image): context.draw(image, in: frame.offsetBy(dx: 0, dy: side - frame.height))
+        case .drawing(let drawing):
+            guard drawing.box.width > 0, drawing.box.height > 0 else { return nil }
+            context.translateBy(x: 0, y: side)
+            context.scaleBy(x: frame.width / drawing.box.width, y: -frame.height / drawing.box.height)
+            context.translateBy(x: -drawing.box.minX, y: -drawing.box.minY)
+            context.clip(to: drawing.box)
+            for shape in drawing.shapes {
+                // In the colours of the picture, or the first of them waits for a converter.
+                if let ink = CGColor(colorSpace: space, components: [0, 0, 0, shape.opacity]) { context.setFillColor(ink) }
+                if shape.fill != nil {
+                    context.addPath(shape.path.cgPath)
+                    context.fillPath(using: shape.isEvenOdd ? .evenOdd : .winding)
+                }
+                if shape.line != nil {
+                    context.addPath(shape.path.strokedPath(shape.stroke).cgPath)
+                    context.fillPath()
+                }
+            }
+        }
         return context.makeImage()
     }
 }
