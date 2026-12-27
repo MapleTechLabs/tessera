@@ -83,6 +83,9 @@ final class StyleSheet: Sendable {
     let groups: Set<String>
     /// Every property it sets, under any condition.
     let properties: Set<String>
+    /// What a view with this style has to be able to paint. It does not change with the states, so that a hover
+    /// or a press never makes a view anew.
+    let paints: Paints
     @MainActor private var resolved: [StyleContext: TesseraStyle] = [:]
 
     init(_ style: Value) {
@@ -103,6 +106,8 @@ final class StyleSheet: Sendable {
             .union(rules.contains(where: \.condition.isInteraction) ? .disabled : [])
         groups = Set(rules.compactMap(\.condition.group))
         properties = rules.reduce(into: Set(base.keys)) { $0.formUnion($1.declarations.keys) }
+        paints = Paints(properties)
+        Undrawn.report(properties: properties)
     }
 
     /// Resolves the style, or remembers how it did: most elements of a page share theirs with others.
@@ -162,5 +167,31 @@ struct Declarations {
         return TesseraLine(
             color: color, width: value["width"]?.cgFloatValue ?? 1, isDashed: value["style"]?.stringValue == "dashed"
         )
+    }
+}
+
+/// The groups of modifiers a style may need.
+struct Paints: OptionSet, Sendable {
+    let rawValue: Int
+    static let behind = Paints(rawValue: 1)
+    static let outline = Paints(rawValue: 2)
+    static let clip = Paints(rawValue: 4)
+    static let transform = Paints(rawValue: 8)
+    static let transition = Paints(rawValue: 16)
+
+    private static let groups: [(Paints, Set<String>)] = [
+        (.behind, ["background", "backgroundOverlay", "backgroundGradient", "material", "shadow"]),
+        (.outline, [
+            "borderColor", "borderWidth", "borderTop", "borderBottom", "borderStart", "borderEnd", "ring", "focusRing",
+        ]),
+        (.clip, ["overflow"]),
+        (.transform, ["opacity", "scale", "rotate", "translateX", "translateY"]),
+        (.transition, ["transition"]),
+    ]
+
+    init(rawValue: Int) { self.rawValue = rawValue }
+
+    init(_ properties: Set<String>) {
+        self = Paints.groups.reduce(into: []) { if !properties.isDisjoint(with: $1.1) { $0.insert($1.0) } }
     }
 }

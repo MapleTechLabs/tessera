@@ -64,6 +64,10 @@ public struct TesseraElement {
     public var passedDown: TesseraInherited {
         var inner = inherited
         inner.text = textStyle
+        // A web button centres its words, whatever is around it. A link does not.
+        if node.tag == "ts:pressable", style.text.alignment == nil, node.string("href").isEmpty {
+            inner.text.alignment = .center
+        }
         inner.themes = theme.chain
         if node.tag == "ts:pressable" { inner.isInPressable = true }
         if let name = groupName {
@@ -80,6 +84,11 @@ public struct TesseraElement {
         case .bool(true): StyleSheet.nearestGroup
         default: nil
         }
+    }
+
+    /// Draws the element as Tessera draws a box: its own children, or `nodes`, laid out and painted by its style.
+    public func box(_ nodes: [TesseraNode]? = nil) -> some View {
+        Contents(element: self, nodes: nodes).modifier(paint)
     }
 
     /// Its children, without those in a slot.
@@ -114,6 +123,11 @@ public struct TesseraResolver: DynamicProperty {
 
     /// `states` are those only the view knows of: hover, press, and a focus of its own.
     public func element(_ node: TesseraNode, states: TesseraStates = []) -> TesseraElement {
+        element(node, states: states, in: inherited)
+    }
+
+    /// The same for a node that stands somewhere else than this view, inside of what `inherited` comes from.
+    func element(_ node: TesseraNode, states: TesseraStates = [], in inherited: TesseraInherited) -> TesseraElement {
         var theme = TesseraTheme(tables: node.host?.themes ?? .none, chain: inherited.themes)
         if let own = node.props["theme"]?.stringValue { theme = theme.scoped(to: own) }
         let sheet = node.sheet
@@ -125,12 +139,13 @@ public struct TesseraResolver: DynamicProperty {
         if hasGroup || sheet?.states.contains(.focusWithin) == true, node.holdsFocus { states.insert(.focusWithin) }
         // A theme may be for one scheme only, such as a picture of the dark one in some settings.
         let scheme = theme.colorScheme ?? scheme
-        let style = sheet?.resolve(StyleContext(
+        var style = sheet?.resolve(StyleContext(
             theme: theme, isDark: scheme == .dark, isRegular: isRegular, reducesMotion: reducesMotion,
             states: states, groups: inherited.groups
-        ))
+        )) ?? TesseraStyle()
+        style.read(node)
         return TesseraElement(
-            node: node, style: style ?? TesseraStyle(), hasStyle: sheet != nil, inherited: inherited,
+            node: node, style: style, hasStyle: sheet != nil, inherited: inherited,
             theme: theme, colorScheme: scheme, states: states
         )
     }
@@ -141,16 +156,5 @@ public struct TesseraResolver: DynamicProperty {
         #else
         sizeClass == .regular
         #endif
-    }
-}
-
-/// Draws nodes one after another, each by the view registered for its tag or by Tessera's own.
-public struct TesseraChildren: View {
-    private let nodes: [TesseraNode]
-
-    public init(_ nodes: [TesseraNode]) { self.nodes = nodes }
-
-    public var body: some View {
-        ForEach(nodes) { ElementView(node: $0) }
     }
 }

@@ -168,3 +168,31 @@ let host = TesseraHost(send: sendToJS)
 A view is drawn again when something it read from `ctx` changes, and not otherwise. If it shows state of your own, keep that state in an `@Observable` object or pass it through the environment.
 
 To decide yourself which children to draw and where, use the nodes. `ctx.node.children` are the element's `TesseraNode`s, `TesseraChildren(nodes)` draws any of them, and `ctx.style` is the resolved style. A `TesseraResolver` in a view of your own resolves elements where that view stands.
+
+### Sizes, places and children
+
+The view gets the size and the place its style asks for, by the same rules as on the web. `ctx.surface` fills that size and paints it. An element that is a box with something extra can start from Tessera's own box:
+
+```swift
+host.register("fan") { ctx in
+    FanView(ctx: ctx)
+}
+
+struct FanView: View {
+    let ctx: TesseraElement
+
+    var body: some View {
+        // The element's own layout and paint around its own children.
+        ctx.box().tesseraPlacement(ctx.style.placement)
+    }
+}
+```
+
+- `ctx.box(nodes)` draws other nodes in place of the children.
+- `.tesseraPlacement(_:)` on the outermost view overrules the style's size, margins, `grow` and pins.
+- `TesseraLayout(arrangement) { ... }` lays out any views by the web's flex and grid rules. Give a view inside of it a `.tesseraPlacement(_:)` to size it.
+- `TesseraChildren(nodes)` works in any SwiftUI container. Each child is as large as its style says, or as its content.
+- What is pinned, transformed or see-through stands over its siblings, as on the web. A view of yours that has to stand over such a sibling needs its own `.zIndex(1)`, where its web element has `position: relative`.
+- `ctx.inherited` is what the elements around it pass down, and `ctx.textStyle` the type of its own words. Set the environment value `tesseraInherited` to change it for what you draw inside.
+
+Set `host.font` to draw with your own typefaces. It gets the resolved text style and the size to draw at.

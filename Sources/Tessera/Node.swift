@@ -19,6 +19,10 @@ public final class TesseraNode: Identifiable {
     /// Whether this element or one inside it has the keyboard's focus.
     public internal(set) var holdsFocus = false
     var sheet: StyleSheet?
+    /// Whether it may stand outside the line of its siblings. Its parent asks, without being drawn again for it.
+    var mayBePinned: Bool { _sheet?.properties.contains("pin") == true }
+    /// Whether its style may put it over or under its siblings. It does not change with the states.
+    var mayHaveDepth: Bool { sheet?.properties.isDisjoint(with: TesseraStyle.depths) == false }
     @ObservationIgnored public internal(set) weak var parent: TesseraNode?
     @ObservationIgnored weak var host: TesseraHost?
 

@@ -1,7 +1,28 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct Input: View {
+/// `ts:input`, painted by its style.
+struct InputView: View {
+    let node: TesseraNode
+    private let resolver = TesseraResolver()
+    @State private var isHovered = false
+
+    init(node: TesseraNode) { self.node = node }
+
+    var body: some View {
+        let _ = node.host?.onDraw?(node.id)
+        let element = resolver.element(node, states: isHovered ? .hover : [])
+        if element.style.isHidden != true {
+            Input(node: node, onFiles: node.host?.onFiles)
+                .modifier(Ambient(text: element.textStyle, host: node.host))
+                .padding(element.style.arrangement.inset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(Standing(element: element, isHovered: $isHovered))
+        }
+    }
+}
+
+private struct Input: View {
     let node: TesseraNode
     let onFiles: (([URL]) -> Void)?
     @State private var draft: String

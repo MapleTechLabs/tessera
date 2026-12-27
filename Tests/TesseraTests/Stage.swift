@@ -2,6 +2,15 @@
 import SwiftUI
 @testable import Tessera
 
+/// Has scroll bars lie over the content, as on a phone. A Mac without a trackpad, such as in CI, gives them room.
+@MainActor
+let overlaysScrollBars: Void = {
+    let defaults = UserDefaults.standard
+    var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+    arguments["AppleShowScrollBars"] = "WhenScrolling"
+    defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+}()
+
 /// A screen in a window.
 @MainActor
 final class Stage {
@@ -16,6 +25,7 @@ final class Stage {
     private(set) var context: TesseraElement?
 
     init() {
+        overlaysScrollBars
         var post: (String) -> Void = { _ in }
         host = TesseraHost { post($0) }
         view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height))
