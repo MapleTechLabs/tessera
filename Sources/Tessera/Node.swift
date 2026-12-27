@@ -19,12 +19,16 @@ public final class TesseraNode: Identifiable {
     /// Whether this element or one inside it has the keyboard's focus.
     public internal(set) var holdsFocus = false
     var sheet: StyleSheet?
-    /// Whether it may stand outside the line of its siblings. Its parent asks, without being drawn again for it.
-    var mayBePinned: Bool { _sheet?.properties.contains("pin") == true }
+    /// Whether it may stand outside the line of its siblings. Its parent asks, and is drawn again for this alone and
+    /// not for every other change of the style.
+    fileprivate(set) var mayBePinned = false
     /// Whether its style may put it over or under its siblings. It does not change with the states.
     var mayHaveDepth: Bool { sheet?.properties.isDisjoint(with: TesseraStyle.depths) == false }
     @ObservationIgnored public internal(set) weak var parent: TesseraNode?
     @ObservationIgnored weak var host: TesseraHost?
+    /// Whether `autofocus` was done. A row that comes back into view must not take the focus again.
+    @ObservationIgnored var wasFocused = false
+    @ObservationIgnored var typed: Typed?
 
     init(id: Int, tag: String, host: TesseraHost?) {
         self.id = id
@@ -65,7 +69,7 @@ public final class TesseraNode: Identifiable {
     func setHoldsFocus(_ focused: Bool) {
         var node: TesseraNode? = self
         while let current = node {
-            let holds = focused || (current !== self && current.children.contains(where: \.holdsFocus))
+            let holds = focused || current.children.contains(where: \.holdsFocus)
             if current.holdsFocus != holds { current.holdsFocus = holds }
             node = current.parent
         }
@@ -223,7 +227,11 @@ struct Staging {
             }
             guard let node = nodes[id] else { continue }
             if let props = draft.props, props != node.props { node.props = props }
-            if case .set(let sheet) = draft.style, sheet !== node.sheet { node.sheet = sheet }
+            if case .set(let sheet) = draft.style, sheet !== node.sheet {
+                node.sheet = sheet
+                let mayBePinned = sheet?.properties.contains("pin") == true
+                if node.mayBePinned != mayBePinned { node.mayBePinned = mayBePinned }
+            }
             if let text = draft.text, text != node.text { node.text = text }
             if let events = draft.events, events != node.events { node.events = events }
             if draft.movesChildren {

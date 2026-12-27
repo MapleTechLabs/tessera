@@ -6,11 +6,16 @@ extension TesseraElement {
     /// The view gets the size the element's style gives it, and stands in it by `align` and `justify`.
     public var surface: some ViewModifier { TesseraSurface(element: self) }
 
-    var paint: Paint { Paint(style: style, paints: paints, current: textStyle.color) }
+    var paint: Paint { Paint(style: style, paints: paints, current: textStyle.color, takesTouches: !ignoresTouches) }
 
     private var paints: Paints {
         var paints = node.sheet?.paints ?? []
         if node.tag == "ts:box", node.flag("fill") { paints.insert(.behind) }
+        if !inherited.restyles.isEmpty {
+            paints.formUnion([.behind, .outline, .clip, .transform])
+            // Without one of its own, it moves along with what is around it.
+            if style.transition != nil { paints.insert(.transition) }
+        }
         return paints
     }
 }
@@ -51,11 +56,13 @@ struct Paint: ViewModifier {
     let paints: Paints
     /// The colour of the element's text.
     let current: TesseraColor?
+    /// Whether what it paints keeps touches from what lies under it.
+    var takesTouches = true
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
         content
-            .modifier(Behind(isOn: paints.contains(.behind), style: style, current: current))
+            .modifier(Behind(isOn: paints.contains(.behind), style: style, current: current, takesTouches: takesTouches))
             .modifier(Clip(isOn: paints.contains(.clip), style: style))
             .modifier(Outline(isOn: paints.contains(.outline), style: style, current: current))
             .modifier(Transform(isOn: paints.contains(.transform), style: style))
@@ -66,9 +73,10 @@ struct Paint: ViewModifier {
         let isOn: Bool
         let style: TesseraStyle
         let current: TesseraColor?
+        let takesTouches: Bool
 
         func body(content: Content) -> some View {
-            if isOn { content.background { Background(style: style, current: current).allowsHitTesting(false) } }
+            if isOn { content.background { Background(style: style, current: current).allowsHitTesting(takesTouches) } }
             else { content }
         }
     }

@@ -24,7 +24,15 @@ struct InputState: Equatable {
     var payload: [String: Any] { ["value": text, "rev": rev, "edit": edit] }
 }
 
-struct Editing {
+/// What someone made of a field. It outlives the field's view, which goes when it is hidden or far out of sight.
+struct Typed: Equatable {
+    let text: String
+    let editing: Editing?
+    /// What the script had set at the time. A new value of its own beats what was typed before.
+    let value: String
+}
+
+struct Editing: Equatable {
     private(set) var current: InputState
     private var history: [Int: String]
 

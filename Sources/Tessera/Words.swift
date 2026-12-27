@@ -103,7 +103,8 @@ struct Ambient: ViewModifier {
         let color: Color?
 
         func body(content: Content) -> some View {
-            if let color { content.foregroundStyle(color) } else { content }
+            // The same view either way, so that a colour that comes with the focus does not cost the focus.
+            content.foregroundStyle(color.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
         }
     }
 }
@@ -112,6 +113,8 @@ struct Ambient: ViewModifier {
 struct Words: View {
     let words: AttributedString
     let face: Typeface
+    /// Whether what is under it gets the touches.
+    let ignoresTouches: Bool
     var lineLimit: Int?
 
     var body: some View {
@@ -124,9 +127,18 @@ struct Words: View {
             line(words).lineLimit(lineLimit ?? (isOneLine ? 1 : nil))
             if !isOneLine, let stacked { line(stacked).lineLimit(nil).hidden().accessibilityHidden(true) }
         }
+        .allowsHitTesting(!ignoresTouches)
     }
 
-    private func line(_ words: AttributedString) -> some View {
+    @ViewBuilder private func line(_ words: AttributedString) -> some View {
+        if let color = face.text.bars {
+            text(words).opacity(0).overlay { Bars(color: color.color, lineHeight: face.lineHeight ?? face.size * 1.2) }
+        } else {
+            text(words)
+        }
+    }
+
+    private func text(_ words: AttributedString) -> some View {
         Text(words)
             .font(face.font)
             .multilineTextAlignment(face.text.alignment ?? .leading)
@@ -148,6 +160,25 @@ struct Words: View {
         stacked.append(words[start...])
         return stacked
     }
+}
+
+/// A bar for each line of text, as long as the words and thinner than the line.
+private struct Bars: View {
+    let color: Color
+    let lineHeight: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                ForEach(0..<lines(in: geometry.size.height), id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 4).fill(color).frame(height: lineHeight * 0.64)
+                        .frame(height: lineHeight)
+                }
+            }
+        }
+    }
+
+    private func lines(in height: CGFloat) -> Int { lineHeight > 0 ? max(Int((height / lineHeight).rounded()), 1) : 0 }
 }
 
 private struct LineHeight: ViewModifier {
@@ -260,7 +291,9 @@ struct TextView: View {
     @ViewBuilder private func content(_ element: TesseraElement) -> some View {
         var run = AttributedString()
         if gather(element, into: &run) {
-            Words(words: run, face: face(element), lineLimit: element.style.lineLimit)
+            Words(
+                words: run, face: face(element), ignoresTouches: element.ignoresTouches, lineLimit: element.style.lineLimit
+            )
         } else {
             // Something that is no text stands between the words, which then flow around it one by one.
             var flow = TesseraArrangement(.row, align: .baseline)
@@ -311,7 +344,7 @@ private struct Flow: View {
         ForEach(nodes) { node in
             if node.tag == "#text" {
                 ForEach(Array(Flow.words(node.text).enumerated()), id: \.offset) { _, word in
-                    Words(words: face.run(word), face: face)
+                    Words(words: face.run(word), face: face, ignoresTouches: element.ignoresTouches)
                 }
             } else {
                 ElementView(node: node)
@@ -344,7 +377,7 @@ struct BareText: View {
     var body: some View {
         if !node.text.isEmpty {
             let face = Typeface(text: inherited.text, scale: scale.wrappedValue, host: node.host)
-            Words(words: face.run(node.text), face: face)
+            Words(words: face.run(node.text), face: face, ignoresTouches: inherited.ignoresTouches)
         }
     }
 }

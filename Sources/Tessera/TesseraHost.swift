@@ -8,9 +8,13 @@ public final class TesseraHost {
 
     public private(set) var root: TesseraNode
     private(set) var themes = ThemeTables.none
+    /// The sheets anywhere in the view.
+    private(set) var modals: [TesseraNode] = []
+    @ObservationIgnored private var fields: [TesseraNode] = []
     @ObservationIgnored private(set) var nodes: [Int: TesseraNode] = [:]
     @ObservationIgnored private(set) var sequence = 0
     @ObservationIgnored private var renderers: [String: Renderer] = [:]
+    @ObservationIgnored private var boxless: Set<String> = []
     @ObservationIgnored private let reader = TesseraBatchReader()
     @ObservationIgnored private let send: (String) -> Void
 
@@ -18,8 +22,13 @@ public final class TesseraHost {
     @ObservationIgnored public var onFiles: (([URL]) -> Void)?
 
     /// The app's own faces, such as for the font tokens of its design system. It gets a style and the size to draw
-    /// it at, which follows the text size someone set. Nil leaves the style to the system's font.
+    /// it at, which follows the text size someone set. Nil leaves the style to the system's font. Set it before the
+    /// first batch.
     @ObservationIgnored public var font: ((TesseraTextStyle, CGFloat) -> Font?)?
+
+    /// Gets the address of a link that was pressed, such as to hand the app's own pages to its router. True if it
+    /// dealt with it. The system opens the others.
+    @ObservationIgnored public var onLink: ((String) -> Bool)?
 
     /// Told of each element that is drawn, for tests.
     @ObservationIgnored var onDraw: ((Int) -> Void)?
@@ -34,15 +43,21 @@ public final class TesseraHost {
 
     /// Draws every element named `tag` with `content`, also one of Tessera's own such as `box`. Call it before the
     /// first batch: what is on screen already is not drawn again for it.
+    ///
+    /// One that is not a box takes no part in the layout. Return its `element.passthrough` from `content`, and its
+    /// children stand among its siblings, like `display: contents` on the web.
     @discardableResult
     public func register<Content: View>(
-        _ tag: String, @ViewBuilder _ content: @escaping @MainActor (TesseraElement) -> Content
+        _ tag: String, isBox: Bool = true, @ViewBuilder _ content: @escaping @MainActor (TesseraElement) -> Content
     ) -> Self {
-        renderers[tag.contains(":") ? tag : "ts:\(tag)"] = { AnyView(content($0)) }
+        let tag = tag.contains(":") ? tag : "ts:\(tag)"
+        renderers[tag] = { AnyView(content($0)) }
+        if isBox { boxless.remove(tag) } else { boxless.insert(tag) }
         return self
     }
 
     func renderer(for tag: String) -> Renderer? { renderers[tag] }
+    func isBox(_ tag: String) -> Bool { !boxless.contains(tag) }
 
     /// The node with this id, while it is in the tree.
     public func node(_ id: Int) -> TesseraNode? { nodes[id] }
@@ -60,8 +75,20 @@ public final class TesseraHost {
         nodes = staging.commit(host: self)
         sequence = batch.sequence
         if batch.resets { root = nodes[0]! }
+        fields = nodes.values.filter { $0.tag == "ts:input" }
+        let modals = nodes.values.filter(\.isModal).sorted { $0.id < $1.id }
+        if !modals.elementsEqual(self.modals, by: ===) { self.modals = modals }
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
         for request in staging.commands { post(["reply", request, false, "unsupported"]) }
+    }
+
+    /// Whether a field stands somewhere inside of `node`.
+    func hasField(inside node: TesseraNode) -> Bool {
+        fields.contains { field in
+            var next: TesseraNode? = field
+            while let current = next, current !== node { next = current.parent }
+            return next != nil
+        }
     }
 
     /// Reports an event, unless the script does not listen to it or the node is not in the tree any more.
@@ -85,5 +112,9 @@ public struct TesseraView: View {
 
     public init(host: TesseraHost) { self.host = host }
 
-    public var body: some View { ElementView(node: host.root) }
+    public var body: some View {
+        ElementView(node: host.root)
+            .background { Modals(around: host.root) }
+            .environment(\.presentsModals, false)
+    }
 }

@@ -193,6 +193,29 @@ struct FanView: View {
 - `TesseraLayout(arrangement) { ... }` lays out any views by the web's flex and grid rules. Give a view inside of it a `.tesseraPlacement(_:)` to size it.
 - `TesseraChildren(nodes)` works in any SwiftUI container. Each child is as large as its style says, or as its content.
 - What is pinned, transformed or see-through stands over its siblings, as on the web. A view of yours that has to stand over such a sibling needs its own `.zIndex(1)`, where its web element has `position: relative`.
-- `ctx.inherited` is what the elements around it pass down, and `ctx.textStyle` the type of its own words. Set the environment value `tesseraInherited` to change it for what you draw inside.
+- `ctx.inherited` is what the elements around it pass down, and `ctx.textStyle` the type of its own words. `ctx.passingDown { $0.text.weight = 600 }` is the element with a change to it, whose `box()` and `children` hand the change on.
 
-Set `host.font` to draw with your own typefaces. It gets the resolved text style and the size to draw at.
+### Elements that are no box
+
+Some elements only change what is inside of them, such as one that draws a page as blanks while it loads. On the web they are `display: contents`. Register them with `isBox: false` and return `ctx.passthrough`, and their children stand among the element's siblings. A `TesseraRestyle` changes the style of every element inside:
+
+```swift
+host.register("loading", isBox: false) { ctx in
+    let isBlank = ctx.bool("blank")
+    ctx.passingDown { inherited in
+        guard isBlank else { return }
+        inherited.text.bars = TesseraColor(r: 0.5, g: 0.5, b: 0.5, a: 0.2)
+        inherited.restyles.append(TesseraRestyle("blank") { node, style in
+            if node.tag == "ts:image" { style.opacity = 0 }
+        })
+    }
+    .passthrough
+    .allowsHitTesting(!isBlank)
+}
+```
+
+`text.bars` draws a bar for each line of text in place of the words. Name a restyle by everything its change depends on: two with the same name count as equal.
+
+### Typefaces, pictures
+
+Set `host.font` to draw with your own typefaces. It gets the resolved text style and the size to draw at. `TesseraPicture(address)` draws a picture in a view of your own, from the same cache as `image`.

@@ -6,12 +6,29 @@ public struct TesseraInherited: Equatable, Sendable {
     public var text = TesseraTextStyle()
     /// Whether a pressable is somewhere around it.
     public var isInPressable = false
+    /// Whether touches go through what is drawn here, unless its own style says otherwise.
+    public var ignoresTouches = false
+    /// Changes to the styles of everything drawn here, the outermost first.
+    public var restyles: [TesseraRestyle] = []
     /// The themes set around it, outermost first.
     var themes: [String] = []
     /// The states of the groups around it, by name. The nearest one also goes by `*`.
     var groups: [String: TesseraStates] = [:]
 
     public init(text: TesseraTextStyle = TesseraTextStyle()) { self.text = text }
+}
+
+/// A change to the style of every element in a part of the view, such as to draw it as blanks while it loads.
+public struct TesseraRestyle: Equatable, Sendable {
+    /// Two with the same name count as the same change. Name one by all that it depends on.
+    public let name: String
+    let change: @MainActor @Sendable (TesseraNode, inout TesseraStyle) -> Void
+
+    public init(_ name: String, change: @escaping @MainActor @Sendable (TesseraNode, inout TesseraStyle) -> Void) {
+        (self.name, self.change) = (name, change)
+    }
+
+    public static func == (one: TesseraRestyle, other: TesseraRestyle) -> Bool { one.name == other.name }
 }
 
 extension EnvironmentValues {
@@ -29,7 +46,7 @@ public struct TesseraElement {
     public var style: TesseraStyle
     /// Whether the script gave it a style at all.
     public let hasStyle: Bool
-    public let inherited: TesseraInherited
+    public internal(set) var inherited: TesseraInherited
     public let theme: TesseraTheme
     public let colorScheme: ColorScheme
     /// What is happening to it now, as its style sees it.
@@ -57,6 +74,9 @@ public struct TesseraElement {
     /// The type its own words are set in.
     public var textStyle: TesseraTextStyle { style.text.over(inherited.text) }
 
+    /// Whether touches go through it: `pointerEvents`, its own or that of the elements around it.
+    public var ignoresTouches: Bool { style.ignoresTouches ?? inherited.ignoresTouches }
+
     /// Tells the script about an event it listens to.
     public func emit(_ event: String, _ payload: [String: Any] = [:]) { node.emit(event, payload) }
 
@@ -69,6 +89,7 @@ public struct TesseraElement {
             inner.text.alignment = .center
         }
         inner.themes = theme.chain
+        inner.ignoresTouches = ignoresTouches
         if node.tag == "ts:pressable" { inner.isInPressable = true }
         if let name = groupName {
             let shown: TesseraStates = isDisabled ? .selected : [.hover, .press, .focusWithin, .selected]
@@ -89,6 +110,18 @@ public struct TesseraElement {
     /// Draws the element as Tessera draws a box: its own children, or `nodes`, laid out and painted by its style.
     public func box(_ nodes: [TesseraNode]? = nil) -> some View {
         Contents(element: self, nodes: nodes).modifier(paint)
+    }
+
+    /// This element with a change to what everything inside of it inherits.
+    public func passingDown(_ change: (inout TesseraInherited) -> Void) -> TesseraElement {
+        var element = self
+        change(&element.inherited)
+        return element
+    }
+
+    /// Its children as if they stood in its place, for an element registered as no box.
+    public var passthrough: some View {
+        Nodes(nodes: node.children).environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
     }
 
     /// Its children, without those in a slot.
@@ -135,6 +168,8 @@ public struct TesseraResolver: DynamicProperty {
         var states = states
         if node.flag("selected") { states.insert(.selected) }
         if node.flag("disabled") { states.insert(.disabled) }
+        if node.tag == "ts:input", node.host?.renderer(for: node.tag) == nil, sheet?.states.contains(.focus) == true,
+           node.holdsFocus { states.insert(.focus) }
         // Asked only where it matters, or every element around a field would be drawn again with it.
         if hasGroup || sheet?.states.contains(.focusWithin) == true, node.holdsFocus { states.insert(.focusWithin) }
         // A theme may be for one scheme only, such as a picture of the dark one in some settings.
@@ -144,6 +179,7 @@ public struct TesseraResolver: DynamicProperty {
             states: states, groups: inherited.groups
         )) ?? TesseraStyle()
         style.read(node)
+        for restyle in inherited.restyles { restyle.change(node, &style) }
         return TesseraElement(
             node: node, style: style, hasStyle: sheet != nil, inherited: inherited,
             theme: theme, colorScheme: scheme, states: states
