@@ -88,6 +88,12 @@ describe("a bundled script in a bare context", () => {
 		expect(count).toBeLessThan(90)
 	})
 
+	it("is idle also after a timer that the other function stopped", async () => {
+		app = launchNative(`clearInterval(setTimeout(() => {}, 0))
+			__tessera.whenIdle(() => __tessera.storage.set("idle", "yes"))`)
+		await expect.poll(() => app!.storage.get("idle")).toBe("yes")
+	})
+
 	it("gives no answer to a request once it is stopped", async () => {
 		app = launchNative(`const say = (what) => () => __tessera.storage.set("answer", what)
 			__tessera.request("GET", "https://api.test", {}, null, say("done"), say("failed"))`)

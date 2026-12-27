@@ -119,14 +119,16 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 		if (wait === 0) due.add(timer)
 		return timer
 	}
+	/** Either of the two stops a timer of any kind. */
+	const stop = (timer: ReturnType<typeof setTimeout>) => {
+		due.delete(timer)
+		clearTimeout(timer)
+	}
 	const context = createContext({
 		setTimeout: kept(setTimeout, 0),
-		clearTimeout: (timer: ReturnType<typeof setTimeout>) => {
-			due.delete(timer)
-			clearTimeout(timer)
-		},
+		clearTimeout: stop,
 		setInterval: kept(setInterval, 4),
-		clearInterval,
+		clearInterval: stop,
 		console,
 		performance: { now: () => performance.now(), timeOrigin: performance.timeOrigin },
 		__tessera: bridge,
