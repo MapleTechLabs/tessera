@@ -17,8 +17,7 @@ final class Ruler {
         self.host = host
         let page = VStack(spacing: 0) { TesseraView(host: host).fixedSize(horizontal: false, vertical: height == nil).frame(width: width, height: height); Spacer(minLength: 0) }
         view = NSHostingView(rootView: page.coordinateSpace(.named("page")).frame(width: width, height: 2000, alignment: .topLeading))
-        window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 2000), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = HiddenWindow(CGSize(width: width, height: 2000), styleMask: .borderless)
         window.contentView = view
         host.register("box") { [unowned self] element in
             element.box().onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { [unowned self] in

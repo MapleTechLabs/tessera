@@ -48,8 +48,7 @@ private final class Screen {
         }
         host.register("holder") { ctx in VStack { ctx.children } }
         view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200, height: 300))
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 300), styleMask: .titled, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = HiddenWindow(CGSize(width: 200, height: 300))
         window.contentView = view
         window.orderBack(nil)
         seen = { [unowned self] in built[$0, default: []].insert($1) }

@@ -38,10 +38,7 @@ extension FocusTests {
             setup(host)
             try host.apply(#"{"v":3,"seq":1,"ops":["# + ops + "]}")
             view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200))
-            window = NSWindow(
-                contentRect: CGRect(x: 0, y: 0, width: 200, height: 400), styleMask: .titled, backing: .buffered, defer: false
-            )
-            window.isReleasedWhenClosed = false
+            window = HiddenWindow(CGSize(width: 200, height: 400))
             window.contentView = view
             receive = { [weak self] in self?.sent.append($0) }
             window.makeKeyAndOrderFront(nil)
