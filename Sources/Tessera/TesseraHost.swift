@@ -1,628 +1,85 @@
+import Observation
 import SwiftUI
 
-/// Context passed to registered native SwiftUI component renderers (`host.register(...)`).
-@MainActor
-public struct TesseraNodeContext {
-    let host: TesseraHost
-    let tree: Tree
-    public let node: Node
-    let theme: TesseraThemeContext
-    let resolvedStyle: ResolvedSwiftStyle
-    public let hasStyle: Bool
-    public let colorScheme: ColorScheme
-    public let isHovered: Bool
-    let isRegular: Bool
-    let reduceMotion: Bool
-    let groups: [String: Set<String>]
+/// Holds one view of a script: gives it the batches the script writes, and sends back what someone does in it.
+@MainActor @Observable
+public final class TesseraHost {
+    public typealias Renderer = @MainActor (TesseraElement) -> AnyView
 
-    public var id: Int { node.id }
-    public var tag: String { node.tag.rawValue }
-    public var props: [String: Value] { node.props }
-    public var isDisabled: Bool { node.flag("disabled") }
-    public var isSelected: Bool { node.flag("selected") }
+    public private(set) var root: TesseraNode
+    private(set) var themes = ThemeTables.none
+    @ObservationIgnored private(set) var nodes: [Int: TesseraNode] = [:]
+    @ObservationIgnored private(set) var sequence = 0
+    @ObservationIgnored private var renderers: [String: Renderer] = [:]
+    @ObservationIgnored private let reader = TesseraBatchReader()
+    @ObservationIgnored private let send: (String) -> Void
 
-    public func string(_ key: String) -> String { node.string(key) }
-    public func bool(_ key: String) -> Bool { node.flag(key) }
-    public func number(_ key: String) -> Double? { node.number(key) }
-    public func cgFloat(_ key: String) -> CGFloat? { node.number(key).map { CGFloat($0) } }
-    public func int(_ key: String) -> Int? { node.int(key) }
-    public func value(_ key: String) -> Value? { node.props[key] }
+    /// Takes the files someone chose, while the app may read them. Set it before the first batch.
+    @ObservationIgnored public var onFiles: (([URL]) -> Void)?
 
-    /// Look up active scoped theme tokens inside custom SwiftUI renderers.
-    public func color(_ name: String) -> Color? { theme.color(name, scheme: colorScheme)?.color }
-    public func space(_ name: String) -> CGFloat? { theme.space(name) }
-    public func radius(_ name: String) -> CGFloat? { theme.radius(name) }
-    public func duration(_ name: String) -> Double? { theme.duration(name) }
+    /// Told of each element that is drawn, for tests.
+    @ObservationIgnored var onDraw: ((Int) -> Void)?
 
-    public func emit(_ event: String, _ payload: [String: Any] = [:]) {
-        host.fire(node.id, event, payload, observed: tree.sequence)
-    }
-
-    /// Renders all direct non-slot children of this element.
-    public var children: TesseraChildListView {
-        let childIds = node.children.filter { id in
-            guard let child = tree.nodes[id] else { return false }
-            return child.tag != .custom("ts:slot")
-        }
-        return TesseraChildListView(host: host, tree: tree, ids: childIds)
-    }
-
-    /// Renders the children inside a named `ts:slot` child (if present).
-    public func slot(_ name: String) -> TesseraChildListView {
-        let slotIds: [Int] = node.children.flatMap { id -> [Int] in
-            guard let child = tree.nodes[id],
-                  child.tag == .custom("ts:slot"),
-                  child.string("name") == name else { return [] }
-            return child.children
-        }
-        return TesseraChildListView(host: host, tree: tree, ids: slotIds)
-    }
-
-    /// Returns true if a named `ts:slot` child exists AND has non-empty rendered content.
-    public func hasSlot(_ name: String) -> Bool {
-        for id in node.children {
-            guard let child = tree.nodes[id],
-                  child.tag == .custom("ts:slot"),
-                  child.string("name") == name else { continue }
-            for innerId in child.children {
-                guard let inner = tree.nodes[innerId] else { continue }
-                if inner.tag != .literal || !inner.text.isEmpty { return true }
-            }
-        }
-        return false
-    }
-
-    /// Applies any Tessera `.style(...)` attached to this element onto a native SwiftUI view.
-    public var styleModifier: TesseraAppliedStyleModifier {
-        TesseraAppliedStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: colorScheme)
-    }
-
-    /// Exposes Tessera's 120fps `ButtonStyle` (including `press:` styles) for custom interactive controls.
-    public var buttonStyle: TesseraButtonStyle {
-        TesseraButtonStyle(
-            node: node,
-            theme: theme,
-            scheme: colorScheme,
-            isRegular: isRegular,
-            reduceMotion: reduceMotion,
-            isHovered: isHovered,
-            groups: groups
-        )
-    }
-}
-
-/// Renders an ordered list of Tessera child node IDs inside a custom SwiftUI container.
-public struct TesseraChildListView: View {
-    let host: TesseraHost
-    let tree: Tree
-    let ids: [Int]
-
-    public var body: some View {
-        ForEach(ids, id: \.self) { id in
-            if let child = tree.nodes[id] {
-                Element(host: host, tree: tree, node: child)
-            }
-        }
-    }
-}
-
-/// Public `ViewModifier` wrapper applying a node's resolved Tessera `.style(...)` onto a native SwiftUI view.
-public struct TesseraAppliedStyleModifier: ViewModifier {
-    let hasStyle: Bool
-    let style: ResolvedSwiftStyle
-    let scheme: ColorScheme
-
-    public func body(content: Content) -> some View {
-        if hasStyle {
-            content.modifier(TesseraStyleModifier(style: style, scheme: scheme))
-        } else {
-            content
-        }
-    }
-}
-
-/// Deliver each encoded native batch to apply. Route outgoing JSON back to native.receive.
-@MainActor
-public final class TesseraHost: ObservableObject {
-    public typealias ComponentRenderer = @MainActor (TesseraNodeContext) -> AnyView
-
-    @Published private(set) var tree = Tree()
-    private(set) var themeRegistry = TesseraThemeContext()
-    private var components: [String: ComponentRenderer] = [:]
-    private let send: (String) -> Void
-
-    /// Consume security-scoped file URLs while the app holds access to them.
-    public var onFiles: (([URL]) -> Void)?
-
+    /// `send` gets each message for the script, for its `native.receive`.
     public init(send: @escaping (String) -> Void) {
         self.send = send
+        root = TesseraNode(id: 0, tag: "#root", host: nil)
+        root.host = self
+        nodes = [0: root]
     }
 
-    /// Register a native SwiftUI view renderer for any element tag (e.g. `"nativeToggle"` or `"ts:nativeToggle"`).
-    /// Can also override any built-in primitive tag (`"ts:input"`, `"ts:pressable"`, etc.).
+    /// Draws every element named `tag` with `content`, also one of Tessera's own such as `box`. Call it before the
+    /// first batch: what is on screen already is not drawn again for it.
     @discardableResult
-    public func register<V: View>(
-        _ tag: String,
-        @ViewBuilder _ builder: @escaping @MainActor (TesseraNodeContext) -> V
+    public func register<Content: View>(
+        _ tag: String, @ViewBuilder _ content: @escaping @MainActor (TesseraElement) -> Content
     ) -> Self {
-        let key = tag.contains(":") ? tag : "ts:\(tag)"
-        components[key] = { ctx in AnyView(builder(ctx)) }
+        renderers[tag.contains(":") ? tag : "ts:\(tag)"] = { AnyView(content($0)) }
         return self
     }
 
-    func renderer(for tag: String) -> ComponentRenderer? {
-        components[tag]
+    func renderer(for tag: String) -> Renderer? { renderers[tag] }
+
+    /// The node with this id, while it is in the tree.
+    public func node(_ id: Int) -> TesseraNode? { nodes[id] }
+
+    /// Reads and applies one batch. One that cannot be applied throws and changes nothing.
+    public func apply(_ json: String) throws { try apply(reader.read(json)) }
+
+    /// Applies a batch that was read before, such as on the script's own thread.
+    public func apply(_ batch: TesseraBatch) throws {
+        guard batch.sequence > sequence else { throw WireError.invalidBatch }
+        guard batch.resets || batch.sequence == sequence + 1 else { return post(["resync", sequence]) }
+        let start = batch.resets ? [0: TesseraNode(id: 0, tag: "#root", host: self)] : nodes
+        var staging = Staging(start)
+        try staging.apply(batch)
+        nodes = staging.commit(host: self)
+        sequence = batch.sequence
+        if batch.resets { root = nodes[0]! }
+        if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
+        for request in staging.commands { post(["reply", request, false, "unsupported"]) }
     }
 
-    public func apply(_ json: String) throws {
-        let batch = try JSONDecoder().decode(Batch.self, from: Data(json.utf8))
-        guard batch.v == 2, batch.seq > tree.sequence else { throw WireError.invalidBatch }
-        if batch.reset != true && batch.seq != tree.sequence + 1 {
-            post(["resync", tree.sequence])
-            return
-        }
-        var next = batch.reset == true ? Tree() : tree
-        let requests = try next.apply(batch)
-        if let rootNode = next.nodes[0] {
-            themeRegistry = TesseraThemeContext.parseRegistry(from: rootNode)
-        }
-        tree = next
-        // The primitive host doesn't implement imperative ref commands.
-        for request in requests { post(["reply", request, false, "unsupported"]) }
+    /// Reports an event, unless the script does not listen to it or the node is not in the tree any more.
+    func fire(_ node: TesseraNode, _ event: String, _ payload: [String: Any]) {
+        guard nodes[node.id] === node, node.events.contains(event), !node.flag("disabled") else { return }
+        var top = node
+        while let parent = top.parent { top = parent }
+        guard top === root else { return }
+        post(["fire", node.id, event, payload, sequence])
     }
 
     private func post(_ message: [Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         send(String(decoding: data, as: UTF8.self))
     }
-
-    func fire(_ id: Int, _ event: String, _ payload: [String: Any], observed: Int) {
-        guard let node = tree.nodes[id], node.events.contains(event), !node.flag("disabled") else { return }
-        var current = node
-        while let parent = current.parent, let next = tree.nodes[parent] { current = next }
-        guard current.id == 0 else { return }
-        post(["fire", id, event, payload, observed])
-    }
 }
 
-/// The SwiftUI root for a shared Tessera screen.
+/// Draws the script's view.
 public struct TesseraView: View {
-    @ObservedObject private var host: TesseraHost
+    private let host: TesseraHost
 
-    public init(host: TesseraHost) {
-        self.host = host
-    }
+    public init(host: TesseraHost) { self.host = host }
 
-    public var body: some View {
-        Element(host: host, tree: host.tree, node: host.tree.nodes[0]!)
-            .environment(\.tesseraTheme, host.themeRegistry)
-    }
-}
-
-private struct Element: View {
-    let host: TesseraHost
-    let tree: Tree
-    let node: Node
-
-    private var children: some View {
-        ForEach(node.children, id: \.self) { id in
-            if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
-        }
-    }
-
-    private func emit(_ event: String, _ payload: [String: Any] = [:]) {
-        host.fire(node.id, event, payload, observed: tree.sequence)
-    }
-
-    @Environment(\.openURL) private var openURL
-    @Environment(\.tesseraTheme) private var theme
-    @Environment(\.tesseraGroups) private var groups
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isHovered = false
-
-    private var isRegular: Bool {
-        #if os(macOS)
-        true
-        #else
-        horizontalSizeClass == .regular
-        #endif
-    }
-
-    private var activeTheme: TesseraThemeContext {
-        if case .string(let themeId) = node.props["theme"] {
-            return theme.scoped(to: themeId)
-        }
-        return theme
-    }
-
-    private var activeGroups: [String: Set<String>] {
-        guard let gProp = node.props["group"] else { return groups }
-        let key: String
-        if case .string(let name) = gProp { key = name }
-        else if case .bool(true) = gProp { key = "*" }
-        else { return groups }
-        var next = groups
-        var states = Set<String>()
-        if !node.flag("disabled") && isHovered { states.insert("hover") }
-        if node.flag("selected") { states.insert("selected") }
-        next[key] = states
-        if key != "*" { next["*"] = states }
-        return next
-    }
-
-    private var effectiveScheme: ColorScheme {
-        activeTheme.colorScheme ?? colorScheme
-    }
-
-    private var hasStyle: Bool { node.props["style"] != nil }
-
-    private var resolvedStyle: ResolvedSwiftStyle {
-        resolveWireStyle(
-            node.props["style"],
-            theme: activeTheme,
-            scheme: effectiveScheme,
-            isRegular: isRegular,
-            reduceMotion: reduceMotion,
-            isDisabled: node.flag("disabled"),
-            isSelected: node.flag("selected"),
-            isHovered: isHovered,
-            isPressed: false,
-            isFocused: false,
-            groups: groups
-        )
-    }
-
-    @ViewBuilder private var contentView: some View {
-        let style = hasStyle ? resolvedStyle : nil
-        if let customRenderer = host.renderer(for: node.tag.rawValue) {
-            if style?.hidden == true {
-                EmptyView()
-            } else {
-                customRenderer(TesseraNodeContext(
-                    host: host,
-                    tree: tree,
-                    node: node,
-                    theme: activeTheme,
-                    resolvedStyle: resolvedStyle,
-                    hasStyle: hasStyle,
-                    colorScheme: effectiveScheme,
-                    isHovered: isHovered,
-                    isRegular: isRegular,
-                    reduceMotion: reduceMotion,
-                    groups: groups
-                ))
-            }
-        } else if style?.hidden == true && node.tag != .box && node.tag != .root {
-            EmptyView()
-        } else {
-            switch node.tag {
-            case .root, .box:
-                Box(host: host, tree: tree, node: node, style: style, hasStyle: hasStyle, scheme: effectiveScheme, content: children) { emit($0) }
-            case .text:
-                let literalChildren = node.children.compactMap { tree.nodes[$0] }
-                let allLiterals = !literalChildren.isEmpty && literalChildren.allSatisfy { $0.tag == .literal }
-                if allLiterals {
-                    Text(verbatim: literalChildren.map(\.text).joined())
-                        .modifier(LegacyTextModifier(node: node, hasStyle: hasStyle))
-                        .accessibilityAddTraits(node.props["heading"] == nil ? [] : .isHeader)
-                        .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
-                } else {
-                    HStack(spacing: 0) { children }
-                        .modifier(LegacyTextModifier(node: node, hasStyle: hasStyle))
-                        .accessibilityAddTraits(node.props["heading"] == nil ? [] : .isHeader)
-                        .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
-                }
-            case .literal:
-                if !node.text.isEmpty {
-                    Text(verbatim: node.text)
-                }
-            case .pressable:
-                let isHorizontal = style?.layout == "row" || style?.layout == "inline-row"
-                let gap = (isHorizontal ? style?.columnGap : style?.rowGap) ?? style?.columnGap ?? style?.rowGap ?? 0
-                let button = Button {
-                    if node.events.contains("press") { emit("press") }
-                    else if let url = URL(string: node.string("href")) { openURL(url) }
-                } label: {
-                    if isHorizontal {
-                        HStack(spacing: gap) { children }
-                    } else {
-                        VStack(spacing: gap) { children }
-                    }
-                }
-                .disabled(node.flag("disabled"))
-                .accessibilityLabelIfPresent(node.string("label"))
-                .accessibilityAddTraits(node.flag("selected") ? .isSelected : [])
-                .modifier(PressableValue(node: node))
-                .onHover { hovering in
-                    isHovered = hovering
-                    emit("hover", ["active": hovering])
-                }
-                .longPressIfPresent(node.events.contains("longPress")) { emit("longPress") }
-                if hasStyle {
-                    button.buttonStyle(TesseraButtonStyle(
-                        node: node,
-                        theme: activeTheme,
-                        scheme: effectiveScheme,
-                        isRegular: isRegular,
-                        reduceMotion: reduceMotion,
-                        isHovered: isHovered,
-                        groups: groups
-                    ))
-                } else {
-                    button
-                }
-            case .image:
-                Picture(node: node)
-                    .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
-            case .input:
-                Input(node: node, onFiles: host.onFiles, emit: emit)
-                    .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
-            case .custom:
-                children
-                    .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: resolvedStyle, scheme: effectiveScheme))
-            }
-        }
-    }
-
-    var body: some View {
-        let trackHover = (host.renderer(for: node.tag.rawValue) != nil || node.tag != .pressable) &&
-            (node.props["group"] != nil || hasStyle)
-        contentView
-            .modifier(OptionalHoverTracker(active: trackHover, isHovered: $isHovered))
-            .environment(\.tesseraTheme, activeTheme)
-            .environment(\.tesseraGroups, activeGroups)
-            .environment(\.colorScheme, effectiveScheme)
-    }
-}
-
-extension View {
-    @ViewBuilder func accessibilityLabelIfPresent(_ label: String) -> some View {
-        if label.isEmpty { self }
-        else { accessibilityLabel(Text(verbatim: label)) }
-    }
-
-    @ViewBuilder fileprivate func longPressIfPresent(_ enabled: Bool, perform: @escaping () -> Void) -> some View {
-        if enabled { simultaneousGesture(LongPressGesture().onEnded { _ in perform() }) }
-        else { self }
-    }
-}
-
-private struct PressableValue: ViewModifier {
-    let node: Node
-    func body(content: Content) -> some View {
-        if node.flag("mixed") { content.accessibilityValue("Mixed") }
-        else if case .bool(let open) = node.props["expanded"] {
-            content.accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
-        } else { content }
-    }
-}
-
-private struct OptionalHoverTracker: ViewModifier {
-    let active: Bool
-    @Binding var isHovered: Bool
-    func body(content: Content) -> some View {
-        if active { content.onHover { isHovered = $0 } } else { content }
-    }
-}
-
-private struct LegacyTextModifier: ViewModifier {
-    let node: Node
-    let hasStyle: Bool
-    func body(content: Content) -> some View {
-        content
-            .modifier(OptionalTextFont(size: node.length("size"), fallbackBody: !hasStyle))
-            .modifier(OptionalTextMono(enabled: node.flag("mono")))
-            .modifier(OptionalTextBold(enabled: node.flag("strong")))
-            .modifier(OptionalTextItalic(enabled: node.flag("italic")))
-            .modifier(OptionalTextStrike(enabled: node.flag("strike")))
-            .modifier(OptionalTextTruncate(enabled: node.flag("truncate")))
-    }
-}
-
-private struct OptionalTextFont: ViewModifier {
-    let size: CGFloat?
-    let fallbackBody: Bool
-    func body(content: Content) -> some View {
-        if let size { content.font(.system(size: size)) }
-        else if fallbackBody { content.font(.body) }
-        else { content }
-    }
-}
-
-private struct OptionalTextMono: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.monospaced(true) } else { content }
-    }
-}
-
-private struct OptionalTextBold: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.bold(true) } else { content }
-    }
-}
-
-private struct OptionalTextItalic: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.italic(true) } else { content }
-    }
-}
-
-private struct OptionalTextStrike: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.strikethrough(true) } else { content }
-    }
-}
-
-private struct OptionalTextTruncate: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.lineLimit(1) } else { content }
-    }
-}
-
-private struct OptionalStyleModifier: ViewModifier {
-    let hasStyle: Bool
-    let style: ResolvedSwiftStyle
-    let scheme: ColorScheme
-
-    func body(content: Content) -> some View {
-        if hasStyle {
-            content.modifier(TesseraStyleModifier(style: style, scheme: scheme))
-        } else {
-            content
-        }
-    }
-}
-
-private struct Box<Content: View>: View {
-    let host: TesseraHost
-    let tree: Tree
-    let node: Node
-    let style: ResolvedSwiftStyle?
-    let hasStyle: Bool
-    let scheme: ColorScheme
-    let content: Content
-    let emit: (String) -> Void
-
-    private var visibleChildIds: [Int] {
-        node.children.filter { id in
-            guard let child = tree.nodes[id] else { return false }
-            return child.tag != .literal || !child.text.isEmpty
-        }
-    }
-
-    @ViewBuilder private var layout: some View {
-        let isHorizontal = style?.layout == "row" || style?.layout == "inline-row" ||
-            (style?.layout == nil && node.string("axis") == "horizontal")
-        let colGap = style?.columnGap ?? node.length("gap") ?? 0
-        let rGap = style?.rowGap ?? node.length("gap") ?? 0
-        let align = style?.align ?? node.string("align")
-        let justify = style?.justify
-        if let columns = node.length("columns") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: colGap),
-                                     count: max(1, Int(min(columns, 1024)))), spacing: rGap) { content }
-        } else if isHorizontal {
-            let vAlign: VerticalAlignment = align == "start" ? .top : align == "end" ? .bottom : .center
-            if justify == "between" {
-                let ids = visibleChildIds
-                HStack(alignment: vAlign, spacing: colGap) {
-                    ForEach(Array(ids.enumerated()), id: \.element) { idx, id in
-                        if idx > 0 { Spacer(minLength: 0) }
-                        if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
-                    }
-                }
-            } else if justify == "end" {
-                HStack(alignment: vAlign, spacing: colGap) { Spacer(minLength: 0); content }
-            } else if justify == "center" {
-                HStack(alignment: vAlign, spacing: colGap) { Spacer(minLength: 0); content; Spacer(minLength: 0) }
-            } else {
-                HStack(alignment: vAlign, spacing: colGap) { content }
-            }
-        } else {
-            let hAlign: HorizontalAlignment = align == "end" ? .trailing : align == "center" ? .center : .leading
-            if justify == "between" {
-                let ids = visibleChildIds
-                VStack(alignment: hAlign, spacing: rGap) {
-                    ForEach(Array(ids.enumerated()), id: \.element) { idx, id in
-                        if idx > 0 { Spacer(minLength: 0) }
-                        if let child = tree.nodes[id] { Element(host: host, tree: tree, node: child) }
-                    }
-                }
-            } else if justify == "end" {
-                VStack(alignment: hAlign, spacing: rGap) { Spacer(minLength: 0); content }
-            } else if justify == "center" {
-                VStack(alignment: hAlign, spacing: rGap) { Spacer(minLength: 0); content; Spacer(minLength: 0) }
-            } else {
-                VStack(alignment: hAlign, spacing: rGap) { content }
-            }
-        }
-    }
-
-    @ViewBuilder private var panel: some View {
-        let scroll = node.string("scroll")
-        if !node.string("disclosure").isEmpty {
-            DisclosureGroup(node.string("disclosure")) { layout }
-        } else if scroll == "horizontal" || scroll == "vertical" {
-            ScrollView(scroll == "horizontal" ? .horizontal : .vertical) {
-                if scroll == "vertical" {
-                    LazyVStack(spacing: 0) {
-                        Color.clear.frame(height: 1).onAppear { emit("reachStart") }
-                        layout
-                        Color.clear.frame(height: 1).onAppear { emit("reachEnd") }
-                    }
-                } else { layout }
-            }
-        } else if node.flag("grow") && node.children.isEmpty {
-            Spacer(minLength: 0)
-        } else { layout }
-    }
-
-    private var styled: some View {
-        let legacyPad = (style?.hasAnyPadding == true) ? 0 : (node.length("padding") ?? 0)
-        let legacyW = (style?.width != nil || style?.widthFull == true) ? nil : node.length("width")
-        let legacyH = (style?.height != nil || style?.heightFull == true) ? nil : node.length("height")
-        let legacyGrow = (style?.grow != nil || style?.widthFull == true) ? false : node.flag("grow")
-        let legacyBg = (style?.background != nil || style?.material != nil)
-            ? Color.clear
-            : (node.flag("fill") ? Color.accentColor : Color.clear)
-        return panel.padding(legacyPad)
-            .frame(width: legacyW, height: legacyH)
-            .frame(maxWidth: legacyGrow ? .infinity : nil, alignment: .leading)
-            .background(legacyBg)
-            .modifier(OptionalStyleModifier(hasStyle: hasStyle, style: style ?? ResolvedSwiftStyle(), scheme: scheme))
-            .accessibilityLabelIfPresent(node.string("label"))
-            .accessibilityHint(Text(verbatim: node.string("hint")))
-    }
-
-    var body: some View {
-        let isHidden = style?.hidden ?? node.flag("hidden")
-        if node.flag("modal") {
-            Color.clear.frame(width: 0, height: 0).sheet(isPresented: Binding(
-                get: { !isHidden },
-                set: { if !$0 && !node.flag("persistent") { emit("dismiss") } }
-            )) {
-                styled.interactiveDismissDisabled(node.flag("persistent"))
-            }
-        } else if !isHidden { styled }
-    }
-}
-
-private struct Picture: View {
-    let node: Node
-
-    private var inline: Image? {
-        let src = node.string("src")
-        let prefix = "data:image/png;base64,"
-        guard src.hasPrefix(prefix), let data = Data(base64Encoded: String(src.dropFirst(prefix.count)))
-        else { return nil }
-        #if os(macOS)
-        return NSImage(data: data).map { Image(nsImage: $0) }
-        #else
-        return UIImage(data: data).map { Image(uiImage: $0) }
-        #endif
-    }
-
-    private func picture(_ image: Image) -> some View {
-        image.renderingMode(node.flag("template") ? .template : .original).resizable().scaledToFit()
-    }
-
-    var body: some View {
-        Group {
-            if let inline { picture(inline) }
-            else {
-                AsyncImage(url: URL(string: node.string("src"))) { image in
-                    picture(image)
-                } placeholder: { Color.clear }
-            }
-        }
-        .frame(width: node.length("width"), height: node.length("height"))
-        .accessibilityLabel(Text(verbatim: node.string("alt")))
-        .accessibilityHidden(node.string("alt").isEmpty)
-    }
+    public var body: some View { ElementView(node: host.root) }
 }

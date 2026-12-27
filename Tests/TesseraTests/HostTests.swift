@@ -29,16 +29,16 @@ final class HostTests: XCTestCase {
         var sent = [String]()
         let host = TesseraHost { sent.append($0) }
         try host.apply(json("initial"))
-        XCTAssertEqual(host.tree.nodes[3]?.text, "Save")
-        XCTAssertEqual(host.tree.nodes[1]?.tag, .pressable)
+        XCTAssertEqual(host.nodes[3]?.text, "Save")
+        XCTAssertEqual(host.nodes[1]?.tag, "ts:pressable")
         let view = TesseraView(host: host)
         XCTAssertTrue(renders(view))
-        host.fire(1, "press", [:], observed: host.tree.sequence)
+        host.nodes[1]?.emit("press", [:])
         let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
         XCTAssertEqual(event, fixture["press"] as? NSArray)
         try host.apply(json("updated"))
-        XCTAssertEqual(host.tree.nodes[3]?.text, "Saved")
-        host.fire(1, "press", [:], observed: host.tree.sequence)
+        XCTAssertEqual(host.nodes[3]?.text, "Saved")
+        host.nodes[1]?.emit("press", [:])
         XCTAssertEqual(sent.count, 1)
     }
 
@@ -54,7 +54,7 @@ final class HostTests: XCTestCase {
           ["events",3,["change","submit"]],["insert",1,3,null],["insert",1,2,3],["insert",0,1,null]
         ]}
         """#)
-        XCTAssertEqual(host.tree.nodes[1]?.children, [2,3])
+        XCTAssertEqual(host.nodes[1]?.children.map(\.id), [2,3])
         #if os(macOS)
         let view = NSHostingView(rootView: TesseraView(host: host).frame(width: 240, height: 80))
         XCTAssertEqual(view.fittingSize.width, 240)
@@ -62,18 +62,18 @@ final class HostTests: XCTestCase {
         let view = UIHostingController(rootView: TesseraView(host: host).frame(width: 240, height: 80))
         XCTAssertEqual(view.sizeThatFits(in: CGSize(width: 240, height: 80)).width, 240)
         #endif
-        host.fire(3, "change", ["value": "Ana"], observed: 1)
+        host.nodes[3]?.emit("change", ["value": "Ana"])
         XCTAssertTrue(sent.first?.contains("Ana") == true)
         XCTAssertThrowsError(try host.apply(#"{"v":2,"seq":2,"ops":[["remove",2],["insert",1,1,null]]}"#))
-        XCTAssertEqual(host.tree.sequence, 1)
-        XCTAssertEqual(host.tree.nodes[1]?.children, [2,3])
+        XCTAssertEqual(host.sequence, 1)
+        XCTAssertEqual(host.nodes[1]?.children.map(\.id), [2,3])
         try host.apply(#"{"v":2,"seq":2,"ops":[["detach",1]]}"#)
-        host.fire(3, "submit", ["value": "Ana"], observed: 1)
+        host.nodes[3]?.emit("submit", ["value": "Ana"])
         XCTAssertEqual(sent.count, 1)
         try host.apply(#"{"v":2,"seq":4,"ops":[]}"#)
         XCTAssertEqual(sent.last, #"["resync",2]"#)
         try host.apply(#"{"v":2,"seq":5,"reset":true,"ops":[]}"#)
-        XCTAssertEqual(host.tree.nodes.count, 1)
+        XCTAssertEqual(host.nodes.count, 1)
     }
 }
 
@@ -88,11 +88,11 @@ extension HostTests {
         var sent = [String]()
         let host = TesseraHost { sent.append($0) }
         try host.apply(json("initial"))
-        let toggle = try XCTUnwrap(host.tree.nodes.values.first { $0.string("label") == "Email" })
-        XCTAssertEqual(toggle.tag, .pressable)
+        let toggle = try XCTUnwrap(host.nodes.values.first { $0.string("label") == "Email" })
+        XCTAssertEqual(toggle.tag, "ts:pressable")
         XCTAssertFalse(toggle.flag("selected"))
-        XCTAssertTrue(host.tree.nodes.values.contains { $0.tag == .input && $0.string("kind") == "password" })
-        XCTAssertTrue(host.tree.nodes.values.contains { $0.string("disclosure") == "More" })
+        XCTAssertTrue(host.nodes.values.contains { $0.tag == "ts:input" && $0.string("kind") == "password" })
+        XCTAssertTrue(host.nodes.values.contains { $0.string("disclosure") == "More" })
         let form = TesseraView(host: host).frame(width: 350, height: 480)
         #if os(macOS)
         XCTAssertEqual(NSHostingView(rootView: form).fittingSize.width, 350)
@@ -100,11 +100,11 @@ extension HostTests {
         let controller = UIHostingController(rootView: form)
         XCTAssertEqual(controller.sizeThatFits(in: CGSize(width: 350, height: 480)).width, 350)
         #endif
-        host.fire(toggle.id, "press", [:], observed: host.tree.sequence)
+        host.nodes[toggle.id]?.emit("press", [:])
         let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
         XCTAssertEqual(event, fixture["press"] as? NSArray)
         try host.apply(json("updated"))
-        XCTAssertEqual(host.tree.nodes[toggle.id]?.flag("selected"), true)
+        XCTAssertEqual(host.nodes[toggle.id]?.flag("selected"), true)
     }
 }
 
@@ -141,35 +141,20 @@ extension HostTests {
           ["insert",3,4,null],["insert",2,3,null],["insert",1,2,null],["insert",0,1,null]
         ]}
         """#)
-        let registry = TesseraThemeContext.parseRegistry(from: try XCTUnwrap(host.tree.nodes[0]))
+        let registry = TesseraTheme(tables: host.themes)
         let dense = registry.scoped(to: "dense")
-        let styleProp = host.tree.nodes[2]?.props["style"]
+        let sheet = try XCTUnwrap(host.nodes[2]?.sheet)
 
         // Root vs dense space scoping
-        let rootResolved = resolveWireStyle(
-            styleProp, theme: registry, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
-        )
-        let denseResolved = resolveWireStyle(
-            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
-        )
-        XCTAssertEqual(rootResolved.paddingStart, 8)
-        XCTAssertEqual(denseResolved.paddingStart, 5)
+        let rootResolved = sheet.resolve(StyleContext(theme: registry, isRegular: true, states: []))
+        let denseResolved = sheet.resolve(StyleContext(theme: dense, isRegular: true, states: []))
+        XCTAssertEqual(rootResolved.arrangement.inset.leading, 8)
+        XCTAssertEqual(denseResolved.arrangement.inset.leading, 5)
 
         // Hover applies when enabled, suppressed when disabled (inert), beaten by selected
-        let hovered = resolveWireStyle(
-            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: false, isSelected: false, isHovered: true, isPressed: false, isFocused: false, groups: [:]
-        )
-        let disabledHover = resolveWireStyle(
-            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: true, isSelected: false, isHovered: true, isPressed: false, isFocused: false, groups: [:]
-        )
-        let selectedHover = resolveWireStyle(
-            styleProp, theme: dense, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: false, isSelected: true, isHovered: true, isPressed: false, isFocused: false, groups: [:]
-        )
+        let hovered = sheet.resolve(StyleContext(theme: dense, isRegular: true, states: [.hover]))
+        let disabledHover = sheet.resolve(StyleContext(theme: dense, isRegular: true, states: [.disabled, .hover]))
+        let selectedHover = sheet.resolve(StyleContext(theme: dense, isRegular: true, states: [.selected, .hover]))
         XCTAssertEqual(hovered.background, registry.color("secondary", scheme: .light))
         XCTAssertEqual(disabledHover.background, registry.color("primary", scheme: .light))
         XCTAssertEqual(disabledHover.opacity, 0.5)
@@ -181,11 +166,34 @@ extension HostTests {
     }
 
     @MainActor
+    func testStylesOfOtherVersionsAndOtherOrders() throws {
+        func style(_ json: String, _ context: StyleContext = StyleContext()) throws -> TesseraStyle {
+            StyleSheet(Value(json: try JSONSerialization.jsonObject(with: Data(json.utf8)))).resolve(context)
+        }
+        // A state this version does not know is one that no element is in.
+        for condition in [#"{"state":"loading"}"#, #"{"interaction":"swipe"}"#, #"{"group":{"state":"loading"}}"#] {
+            let context = StyleContext(states: [.hover, .selected], groups: [StyleSheet.nearestGroup: .selected])
+            XCTAssertEqual(try style(#"{"e":[{"c":\#(condition),"d":{"opacity":0.5}}]}"#, context).opacity, 1, condition)
+        }
+        for (words, point) in [
+            "top left": UnitPoint(x: 0, y: 0), "left top": UnitPoint(x: 0, y: 0), "top center": UnitPoint(x: 0.5, y: 0),
+            "center right": UnitPoint(x: 1, y: 0.5), "right": UnitPoint(x: 1, y: 0.5), "10% 20%": UnitPoint(x: 0.1, y: 0.2),
+        ] {
+            XCTAssertEqual(try style(#"{"e":[{"c":{},"d":{"objectPosition":"\#(words)"}}]}"#).imagePosition, point, words)
+        }
+        // Two design systems in one view, each with tokens of its own.
+        let themes = #"{"a":{"id":"a","space":{"one":4}},"b":{"id":"b","space":{"one":9,"two":30}}}"#
+        let tables = ThemeTables(Value(json: try JSONSerialization.jsonObject(with: Data(themes.utf8))))
+        XCTAssertEqual(TesseraTheme(tables: tables).space("one"), 4)
+        XCTAssertEqual(TesseraTheme(tables: tables).space("two"), 30)
+    }
+
+    @MainActor
     func testOklabMixAndDynamicPrecedenceAndDarkTheme() async throws {
         // 1. Oklab mix parity with TS `mix(fg, bg, 0.28)` (`fg-3` light)
-        let fg = WireRGBA(r: 0.035294, g: 0.035294, b: 0.043137, a: 1)
-        let bg = WireRGBA(r: 1, g: 1, b: 1, a: 1)
-        let mixed = WireRGBA.mixOklab(fg, bg, t: 0.28)
+        let fg = TesseraColor(r: 0.035294, g: 0.035294, b: 0.043137, a: 1)
+        let bg = TesseraColor(r: 1, g: 1, b: 1, a: 1)
+        let mixed = TesseraColor.mixOklab(fg, bg, t: 0.28)
         XCTAssertEqual(Int(round(mixed.r * 255)), 0x42, accuracy: 2)
         XCTAssertEqual(Int(round(mixed.g * 255)), 0x42, accuracy: 2)
         XCTAssertEqual(Int(round(mixed.b * 255)), 0x45, accuracy: 2)
@@ -205,20 +213,14 @@ extension HostTests {
           ["insert",0,1,null]
         ]}
         """#)
-        let registry = host.themeRegistry
+        let registry = TesseraTheme(tables: host.themes)
         XCTAssertEqual(registry.scoped(to: "dark").colorScheme, .dark)
-        let styleProp = host.tree.nodes[1]?.props["style"]
+        let sheet = try XCTUnwrap(host.nodes[1]?.sheet)
 
-        let active = resolveWireStyle(
-            styleProp, theme: registry, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: false, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
-        )
-        let disabled = resolveWireStyle(
-            styleProp, theme: registry, scheme: .light, isRegular: true, reduceMotion: false,
-            isDisabled: true, isSelected: false, isHovered: false, isPressed: false, isFocused: false, groups: [:]
-        )
-        XCTAssertEqual(active.opacity ?? 0, 0.85, accuracy: 0.001)
-        XCTAssertEqual(disabled.opacity ?? 0, 0.4, accuracy: 0.001)
+        let active = sheet.resolve(StyleContext(theme: registry, isRegular: true, states: []))
+        let disabled = sheet.resolve(StyleContext(theme: registry, isRegular: true, states: [.disabled]))
+        XCTAssertEqual(active.opacity, 0.85, accuracy: 0.001)
+        XCTAssertEqual(disabled.opacity, 0.4, accuracy: 0.001)
 
         // 3. Nested `.theme(dark)` inside `.theme(dense)` inherits outer `dense` space BEFORE falling back to root!
         let nestedHost = TesseraHost { _ in }
@@ -231,7 +233,7 @@ extension HostTests {
           }}]
         ]}
         """#)
-        let nestedCtx = nestedHost.themeRegistry.scoped(to: "dense").scoped(to: "dark")
+        let nestedCtx = TesseraTheme(tables: nestedHost.themes).scoped(to: "dense").scoped(to: "dark")
         XCTAssertEqual(nestedCtx.space("2"), 5)
         XCTAssertEqual(nestedCtx.colorScheme, .dark)
     }
@@ -256,14 +258,14 @@ extension HostTests {
                     }
                     ctx.children
                 }
-                .modifier(ctx.styleModifier)
+                .modifier(ctx.surface)
             }
             .register("nativeToggle") { ctx in
                 Toggle(ctx.string("label"), isOn: Binding(
                     get: { ctx.bool("checked") },
                     set: { ctx.emit("change", ["checked": $0]) }
                 ))
-                .modifier(ctx.styleModifier)
+                .modifier(ctx.surface)
             }
 
         try host.apply(#"""
@@ -282,8 +284,8 @@ extension HostTests {
         ]}
         """#)
 
-        XCTAssertEqual(host.tree.nodes[1]?.tag, .custom("ts:nativeCard"))
-        XCTAssertEqual(host.tree.nodes[5]?.tag, .custom("ts:nativeToggle"))
+        XCTAssertEqual(host.nodes[1]?.tag, "ts:nativeCard")
+        XCTAssertEqual(host.nodes[5]?.tag, "ts:nativeToggle")
 
         // Renders cleanly through SwiftUI ImageRenderer with real SwiftUI.Toggle + custom slot container + styleModifier + % width + borderTop!
         let view = TesseraView(host: host).frame(width: 280, height: 180)
@@ -293,7 +295,7 @@ extension HostTests {
         XCTAssertEqual(seenSpace2, 8)
 
         // Firing event from native SwiftUI component emits wire v2 JSON back to JS!
-        host.fire(5, "change", ["checked": true], observed: host.tree.sequence)
+        host.nodes[5]?.emit("change", ["checked": true])
         let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
         XCTAssertEqual(event?[0] as? String, "fire")
         XCTAssertEqual(event?[1] as? Int, 5)
@@ -312,23 +314,23 @@ extension HostTests {
         let host = TesseraHost { sent.append($0) }
         try host.apply(json("initial"))
 
-        let toggle = try XCTUnwrap(host.tree.nodes.values.first { $0.string("label") == "Dark mode" })
-        XCTAssertEqual(toggle.tag, .pressable)
+        let toggle = try XCTUnwrap(host.nodes.values.first { $0.string("label") == "Dark mode" })
+        XCTAssertEqual(toggle.tag, "ts:pressable")
         XCTAssertFalse(toggle.flag("selected"))
-        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "Tessera UI" })
-        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "60%" })
+        XCTAssertTrue(host.nodes.values.contains { $0.text == "Tessera UI" })
+        XCTAssertTrue(host.nodes.values.contains { $0.text == "60%" })
 
         let view = TesseraView(host: host).frame(width: 360, height: 320)
         XCTAssertTrue(renders(view))
 
-        host.fire(toggle.id, "press", [:], observed: host.tree.sequence)
+        host.nodes[toggle.id]?.emit("press", [:])
         let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
         XCTAssertEqual(event, fixture["press"] as? NSArray)
 
         try host.apply(json("updated"))
-        XCTAssertEqual(host.tree.nodes[toggle.id]?.flag("selected"), true)
-        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "Dark" })
-        XCTAssertTrue(host.tree.nodes.values.contains { $0.text == "100%" })
+        XCTAssertEqual(host.nodes[toggle.id]?.flag("selected"), true)
+        XCTAssertTrue(host.nodes.values.contains { $0.text == "Dark" })
+        XCTAssertTrue(host.nodes.values.contains { $0.text == "100%" })
         XCTAssertTrue(renders(TesseraView(host: host).frame(width: 360, height: 320)))
     }
 }

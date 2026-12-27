@@ -3,7 +3,7 @@
  *
  * Mounts identically on:
  * - `WebHost.layer({ designSystem: kit })` (runtime token-closed verification!)
- * - `NativeHost` -> SwiftUI `TesseraHost` (iOS 17+ & macOS 14+)
+ * - `NativeHost` -> SwiftUI `TesseraHost` (iOS 18+ & macOS 15+)
  */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"

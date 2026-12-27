@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Pre-resolved RGBA color in extended sRGB.
-struct WireRGBA: Sendable, Hashable {
-    let r: Double
-    let g: Double
-    let b: Double
-    let a: Double
+/// A colour in extended sRGB, with its tokens looked up.
+public struct TesseraColor: Sendable, Hashable {
+    public let r: Double
+    public let g: Double
+    public let b: Double
+    public let a: Double
 
-    static let clear = WireRGBA(r: 0, g: 0, b: 0, a: 0)
+    public static let clear = TesseraColor(r: 0, g: 0, b: 0, a: 0)
 
-    var color: Color {
+    public var color: Color {
         Color(Color.Resolved(colorSpace: .sRGB, red: Float(r), green: Float(g), blue: Float(b), opacity: Float(a)))
     }
 
-    init(r: Double, g: Double, b: Double, a: Double) {
+    public init(r: Double, g: Double, b: Double, a: Double) {
         self.r = r; self.g = g; self.b = b; self.a = a
     }
 
@@ -26,16 +26,16 @@ struct WireRGBA: Sendable, Hashable {
         self.r = r; self.g = g; self.b = b; self.a = a
     }
 
-    func withAlpha(_ factor: Double) -> WireRGBA {
-        WireRGBA(r: r, g: g, b: b, a: max(0, min(1, a * factor)))
+    func withAlpha(_ factor: Double) -> TesseraColor {
+        TesseraColor(r: r, g: g, b: b, a: max(0, min(1, a * factor)))
     }
 
-    static func mixSRGB(_ first: WireRGBA, _ second: WireRGBA, t: Double) -> WireRGBA {
+    static func mixSRGB(_ first: TesseraColor, _ second: TesseraColor, t: Double) -> TesseraColor {
         let p = 1.0 - t
         let alpha = first.a * p + second.a * t
         guard alpha > 0 else { return .clear }
         let ch: (Double, Double) -> Double = { ($0 * first.a * p + $1 * second.a * t) / alpha }
-        return WireRGBA(r: ch(first.r, second.r), g: ch(first.g, second.g), b: ch(first.b, second.b), a: alpha)
+        return TesseraColor(r: ch(first.r, second.r), g: ch(first.g, second.g), b: ch(first.b, second.b), a: alpha)
     }
 
     private static func decodeLinear(_ c: Double) -> Double {
@@ -50,7 +50,7 @@ struct WireRGBA: Sendable, Hashable {
         return sign * (v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055)
     }
 
-    private static func toOklab(_ c: WireRGBA) -> (l: Double, a: Double, b: Double, alpha: Double) {
+    private static func toOklab(_ c: TesseraColor) -> (l: Double, a: Double, b: Double, alpha: Double) {
         let lr = decodeLinear(c.r), lg = decodeLinear(c.g), lb = decodeLinear(c.b)
         let l = cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
         let m = cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
@@ -63,11 +63,11 @@ struct WireRGBA: Sendable, Hashable {
         )
     }
 
-    private static func fromOklab(_ l: Double, _ a: Double, _ b: Double, _ alpha: Double) -> WireRGBA {
+    private static func fromOklab(_ l: Double, _ a: Double, _ b: Double, _ alpha: Double) -> TesseraColor {
         let l_ = pow(l + 0.3963377774 * a + 0.2158037573 * b, 3)
         let m_ = pow(l - 0.1055613458 * a - 0.0638541728 * b, 3)
         let s_ = pow(l - 0.0894841775 * a - 1.291485548 * b, 3)
-        return WireRGBA(
+        return TesseraColor(
             r: encodeGamma(4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_),
             g: encodeGamma(-1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_),
             b: encodeGamma(-0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_),
@@ -75,7 +75,7 @@ struct WireRGBA: Sendable, Hashable {
         )
     }
 
-    static func mixOklab(_ first: WireRGBA, _ second: WireRGBA, t: Double) -> WireRGBA {
+    static func mixOklab(_ first: TesseraColor, _ second: TesseraColor, t: Double) -> TesseraColor {
         let p = 1.0 - t
         let x = toOklab(first), y = toOklab(second)
         let alpha = x.alpha * p + y.alpha * t
@@ -86,17 +86,17 @@ struct WireRGBA: Sendable, Hashable {
 }
 
 struct WireThemedRGBA: Sendable, Hashable {
-    let light: WireRGBA
-    let dark: WireRGBA
+    let light: TesseraColor
+    let dark: TesseraColor
 
-    func resolve(for scheme: ColorScheme) -> WireRGBA {
+    func resolve(for scheme: ColorScheme) -> TesseraColor {
         scheme == .dark ? dark : light
     }
 
     init?(value: Value) {
         guard case .object(let dict) = value,
-              let lVal = dict["light"], let light = WireRGBA(value: lVal),
-              let dVal = dict["dark"], let dark = WireRGBA(value: dVal) else { return nil }
+              let lVal = dict["light"], let light = TesseraColor(value: lVal),
+              let dVal = dict["dark"], let dark = TesseraColor(value: dVal) else { return nil }
         self.light = light
         self.dark = dark
     }
@@ -159,12 +159,12 @@ struct WireShadowLayerSpec: Sendable, Hashable {
     let y: CGFloat
     let blur: CGFloat
     let spread: CGFloat
-    let color: WireRGBA
+    let color: TesseraColor
     let inset: Bool
 
     init?(value: Value) {
         guard case .object(let dict) = value,
-              let cVal = dict["color"], let color = WireRGBA(value: cVal) else { return nil }
+              let cVal = dict["color"], let color = TesseraColor(value: cVal) else { return nil }
         self.x = (dict["x"]?.cgFloatValue) ?? 0
         self.y = (dict["y"]?.cgFloatValue) ?? 0
         self.blur = (dict["blur"]?.cgFloatValue) ?? 0
@@ -231,35 +231,54 @@ struct WireThemeTable: Sendable {
     }
 }
 
-/// Scoped theme environment propagated down the SwiftUI view hierarchy via `@Environment(\.tesseraTheme)`.
-struct TesseraThemeContext: Sendable {
-    var tables: [String: WireThemeTable] = [:]
-    var activeChain: [String] = []
-    var rootId: String?
+/// The theme tables of one view. A new set is a new object, so what was resolved against an old one is not reused.
+final class ThemeTables: Sendable {
+    let tables: [String: WireThemeTable]
+    /// The tables every other one falls back to: one for each design system in the view.
+    let roots: [WireThemeTable]
 
-    func scoped(to themeId: String) -> TesseraThemeContext {
+    static let none = ThemeTables(nil)
+
+    init(_ themes: Value?) {
+        tables = (themes?.objectValue ?? [:]).compactMapValues(WireThemeTable.init)
+        roots = tables.values.filter { $0.parentId == nil }.sorted { $0.id < $1.id }
+    }
+}
+
+/// The themes in force somewhere in the view: the innermost one's values first, then those around it.
+public struct TesseraTheme: Hashable, Sendable {
+    let tables: ThemeTables
+    /// The themes set by the elements around this one, outermost first.
+    var chain: [String] = []
+
+    public static func == (one: TesseraTheme, other: TesseraTheme) -> Bool {
+        one.tables === other.tables && one.chain == other.chain
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(tables))
+        hasher.combine(chain)
+    }
+
+    func scoped(to theme: String) -> TesseraTheme {
         var next = self
-        next.activeChain.append(themeId)
+        if next.chain.last != theme { next.chain.append(theme) }
         return next
     }
 
     private func lookup<T>(_ read: (WireThemeTable) -> T?) -> T? {
-        for id in activeChain.reversed() {
+        for id in chain.reversed() {
             var current: String? = id
             var hops = 0
-            while let cid = current, hops < 16, let table = tables[cid] {
-                // Stop before entering the root table so enclosing themes in `activeChain`
-                // are checked before falling back to root defaults!
+            while let cid = current, hops < 16, let table = tables.tables[cid] {
+                // The root tables come last, after the themes around this one.
                 guard table.parentId != nil else { break }
                 if let value = read(table) { return value }
                 current = table.parentId
                 hops += 1
             }
         }
-        if let rootId, let root = tables[rootId], let value = read(root) { return value }
-        for table in tables.values where table.parentId == nil {
-            if let value = read(table) { return value }
-        }
+        for root in tables.roots { if let value = read(root) { return value } }
         return nil
     }
 
@@ -271,11 +290,11 @@ struct TesseraThemeContext: Sendable {
         lookup { $0.colorScheme }
     }
 
-    func color(_ name: String, scheme: ColorScheme) -> WireRGBA? {
+    func color(_ name: String, scheme: ColorScheme) -> TesseraColor? {
         lookup { $0.colors[name] }?.resolve(for: scheme)
     }
 
-    func hostColor(_ name: String, scheme: ColorScheme) -> WireRGBA? {
+    func hostColor(_ name: String, scheme: ColorScheme) -> TesseraColor? {
         lookup { $0.hostColors[name] }?.resolve(for: scheme)
     }
 
@@ -308,8 +327,8 @@ struct TesseraThemeContext: Sendable {
         lookup { scheme == .dark ? $0.shadowDark[name] : $0.shadowLight[name] }
     }
 
-    func resolveColor(_ value: Value, scheme: ColorScheme) -> WireRGBA? {
-        if let rgba = WireRGBA(value: value) { return rgba }
+    func resolveColor(_ value: Value, scheme: ColorScheme) -> TesseraColor? {
+        if let rgba = TesseraColor(value: value) { return rgba }
         guard case .object(let dict) = value else { return nil }
         if case .string(let cat) = dict["$token"], case .string(let name) = dict["name"] {
             if cat == "color" { return color(name, scheme: scheme) }
@@ -327,9 +346,9 @@ struct TesseraThemeContext: Sendable {
             if op == "mix", let aVal = dict["a"], let bVal = dict["b"], let t = dict["t"]?.doubleValue,
                let a = resolveColor(aVal, scheme: scheme), let b = resolveColor(bVal, scheme: scheme) {
                 if dict["space"]?.stringValue == "srgb" {
-                    return WireRGBA.mixSRGB(a, b, t: t)
+                    return TesseraColor.mixSRGB(a, b, t: t)
                 }
-                return WireRGBA.mixOklab(a, b, t: t)
+                return TesseraColor.mixOklab(a, b, t: t)
             }
         }
         return nil
@@ -359,38 +378,5 @@ struct TesseraThemeContext: Sendable {
               case .string("radius") = dict["$token"],
               case .string(let name) = dict["name"] else { return nil }
         return radius(name)
-    }
-
-    static func parseRegistry(from rootNode: Node) -> TesseraThemeContext {
-        guard case .object(let raw) = rootNode.props["$themes"] else { return TesseraThemeContext() }
-        var tables: [String: WireThemeTable] = [:]
-        var rootIds: [String] = []
-        for (id, val) in raw {
-            if let table = WireThemeTable(value: val) {
-                tables[id] = table
-                if table.parentId == nil { rootIds.append(id) }
-            }
-        }
-        return TesseraThemeContext(tables: tables, activeChain: [], rootId: rootIds.sorted().first)
-    }
-}
-
-private struct TesseraThemeKey: EnvironmentKey {
-    static let defaultValue = TesseraThemeContext()
-}
-
-private struct TesseraGroupsKey: EnvironmentKey {
-    static let defaultValue: [String: Set<String>] = [:]
-}
-
-extension EnvironmentValues {
-    var tesseraTheme: TesseraThemeContext {
-        get { self[TesseraThemeKey.self] }
-        set { self[TesseraThemeKey.self] = newValue }
-    }
-
-    var tesseraGroups: [String: Set<String>] {
-        get { self[TesseraGroupsKey.self] }
-        set { self[TesseraGroupsKey.self] = newValue }
     }
 }

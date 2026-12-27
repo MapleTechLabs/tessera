@@ -82,7 +82,7 @@ Call `unmount()` when the screen closes. Scoping just the mount effect releases 
 
 ## Mount on iOS
 
-Add the Swift package from this checkout to an iOS 17+ or macOS 14+ app. The app supplies the JavaScript runtime and transports JSON in both directions. Set up this bridge once per mount.
+Add the Swift package from this checkout to an iOS 18+ or macOS 15+ app. The app supplies the JavaScript runtime and transports JSON in both directions. Set up this bridge once per mount.
 
 ```ts
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"

@@ -2,18 +2,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct Input: View {
-    let node: Node
+    let node: TesseraNode
     let onFiles: (([URL]) -> Void)?
-    let emit: (String, [String: Any]) -> Void
     @State private var draft: String
     @State private var editing: Editing?
     @State private var picking = false
     @FocusState private var focused: Bool
 
-    init(node: Node, onFiles: (([URL]) -> Void)?, emit: @escaping (String, [String: Any]) -> Void) {
+    init(node: TesseraNode, onFiles: (([URL]) -> Void)?) {
         self.node = node
         self.onFiles = onFiles
-        self.emit = emit
         let state = InputState(node)
         _draft = State(initialValue: state?.text ?? node.string("value"))
         _editing = State(initialValue: state.map(Editing.init))
@@ -27,10 +25,10 @@ struct Input: View {
                 guard draft != field.current.text else { return }
                 field.change(draft)
                 editing = field
-                emit("edit", field.current.payload)
-            } else { emit("change", ["value": draft]) }
+                node.emit("edit", field.current.payload)
+            } else { node.emit("change", ["value": draft]) }
             if node.events.contains("cursor") && node.string("kind") != "password" {
-                emit("cursor", ["before": draft])
+                node.emit("cursor", ["before": draft])
             }
         })
     }
@@ -75,7 +73,7 @@ struct Input: View {
                           allowsMultipleSelection: node.flag("multiple")) { result in
                 guard case .success(let urls) = result else { return }
                 onFiles?(urls)
-                emit("files", ["count": urls.count])
+                node.emit("files", ["count": urls.count])
             }
     }
 
@@ -120,7 +118,7 @@ struct Input: View {
         let rebased = field.receive(state)
         editing = field
         draft = field.current.text
-        if rebased { emit("edit", field.current.payload) }
+        if rebased { node.emit("edit", field.current.payload) }
     }
 
     var body: some View {
@@ -128,7 +126,8 @@ struct Input: View {
             .onChange(of: focused) { _, value in
                 if !value && editing == nil && node.string("kind") == "number" &&
                     node.props["value"] != nil && node.events.contains("change") { draft = node.string("value") }
-                emit(value ? "focus" : "blur", [:])
+                node.setHoldsFocus(value)
+                node.emit(value ? "focus" : "blur")
             }
             .onChange(of: node.string("value")) { _, value in draft = value }
             .onChange(of: InputState(node)) { _, state in receive(state) }
@@ -136,8 +135,8 @@ struct Input: View {
             .monospaced(node.flag("mono"))
             .submitLabel(returnKey)
             .onSubmit {
-                if let editing { emit("commit", editing.current.payload) }
-                else { emit("submit", ["value": draft]) }
+                if let editing { node.emit("commit", editing.current.payload) }
+                else { node.emit("submit", ["value": draft]) }
             }
             .disabled(node.flag("disabled") || node.flag("readOnly"))
             .accessibilityLabelIfPresent(node.string("label"))

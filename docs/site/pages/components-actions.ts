@@ -269,7 +269,7 @@ UiToggle.render(h, {
       set: { ctx.emit("change", ["checked": $0]) }
     ))
     .disabled(ctx.isDisabled)
-    .modifier(ctx.styleModifier)
+    .modifier(ctx.surface)
   }`,
 				},
 				{
@@ -411,7 +411,7 @@ UiDatePicker.render(h, {
       displayedComponents: .date
     )
     .disabled(ctx.isDisabled)
-    .modifier(ctx.styleModifier)
+    .modifier(ctx.surface)
   }`,
 				},
 			],
