@@ -17,6 +17,7 @@
 import { StyleContractError, type StyleIssue } from "./errors.ts"
 import {
 	composeStyles as rawComposeStyles,
+	defineStyle,
 	dynamic as rawDynamic,
 	EMPTY_STYLE,
 	getStyleSystem,
@@ -735,8 +736,10 @@ export function createDesignSystem<
 		return s
 	}
 
-	const compileStrictStyle = (def: StrictStyleDef<Brand, S, ExtractScaleSchema<ScIn>>): BrandedStyle<Brand> => {
-		const raw = def as unknown as Record<string, unknown>
+	const compileStrictStyle = (def: StrictStyleDef<Brand, S, ExtractScaleSchema<ScIn>>): BrandedStyle<Brand> =>
+		stampStyle(defineStyle(() => unwrapStyle(def as unknown as Record<string, unknown>))) as BrandedStyle<Brand>
+
+	const unwrapStyle = (raw: Readonly<Record<string, unknown>>): StyleDef => {
 		const unwrapped = unwrapEnvBlock(raw, "style")
 		if (raw.compact !== undefined) {
 			unwrapped.compact = unwrapEnvBlock(raw.compact as Record<string, unknown>, "style.compact")
@@ -754,11 +757,16 @@ export function createDesignSystem<
 			}
 			unwrapped.reducedMotion = nextRm
 		}
-		return stampStyle(rawStyle(unwrapped as StyleDef)) as BrandedStyle<Brand>
+		return unwrapped as StyleDef
 	}
 
-	const compileStrictLayout = (def: StrictLayoutDef<Brand, S, ExtractScaleSchema<ScIn>>): LayoutStyle<Brand> => {
-		const raw = def as unknown as Record<string, unknown>
+	const compileStrictLayout = (def: StrictLayoutDef<Brand, S, ExtractScaleSchema<ScIn>>): LayoutStyle<Brand> =>
+		stampStyle(
+			defineStyle(() => unwrapLayout(def as unknown as Record<string, unknown>)),
+			true,
+		) as LayoutStyle<Brand>
+
+	const unwrapLayout = (raw: Readonly<Record<string, unknown>>): StyleDef => {
 		const unwrapped = unwrapDeclarations(raw, "layout", "layout")
 		if (raw.compact !== undefined) {
 			unwrapped.compact = unwrapDeclarations(raw.compact as Record<string, unknown>, "layout.compact", "layout")
@@ -766,7 +774,7 @@ export function createDesignSystem<
 		if (raw.regular !== undefined) {
 			unwrapped.regular = unwrapDeclarations(raw.regular as Record<string, unknown>, "layout.regular", "layout")
 		}
-		return stampStyle(rawStyle(unwrapped as StyleDef), true) as LayoutStyle<Brand>
+		return unwrapped as StyleDef
 	}
 
 	const toStrictStyle = (entry: StrictStyleEntryInput<Brand, S, ExtractScaleSchema<ScIn>>): BrandedStyle<Brand> => {
