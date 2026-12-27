@@ -17,6 +17,10 @@ public final class TesseraHost {
     /// Takes the files someone chose, while the app may read them. Set it before the first batch.
     @ObservationIgnored public var onFiles: (([URL]) -> Void)?
 
+    /// The app's own faces, such as for the font tokens of its design system. It gets a style and the size to draw
+    /// it at, which follows the text size someone set. Nil leaves the style to the system's font.
+    @ObservationIgnored public var font: ((TesseraTextStyle, CGFloat) -> Font?)?
+
     /// Told of each element that is drawn, for tests.
     @ObservationIgnored var onDraw: ((Int) -> Void)?
 

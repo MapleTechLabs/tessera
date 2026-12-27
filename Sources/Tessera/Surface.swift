@@ -1,376 +1,277 @@
 import SwiftUI
 
 extension TesseraElement {
-    /// Paints and sizes any SwiftUI view as this element's style says.
-    public var surface: some ViewModifier { TesseraSurface(style: style, isOn: hasStyle) }
+    /// Makes any SwiftUI view this element's box: its padding, its background and border, and its type.
+    ///
+    /// The view gets the size the element's style gives it, and stands in it by `align` and `justify`.
+    public var surface: some ViewModifier { TesseraSurface(element: self) }
+
+    var paint: Paint { Paint(style: style, paints: paints, current: textStyle.color) }
+
+    private var paints: Paints {
+        var paints = node.sheet?.paints ?? []
+        if node.tag == "ts:box", node.flag("fill") { paints.insert(.behind) }
+        return paints
+    }
 }
 
 struct TesseraSurface: ViewModifier {
-    let style: TesseraStyle
-    let isOn: Bool
+    let element: TesseraElement
 
     func body(content: Content) -> some View {
-        if isOn { content.modifier(StyledSurface(style: style)) } else { content }
-    }
-}
-
-private struct StyledSurface: ViewModifier {
-    let style: TesseraStyle
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    @ViewBuilder private var backgroundFill: some View {
-        let shape = style.corners.shape
-        if let mat = style.material {
-            if reduceTransparency {
-                shape.fill(mat.fallback.color)
-            } else {
-                shape.fill(mat.isClear ? .thinMaterial : .ultraThinMaterial)
-                    .overlay {
-                        if let tint = mat.tint {
-                            shape.fill(tint.color)
-                        }
-                    }
-            }
-        } else if let bg = style.background {
-            shape.fill(bg.color)
+        let content = content.modifier(Ambient(text: element.textStyle, host: element.node.host))
+        if element.hasStyle {
+            content
+                .padding(element.style.arrangement.inset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+                .modifier(element.paint)
         } else {
-            Color.clear
+            content
         }
     }
 
-    @ViewBuilder private var backgroundLayers: some View {
-        let shape = style.corners.shape
-        ZStack {
-            backgroundFill
-            if let grad = style.backgroundGradient {
-                let rad = (grad.angle - 90) * .pi / 180
-                let dx = cos(rad) * 0.5, dy = sin(rad) * 0.5
-                shape.fill(
-                    LinearGradient(
-                        stops: grad.stops.map { .init(color: $0.color.color, location: $0.at) },
-                        startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
-                        endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
-                    )
-                )
-            }
-            if let overlay = style.backgroundOverlay {
-                shape.fill(overlay.color)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private var frameAlignment: Alignment {
-        let arrangement = style.arrangement
+    private var alignment: Alignment {
+        let arrangement = element.style.arrangement
         let isRow = arrangement.direction == .row
         let along = arrangement.justify, across = arrangement.align
-        let h = isRow ? along : across, v = isRow ? across : along
+        let x = isRow ? along : across, y = isRow ? across : along
         return Alignment(
-            horizontal: h == .center ? .center : h == .end ? .trailing : .leading,
-            vertical: v == .center || (isRow && v != .start && v != .end) ? .center : v == .end ? .bottom : .top
+            horizontal: x == .center ? .center : x == .end ? .trailing : .leading,
+            vertical: y == .center || (isRow && y != .start && y != .end) ? .center : y == .end ? .bottom : .top
         )
     }
+}
 
-    private func points(_ length: TesseraLength?) -> CGFloat? {
-        if case .points(let points) = length { return points }
-        return nil
-    }
-
-    private func fraction(_ length: TesseraLength?) -> CGFloat? {
-        if case .fraction(let fraction) = length, fraction != 1 { return fraction }
-        return nil
-    }
+/// What a style paints around its content: background, border, shadow, and how it is moved.
+///
+/// The content keeps its place in the view tree whatever the style's states make of it, so a field keeps its
+/// focus and a scroll view its position.
+struct Paint: ViewModifier {
+    let style: TesseraStyle
+    let paints: Paints
+    /// The colour of the element's text.
+    let current: TesseraColor?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
-        let shape = style.corners.shape
-        let place = style.placement
-        let fillsWidth = place.width == .fraction(1) || place.maxWidth == .fraction(1) || place.grow > 0
-        let fillsHeight = place.height == .fraction(1) || place.maxHeight == .fraction(1)
         content
-            .modifier(TypographyModifier(style: style))
-            .padding(style.arrangement.inset)
-            .frame(
-                minWidth: points(place.minWidth), maxWidth: fillsWidth ? .infinity : points(place.maxWidth),
-                minHeight: points(place.minHeight), maxHeight: fillsHeight ? .infinity : points(place.maxHeight),
-                alignment: frameAlignment
-            )
-            .frame(width: points(place.width), height: points(place.height), alignment: frameAlignment)
-            .modifier(OptionalProportionalSize(widthPercent: fraction(place.width), heightPercent: fraction(place.height)))
-            .modifier(OptionalAspectRatio(ratio: place.aspectRatio))
-            .background(backgroundLayers)
-            .modifier(OptionalClipShape(shouldClip: style.overflow == .clip || !style.corners.areSquare, shape: shape))
-            .overlay {
-                if let border = style.border {
-                    shape.strokeBorder(
-                        border.color.color, style: StrokeStyle(lineWidth: border.width, dash: border.isDashed ? [4, 3] : [])
-                    )
-                    .allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .top) { edge(style.borderTop, .horizontal) }
-            .overlay(alignment: .bottom) { edge(style.borderBottom, .horizontal) }
-            .overlay(alignment: .leading) { edge(style.borderStart, .vertical) }
-            .overlay(alignment: .trailing) { edge(style.borderEnd, .vertical) }
-            .overlay {
-                if let ring = style.ring {
-                    shape.strokeBorder(ring.color.color, lineWidth: ring.width).allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                if let ring = style.focusRing {
-                    shape.inset(by: -ring.offset).stroke(ring.line.color.color, lineWidth: ring.line.width)
-                        .allowsHitTesting(false)
-                }
-            }
-            .modifier(ShadowModifier(layers: style.shadows))
-            .opacity(style.opacity)
-            .scaleEffect(style.scale)
-            .rotationEffect(.degrees(style.rotation))
-            .offset(x: points(style.translateX) ?? 0, y: points(style.translateY) ?? 0)
-            .modifier(OptionalZIndex(z: style.zIndex))
-            .allowsHitTesting(style.ignoresTouches != true)
-            .padding(place.margin)
-            .animation(reduceMotion ? nil : style.transition, value: style)
+            .modifier(Behind(isOn: paints.contains(.behind), style: style, current: current))
+            .modifier(Clip(isOn: paints.contains(.clip), style: style))
+            .modifier(Outline(isOn: paints.contains(.outline), style: style, current: current))
+            .modifier(Transform(isOn: paints.contains(.transform), style: style))
+            .modifier(Transition(isOn: paints.contains(.transition) && !reducesMotion, style: style))
     }
 
-    @ViewBuilder private func edge(_ line: TesseraLine?, _ axis: Axis) -> some View {
-        if let line {
-            Rectangle().fill(line.color.color)
-                .frame(width: axis == .vertical ? line.width : nil, height: axis == .horizontal ? line.width : nil)
-                .allowsHitTesting(false)
+    private struct Behind: ViewModifier {
+        let isOn: Bool
+        let style: TesseraStyle
+        let current: TesseraColor?
+
+        func body(content: Content) -> some View {
+            if isOn { content.background { Background(style: style, current: current).allowsHitTesting(false) } }
+            else { content }
         }
     }
-}
 
-private struct ProportionalSizeLayout: Layout {
-    let widthPercent: CGFloat?
-    let heightPercent: CGFloat?
+    private struct Clip: ViewModifier {
+        let isOn: Bool
+        let style: TesseraStyle
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = widthPercent.flatMap { pct in proposal.width.map { max(0, $0 * pct) } }
-        let h = heightPercent.flatMap { pct in proposal.height.map { max(0, $0 * pct) } }
-        let childProposal = ProposedViewSize(width: w ?? proposal.width, height: h ?? proposal.height)
-        let measured = subviews.first?.sizeThatFits(childProposal) ?? .zero
-        return CGSize(width: w ?? measured.width, height: h ?? measured.height)
-    }
+        func body(content: Content) -> some View {
+            if isOn { content.clipShape(Window(corners: style.corners, isOpen: !clips)) } else { content }
+        }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let childProposal = ProposedViewSize(width: bounds.width, height: bounds.height)
-        for subview in subviews {
-            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: childProposal)
+        /// A strip that scrolls sideways runs on to the edge of the screen, unless one sees where it ends.
+        private var clips: Bool {
+            switch style.overflow {
+            case .visible: false
+            case .scrollX: style.isBox
+            default: true
+            }
         }
     }
-}
 
-private struct OptionalProportionalSize: ViewModifier {
-    let widthPercent: CGFloat?
-    let heightPercent: CGFloat?
-    func body(content: Content) -> some View {
-        if widthPercent != nil || heightPercent != nil {
-            ProportionalSizeLayout(widthPercent: widthPercent, heightPercent: heightPercent) {
+    private struct Outline: ViewModifier {
+        let isOn: Bool
+        let style: TesseraStyle
+        let current: TesseraColor?
+
+        func body(content: Content) -> some View {
+            if isOn { content.overlay { Lines(style: style, current: current).allowsHitTesting(false) } }
+            else { content }
+        }
+    }
+
+    private struct Transform: ViewModifier {
+        let isOn: Bool
+        let style: TesseraStyle
+
+        func body(content: Content) -> some View {
+            if isOn {
+                let (x, y) = (style.translateX, style.translateY)
+                content
+                    .opacity(style.opacity)
+                    .scaleEffect(style.scale)
+                    .rotationEffect(.degrees(style.rotation))
+                    // Percentages are of the element itself.
+                    .visualEffect { effect, geometry in
+                        effect.offset(
+                            x: x.resolved(in: geometry.size.width) ?? 0, y: y.resolved(in: geometry.size.height) ?? 0
+                        )
+                    }
+            } else {
                 content
             }
-        } else {
-            content
+        }
+    }
+
+    private struct Transition: ViewModifier {
+        let isOn: Bool
+        let style: TesseraStyle
+
+        func body(content: Content) -> some View {
+            if isOn { content.animation(style.transition, value: style) } else { content }
         }
     }
 }
 
-private struct OptionalClipShape: ViewModifier {
-    let shouldClip: Bool
-    let shape: UnevenRoundedRectangle
-    func body(content: Content) -> some View {
-        if shouldClip { content.clipShape(shape) } else { content }
+extension TesseraStyle {
+    /// Whether one sees where the element ends.
+    var isBox: Bool {
+        background != nil || backgroundGradient != nil || material != nil || border != nil || textBorder != nil
+            || ring != nil || borderStart != nil || borderEnd != nil || !shadows.isEmpty
     }
 }
 
-private struct OptionalAspectRatio: ViewModifier {
-    let ratio: CGFloat?
-    func body(content: Content) -> some View {
-        if let ratio { content.aspectRatio(ratio, contentMode: .fit) } else { content }
+/// Cuts content off at the element's edge, or lets all of it through.
+private struct Window: Shape {
+    let corners: TesseraCorners
+    let isOpen: Bool
+
+    func path(in rect: CGRect) -> Path {
+        isOpen ? Path(rect.insetBy(dx: -10_000, dy: -10_000)) : corners.shape.path(in: rect)
     }
 }
 
-private struct OptionalZIndex: ViewModifier {
-    let z: Double?
-    func body(content: Content) -> some View {
-        if let z { content.zIndex(z) } else { content }
-    }
-}
-
-private struct TypographyModifier: ViewModifier {
+private struct Background: View {
     let style: TesseraStyle
+    let current: TesseraColor?
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
 
-    func body(content: Content) -> some View {
-        let text = style.text
-        content
-            .modifier(OptionalForeground(color: text.color?.color))
-            .modifier(OptionalFont(size: text.size, weight: text.weight.map(Font.Weight.init(css:)), mono: text.font.map { $0 == "mono" }))
-            .modifier(OptionalItalic(italic: text.isItalic))
-            .modifier(OptionalTextAlign(align: text.alignment))
-            .modifier(OptionalLineSpacing(lineHeight: lineHeight(text), fontSize: text.size))
-            .modifier(OptionalTracking(tracking: tracking(text)))
-            .textCase(text.isUppercase == true ? .uppercase : nil)
-            .modifier(OptionalLineLimit(limit: style.lineLimit))
-            .modifier(OptionalDigits(isNumeric: text.isNumeric == true))
-    }
-
-    private func lineHeight(_ text: TesseraTextStyle) -> CGFloat? {
-        switch text.lineHeight {
-        case .points(let points): points
-        case .multiple(let multiple): text.size.map { $0 * multiple }
-        case nil: nil
+    var body: some View {
+        let shape = style.corners.shape
+        let drops = style.shadows.filter { !$0.isInset }
+        let casts = isOpaque && drops.count <= 2 && drops.allSatisfy { $0.spread == 0 }
+        ZStack {
+            if !casts, !drops.isEmpty { Shadows(layers: drops, corners: style.corners, isInset: false) }
+            if let material = style.material {
+                if reducesTransparency {
+                    shape.fill(material.fallback.color)
+                } else {
+                    shape.fill(material.isClear ? .thinMaterial : .ultraThinMaterial)
+                    if let tint = material.tint { shape.fill(tint.color) }
+                }
+            } else if let fill {
+                shape.fill(casts ? cast(fill, drops) : AnyShapeStyle(fill))
+            }
+            if let gradient = style.backgroundGradient { shape.fill(Background.paint(gradient)) }
+            if let overlay = style.backgroundOverlay { shape.fill(overlay.color) }
+            let insets = style.shadows.filter(\.isInset)
+            if !insets.isEmpty { Shadows(layers: insets, corners: style.corners, isInset: true) }
         }
     }
 
-    private func tracking(_ text: TesseraTextStyle) -> CGFloat? {
-        switch text.tracking {
-        case .points(let points): points
-        case .ems(let ems): ems * (text.size ?? 14)
-        case nil: nil
+    private var fill: Color? {
+        style.isFilledWithText ? current?.color ?? .primary : style.background?.color
+    }
+
+    private var isOpaque: Bool { style.material == nil && !style.isFilledWithText && style.background?.a == 1 }
+
+    /// SwiftUI draws the shadow of a filled shape itself, which costs least.
+    private func cast(_ color: Color, _ drops: [TesseraShadow]) -> AnyShapeStyle {
+        func drop(_ index: Int) -> ShadowStyle {
+            let shadow = drops[index]
+            return .drop(color: shadow.color.color, radius: shadow.blur / 2, x: shadow.x, y: shadow.y)
+        }
+        return switch drops.count {
+        case 0: AnyShapeStyle(color)
+        case 1: AnyShapeStyle(color.shadow(drop(0)))
+        default: AnyShapeStyle(color.shadow(drop(0)).shadow(drop(1)))
         }
     }
-}
 
-private struct OptionalDigits: ViewModifier {
-    let isNumeric: Bool
-    func body(content: Content) -> some View {
-        if isNumeric { content.monospacedDigit() } else { content }
+    private static func paint(_ gradient: TesseraStyle.Gradient) -> LinearGradient {
+        let angle = (gradient.angle - 90) * .pi / 180
+        let (x, y) = (cos(angle) / 2, sin(angle) / 2)
+        return LinearGradient(
+            stops: gradient.stops.map { .init(color: $0.color.color, location: $0.at) },
+            startPoint: UnitPoint(x: 0.5 - x, y: 0.5 - y), endPoint: UnitPoint(x: 0.5 + x, y: 0.5 + y)
+        )
     }
 }
 
-extension Font.Weight {
-    /// The system weight nearest to a CSS one.
-    init(css weight: Int) {
-        self = switch weight {
-        case ..<150: .ultraLight
-        case ..<250: .thin
-        case ..<350: .light
-        case ..<450: .regular
-        case ..<550: .medium
-        case ..<650: .semibold
-        case ..<750: .bold
-        case ..<850: .heavy
-        default: .black
+/// Everything drawn over the edge of an element.
+private struct Lines: View {
+    let style: TesseraStyle
+    let current: TesseraColor?
+
+    var body: some View {
+        let shape = style.corners.shape
+        ZStack {
+            if let line = style.border { shape.strokeBorder(line.color.color, style: Lines.stroke(line)) }
+            if let line = style.textBorder {
+                shape.strokeBorder(current?.color ?? .primary, style: Lines.stroke(line))
+            }
+            if hasEdges {
+                ZStack {
+                    edge(style.borderTop, .top)
+                    edge(style.borderBottom, .bottom)
+                    edge(style.borderStart, .leading)
+                    edge(style.borderEnd, .trailing)
+                }
+                .clipShape(shape)
+            }
+            if let ring = style.ring {
+                let out = style.isRingInset ? 0 : ring.width
+                style.corners.grown(by: out).shape.strokeBorder(ring.color.color, lineWidth: ring.width).padding(-out)
+            }
+            if let ring = style.focusRing {
+                let out = ring.offset + ring.line.width
+                style.corners.grown(by: out).shape.strokeBorder(ring.line.color.color, lineWidth: ring.line.width)
+                    .padding(-out)
+            }
         }
     }
-}
 
-private struct OptionalItalic: ViewModifier {
-    let italic: Bool?
-    func body(content: Content) -> some View {
-        if let italic { content.italic(italic) } else { content }
+    private var hasEdges: Bool {
+        style.borderTop != nil || style.borderBottom != nil || style.borderStart != nil || style.borderEnd != nil
     }
-}
 
-private struct OptionalTextAlign: ViewModifier {
-    let align: TextAlignment?
-    func body(content: Content) -> some View {
-        if let align { content.multilineTextAlignment(align) } else { content }
+    private static func stroke(_ line: TesseraLine) -> StrokeStyle {
+        StrokeStyle(lineWidth: line.width, dash: line.isDashed ? [line.width * 3, line.width * 2] : [])
     }
-}
 
-private struct OptionalLineSpacing: ViewModifier {
-    let lineHeight: CGFloat?
-    let fontSize: CGFloat?
-    func body(content: Content) -> some View {
-        if let lh = lineHeight, let fs = fontSize, lh > fs {
-            content.lineSpacing(lh - fs)
-        } else {
-            content
+    @ViewBuilder private func edge(_ line: TesseraLine?, _ side: Edge) -> some View {
+        if let line {
+            let isLevel = side == .top || side == .bottom
+            Line(isLevel: isLevel)
+                .stroke(line.color.color, style: Lines.stroke(line))
+                .frame(width: isLevel ? nil : line.width, height: isLevel ? line.width : nil)
+                .frame(
+                    maxWidth: .infinity, maxHeight: .infinity,
+                    alignment: side == .top ? .top : side == .bottom ? .bottom : side == .leading ? .leading : .trailing
+                )
         }
     }
-}
 
-private struct OptionalTracking: ViewModifier {
-    let tracking: CGFloat?
-    func body(content: Content) -> some View {
-        if let tracking { content.tracking(tracking) } else { content }
-    }
-}
+    private struct Line: Shape {
+        let isLevel: Bool
 
-private struct OptionalLineLimit: ViewModifier {
-    let limit: Int?
-    func body(content: Content) -> some View {
-        if let limit { content.lineLimit(limit) } else { content }
-    }
-}
-
-private struct OptionalForeground: ViewModifier {
-    let color: Color?
-    func body(content: Content) -> some View {
-        if let color { content.foregroundStyle(color) } else { content }
-    }
-}
-
-private struct OptionalFont: ViewModifier {
-    let size: CGFloat?
-    let weight: Font.Weight?
-    let mono: Bool?
-    func body(content: Content) -> some View {
-        if let size {
-            let base = content.font(.system(size: size, design: mono == true ? .monospaced : .default))
-            if let weight { base.fontWeight(weight) } else { base }
-        } else if let weight {
-            let base = content.fontWeight(weight)
-            if let mono { base.monospaced(mono) } else { base }
-        } else if let mono {
-            content.monospaced(mono)
-        } else {
-            content
-        }
-    }
-}
-
-private struct OptionalDropShadow: ViewModifier {
-    let layer: TesseraShadow?
-    func body(content: Content) -> some View {
-        if let l = layer {
-            content.shadow(color: l.color.color, radius: l.blur / 2, x: l.x, y: l.y)
-        } else {
-            content
-        }
-    }
-}
-
-private struct ShadowModifier: ViewModifier {
-    let layers: [TesseraShadow]
-    func body(content: Content) -> some View {
-        let drops = layers.filter { !$0.isInset }
-        content
-            .modifier(OptionalDropShadow(layer: drops.count > 0 ? drops[0] : nil))
-            .modifier(OptionalDropShadow(layer: drops.count > 1 ? drops[1] : nil))
-            .modifier(OptionalDropShadow(layer: drops.count > 2 ? drops[2] : nil))
-    }
-}
-
-/// Resolves a pressable's style with its press, without going through the script.
-struct TesseraButtonStyle: ButtonStyle {
-    let node: TesseraNode
-    let isHovered: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Face(node: node, isHovered: isHovered, configuration: configuration)
-    }
-
-    private struct Face: View {
-        let node: TesseraNode
-        let isHovered: Bool
-        let configuration: Configuration
-        private let resolver = TesseraResolver()
-
-        init(node: TesseraNode, isHovered: Bool, configuration: Configuration) {
-            (self.node, self.isHovered, self.configuration) = (node, isHovered, configuration)
-        }
-
-        var body: some View {
-            var states: TesseraStates = isHovered ? .hover : []
-            if configuration.isPressed { states.insert(.press) }
-            let element = resolver.element(node, states: states)
-            return configuration.label
-                .environment(\.tesseraInherited, element.passedDown)
-                .modifier(element.surface)
+        func path(in rect: CGRect) -> Path {
+            Path {
+                $0.move(to: isLevel ? CGPoint(x: rect.minX, y: rect.midY) : CGPoint(x: rect.midX, y: rect.minY))
+                $0.addLine(to: isLevel ? CGPoint(x: rect.maxX, y: rect.midY) : CGPoint(x: rect.midX, y: rect.maxY))
+            }
         }
     }
 }

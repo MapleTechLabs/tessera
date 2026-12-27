@@ -4,6 +4,19 @@ These are the default shared components. The web host uses HTML controls and the
 
 For a platform-specific toggle, menu, date picker or sheet, provide the matching host service and register the Apple view as shown in the [quickstart](examples/Preferences.ts). The legacy renderer has its own behavior.
 
+## Where the SwiftUI host differs
+
+The Swift package lays boxes out by the web's flex and grid rules and paints them in the web's order. The Swift tests compare 250 random layouts with the same ones measured in a browser (`scripts/layout-cases.ts`). What differs on purpose, or because SwiftUI has nothing for it:
+
+- **Pins** are placed in the element's parent. On the web that is the nearest positioned ancestor, so give the parent `position: relative` there. `alignSelf` does nothing for a pinned element.
+- **Percentages of a height** work wherever the parent has got a height, also from its own content. CSS ignores them there.
+- **Sideways scrolling** runs on to the edge of the screen instead of being cut off at the box, unless the box paints a background, border or shadow.
+- **Long lists**: a column or grid with more than 30 children makes them as they come near the screen. One with a child that may be pinned makes all of them. Give the list a scrolling ancestor.
+- **Corners** are continuous unless the style says `cornerShape: "round"`.
+- **Text** follows the text size of the device, line heights and spacing included. Limit it with SwiftUI's `dynamicTypeSize`. Before iOS 26 and macOS 26 there is no exact line height, so one is made from line spacing.
+- **`textWrap: "pretty"`** wraps as usual.
+- **Not drawn**: `selectionBackground`, `selectionColor`, `scrollPadding`, `overflowWrap` and motion bindings. A debug build logs each one once, and also every element no view is registered for.
+
 | Component | Web | SwiftUI | Interaction and accessibility |
 | --- | --- | --- | --- |
 | ActionBar | Inline panel | Stack | The screen controls visibility and dismissal. |

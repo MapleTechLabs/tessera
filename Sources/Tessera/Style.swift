@@ -56,8 +56,10 @@ public struct TesseraPlacement: Equatable, Sendable {
     public var alignSelf: TesseraAlignment?
     public var margin = EdgeInsets()
     public var pin: TesseraPin?
-    /// Content that cannot be narrower than it is, such as a label that stays on one line.
-    public var isRigid = false
+    /// Whether it may be smaller than its content, which it cuts off or scrolls.
+    var collapses = false
+    /// The room its padding and borders take, which is the least it needs.
+    var edges = CGSize.zero
 
     public init(
         width: TesseraLength? = nil, height: TesseraLength? = nil, grow: CGFloat = 0, shrink: CGFloat = 1,
@@ -92,6 +94,8 @@ public struct TesseraArrangement: Equatable, Sendable {
     public var columns = Columns.count(1)
     /// Padding and borders together: what is between the edge and the children.
     public var inset = EdgeInsets()
+    /// The part of the inset that is border.
+    var borders = EdgeInsets()
 
     public init(
         _ direction: Direction = .column, align: TesseraAlignment = .stretch, justify: TesseraAlignment = .start,
@@ -122,6 +126,8 @@ public struct TesseraTextStyle: Hashable, Sendable {
     /// Digits that are all as wide.
     public var isNumeric: Bool?
     public var staysOnOneLine: Bool?
+    /// Lines that are about as long as each other.
+    public var isBalanced: Bool?
 
     public init(
         size: CGFloat? = nil, lineHeight: LineHeight? = nil, weight: Int? = nil, font: String? = nil,
@@ -145,6 +151,7 @@ public struct TesseraTextStyle: Hashable, Sendable {
         style.isUppercase = isUppercase ?? outer.isUppercase
         style.isNumeric = isNumeric ?? outer.isNumeric
         style.staysOnOneLine = staysOnOneLine ?? outer.staysOnOneLine
+        style.isBalanced = isBalanced ?? outer.isBalanced
         return style
     }
 }
@@ -188,6 +195,15 @@ public struct TesseraCorners: Hashable, Sendable {
     }
 
     public var areSquare: Bool { topStart <= 0 && topEnd <= 0 && bottomStart <= 0 && bottomEnd <= 0 }
+
+    /// The corners of an outline `width` further out. Square ones stay square.
+    func grown(by width: CGFloat) -> TesseraCorners {
+        func grow(_ radius: CGFloat) -> CGFloat { radius > 0 ? max(radius + width, 0) : 0 }
+        var corners = self
+        (corners.topStart, corners.topEnd) = (grow(topStart), grow(topEnd))
+        (corners.bottomStart, corners.bottomEnd) = (grow(bottomStart), grow(bottomEnd))
+        return corners
+    }
 
     public var shape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
@@ -256,10 +272,14 @@ public struct TesseraStyle: Equatable, Sendable {
     // MARK: Paint
 
     public var background: TesseraColor?
+    /// `fill`: a background in the colour of the text.
+    var isFilledWithText = false
     public var backgroundOverlay: TesseraColor?
     public var backgroundGradient: Gradient?
     var material: Material?
     public var border: TesseraLine?
+    /// A border that names no colour, and so takes that of the text.
+    var textBorder: TesseraLine?
     public var borderTop: TesseraLine?
     public var borderBottom: TesseraLine?
     public var borderStart: TesseraLine?
@@ -281,8 +301,19 @@ public struct TesseraStyle: Equatable, Sendable {
     var translateY = TesseraLength.points(0)
     public var imageFit: ImageFit?
     public var imagePosition = UnitPoint.center
+    /// `host.swift`: what only this host does.
+    var hoverEffect = false
+    var focusEffectDisabled = false
     /// How a change of the style is animated.
     public var transition: Animation?
+
+    static let depths: Set<String> = ["zIndex", "pin", "opacity", "scale", "rotate", "translateX", "translateY"]
+    /// The web draws what is pinned, moved or see-through over the siblings that are none of it.
+    var depth: Double {
+        if let zIndex { return zIndex }
+        let isMoved = scale != 1 || rotation != 0 || translateX != .points(0) || translateY != .points(0)
+        return placement.pin != nil || isMoved || opacity < 1 ? 0.5 : 0
+    }
 
     public init() {}
 
@@ -332,9 +363,12 @@ public struct TesseraStyle: Equatable, Sendable {
         }
 
         overflow = style.string("overflow").flatMap(Overflow.init) ?? .visible
+        placement.collapses = overflow != .visible || style.bool("truncate") == true || style["lineClamp"] != nil
         hidesScrollIndicators = style.string("scrollbar") == "hidden"
         zIndex = style["zIndex"]?.doubleValue
         ignoresTouches = style.string("pointerEvents").map { $0 == "none" }
+        hoverEffect = style["host"]?["swift"]?["hoverEffect"]?.boolValue == true
+        focusEffectDisabled = style["host"]?["swift"]?["focusEffectDisabled"]?.boolValue == true
         imageFit = style.string("objectFit").flatMap(ImageFit.init)
         if let position = style.string("objectPosition") { imagePosition = TesseraStyle.position(position) }
     }
@@ -396,9 +430,14 @@ public struct TesseraStyle: Equatable, Sendable {
         text.color = style.color("color")
         text.alignment = style.string("textAlign").map { $0 == "center" ? .center : $0 == "end" ? .trailing : .leading }
         let truncates = style.bool("truncate") == true
-        lineLimit = style.number("lineClamp").map { max(Int($0), 1) } ?? (truncates ? 1 : nil)
+        let clamp = style.number("lineClamp").map { max(Int($0), 1) }
+        lineLimit = clamp ?? (truncates ? 1 : nil)
         if let space = style.string("whiteSpace") { text.staysOnOneLine = space == "nowrap" || space == "pre" }
-        if let wrap = style.string("textWrap") { text.staysOnOneLine = wrap == "nowrap" }
+        if let wrap = style.string("textWrap") {
+            text.staysOnOneLine = wrap == "nowrap"
+            text.isBalanced = wrap == "balance"
+        }
+        if truncates { text.staysOnOneLine = true } else if clamp != nil { text.staysOnOneLine = false }
         isSelectable = style.bool("selectable")
         placeholderColor = style.color("placeholderColor")
         caretColor = style.color("caretColor")
@@ -424,19 +463,22 @@ public struct TesseraStyle: Equatable, Sendable {
         let isDashed = style.string("borderStyle") == "dashed"
         if let width = style.number("borderWidth"), width > 0, let color = style.color("borderColor") {
             border = TesseraLine(color: color, width: width, isDashed: isDashed)
+        } else if let width = style.number("borderWidth"), width > 0, style.values["borderColor"] == nil {
+            textBorder = TesseraLine(color: .clear, width: width, isDashed: isDashed)
         }
         borderTop = style.line("borderTop")
         borderBottom = style.line("borderBottom")
         borderStart = style.line("borderStart")
         borderEnd = style.line("borderEnd")
-        // A border without a colour still takes its room, as a transparent one does on the web.
         let edge = style.number("borderWidth") ?? 0
-        arrangement.inset = EdgeInsets(
-            top: (style.points("paddingTop") ?? 0) + (borderTop?.width ?? edge),
-            leading: (style.points("paddingStart") ?? 0) + (borderStart?.width ?? edge),
-            bottom: (style.points("paddingBottom") ?? 0) + (borderBottom?.width ?? edge),
-            trailing: (style.points("paddingEnd") ?? 0) + (borderEnd?.width ?? edge)
+        arrangement.borders = EdgeInsets(
+            top: borderTop?.width ?? edge, leading: borderStart?.width ?? edge,
+            bottom: borderBottom?.width ?? edge, trailing: borderEnd?.width ?? edge
         )
+        pad(EdgeInsets(
+            top: style.points("paddingTop") ?? 0, leading: style.points("paddingStart") ?? 0,
+            bottom: style.points("paddingBottom") ?? 0, trailing: style.points("paddingEnd") ?? 0
+        ))
         divider = style.color("divideColor").map { TesseraLine(color: $0) }
         dividerInsetStart = style.points("divideInsetStart") ?? 0
         dividerInsetEnd = style.points("divideInsetEnd") ?? 0
@@ -459,6 +501,61 @@ public struct TesseraStyle: Equatable, Sendable {
         rotation = style["rotate"]?.doubleValue ?? 0
         translateX = style.length("translateX") ?? .points(0)
         translateY = style.length("translateY") ?? .points(0)
+    }
+
+    private mutating func pad(_ padding: EdgeInsets) {
+        arrangement.inset = EdgeInsets(
+            top: padding.top + arrangement.borders.top, leading: padding.leading + arrangement.borders.leading,
+            bottom: padding.bottom + arrangement.borders.bottom, trailing: padding.trailing + arrangement.borders.trailing
+        )
+        let inset = arrangement.inset
+        placement.edges = CGSize(width: inset.leading + inset.trailing, height: inset.top + inset.bottom)
+    }
+
+    /// What a node's own props say about how it is drawn. On the web they are inline styles, so they win.
+    @MainActor
+    mutating func read(_ node: TesseraNode) {
+        switch node.tag {
+        case "ts:box": readBox(node)
+        case "ts:image":
+            if let width = node.length("width") { placement.width = .points(width) }
+            if let height = node.length("height") { placement.height = .points(height) }
+        case "ts:text":
+            if let size = node.length("size") { text.size = size }
+            if node.flag("strong") { text.weight = 700 }
+            if node.flag("italic") { text.isItalic = true }
+            if node.flag("strike") { text.isStruck = true }
+            if node.flag("mono") { text.font = "mono" }
+            if node.flag("truncate") { (lineLimit, placement.collapses) = (1, true) }
+        case "ts:input": if node.flag("mono") { text.font = "mono" }
+        default: break
+        }
+    }
+
+    @MainActor
+    private mutating func readBox(_ node: TesseraNode) {
+        if isHidden == nil, node.flag("hidden") { isHidden = true }
+        if let width = node.length("width") { placement.width = .points(width) }
+        if let height = node.length("height") { placement.height = .points(height) }
+        if node.flag("grow") { (placement.grow, placement.shrink, placement.growsFromZero) = (1, 1, true) }
+        if let columns = node.length("columns") {
+            arrangement.columns = .count(Int(min(columns, 1024)))
+            if !hasLayout { (arrangement.direction, hasLayout) = (.grid, true) }
+        }
+        if node.string("axis") == "horizontal", arrangement.direction != .grid {
+            (arrangement.direction, hasLayout) = (.row, true)
+        }
+        if let gap = node.length("gap") { (arrangement.columnGap, arrangement.rowGap) = (gap, gap) }
+        if let padding = node.length("padding") {
+            pad(EdgeInsets(top: padding, leading: padding, bottom: padding, trailing: padding))
+        }
+        if node.flag("fill") { isFilledWithText = true }
+        if let align = node.props["align"]?.stringValue.flatMap(TesseraAlignment.init) { arrangement.align = align }
+        switch node.string("scroll") {
+        case "vertical": (overflow, placement.collapses) = (.scrollY, true)
+        case "horizontal": (overflow, placement.collapses) = (.scrollX, true)
+        default: break
+        }
     }
 
     private static func shadows(_ style: Declarations) -> [TesseraShadow] {
