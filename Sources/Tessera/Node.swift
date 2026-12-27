@@ -30,6 +30,10 @@ public final class TesseraNode: Identifiable {
     fileprivate(set) var headings: [TesseraNode] = []
     /// Where each heading stands: itself and what it is in, up to the page.
     @ObservationIgnored private var headingPaths: [[Int]] = []
+    /// The `bar`s inside of a page, in reading order.
+    var bars: [TesseraNode] = []
+    /// Where each bar stands, as with the headings.
+    @ObservationIgnored var barHomes: [[Int]] = []
     /// Whether its style may put it over or under its siblings. It does not change with the states.
     var mayHaveDepth: Bool { sheet?.properties.isDisjoint(with: TesseraStyle.depths) == false }
     @ObservationIgnored public internal(set) weak var parent: TesseraNode?
@@ -84,6 +88,14 @@ public final class TesseraNode: Identifiable {
     var isLazy: Bool {
         children.count > TesseraNode.many && sheet?.isRow != true && string("axis") != "horizontal" && !isStrip
             && (isLong ?? (host?.hasField(inside: self) != true)) && !children.contains(where: \.mayBePinned)
+    }
+
+    /// Does what pressing it does: tells the script, or goes where it leads.
+    func press() {
+        if events.contains("press") { return emit("press") }
+        let address = string("href")
+        if address.isEmpty || host?.onLink?(address) == true { return }
+        if let url = URL(string: address) { nearestOpenURL?(url) }
     }
 
     /// Whether some of its children may be drawn later than others.
@@ -399,7 +411,7 @@ struct Staging {
 }
 
 extension TesseraNode {
-    private var isPage: Bool { tag == "ts:screen" || parent?.tag == "ts:stack" }
+    var isPage: Bool { tag == "ts:screen" || parent?.tag == "ts:stack" }
 
     /// Tells each page of its headings, and only those where they changed or moved.
     static func noteHeadings(in nodes: some Collection<TesseraNode>) {

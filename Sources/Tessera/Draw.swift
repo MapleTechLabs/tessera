@@ -18,6 +18,8 @@ struct ElementView: View {
             case "ts:tabs": TabsView(node: node)
             case "ts:stack": StackView(node: node)
             case "ts:screen": ScreenView(node: node)
+            // The page it is on draws it in its bar.
+            case "ts:bar": EmptyView()
             case "ts:box" where node.isModal: ModalInPlace(node: node)
             default:
                 let _ = node.tag == "#root" || node.tag == "ts:box" ? () : Undrawn.report(tag: node.tag)
@@ -232,10 +234,7 @@ private struct PressableView: View {
 
     private func press() {
         play(node.pressFeedback)
-        if node.events.contains("press") { return node.emit("press") }
-        let address = node.string("href")
-        if address.isEmpty || node.host?.onLink?(address) == true { return }
-        if let url = URL(string: address) { node.nearestOpenURL?(url) }
+        node.press()
     }
 }
 

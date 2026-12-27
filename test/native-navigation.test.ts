@@ -234,3 +234,72 @@ describe("an app with tabs", () => {
 		expect(await run([Head.reduce(() => ({ title: "App" }))], openTwo)).toEqual([])
 	})
 })
+
+describe("the bar of a page", () => {
+	it("sends what a page puts in it, without what is the default, and hears of a choice", async () => {
+		const Message = UiSchema.TaggedEnum({ Pressed: {}, Chose: { order: Schema.String } })
+		const Sorted = elements
+			.component({
+				name: "Sorted",
+				props: Schema.Struct({}),
+				model: Schema.Struct({ order: Schema.String }),
+				message: Message,
+			})
+			.make({
+				init: () => ({ order: "number" }),
+				update: {
+					Pressed: ($) => $.evolve({ order: "number" }),
+					Chose: ($, { order }) => $.evolve({ order }),
+				},
+				view: (h, { order }) =>
+					h.box(
+						h.bar
+							.title("Base Set")
+							.titleSize("large")
+							.place("trailing")
+							.children(
+								h.action.label("Reset").role("normal").on("press", () => Message.Pressed()),
+								h.menu
+									.label("Sort")
+									.symbol("arrow.up.arrow.down")
+									.active(order !== "number")
+									.children(
+										h.choices
+											.label("Order")
+											.value(order)
+											.options([
+												{ value: "number", label: "Number" },
+												{ value: "value", label: "Value", symbol: "star" },
+											])
+											.on("select", ({ value }) => Message.Chose({ order: value })),
+									),
+							),
+					),
+			})
+		await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const { tree } = yield* NativeTestHarness
+			yield* Renderer.mount(Sorted, {}, native.container)
+			const wait = Effect.sleep("25 millis")
+			yield* wait
+			const one = (tag: string) => tree.shown().find((node) => node.tag === tag)!
+			const fire = (tag: string, event: string, payload: object) =>
+				Effect.andThen(
+					Effect.orDie(native.receive(JSON.stringify(["fire", one(tag).id, event, payload, tree.lastSeq]))),
+					wait,
+				)
+			expect(one("ts:bar").props).toEqual({ title: "Base Set", titleSize: "large" })
+			expect(one("ts:action").props).toEqual({ label: "Reset" })
+			expect(one("ts:menu").props).toEqual({ label: "Sort", symbol: "arrow.up.arrow.down" })
+			yield* fire("ts:choices", "select", { value: "value" })
+			expect(one("ts:choices").props).toMatchObject({ value: "value" })
+			expect(one("ts:menu").props).toMatchObject({ active: true })
+			yield* fire("ts:action", "press", {})
+			expect(one("ts:choices").props).toMatchObject({ value: "number" })
+		}).pipe(
+			Effect.provide(NativeHost.testLayer({ definitions: elements.definitions })),
+			Effect.scoped,
+			Effect.runPromise,
+		)
+	})
+})

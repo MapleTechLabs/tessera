@@ -260,18 +260,21 @@ private struct Bar: ViewModifier {
     let isScrolled: Bool
 
     func body(content: Content) -> some View {
-        let named = node.string("title")
+        let bars = node.readyBars
+        let named = bars.lazy.map { $0.string("title") }.first { !$0.isEmpty } ?? node.string("title")
         let title = named.isEmpty ? node.pageHeading : named
         let back = node.string("backTitle")
+        let isLarge = node.hasLargeTitle
         content
-            // Also what a page on top calls its way back.
-            .navigationTitle(Text(verbatim: back.isEmpty ? title : back))
+            // Also what a page on top calls its way back. A large title is this one, so it goes first.
+            .navigationTitle(Text(verbatim: back.isEmpty || isLarge ? title : back))
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(isLarge ? .large : .inline)
             #endif
             .toolbar {
                 #if os(iOS)
-                ToolbarItem(placement: .principal) {
+                // The system shows a large title here too, once it has scrolled away.
+                if !isLarge { ToolbarItem(placement: .principal) {
                     let isShown = isScrolled || !named.isEmpty
                     // Made empty, it would often get no room for a heading that comes later. Without it, iOS shows
                     // the name of the way back here.
@@ -282,10 +285,12 @@ private struct Bar: ViewModifier {
                         .animation(.easeOut(duration: 0.18), value: isShown)
                         .accessibilityHidden(!isShown)
                         .accessibilityAddTraits(.isHeader)
-                }
+                } }
                 #endif
                 items("leading", .navigation)
                 items("trailing", .primaryAction)
+                tools(bars, "leading", .navigation)
+                tools(bars, "trailing", .primaryAction)
             }
     }
 
@@ -296,6 +301,14 @@ private struct Bar: ViewModifier {
             ToolbarItemGroup(placement: place) {
                 ForEach(nodes) { TesseraChildren([$0]) }.environment(\.tesseraInherited, inherited)
             }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func tools(_ bars: [TesseraNode], _ side: String, _ place: ToolbarItemPlacement) -> some ToolbarContent {
+        let nodes = bars.filter { ($0.string("place").isEmpty ? "trailing" : $0.string("place")) == side }.flatMap(\.children)
+        if !nodes.isEmpty {
+            ToolbarItemGroup(placement: place) { BarTools(tools: nodes).environment(\.tesseraInherited, inherited) }
         }
     }
 

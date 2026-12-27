@@ -94,6 +94,7 @@ public final class TesseraHost {
         let modals = nodes.values.filter(\.isModal).sorted { $0.id < $1.id }
         if !modals.elementsEqual(self.modals, by: ===) { self.modals = modals }
         TesseraNode.noteHeadings(in: nodes.values)
+        TesseraNode.noteBars(in: nodes.values)
         reveal.start(staging.tops(nodes))
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
         for node in staging.rehomed(nodes) { node.forgetOpenURL() }

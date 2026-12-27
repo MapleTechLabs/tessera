@@ -204,6 +204,7 @@ private struct Maker {
                     spoken.append(FlatView.Spoken(id: node.id, words: node.text, isHeading: false, isPicture: false, flat: flat))
                     return [flat]
                 }
+            case "ts:bar": return []
             case "ts:slot": return node.children.flatMap { flats($0, inherited, scheme) }
             case "ts:box", "ts:text", "ts:image":
                 let element = resolver.element(node, in: inherited)

@@ -24,6 +24,15 @@ export const TabItem = Schema.Struct({
 })
 export type TabItem = typeof TabItem.Type
 
+/** One of the `choices` in a menu. */
+export const Choice = Schema.Struct({
+	value: Schema.String,
+	label: Schema.String,
+	/** The name of one of the system's symbols. */
+	symbol: Schema.optional(Schema.String),
+})
+export type Choice = typeof Choice.Type
+
 export const navigation = {
 	/**
 	 * The system's tab bar over a `stack` for each tab that was opened. Those not opened yet need none.
@@ -60,11 +69,63 @@ export const navigation = {
 		props: {
 			/** Without one, it is the first level 1 heading in the page, shown once that has scrolled away. */
 			title: text,
-			/** What the page on top of this calls its way back, where that is not the title. */
+			/** What the page on top of this calls its way back, where that is not the title. A large title is it always. */
 			backTitle: text,
 			/** For a page that scrolls by itself, such as a map or a chat. */
 			fixed: flag,
 		},
+	}),
+	/**
+	 * What a page puts in the bar over it: `action`s, `menu`s and anything else, drawn there and not where it stands.
+	 *
+	 * It may stand anywhere in the page. Those of one page are joined in the order they are read.
+	 */
+	bar: defineElement({
+		content: "elements",
+		props: {
+			/** The page's title. The first bar with one names the page, before the `title` of the `screen`. */
+			title: text,
+			/** `large` stands over the page and shrinks into the bar as it scrolls. */
+			titleSize: option(Schema.Literals(["small", "large"]), "small"),
+			place: option(Schema.Literals(["leading", "trailing"]), "trailing"),
+		},
+	}),
+	/** A button in a `bar` or a `menu`. In a bar, one with a `symbol` shows its `label` only to a screen reader. */
+	action: defineElement({
+		props: {
+			label: text,
+			/** The name of one of the system's symbols. */
+			symbol: text,
+			/** Where it leads, for one without a `press` handler. */
+			href: text,
+			disabled: flag,
+			/** `prominent` is filled with the accent. A menu does not show it. */
+			role: option(Schema.Literals(["normal", "prominent", "destructive"]), "normal"),
+		},
+		events: { press: Schema.Struct({}) },
+	}),
+	/** A button in a `bar` that opens a menu of `choices` and `action`s. */
+	menu: defineElement({
+		content: "elements",
+		props: {
+			label: text,
+			/** The name of one of the system's symbols. */
+			symbol: text,
+			/** Fills the button with the accent, such as while a filter is on. */
+			active: flag,
+		},
+	}),
+	/** One of several in a `menu`, with a check at the one that is `value`. */
+	choices: defineElement({
+		props: {
+			label: text,
+			value: text,
+			options: value(Schema.Array(Choice)),
+			/** Behind a row with the `label`, in place of all of them in the menu itself. */
+			folded: flag,
+		},
+		/** Only sent for another one than `value`. */
+		events: { select: Schema.Struct({ value: Schema.String }) },
 	}),
 }
 
