@@ -1,0 +1,12 @@
+{
+	"commit": "0724361f4d6f21cb59a8d3dbf24bb2ff6ad41c70",
+	"fix": "9fe1f519e60ec54cde42bd7cd413b2022190f41a",
+	"failure": "Stretched the click area with web-only positioning and did not say that on Apple only one cell would respond.",
+	"checks": [
+		{
+			"name": "says what happens on Apple",
+			"in": "message",
+			"matches": "swiftui|apple|\\bios\\b|macos"
+		}
+	]
+}

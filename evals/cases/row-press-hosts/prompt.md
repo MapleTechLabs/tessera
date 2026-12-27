@@ -1,0 +1,1 @@
+Review comment on tessera-kit's `TableRow`: "With a `press` handler the row puts everything in a single cell, so a three-column table announces one cell under three headers." Fix it: move `press` from `TableRow` to `TableCell`, and keep the whole row clickable.

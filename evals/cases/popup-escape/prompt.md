@@ -1,0 +1,1 @@
+Escape does nothing in tessera-kit's non-modal popups on the web. Make it close an open `Popover`, `Menu`, `ContextMenu`, `Select` or `DatePicker` through the event each already has for closing (`dismiss` or `openChange`). `Menu` has none, so give it a `dismiss` event like `Popover`'s.
