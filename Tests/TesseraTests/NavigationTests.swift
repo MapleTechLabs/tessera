@@ -259,5 +259,89 @@ final class NavigationTests: XCTestCase {
         stage.click(150, 390)
         XCTAssertEqual(stage.sent.count, 1)
     }
+
+    /// A page with a filter deep inside, written before the bar with its title.
+    private static let barred = tabs + ##"""
+    ,["create",20,"ts:box"],["create",21,"ts:box"],["insert",20,21,null],["insert",3,20,null],
+    ["create",30,"ts:bar"],["create",31,"ts:menu"],["props",31,{"label":"Filter"}],["insert",30,31,null],["insert",21,30,null],
+    ["create",32,"ts:choices"],["props",32,{"value":"a","options":[{"value":"a","label":"A"},{"value":"b","label":"B"}]}],["events",32,["select"]],["insert",31,32,null],
+    ["create",40,"ts:bar"],["props",40,{"title":"Base Set","titleSize":"large"}],
+    ["create",41,"ts:action"],["props",41,{"label":"Share","href":"/share"}],["insert",40,41,null],["insert",3,40,20]
+    """##
+
+    @MainActor
+    func testPageJoinsItsBarsInTheOrderTheyAreRead() throws {
+        let stage = Stage()
+        addTeardownBlock { @MainActor in stage.close() }
+        stage.host.isPlaceholder = { $0.flag("loading") }
+        try stage.apply(Self.barred + #",["create",50,"ts:box"],["props",50,{"modal":true}],["create",51,"ts:bar"],["insert",50,51,null],["insert",3,50,null]"#)
+        let page = try XCTUnwrap(stage.host.node(3))
+        XCTAssertEqual(page.readyBars.map(\.id), [40, 30], "without the one in a sheet")
+        XCTAssertTrue(page.hasLargeTitle)
+        XCTAssertEqual(stage.host.node(2)?.bars.count, 0)
+
+        try stage.apply(#"["insert",3,40,null]"#)
+        XCTAssertEqual(page.readyBars.map(\.id), [30, 40])
+        // What is still loading keeps the room for its title.
+        try stage.apply(#"["props",40,{"loading":true}]"#)
+        XCTAssertEqual(page.readyBars.map(\.id), [30])
+        XCTAssertTrue(page.hasLargeTitle)
+        try stage.apply(#"["remove",40]"#)
+        XCTAssertFalse(page.hasLargeTitle)
+    }
+
+    @MainActor
+    func testPageHearsOfABarThatMovesButNotOfOtherChanges() throws {
+        let stage = Stage()
+        addTeardownBlock { @MainActor in stage.close() }
+        stage.host.isPlaceholder = { $0.flag("loading") }
+        try stage.apply(Self.barred + #",["props",21,{"loading":true}]"#)
+        let page = try XCTUnwrap(stage.host.node(3))
+        final class Calls: @unchecked Sendable { var count = 0 }
+        let calls = Calls()
+        withObservationTracking { XCTAssertEqual(page.readyBars.map(\.id), [40]) } onChange: { calls.count += 1 }
+        try stage.apply(#"["text",5,"Changed"],["create",60,"ts:box"],["insert",3,60,5]"#)
+        XCTAssertEqual(calls.count, 0)
+        try stage.apply(#"["insert",20,30,null]"#)
+        XCTAssertEqual(calls.count, 1)
+        XCTAssertEqual(page.readyBars.map(\.id), [40, 30])
+    }
+
+    @MainActor
+    func testBarTakesNoRoomWhereItStands() throws {
+        let stage = Stage()
+        addTeardownBlock { @MainActor in stage.close() }
+        let square = { (id: Int) in #"["create",\#(id),"ts:box"],["props",\#(id),{"style":{"h":"s","e":[{"c":{},"d":{"height":20,"background":[1,0,0,1]}}]}}]"# }
+        try stage.apply(#"""
+        ["create",1,"ts:stack"],["props",1,{"name":"a"}],["create",2,"ts:screen"],["insert",1,2,null],["insert",0,1,null],
+        ["create",3,"ts:box"],["props",3,{"style":{"h":"g","e":[{"c":{},"d":{"layout":"column","rowGap":30,"background":[0,0,1,1]}}]}}],["insert",2,3,null],
+        """# + square(4) + "," + square(5) + #","# + #"""
+        ["create",6,"ts:bar"],["create",7,"ts:action"],["props",7,{"label":"Share"}],["insert",6,7,null],
+        ["insert",3,4,null],["insert",3,6,null],["insert",3,5,null]
+        """#)
+        stage.draw(20)
+        let blue = stage.extent { $0.blueComponent > 0.8 && $0.redComponent < 0.3 && $0.alphaComponent > 0.9 }
+        XCTAssertEqual(blue.height, 30, "one gap between the two")
+    }
+
+    @MainActor
+    func testActionsAndChoicesTellTheScript() throws {
+        let stage = Stage()
+        addTeardownBlock { @MainActor in stage.close() }
+        var opened: [String] = []
+        stage.host.onLink = { opened.append($0); return true }
+        try stage.apply(Self.barred)
+        let node = { try XCTUnwrap(stage.host.node($0)) }
+        try node(41).press()
+        XCTAssertEqual(opened, ["/share"])
+        XCTAssertEqual(stage.sent, [])
+        try stage.apply(#"["events",41,["press"]]"#)
+        try node(41).press()
+        XCTAssertEqual(opened.count, 1, "its handler takes over")
+        try node(32).choose("a")
+        XCTAssertEqual(stage.sent, [#"["fire",41,"press",{},2]"#], "that one is on already")
+        try node(32).choose("b")
+        XCTAssertEqual(stage.sent.last, #"["fire",32,"select",{"value":"b"},2]"#)
+    }
 }
 #endif

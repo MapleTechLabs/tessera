@@ -7,7 +7,8 @@ struct Contents: View {
 
     var body: some View {
         let style = element.style
-        let nodes = nodes ?? element.node.shown
+        // A long list would keep a row for a bar, which is not drawn here.
+        let nodes = (nodes ?? element.node.shown).filter { !$0.isBar }
         Group {
             switch style.overflow {
             case .visible, .clip: Arranged(element: element, style: style, nodes: nodes)

@@ -144,10 +144,37 @@ Pass `shell.definitions` to `layerScriptHost`, and give `connectScript` the Rout
 - A link to where a tab starts goes to that tab and shows its first page. The pages open there close. Every other link goes onto the tab in front. Choosing the tab in front again goes back to its first page.
 - A page's `id` is the key of the screen and of the page. It stays when the page's search is replaced, and when a link leads to a tab's first page. Any other link opens a new page, also one that only changes the search.
 - While a block of the Router is held, a page that is swiped away comes back after half a second, and a tab that is chosen does not open. `onAttempt` hears of it, and `retry` does it after all. The Router reports no attempt between two pages at the same depth of their tabs.
-- The bar's title is `title`, or else the first level 1 heading in the page, shown once that has scrolled away.
+- The bar's title is `title`, or else the first level 1 heading in the page, shown once that has scrolled away. A page can name itself with a [`bar`](#what-a-page-puts-in-its-bar).
 - `leading`, `trailing` and `bottom` are slots of `screen`, `overlay` is one of `tabs`. A `fixed` screen does not scroll.
 - `tabs`, or a `stack` without tabs, fills the window. Of what stands next to it only sheets are drawn: put anything else that goes over the tabs into their `overlay`.
 - The style's `caretColor` on `tabs` is the accent of the bar.
+
+### What a page puts in its bar
+
+The shell makes the `screen`, but the page knows its title and what one can do on it. A `bar` anywhere inside the page brings those to the bar over it:
+
+```ts
+h.bar.title("Base Set").titleSize("large").children(
+	h.action.label("Share").symbol("square.and.arrow.up").on("press", () => Message.Shared()),
+	h.menu.label("Sort and filter").symbol("line.3.horizontal.decrease").active(rarity !== "any").children(
+		h.choices
+			.label("Order")
+			.value(order)
+			.options([{ value: "number", label: "Number" }, { value: "value", label: "Value" }])
+			.on("select", ({ value }) => Message.Ordered({ order: value })),
+		h.choices.label("Rarity").folded(true).value(rarity).options(rarities).on("select", ({ value }) => Message.Filtered({ rarity: value })),
+	),
+)
+```
+
+- It takes no room where it stands. Several in one page are joined in the order they are read, so a filter can stay in the component that owns it.
+- The page is called by the first `bar` with a `title`, then by the `title` of the `screen`, then by its first level 1 heading. A `large` title stands over the page, so leave out a heading that says the same.
+- A large title is in the system's font, and it is what the page on top calls its way back: `backTitle` is for pages without one.
+- What `host.isPlaceholder` says is still loading stays out of the bar. Give the placeholder a `bar` with `titleSize("large")` too, and the room for the title is kept until it comes.
+- `place("leading")` puts it on the other side. Elements other than `action` and `menu` are drawn in the bar as they are, and the slots of `screen` work as before, ahead of these.
+- VoiceOver calls an `active` menu selected on iOS 26, but iOS 27 leaves that out. Say it in the `label` where it matters.
+- In a sheet a `bar` is not drawn, as there is none over it.
+- These are for apps whose shell has `screen`s. A page that a browser shows too draws its own buttons there.
 
 `TesseraDocked(ctx)`, returned for an element of your own, keeps its children in view at the bottom of the screen they are on. It takes the place of `position: sticky` and `fixed`. A screen with more than 8 children makes only those near the view, and docks nothing that it has not made. Use the `bottom` slot there, or put the long list into a box of its own.
 
@@ -162,6 +189,7 @@ An iPhone plays what a press feels like by itself, as the finger lifts and witho
 | A long press | `medium` |
 | Another tab of the `tabs` bar | `selection` |
 | A link that opens a page, or anything disabled | none, as in the system's own lists |
+| What a `bar` has | none but the system's own |
 
 Say `feedback` where that is not what the press means, such as `h.pressable.feedback("success")` for something done or `feedback("none")` for a key that is pressed many times. A `destructive` button of the kit is a `warning`. Sliders, date pickers and menus are the system's, with its haptics.
 
