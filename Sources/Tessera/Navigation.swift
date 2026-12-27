@@ -1,0 +1,299 @@
+import SwiftUI
+
+extension TesseraNode {
+    /// Whether this fills the window by itself, under its bars and all.
+    var isNavigation: Bool { ["ts:tabs", "ts:stack"].contains(tag) && host?.renderer(for: tag) == nil }
+
+    /// What stands in the element itself, and not in a slot.
+    fileprivate var content: [TesseraNode] { children.filter { $0.tag != "ts:slot" } }
+
+    fileprivate func slot(_ name: String) -> [TesseraNode] {
+        children.filter { $0.tag == "ts:slot" && $0.string("name") == name }.flatMap(\.children)
+    }
+
+    /// Whether this page or tab is behind another one, where its sheets wait.
+    var isCovered: Bool {
+        guard let parent else { return false }
+        switch (parent.tag, tag) {
+        case ("ts:tabs", "ts:stack"): return parent.string("active") != string("name")
+        case ("ts:stack", "ts:screen"): return parent.children.last !== self
+        default: return false
+        }
+    }
+}
+
+/// `ts:tabs`: the system's tab bar, over the pages of each tab that was opened.
+struct TabsView: View {
+    let node: TesseraNode
+    private let resolver = TesseraResolver()
+    /// Counts the icons that had to be loaded, which draws the bar again.
+    @State private var loaded = 0
+
+    init(node: TesseraNode) { self.node = node }
+
+    var body: some View {
+        let _ = node.host?.onDraw?(node.id)
+        let element = resolver.element(node)
+        let items = node.props["items"]?.arrayValue ?? []
+        let addresses = items.filter { $0["symbol"]?.stringValue == nil }
+            .flatMap { [$0["icon"], $0["selectedIcon"]].compactMap { $0?.stringValue } }
+        TabView(selection: selection) {
+            ForEach(items, id: \.["name"]) { item in
+                let name = item["name"]?.stringValue ?? ""
+                Tab(value: name) {
+                    if let stack = node.children.first(where: { $0.tag == "ts:stack" && $0.string("name") == name }) {
+                        StackView(node: stack)
+                    } else {
+                        (element.style.background?.color ?? .clear).ignoresSafeArea()
+                    }
+                } label: {
+                    Label { Text(verbatim: item["label"]?.stringValue ?? "") } icon: { icon(item, isActive: name == active) }
+                }
+                .badge(item["badge"]?.stringValue.map { Text(verbatim: $0) })
+            }
+        }
+        .environment(\.tesseraInherited, element.passedDown)
+        .tint(element.style.caretColor?.color)
+        .overlay(alignment: .top) {
+            let overlay = node.slot("overlay")
+            if !overlay.isEmpty {
+                TesseraLayout(TesseraArrangement()) { Nodes(nodes: overlay) }
+                    .environment(\.tesseraInherited, element.passedDown)
+            }
+        }
+        .preferredColorScheme(["light": .light, "dark": .dark][node.string("scheme")])
+        .task(id: Icons(addresses: addresses, loaded: loaded)) {
+            for address in addresses where Pictures.ready(address) == nil {
+                if await Pictures.shared.picture(address) != nil { return loaded += 1 }
+            }
+        }
+    }
+
+    private struct Icons: Equatable {
+        let addresses: [String]
+        let loaded: Int
+    }
+
+    private var active: String { node.string("active") }
+
+    private var selection: Binding<String> {
+        // Choosing the tab that is open is told too: the script goes back to its first page.
+        Binding { active } set: { node.emit("select", ["tab": $0]) }
+    }
+
+    private func icon(_ item: Value, isActive: Bool) -> Image? {
+        if let symbol = item["symbol"]?.stringValue { return Image(systemName: symbol) }
+        let address = (isActive ? item["selectedIcon"] : nil) ?? item["icon"]
+        return address?.stringValue.flatMap(TabIcon.image)
+    }
+}
+
+/// Pictures as tab bars take them.
+@MainActor
+private enum TabIcon {
+    private static var made: [String: Image] = [:]
+
+    static func image(_ address: String) -> Image? {
+        if let known = made[address] { return known }
+        guard Pictures.ready(address) != nil else { return nil }
+        let renderer = ImageRenderer(content: TesseraPicture(address, isTemplate: true).frame(width: 24, height: 24))
+        renderer.scale = 3
+        guard let picture = renderer.cgImage else { return nil }
+        let image = Image(decorative: picture, scale: 3).renderingMode(.template)
+        made[address] = image
+        return image
+    }
+}
+
+/// `ts:stack`: pages over each other. One that is swiped away is gone here first, and the script hears of it.
+struct StackView: View {
+    let node: TesseraNode
+    @State private var path: [Page] = []
+    /// Counts the times that pages were swiped or tapped away.
+    @State private var pops = 0
+
+    /// A page by its element, so that one on its way out can still be drawn.
+    struct Page: Hashable {
+        let node: TesseraNode
+
+        static func == (one: Page, other: Page) -> Bool { one.node === other.node }
+        func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(node)) }
+    }
+
+    var body: some View {
+        let _ = node.host?.onDraw?(node.id)
+        NavigationStack(path: shown) {
+            if let first = node.content.first {
+                ScreenView(node: first).id(first.id)
+                    .navigationDestination(for: Page.self) { ScreenView(node: $0.node) }
+            }
+        }
+        .onChange(of: node.content.map(\.id), initial: true) { follow() }
+        // The script may keep a page, such as one with changes that are not saved. Nothing changes here then.
+        .task(id: pops) {
+            guard pops > 0, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            follow()
+        }
+    }
+
+    /// Shows the pages the script has open.
+    private func follow() {
+        let pages = node.content.dropFirst().map(Page.init)
+        if pages != path { path = pages }
+    }
+
+    private var shown: Binding<[Page]> {
+        Binding { path } set: { next in
+            let isShorter = next.count < path.count
+            path = next
+            if isShorter {
+                pops += 1
+                node.emit("popped", ["depth": next.count + 1])
+            }
+        }
+    }
+}
+
+/// `ts:screen`: one page under the system's bar.
+struct ScreenView: View {
+    let node: TesseraNode
+    private let resolver = TesseraResolver()
+    @State private var docked: [Docked] = []
+    @State private var isScrolled = false
+
+    init(node: TesseraNode) { self.node = node }
+
+    var body: some View {
+        let _ = node.host?.onDraw?(node.id)
+        let element = resolver.element(node)
+        page(element)
+            .onPreferenceChange(DockedKey.self) { docked = $0 }
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottom(element) }
+            .background { Background(style: element.style, current: element.textStyle.color).ignoresSafeArea() }
+            .modifier(Bar(node: node, inherited: element.passedDown, isScrolled: isScrolled))
+            .environment(\.colorScheme, element.colorScheme)
+    }
+
+    @ViewBuilder private func page(_ element: TesseraElement) -> some View {
+        if node.flag("fixed") {
+            Contents(element: element, nodes: node.content).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                Contents(element: element, nodes: node.content).fixedSize(horizontal: false, vertical: true)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top > Bar.headingHeight
+            } action: { isScrolled = $1 }
+        }
+    }
+
+    @ViewBuilder private func bottom(_ element: TesseraElement) -> some View {
+        let nodes = node.slot("bottom")
+        VStack(spacing: 0) {
+            ForEach(docked) { part in
+                part.content
+                    .environment(\.tesseraInherited, part.inherited)
+                    .environment(\.presentsModals, true)
+            }
+            if !nodes.isEmpty {
+                TesseraLayout(TesseraArrangement()) { Nodes(nodes: nodes) }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.tesseraInherited, element.passedDown)
+            }
+        }
+    }
+}
+
+/// The bar over a page. It alone reads the page's heading, so a change to that does not draw the page again.
+private struct Bar: ViewModifier {
+    /// About how far a page scrolls until its heading is out of view.
+    static let headingHeight: CGFloat = 72
+
+    let node: TesseraNode
+    let inherited: TesseraInherited
+    let isScrolled: Bool
+
+    func body(content: Content) -> some View {
+        let named = node.string("title")
+        let title = named.isEmpty ? node.pageHeading : named
+        let back = node.string("backTitle")
+        content
+            // Also what a page on top calls its way back.
+            .navigationTitle(Text(verbatim: back.isEmpty ? title : back))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                #if os(iOS)
+                ToolbarItem(placement: .principal) {
+                    let isShown = isScrolled || !named.isEmpty
+                    Text(verbatim: title)
+                        .font(Typeface(text: type, scale: 1, host: node.host).font)
+                        .lineLimit(1)
+                        .opacity(isShown ? 1 : 0)
+                        .animation(.easeOut(duration: 0.18), value: isShown)
+                        .accessibilityHidden(!isShown)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                #endif
+                items("leading", .navigation)
+                items("trailing", .primaryAction)
+            }
+    }
+
+    @ToolbarContentBuilder private func items(_ slot: String, _ place: ToolbarItemPlacement) -> some ToolbarContent {
+        let nodes = node.slot(slot)
+        if !nodes.isEmpty {
+            ToolbarItem(placement: place) {
+                HStack { TesseraChildren(nodes) }.environment(\.tesseraInherited, inherited)
+            }
+        }
+    }
+
+    private var type: TesseraTextStyle { TesseraTextStyle(size: 16, weight: 600).over(inherited.text) }
+}
+
+struct Docked: Identifiable, Equatable {
+    let id: Int
+    let content: AnyView
+    let inherited: TesseraInherited
+    /// What the content is made of, since views cannot be compared.
+    let nodes: [ObjectIdentifier]
+    let insets: EdgeInsets
+
+    static func == (one: Docked, other: Docked) -> Bool {
+        one.id == other.id && one.inherited == other.inherited && one.nodes == other.nodes && one.insets == other.insets
+    }
+}
+
+/// What a page keeps in view, on its way up to the screen.
+struct DockedKey: PreferenceKey {
+    static var defaultValue: [Docked] { [] }
+    static func reduce(value: inout [Docked], nextValue: () -> [Docked]) { value += nextValue() }
+}
+
+/// Keeps an element's children in view at the bottom of the `screen` it stands on, and takes no room in the page.
+///
+/// It is for an element of your own that is sticky or fixed on the web.
+public struct TesseraDocked: View {
+    private let element: TesseraElement
+    private let insets: EdgeInsets
+
+    public init(_ element: TesseraElement, insets: EdgeInsets = EdgeInsets()) {
+        (self.element, self.insets) = (element, insets)
+    }
+
+    public var body: some View {
+        let nodes = element.node.children
+        let content = TesseraLayout(TesseraArrangement()) { Nodes(nodes: nodes) }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(insets)
+        Color.clear
+            .preference(key: DockedKey.self, value: [Docked(
+                id: element.id, content: AnyView(content), inherited: element.passedDown,
+                nodes: nodes.map(ObjectIdentifier.init), insets: insets
+            )])
+            .tesseraPlacement(.none)
+    }
+}

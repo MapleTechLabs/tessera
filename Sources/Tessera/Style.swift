@@ -270,7 +270,7 @@ public struct TesseraStyle: Equatable, Sendable {
     public var lineLimit: Int?
     var isSelectable: Bool?
     public var placeholderColor: TesseraColor?
-    var caretColor: TesseraColor?
+    public var caretColor: TesseraColor?
 
     // MARK: Paint
 

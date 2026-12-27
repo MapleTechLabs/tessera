@@ -22,6 +22,10 @@ public final class TesseraNode: Identifiable {
     /// Whether it may stand outside the line of its siblings. Its parent asks, and is drawn again for this alone and
     /// not for every other change of the style.
     fileprivate(set) var mayBePinned = false
+    /// The first level headings inside of a page. To look for them while drawing would observe the whole page.
+    fileprivate(set) var headings: [TesseraNode] = []
+    /// Where each heading stands: itself and what it is in, up to the page.
+    @ObservationIgnored private var headingPaths: [[Int]] = []
     /// Whether its style may put it over or under its siblings. It does not change with the states.
     var mayHaveDepth: Bool { sheet?.properties.isDisjoint(with: TesseraStyle.depths) == false }
     @ObservationIgnored public internal(set) weak var parent: TesseraNode?
@@ -242,5 +246,45 @@ struct Staging {
         }
         for (node, parent) in unfocused { node.dropFocus(from: parent) }
         return nodes
+    }
+}
+
+extension TesseraNode {
+    private var isPage: Bool { tag == "ts:screen" || parent?.tag == "ts:stack" }
+
+    /// Tells each page of its headings, and only those where they changed or moved.
+    static func noteHeadings(in nodes: some Collection<TesseraNode>) {
+        var found: [Int: [(node: TesseraNode, path: [Int])]] = [:]
+        for node in nodes where node.string("heading") == "1" {
+            var page = node.parent
+            var path = [node.id]
+            while let current = page, !current.isPage {
+                path.append(current.id)
+                page = current.parent
+            }
+            if let page { found[page.id, default: []].append((node, path)) }
+        }
+        for page in nodes where page.isPage {
+            let headings = found[page.id, default: []].sorted { $0.node.id < $1.node.id }
+            let paths = headings.map(\.path)
+            guard paths != page.headingPaths else { continue }
+            page.headingPaths = paths
+            page.headings = headings.map(\.node)
+        }
+    }
+
+    /// The words of the page's first heading that does not only stand in for content that is still loading.
+    var pageHeading: String {
+        let isPlaceholder = host?.isPlaceholder ?? { _ in false }
+        let ready = headings.filter { heading in
+            var next: TesseraNode? = heading
+            while let current = next, !isPlaceholder(current) {
+                if current === self { return true }
+                next = current.parent
+            }
+            return false
+        }
+        if ready.count < 2 { return ready.first?.words ?? "" }
+        return first(skipping: isPlaceholder) { node in ready.contains { $0 === node } }?.words ?? ""
     }
 }

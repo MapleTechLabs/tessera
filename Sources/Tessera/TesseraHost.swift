@@ -30,6 +30,9 @@ public final class TesseraHost {
     /// dealt with it. The system opens the others.
     @ObservationIgnored public var onLink: ((String) -> Bool)?
 
+    /// Whether an element only stands in for content that is still loading. A `screen` takes no title from it.
+    @ObservationIgnored public var isPlaceholder: ((TesseraNode) -> Bool)?
+
     /// Told of each element that is drawn, for tests.
     @ObservationIgnored var onDraw: ((Int) -> Void)?
 
@@ -78,6 +81,7 @@ public final class TesseraHost {
         fields = nodes.values.filter { $0.tag == "ts:input" }
         let modals = nodes.values.filter(\.isModal).sorted { $0.id < $1.id }
         if !modals.elementsEqual(self.modals, by: ===) { self.modals = modals }
+        TesseraNode.noteHeadings(in: nodes.values)
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
         for request in staging.commands { post(["reply", request, false, "unsupported"]) }
     }
@@ -113,7 +117,11 @@ public struct TesseraView: View {
     public init(host: TesseraHost) { self.host = host }
 
     public var body: some View {
-        ElementView(node: host.root)
+        Group {
+            // Tabs and stacks fill the window, under its bars too.
+            if let top = host.root.children.first(where: \.isNavigation) { ElementView(node: top) }
+            else { ElementView(node: host.root) }
+        }
             .background { Modals(around: host.root) }
             .environment(\.presentsModals, false)
     }
