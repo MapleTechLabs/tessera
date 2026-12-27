@@ -29,7 +29,8 @@ final class RevealTests: XCTestCase {
         let top = try XCTUnwrap(stage.host.nodes[1])
         XCTAssertNotNil(top.shownFirst)
         XCTAssertLessThan(top.shown.count, 8)
-        for _ in 0..<100 where top.shownFirst != nil { stage.draw() }
+        // The page is whole before the last list in it is.
+        for _ in 0..<100 where stage.host.nodes.values.contains(where: { $0.shownFirst != nil }) { stage.draw() }
         XCTAssertNil(top.shownFirst)
         XCTAssertEqual(top.shown.count, 8)
         XCTAssertEqual(stage.host.nodes.values.filter { $0.shownFirst != nil }.map(\.id), [])
