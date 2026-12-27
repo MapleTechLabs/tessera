@@ -178,7 +178,9 @@ public struct TesseraPicture<Missing: View>: View {
             isNear || PictureFrame.isNear(geometry.frame(in: .global))
         } action: { isNear = $0 }
         .task(id: isNear ? address : nil) {
-            guard isNear, Pictures.ready(address) == nil else { return }
+            guard isNear else { return }
+            // It arrived while this was off screen, and nothing else would draw it now.
+            if let ready = Pictures.ready(address) { return loaded = (address, ready) }
             let picture = await Pictures.shared.picture(address)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { loaded = (address, picture) }
