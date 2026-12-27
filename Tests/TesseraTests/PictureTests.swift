@@ -156,6 +156,34 @@ final class PictureTests: XCTestCase {
         return stage.extent { $0.redComponent > 0.8 && $0.greenComponent < 0.4 && $0.alphaComponent > 0.5 }
     }
 
+    /// A page that goes away stops waiting for its pictures. They still arrive, and are there when it is back.
+    @MainActor
+    func testDrawsAPictureThatArrivedWhileItWasAway() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        // Too long to be read while drawing.
+        let long = Self.wide.replacing("40 20'>", with: "40 20'><path d='M0 0\(String(repeating: "h0", count: 20_000))'/>")
+        try stage.host.apply(#"""
+        {"v":3,"seq":1,"reset":false,"ops":[["create",1,"ts:image"],
+        ["props",1,{"src":"\#(long)","style":{"h":"i","e":[{"c":{},"d":{"width":40}}]}}],["insert",0,1,null]]}
+        """#)
+        let page = stage.window.contentView
+        page?.layoutSubtreeIfNeeded()
+        stage.window.contentView = nil
+        // The main thread waits, so the view hears of nothing before the picture is there.
+        let arrived = DispatchSemaphore(value: 0)
+        Task.detached {
+            _ = await Pictures.shared.picture(long)
+            arrived.signal()
+        }
+        arrived.wait()
+        stage.draw()
+        stage.window.contentView = page
+        stage.draw(80)
+        let red = stage.extent { $0.redComponent > 0.8 && $0.greenComponent < 0.4 && $0.alphaComponent > 0.5 }
+        XCTAssertEqual(red, CGSize(width: 40, height: 20))
+    }
+
     @MainActor
     func testKeepsItsShape() throws {
         func style(_ text: String) -> String { #""style":{"h":"i","e":[{"c":{},"d":{\#(text)}}]}"# }
