@@ -127,12 +127,12 @@ public struct TesseraElement {
 
     /// Its children, without those in a slot.
     public var children: some View {
-        held(node.children.filter { $0.tag != "ts:slot" })
+        held(node.shown.filter { $0.tag != "ts:slot" })
     }
 
     /// The children in the slot `name`.
     public func slot(_ name: String) -> some View {
-        held(slots(name).flatMap(\.children))
+        held(slots(name, of: node.shown).flatMap(\.children))
     }
 
     private func held(_ nodes: [TesseraNode]) -> some View {
@@ -141,11 +141,11 @@ public struct TesseraElement {
 
     /// Whether the slot `name` holds anything to draw.
     public func hasSlot(_ name: String) -> Bool {
-        slots(name).contains { $0.children.contains { $0.tag != "#text" || !$0.text.isEmpty } }
+        slots(name, of: node.children).contains { $0.children.contains { $0.tag != "#text" || !$0.text.isEmpty } }
     }
 
-    private func slots(_ name: String) -> [TesseraNode] {
-        node.children.filter { $0.tag == "ts:slot" && $0.string("name") == name }
+    private func slots(_ name: String, of children: [TesseraNode]) -> [TesseraNode] {
+        children.filter { $0.tag == "ts:slot" && $0.string("name") == name }
     }
 }
 

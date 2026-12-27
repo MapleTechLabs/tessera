@@ -1,4 +1,5 @@
 #if os(macOS)
+import SwiftUI
 import XCTest
 @testable import Tessera
 
@@ -46,7 +47,8 @@ final class RevealTests: XCTestCase {
         XCTAssertNotNil(gone.shownFirst)
         try stage.apply(#"["remove",1],["create",2,"ts:box"],["insert",0,2,null]"#)
         stage.draw(5)
-        XCTAssertFalse(stage.drawn.contains(400_000))
+        // Nobody went on with it.
+        XCTAssertNotNil(gone.shownFirst)
         XCTAssertEqual(stage.host.root.shown.map(\.id), [2])
     }
 
@@ -59,6 +61,24 @@ final class RevealTests: XCTestCase {
         XCTAssertNotNil(stage.host.nodes[1000]?.shownFirst)
         XCTAssertNil(stage.host.nodes[1]?.shownFirst)
         XCTAssertNil(stage.host.nodes[100_000]?.shownFirst)
+    }
+
+    /// A view of the app that draws a box makes no more of it than is shown yet.
+    @MainActor func testShowsAViewOfTheAppOnlyAScreen() throws {
+        let stage = Stage()
+        defer { stage.close() }
+        stage.host.register("box") { element in VStack { element.children } }
+        var made: Set<Int> = []
+        stage.host.onDraw = { made.insert($0) }
+        try apply(stage, #"["create",1,"ts:box"],["insert",0,1,null],"# + (0..<4).map { page(100_000 * ($0 + 1), 400, in: 1) }.joined(separator: ","))
+        stage.window.contentView?.layoutSubtreeIfNeeded()
+        let first = made.count
+        XCTAssertGreaterThan(first, 0)
+        XCTAssertLessThan(first, 1000)
+        for _ in 0..<100 where stage.host.nodes.values.contains(where: { $0.shownFirst != nil }) { stage.draw() }
+        stage.draw()
+        // The page, its parts, and the box and the text of each of theirs.
+        XCTAssertEqual(made.count, 1 + 4 + 2 * 1600)
     }
 
     /// Strips of a few cards leave the room they did not need to those below.

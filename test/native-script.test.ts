@@ -88,6 +88,13 @@ describe("a bundled script in a bare context", () => {
 		expect(count).toBeLessThan(90)
 	})
 
+	it("does not wait for the timers of a script that was stopped", async () => {
+		app = launchNative(`setTimeout(() => {}, 0)
+			Promise.resolve().then(() => Promise.resolve()).then(() => __tessera.whenIdle(() => __tessera.storage.set("idle", "yes")))`)
+		app.stop()
+		await expect.poll(() => app!.storage.get("idle")).toBe("yes")
+	})
+
 	it("is idle also after a timer that the other function stopped", async () => {
 		app = launchNative(`clearInterval(setTimeout(() => {}, 0))
 			__tessera.whenIdle(() => __tessera.storage.set("idle", "yes"))`)

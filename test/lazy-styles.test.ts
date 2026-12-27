@@ -34,6 +34,13 @@ describe("a style in production", () => {
 		expect(() => wrong.entries).toThrow("opacity")
 	})
 
+	it("has a design system say what is wrong with it", async () => {
+		const { createDesignSystem, defineTokens } = await styleFor("production")
+		const ds = createDesignSystem(defineTokens({ space: { md: 8 } }), { name: "app" })
+		const wrong = ds.style({ opacity: 2 } as never)
+		expect(ds.validateStyle(wrong)).toMatchObject([{ _tag: "InvalidValue", path: "style" }])
+	})
+
 	it("is the same as in development", async () => {
 		const def = { padding: 4, compact: { gap: 2 }, hover: { opacity: 0.5 } } as const
 		const made = (await styleFor("production")).style(def)

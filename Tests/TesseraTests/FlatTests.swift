@@ -135,6 +135,20 @@ final class FlatTests: XCTestCase {
         }
     }
 
+    /// The app may choose a face by the size a style has, which two can share once someone reads larger.
+    @MainActor func testAsksForAFontByTheSizeOfTheStyle() {
+        var asked: [CGFloat?] = []
+        let host = TesseraHost { _ in }
+        host.font = { style, size in
+            asked.append(style.size)
+            return CTFontCreateWithName("Helvetica" as CFString, size, nil)
+        }
+        for (size, scale) in [(24.0, 1.0), (12, 2), (24, 1)] {
+            XCTAssertEqual(CTFontGetSize(Typeface(text: TesseraTextStyle(size: size), scale: scale, host: host).cut), 24)
+        }
+        XCTAssertEqual(asked, [24, 12])
+    }
+
     /// Where not even the ellipsis has room, the rest of the words does not take it anyway.
     @MainActor func testDrawsNothingWhereNothingFits() {
         let font = CTFontCreateWithName("Helvetica" as CFString, 16, nil), black = TesseraColor(r: 0, g: 0, b: 0, a: 1)
@@ -153,6 +167,9 @@ final class FlatTests: XCTestCase {
             let run = Lines.Run(words: "Charizard ex 199", font: font, tracking: 0, color: black)
             return Lines([run], style: style, lineHeight: 20, size: 16, limit: nil).size(offered: offered).width
         }
+        let font = CTFontCreateWithName("Helvetica" as CFString, 16, nil), black = TesseraColor(r: 0, g: 0, b: 0, a: 1)
+        let word = Lines([.init(words: "Charizard", font: font, tracking: 0, color: black)], style: TesseraTextStyle(), lineHeight: 20, size: 16, limit: nil)
+        XCTAssertEqual(word.size(offered: 0), word.size(offered: nil), "one word is as narrow as it is")
         let whole = width(false, offered: nil)
         XCTAssertGreaterThan(whole, 100)
         XCTAssertLessThanOrEqual(width(false, offered: 80), 80)

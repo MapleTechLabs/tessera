@@ -33,14 +33,18 @@ final class Reveal {
     /// Draws as much of a new element as there is room for.
     private func show(_ node: TesseraNode, _ left: inout Int) {
         guard let children = node.parts else { return left -= node.count(upTo: max(left, 1)) }
-        guard node.isStrip else { return show(children, of: node, from: 0, &left) }
-        let most = min(Reveal.strip, max(left, 0))
-        var own = most
-        show(children, of: node, from: 0, &own)
-        left -= most - max(own, 0)
+        show(children, of: node, from: 0, &left)
     }
 
     private func show(_ children: [TesseraNode], of node: TesseraNode, from start: Int, _ left: inout Int) {
+        guard node.isStrip else { return add(children, of: node, from: start, &left) }
+        let most = min(Reveal.strip, max(left, 0))
+        var own = most
+        add(children, of: node, from: start, &own)
+        left -= most - max(own, 0)
+    }
+
+    private func add(_ children: [TesseraNode], of node: TesseraNode, from start: Int, _ left: inout Int) {
         for index in start..<children.count {
             // A page is never left out, only what stands in it.
             guard left > 0 || !node.mayWait else {

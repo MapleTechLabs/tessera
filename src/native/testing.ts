@@ -174,7 +174,7 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 			new Promise((done) => (handlers?.leave === undefined ? done() : handlers.leave(done))),
 		/** Stops the script's timers and requests. Call it after each test. */
 		stop: (): void => {
-			for (const timer of timers) clearTimeout(timer)
+			for (const timer of timers) stop(timer)
 		},
 	}
 }

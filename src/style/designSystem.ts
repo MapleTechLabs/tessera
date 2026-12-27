@@ -927,8 +927,16 @@ export function createDesignSystem<
 			})
 			return issues
 		}
+		// In production a style is made here at the latest, and may turn out to be wrong.
+		let entries: Style["entries"]
+		try {
+			entries = value.entries
+		} catch (error) {
+			issues.push({ _tag: "InvalidValue", path, reason: error instanceof Error ? error.message : String(error) })
+			return issues
+		}
 		// Defense-in-depth: also inspect every canonical declaration for host/scheme escapes
-		for (const entry of value.entries) {
+		for (const entry of entries) {
 			if (entry.condition.scheme !== undefined) {
 				issues.push({
 					_tag: "InvalidValue",
