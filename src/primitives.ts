@@ -41,6 +41,23 @@ const boxSemantics = {
 	sort: value(Schema.Literals(["ascending", "descending"])),
 	choices: flag,
 }
+/**
+ * What a press feels like on a phone. Left out, a pressable with `selected` ticks, one with a `press` handler taps
+ * lightly, and a link is silent. Browsers have none.
+ */
+export const Feedback = Schema.Literals([
+	"none",
+	"selection",
+	"light",
+	"medium",
+	"heavy",
+	"soft",
+	"rigid",
+	"success",
+	"warning",
+	"error",
+])
+export type Feedback = typeof Feedback.Type
 const heading = value(Schema.Literals(["1", "2", "3", "4", "5", "6"]))
 
 /** The shared rendering contract. A component expands into these elements before either host sees it. */
@@ -81,6 +98,7 @@ export const primitives = {
 			mixed: flag,
 			expanded: value(Schema.Boolean),
 			href: text,
+			feedback: value(Feedback),
 		},
 		events: { press: empty, longPress: empty, hover: Schema.Struct({ active: Schema.Boolean }) },
 	}),

@@ -46,6 +46,20 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(stage.sent, [])
     }
 
+    /// The test calls what the bar does, since clicks in a hidden window do not reach a Mac's tab bar.
+    @MainActor
+    func testOnlyAnotherTabTicks() throws {
+        let stage = try stage()
+        var played: [TesseraFeedback] = []
+        stage.host.feedback = { played.append($0) }
+        let bar = try XCTUnwrap(stage.host.node(1))
+        bar.choose(tab: "a")
+        XCTAssertEqual(played, [])
+        bar.choose(tab: "b")
+        XCTAssertEqual(played, [.selection])
+        XCTAssertEqual(stage.sent.count, 2, "the script hears of both")
+    }
+
     @MainActor
     func testPagesAndTabsBehindAreCovered() throws {
         let stage = try stage()

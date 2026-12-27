@@ -79,6 +79,7 @@ export const buildDocsPrimitives = (): string => {
 				[inlineCode(".selected(bool)"), "`boolean`", "Sets `[data-selected]` / `aria-pressed` on Web and `.isSelected` accessibility trait on SwiftUI."],
 				[inlineCode(".label(text)"), "`string`", "Accessible name (`aria-label` / `accessibilityLabel`)."],
 				[inlineCode(".href(url)"), "`string`", "Switches element to a link (`<a>` on Web, `openURL` fallback on SwiftUI). Change `.key()` if toggling between button and link."],
+				[inlineCode(".feedback(kind)"), "`string`", "What a press feels like on an iPhone: `none`, `selection`, `light`, `medium`, `heavy`, `soft`, `rigid`, `success`, `warning` or `error`. Left out, a choice ticks, a button taps and a link is silent."],
 				[inlineCode('.on("press", fn)'), "`() => Msg`", "Primary activation event (click / tap / Space / Enter)."],
 				[inlineCode('.on("longPress", fn)'), "`() => Msg`", "Long-press gesture (`LongPressGesture` on SwiftUI)."],
 				[inlineCode('.on("hover", fn)'), "`({ active: boolean }) => Msg`", "Pointer hover enter/leave notification."],

@@ -151,6 +151,30 @@ Pass `shell.definitions` to `layerScriptHost`, and give `connectScript` the Rout
 
 `TesseraDocked(ctx)`, returned for an element of your own, keeps its children in view at the bottom of the screen they are on. It takes the place of `position: sticky` and `fixed`. A screen with more than 8 children makes only those near the view, and docks nothing that it has not made. Use the `bottom` slot there, or put the long list into a box of its own.
 
+## Haptics
+
+An iPhone plays what a press feels like by itself, as the finger lifts and without waiting for the script:
+
+| | |
+| --- | --- |
+| A pressable with `selected`, such as a toggle, a tab or a filter | `selection` |
+| A pressable with a `press` handler | `light` |
+| A long press | `medium` |
+| Another tab of the `tabs` bar | `selection` |
+| A link that opens a page, or anything disabled | none, as in the system's own lists |
+
+Say `feedback` where that is not what the press means, such as `h.pressable.feedback("success")` for something done or `feedback("none")` for a key that is pressed many times. A `destructive` button of the kit is a `warning`. Sliders, date pickers and menus are the system's, with its haptics.
+
+A view of your own plays through its element, and `host.feedback` changes what is played in the whole app:
+
+```swift
+element.play(.success)
+
+script.host.feedback = { if $0 != .light { $0.play() } }   // nil for no haptics at all
+```
+
+A simulator plays nothing, so feel it on a phone. Someone who turned System Haptics off feels none.
+
 ## Fast pages
 
 A script sends what changed once it has nothing left to compute, and after 100 milliseconds at the latest. A page that first draws a placeholder and has its answer at hand a moment later is so drawn once, with the answer.

@@ -11,6 +11,7 @@ export {
 	component,
 	compose,
 	extendPrimitives,
+	Feedback,
 	InputState,
 	InputChange,
 	primitives,
