@@ -24,6 +24,7 @@ struct Modals: View {
         var next = node.parent
         while let current = next, current !== around {
             if current.isModal || current.host?.renderer(for: current.tag) != nil { return nil }
+            if current.isCovered { return nil }
             path.append(current)
             next = current.parent
         }

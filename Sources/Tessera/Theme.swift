@@ -290,7 +290,7 @@ public struct TesseraTheme: Hashable, Sendable {
         lookup { $0.colorScheme }
     }
 
-    func color(_ name: String, scheme: ColorScheme) -> TesseraColor? {
+    public func color(_ name: String, scheme: ColorScheme) -> TesseraColor? {
         lookup { $0.colors[name] }?.resolve(for: scheme)
     }
 

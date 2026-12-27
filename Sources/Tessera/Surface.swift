@@ -161,7 +161,7 @@ private struct Window: Shape {
     }
 }
 
-private struct Background: View {
+struct Background: View {
     let style: TesseraStyle
     let current: TesseraColor?
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency

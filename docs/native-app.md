@@ -95,7 +95,61 @@ interface Account {
 const account = nativeObject<Account>("account") // undefined where the app exposes none
 ```
 
-### Testing the bundle
+## Tabs, pages and Back
+
+`native/navigation` has the system's tab bar and navigation stacks as elements, and a Router history that keeps a stack of pages for each tab. Pages are drawn by the same screens as on the web, with the same links.
+
+```ts
+import { defineTabs, navigation } from "@mapletechlabs/tessera/native/navigation"
+
+export const Tabs = defineTabs({ home: "/", sets: "/sets" })
+export const shell = extendPrimitives({ ...navigation })
+
+// The Router, on the tabs' history. `load` gets addresses that are none of the app's pages.
+const layerTabs = Tabs.layer({ routes: AppRoute, load: (href) => void Effect.runFork(openUrl(href)) })
+```
+
+The shell keeps `Tabs.OpenTabs` in its model, follows `Tabs.changes`, and draws every open page:
+
+```ts
+subscriptions: () => [Subscription.make("tabs", Stream.map(Tabs.changes, (tabs) => Message.ChangedTabs({ tabs })))],
+update: {
+	ChangedTabs: ($, { tabs }) => $.evolve({ tabs }),
+	Selected: ($, { tab }) => $.run(Tabs.Select.make({ tab })),
+	Popped: ($, { tab, depth }) => $.run(Tabs.PopTo.make({ tab, depth })),
+},
+// Every open page sets a title. Without this they are reported as a conflict.
+head: () => [Head.reduce(() => ({ title: "My app" }))],
+view: (h, { tabs }) =>
+	h.tabs
+		.items([{ name: "home", label: "Home", symbol: "house" }, { name: "sets", label: "Sets", symbol: "square.stack" }])
+		.active(tabs.active)
+		.on("select", ({ tab }) => Message.Selected({ tab }))
+		.children(
+			tabs.tabs.map(({ tab, pages }) =>
+				h.stack
+					.key(tab)
+					.name(tab)
+					.on("popped", ({ depth }) => Message.Popped({ tab, depth }))
+					.children(pages.map(({ id, url }) => h.screen.key(`${id}`).children(pageAt(h, `${id}`, url)))),
+			),
+		),
+```
+
+Pass `shell.definitions` to `layerScriptHost`, and give `connectScript` the Router's `navigate` as `open`, so links from outside go to the right tab.
+
+- A tab that was not opened yet has no stack, and so reads nothing.
+- A link to where a tab starts goes to that tab and shows its first page. The pages open there close. Every other link goes onto the tab in front. Choosing the tab in front again goes back to its first page.
+- A page's `id` is the key of the screen and of the page. It stays when the page's search is replaced, and when a link leads to a tab's first page. Any other link opens a new page, also one that only changes the search.
+- While a block of the Router is held, a page that is swiped away comes back after half a second, and a tab that is chosen does not open. `onAttempt` hears of it, and `retry` does it after all. The Router reports no attempt between two pages at the same depth of their tabs.
+- The bar's title is `title`, or else the first level 1 heading in the page, shown once that has scrolled away.
+- `leading`, `trailing` and `bottom` are slots of `screen`, `overlay` is one of `tabs`. A `fixed` screen does not scroll.
+- `tabs`, or a `stack` without tabs, fills the window. Of what stands next to it only sheets are drawn: put anything else that goes over the tabs into their `overlay`.
+- The style's `caretColor` on `tabs` is the accent of the bar.
+
+`TesseraDocked(ctx)`, returned for an element of your own, keeps its children in view at the bottom of the screen they are on. It takes the place of `position: sticky` and `fixed`. A screen with more than 30 children makes only those near the view, and docks nothing that it has not made. Use the `bottom` slot there, or put the long list into a box of its own.
+
+## Testing the bundle
 
 A run in Node or Bun proves little, since both have the APIs a phone lacks. `launchNative` runs the bundle in an empty context with the same bridge:
 

@@ -15,6 +15,9 @@ struct ElementView: View {
             case "ts:image": PictureView(node: node)
             case "ts:input": InputView(node: node)
             case "ts:slot": Slot(node: node)
+            case "ts:tabs": TabsView(node: node)
+            case "ts:stack": StackView(node: node)
+            case "ts:screen": ScreenView(node: node)
             case "ts:box" where node.isModal: ModalInPlace(node: node)
             default:
                 let _ = node.tag == "#root" || node.tag == "ts:box" ? () : Undrawn.report(tag: node.tag)
