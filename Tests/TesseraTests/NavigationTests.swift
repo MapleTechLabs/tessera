@@ -198,6 +198,19 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testIconsStandInTheMiddle() throws {
+        for (box, inside, outside) in [("12 24", (20, 36), (4, 36)), ("24 12", (36, 20), (36, 4))] {
+            let address = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 \(box)'><path d='M0 0h24v24H0z'/></svg>"
+            let icon = NSBitmapImageRep(cgImage: try XCTUnwrap(TabIcon.drawn(address)))
+            func ink(_ x: Int, _ y: Int) -> CGFloat? { icon.colorAt(x: x, y: y)?.alphaComponent }
+            XCTAssertEqual(ink(inside.0, inside.1), 1, box)
+            XCTAssertEqual(ink(71 - inside.0, 71 - inside.1), 1, box)
+            XCTAssertEqual(ink(outside.0, outside.1), 0, box)
+            XCTAssertEqual(ink(71 - outside.0, 71 - outside.1), 0, box)
+        }
+    }
+
+    @MainActor
     func testSheetInsideWhatIsDockedOpens() throws {
         let stage = Stage()
         addTeardownBlock { @MainActor in stage.close() }

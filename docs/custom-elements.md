@@ -226,4 +226,4 @@ host.register("loading", isBox: false) { ctx in
 
 ### Typefaces, pictures
 
-Set `host.font` to draw with your own typefaces. It gets the resolved text style and the size to draw at. `TesseraPicture(address)` draws a picture in a view of your own, from the same cache as `image`.
+Set `host.font` to draw with your own typefaces. It gets the resolved text style and the size to draw at, and returns a `CTFont`, or nil for the system's. Each is asked for once. `TesseraPicture(address)` draws a picture in a view of your own, from the same cache as `image`.

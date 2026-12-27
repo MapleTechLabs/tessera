@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 
 /// The type of the words here, worked out from their style, the app's own faces and the size someone set.
@@ -14,19 +15,50 @@ struct Typeface {
     private static let usual: CGFloat = 17
     #endif
 
-    var size: CGFloat { (text.size ?? Typeface.usual) * scale }
+    /// The size its style says, before that.
+    private var base: CGFloat { text.size ?? Typeface.usual }
+    var size: CGFloat { base * scale }
 
-    var font: Font {
-        var font: Font
-        if let own = host?.font?(text, size) {
-            font = own
-        } else {
-            font = .system(
-                size: size, weight: Font.Weight(css: text.weight ?? 400), design: text.font == "mono" ? .monospaced : .default
-            )
-        }
-        if text.isItalic == true { font = font.italic() }
-        return text.isNumeric == true ? font.monospacedDigit() : font
+    var font: Font { Font(cut) }
+
+    /// The font itself, which a drawing needs.
+    var cut: CTFont {
+        let key = Cut(
+            base: base, size: size, weight: text.weight, font: text.font, isItalic: text.isItalic == true,
+            isNumeric: text.isNumeric == true
+        )
+        if let known = host?.cuts[key] { return known }
+        let cut = make()
+        host?.cuts[key] = cut
+        return cut
+    }
+
+    struct Cut: Hashable {
+        let base: CGFloat
+        let size: CGFloat
+        let weight: Int?
+        let font: String?
+        let isItalic: Bool
+        let isNumeric: Bool
+    }
+
+    private func make() -> CTFont {
+        // The app is only told what tells one font from another here.
+        var asked = TesseraTextStyle()
+        (asked.size, asked.weight, asked.font) = (base, text.weight, text.font)
+        (asked.isItalic, asked.isNumeric) = (text.isItalic == true, text.isNumeric == true)
+        var font = host?.font?(asked, size) ?? Typeface.system(size, weight: text.weight ?? 400, isMono: text.font == "mono")
+        if text.isItalic == true { font = CTFontCreateCopyWithSymbolicTraits(font, 0, nil, .traitItalic, .traitItalic) ?? font }
+        guard text.isNumeric == true else { return font }
+        let digits = CTFontDescriptorCreateCopyWithFeature(
+            CTFontCopyFontDescriptor(font), kNumberSpacingType as CFNumber, kMonospacedNumbersSelector as CFNumber
+        )
+        return CTFontCreateCopyWithAttributes(font, 0, nil, digits)
+    }
+
+    private static func system(_ size: CGFloat, weight: Int, isMono: Bool) -> CTFont {
+        let weight = SystemFont.Weight(css: weight)
+        return isMono ? SystemFont.monospacedSystemFont(ofSize: size, weight: weight) : SystemFont.systemFont(ofSize: size, weight: weight)
     }
 
     var lineHeight: CGFloat? {
@@ -56,9 +88,15 @@ struct Typeface {
     }
 }
 
-extension Font.Weight {
+#if os(macOS)
+private typealias SystemFont = NSFont
+#else
+private typealias SystemFont = UIFont
+#endif
+
+extension SystemFont.Weight {
     /// The system weight nearest to a CSS one.
-    init(css weight: Int) {
+    fileprivate init(css weight: Int) {
         self = switch weight {
         case ..<150: .ultraLight
         case ..<250: .thin
@@ -132,7 +170,7 @@ struct Words: View {
 
     @ViewBuilder private func line(_ words: AttributedString) -> some View {
         if let color = face.text.bars {
-            text(words).opacity(0).overlay { Bars(color: color.color, lineHeight: face.lineHeight ?? face.size * 1.2) }
+            text(words).opacity(0).overlay { Bars(lineHeight: face.lineHeight ?? face.size * 1.2).fill(color.color) }
         } else {
             text(words)
         }
@@ -163,22 +201,20 @@ struct Words: View {
 }
 
 /// A bar for each line of text, as long as the words and thinner than the line.
-private struct Bars: View {
-    let color: Color
+private struct Bars: Shape {
     let lineHeight: CGFloat
 
-    var body: some View {
-        GeometryReader { geometry in
-            VStack(spacing: 0) {
-                ForEach(0..<lines(in: geometry.size.height), id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 4).fill(color).frame(height: lineHeight * 0.64)
-                        .frame(height: lineHeight)
-                }
+    func path(in rect: CGRect) -> Path {
+        guard lineHeight > 0 else { return Path() }
+        return Path { path in
+            for line in 0..<max(Int((rect.height / lineHeight).rounded()), 1) {
+                let bar = CGRect(
+                    x: rect.minX, y: rect.minY + (CGFloat(line) + 0.18) * lineHeight, width: rect.width, height: lineHeight * 0.64
+                )
+                path.addRoundedRect(in: bar, cornerSize: CGSize(width: 4, height: 4), style: .continuous)
             }
         }
     }
-
-    private func lines(in height: CGFloat) -> Int { lineHeight > 0 ? max(Int((height / lineHeight).rounded()), 1) : 0 }
 }
 
 private struct LineHeight: ViewModifier {
@@ -272,6 +308,7 @@ struct TextView: View {
     let node: TesseraNode
     private let resolver = TesseraResolver()
     private let scale = TextScale()
+    private let flattener = Flattener()
     @State private var isHovered = false
 
     init(node: TesseraNode) { self.node = node }
@@ -279,7 +316,13 @@ struct TextView: View {
     var body: some View {
         let _ = node.host?.onDraw?(node.id)
         let element = resolver.element(node, states: isHovered ? .hover : [])
-        if element.style.isHidden != true {
+        if element.style.isHidden == true {
+            EmptyView()
+        } else if let flat = flattener.view(element) {
+            flat.zIndex(element.style.depth).stylePlacement(element.style.placement)
+        } else if Standing.isPlain(element), element.style.isSelectable != true, node.props["heading"] == nil {
+            content(element).padding(element.style.arrangement.inset).stylePlacement(element.style.placement)
+        } else {
             content(element)
                 .padding(element.style.arrangement.inset)
                 .modifier(Selection(isOn: element.style.isSelectable == true))

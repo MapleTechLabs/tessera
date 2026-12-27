@@ -32,13 +32,20 @@ struct Standing: ViewModifier {
     let element: TesseraElement
     @Binding var isHovered: Bool
 
+    /// Whether it does nothing but place the element. Most do, and each modifier less is a page that opens sooner.
+    static func isPlain(_ element: TesseraElement) -> Bool {
+        !element.isPainted && !element.node.mayHaveDepth && !tracksHover(element.node)
+    }
+
+    private static func tracksHover(_ node: TesseraNode) -> Bool {
+        node.props["group"] != nil || node.sheet?.states.contains(.hover) == true
+    }
+
     func body(content: Content) -> some View {
         let node = element.node
         content
             .modifier(element.paint)
-            .modifier(HoverTracker(
-                isOn: node.props["group"] != nil || node.sheet?.states.contains(.hover) == true, isHovered: $isHovered
-            ))
+            .modifier(HoverTracker(isOn: Standing.tracksHover(node), isHovered: $isHovered))
             .zIndex(element.style.depth)
             .stylePlacement(element.style.placement)
     }
@@ -111,6 +118,7 @@ private struct Slot: View {
 struct BoxView: View {
     let node: TesseraNode
     private let resolver = TesseraResolver()
+    private let flattener = Flattener()
     @State private var isHovered = false
 
     init(node: TesseraNode) { self.node = node }
@@ -121,12 +129,20 @@ struct BoxView: View {
         if element.style.isHidden == true {
             EmptyView()
         } else if element.style.isContents {
-            Nodes(nodes: node.children)
+            Nodes(nodes: node.shown)
                 .environment(\.tesseraInherited, element.passedDown)
                 .environment(\.colorScheme, element.colorScheme)
+        } else if let flat = flattener.view(element) {
+            flat.zIndex(element.style.depth).stylePlacement(element.style.placement)
+        } else if isPlain(element) {
+            Contents(element: element).stylePlacement(element.style.placement)
         } else {
             content(element).modifier(Spoken(node: node)).modifier(Standing(element: element, isHovered: $isHovered))
         }
+    }
+
+    private func isPlain(_ element: TesseraElement) -> Bool {
+        Standing.isPlain(element) && ["label", "hint", "disclosure"].allSatisfy { node.string($0).isEmpty }
     }
 
     @ViewBuilder private func content(_ element: TesseraElement) -> some View {
@@ -158,7 +174,6 @@ private struct Spoken: ViewModifier {
 private struct PressableView: View {
     let node: TesseraNode
     private let resolver = TesseraResolver()
-    @Environment(\.openURL) private var openURL
     @State private var isHovered = false
     @FocusState private var isFocused: Bool
 
@@ -211,7 +226,7 @@ private struct PressableView: View {
         if node.events.contains("press") { return node.emit("press") }
         let address = node.string("href")
         if address.isEmpty || node.host?.onLink?(address) == true { return }
-        if let url = URL(string: address) { openURL(url) }
+        if let url = URL(string: address) { node.nearestOpenURL?(url) }
     }
 }
 

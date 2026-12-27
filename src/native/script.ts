@@ -39,11 +39,43 @@ export const nativeObject = <A extends object>(name: string): A | undefined =>
 /** Opens an address in the browser, or in the app it belongs to. */
 export const openUrl = (href: string): Effect.Effect<void> => Effect.sync(() => bridge().openUrl(href))
 
+export interface ScriptHostOptions extends NativeCapabilitiesOptions {
+	/** Told as changes are sent to the screen. `connectScript` has `drew`, for when they are on it. */
+	readonly onDraw?: () => void
+}
+
+/** Nobody waits longer than this to see that something happens, in milliseconds. */
+const PATIENCE = 100
+
+/**
+ * Sends changes once all that follows from them is computed. A page whose answer is on the phone is drawn once, and
+ * not first as it waits for it.
+ */
+const whenComputed = (send: () => void): void => {
+	let isSent = false
+	const once = () => {
+		if (isSent) return
+		isSent = true
+		clearTimeout(timer)
+		send()
+	}
+	const timer = setTimeout(once, PATIENCE)
+	bridge().whenIdle(once)
+}
+
 /** `NativeHost.layer` that draws on the screen. */
-export const layerScriptHost = (options: NativeCapabilitiesOptions = {}) => {
+export const layerScriptHost = ({ onDraw, ...options }: ScriptHostOptions = {}) => {
 	checkGlobals()
 	return NativeHost.layer.pipe(
-		Layer.provide(NativeTransport.make((batch) => bridge().post(JSON.stringify(batch)))),
+		Layer.provide(
+			NativeTransport.make(
+				(batch) => {
+					onDraw?.()
+					bridge().post(JSON.stringify(batch))
+				},
+				{ later: whenComputed },
+			),
+		),
 		Layer.provide(nativeCapabilitiesLayer(options)),
 	)
 }
@@ -125,15 +157,27 @@ export const layerNativeHttp = (options: { readonly origin?: string } = {}): Lay
  * Lets Swift in: its events go to the host, and links to `open`, such as `router.navigate`. Links that came
  * before are handed over at once, so connect once the screen is there to follow them.
  */
-export const connectScript = Effect.fn("tessera.native.connect")(function* <E, R>(options: {
+export const connectScript = Effect.fn("tessera.native.connect")(function* <E, R, E2 = never, R2 = never>(options: {
 	readonly open: (href: string) => Effect.Effect<unknown, E, R>
+	/** Told how long the main thread was busy with the changes sent before, for measuring. */
+	readonly drew?: (milliseconds: number, changes: number) => void
+	/** Runs when the app goes to the background. The system gives it a few seconds. */
+	readonly leave?: Effect.Effect<unknown, E2, R2>
 }) {
 	const host = yield* NativeHost
-	const run = Effect.runForkWith(yield* Effect.context<R>())
+	const run = Effect.runForkWith(yield* Effect.context<R | R2>())
+	const { drew, leave } = options
 	yield* Effect.sync(() =>
 		bridge().connect({
 			receive: (message) => void run(host.receive(message).pipe(reported("A message from Swift was refused"))),
 			open: (href) => void run(options.open(href).pipe(reported(`Could not open ${href}`))),
+			...(drew === undefined ? undefined : { drew }),
+			...(leave === undefined
+				? undefined
+				: {
+						leave: (done) =>
+							void run(leave.pipe(reported("The script did not finish as the app was left"), Effect.ensuring(Effect.sync(done)))),
+					}),
 		}),
 	)
 })

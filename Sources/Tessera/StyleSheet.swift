@@ -84,6 +84,9 @@ final class StyleSheet: Sendable {
     /// What a view with this style has to be able to paint. It does not change with the states, so that a hover
     /// or a press never makes a view anew.
     let paints: Paints
+    /// Whether it may be a row, and one that scrolls sideways.
+    let isRow: Bool
+    let isStrip: Bool
     @MainActor private var resolved: [StyleContext: TesseraStyle] = [:]
 
     convenience init(_ style: Value) {
@@ -113,6 +116,9 @@ final class StyleSheet: Sendable {
         groups = Set(rules.compactMap(\.condition.group))
         properties = rules.reduce(into: Set(base.keys)) { $0.formUnion($1.declarations.keys) }
         paints = Paints(properties)
+        let all = [base] + rules.map(\.declarations)
+        isRow = all.contains { ["row", "inline-row"].contains($0["layout"]?.stringValue) }
+        isStrip = all.contains { $0["overflow"]?.stringValue == "scrollX" }
         Undrawn.report(properties: properties)
     }
 

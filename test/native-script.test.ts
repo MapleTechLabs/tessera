@@ -51,6 +51,29 @@ describe("a bundled script in a bare context", () => {
 		expect(app.requests.some(({ url }) => url.includes("upload"))).toBe(false)
 	})
 
+	it("sends all that changes before it rests as one batch", async () => {
+		const app = launch()
+		await expect.poll(app.text).toBe("offline Pressed 0")
+		const { length } = app.batches
+		const button = app.shown().find(({ tag }) => tag === "ts:pressable")!
+		for (let press = 0; press < 3; press++) app.fire(button, "press")
+		await expect.poll(app.text).toBe("offline Pressed 3")
+		expect(app.batches).toHaveLength(length + 1)
+	})
+
+	it("shows something soon, even if it never rests", async () => {
+		await expect.poll(launch({ settings: { origin: "https://api.test", busy: true } }).text).toBe("offline Pressed 0")
+	})
+
+	it("hears how long the screen was busy, and finishes as the app is left", async () => {
+		const app = launch()
+		await expect.poll(app.text).toBe("offline Pressed 0")
+		app.drew(12.5, 3)
+		expect(app.storage.get("drew")).toBe("12.5 3")
+		await app.leave()
+		expect(app.storage.get("left")).toBe("yes")
+	})
+
 	it("starts without a network", async () => {
 		await expect.poll(launch().text).toBe("offline Pressed 0")
 	})
@@ -63,6 +86,29 @@ describe("a bundled script in a bare context", () => {
 		const count = Number(app.storage.get("count"))
 		expect(count).toBeGreaterThan(0)
 		expect(count).toBeLessThan(90)
+	})
+
+	it("is not idle while a timer is late, and does not wait for one that is not", async () => {
+		app = launchNative(`const log = []
+			__tessera.whenIdle(() => { log.push("idle"); __tessera.storage.set("log", log.join()) })
+			setTimeout(() => log.push("late"), 10)
+			setTimeout(() => log.push("later"), 5000)
+			setInterval(() => {}, 1000)
+			for (const start = performance.now(); performance.now() - start < 30;);`)
+		await expect.poll(() => app!.storage.get("log")).toBe("late,idle")
+	})
+
+	it("does not wait for the timers of a script that was stopped", async () => {
+		app = launchNative(`setTimeout(() => {}, 0)
+			Promise.resolve().then(() => Promise.resolve()).then(() => __tessera.whenIdle(() => __tessera.storage.set("idle", "yes")))`)
+		app.stop()
+		await expect.poll(() => app!.storage.get("idle")).toBe("yes")
+	})
+
+	it("is idle also after a timer that the other function stopped", async () => {
+		app = launchNative(`clearInterval(setTimeout(() => {}, 0))
+			__tessera.whenIdle(() => __tessera.storage.set("idle", "yes"))`)
+		await expect.poll(() => app!.storage.get("idle")).toBe("yes")
 	})
 
 	it("gives no answer to a request once it is stopped", async () => {

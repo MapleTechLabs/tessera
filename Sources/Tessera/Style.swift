@@ -310,11 +310,12 @@ public struct TesseraStyle: Equatable, Sendable {
     /// How a change of the style is animated.
     public var transition: Animation?
 
+    var isMoved: Bool { scale != 1 || rotation != 0 || translateX != .points(0) || translateY != .points(0) }
+
     static let depths: Set<String> = ["zIndex", "pin", "opacity", "scale", "rotate", "translateX", "translateY"]
     /// The web draws what is pinned, moved or see-through over the siblings that are none of it.
     var depth: Double {
         if let zIndex { return zIndex }
-        let isMoved = scale != 1 || rotation != 0 || translateX != .points(0) || translateY != .points(0)
         return placement.pin != nil || isMoved || opacity < 1 ? 0.5 : 0
     }
 

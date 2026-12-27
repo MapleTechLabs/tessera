@@ -109,7 +109,7 @@ public struct TesseraElement {
 
     /// Draws the element as Tessera draws a box: its own children, or `nodes`, laid out and painted by its style.
     public func box(_ nodes: [TesseraNode]? = nil) -> some View {
-        Contents(element: self, nodes: nodes).modifier(paint)
+        Held(nodes ?? node.shown, Contents(element: self, nodes: nodes)).modifier(paint)
     }
 
     /// This element with a change to what everything inside of it inherits.
@@ -121,26 +121,45 @@ public struct TesseraElement {
 
     /// Its children as if they stood in its place, for an element registered as no box.
     public var passthrough: some View {
-        Nodes(nodes: node.children).environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
+        Held(node.shown, Nodes(nodes: node.shown))
+            .environment(\.tesseraInherited, passedDown).environment(\.colorScheme, colorScheme)
     }
 
     /// Its children, without those in a slot.
     public var children: some View {
-        TesseraChildren(node.children.filter { $0.tag != "ts:slot" }).environment(\.tesseraInherited, passedDown)
+        held(node.shown.filter { $0.tag != "ts:slot" })
     }
 
     /// The children in the slot `name`.
     public func slot(_ name: String) -> some View {
-        TesseraChildren(slots(name).flatMap(\.children)).environment(\.tesseraInherited, passedDown)
+        held(slots(name, of: node.shown).flatMap(\.children))
+    }
+
+    private func held(_ nodes: [TesseraNode]) -> some View {
+        TesseraChildren(nodes).environment(\.tesseraInherited, passedDown)
     }
 
     /// Whether the slot `name` holds anything to draw.
     public func hasSlot(_ name: String) -> Bool {
-        slots(name).contains { $0.children.contains { $0.tag != "#text" || !$0.text.isEmpty } }
+        slots(name, of: node.children).contains { $0.children.contains { $0.tag != "#text" || !$0.text.isEmpty } }
     }
 
-    private func slots(_ name: String) -> [TesseraNode] {
-        node.children.filter { $0.tag == "ts:slot" && $0.string("name") == name }
+    private func slots(_ name: String, of children: [TesseraNode]) -> [TesseraNode] {
+        children.filter { $0.tag == "ts:slot" && $0.string("name") == name }
+    }
+}
+
+/// The nodes a view of the app holds. Notes for them what addresses are opened with in there.
+struct Held<Content: View>: View {
+    let nodes: [TesseraNode]
+    let content: Content
+    @Environment(\.openURL) private var openURL
+
+    init(_ nodes: [TesseraNode], _ content: Content) { (self.nodes, self.content) = (nodes, content) }
+
+    var body: some View {
+        let _ = nodes.forEach { $0.openURL = openURL }
+        content
     }
 }
 

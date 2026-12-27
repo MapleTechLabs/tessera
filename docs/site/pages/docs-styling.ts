@@ -167,7 +167,7 @@ h.box.theme(rose).children(
 		apiTable(
 			["API", "Returns", "Behavior"],
 			[
-				[inlineCode("style(def)"), inlineCode("Style"), "Always returns a frozen, pre-normalized, pre-hashed style value."],
+				[inlineCode("style(def)"), inlineCode("Style"), "Always returns a frozen, normalized style value. It is worked out on first use; in development also as it is defined, so a mistake shows where it was made."],
 				[inlineCode("variants(def)"), inlineCode("(props?) => Style"), "Memoized callable supporting `base`, `variants`, `defaultVariants`, `compoundVariants`, and `VariantProps<typeof fn>`."],
 				[inlineCode("dynamic(fn)"), inlineCode("(...args) => Style"), "Runtime-computed values applied via inline CSS vars (`--ts-dyn-*`, zero CSS rule leaks) on Web and directly on SwiftUI."],
 				[inlineCode("createStyles(map)"), "Co-located sheet", "Groups plain style objects, `variants(...)`, and `dynamic(...)` in one object."],

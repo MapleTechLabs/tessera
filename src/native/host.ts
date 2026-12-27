@@ -81,10 +81,19 @@ export class NativeTransport extends Context.Service<
 	NativeTransport,
 	{
 		readonly send: (batch: Batch) => Effect.Effect<void>
+		/**
+		 * Runs something a moment later. With it, all that changes until then goes out as one batch, so what is only
+		 * there for that moment is never drawn. Without it, each commit is sent as it is made.
+		 */
+		readonly later?: ((run: () => void) => void) | undefined
 	}
 >()("@mapletechlabs/tessera/NativeTransport") {
-	static make = (send: (batch: Batch) => void | Effect.Effect<void>): Layer.Layer<NativeTransport> =>
+	static make = (
+		send: (batch: Batch) => void | Effect.Effect<void>,
+		{ later }: { readonly later?: ((run: () => void) => void) | undefined } = {},
+	): Layer.Layer<NativeTransport> =>
 		Layer.succeed(NativeTransport, {
+			later,
 			send: (batch) => {
 				const result = send(batch)
 				return Effect.isEffect(result) ? result : Effect.void
@@ -293,7 +302,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				const schedule = () => {
 					if (scheduled || closed) return
 					scheduled = true
-					queueMicrotask(() => {
+					;(transport.later ?? queueMicrotask)(() => {
 						if (!scheduled || closed) return
 						scheduled = false
 						flushSync()
@@ -584,7 +593,9 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					elements: [Tessera.name],
 					controlled: new Set(),
 					runsMounts: false,
-					commit: flushSync,
+					commit: transport.later === undefined ? flushSync : () => {
+						if (pending.length > 0 || removed.size > 0 || themesDirty) schedule()
+					},
 				}
 
 				// ---------------------------------------------------------------------------

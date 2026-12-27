@@ -22,6 +22,9 @@ final class RedrawTests: XCTestCase {
 
     @MainActor func testDrawsOnlyWhatChanged() throws {
         let stage = stage()
+        // As views of their own. What is drawn as one is also drawn again as one.
+        Flattener.most = 0
+        defer { Flattener.most = 80 }
         try stage.apply(screen)
         XCTAssertEqual(stage.drawn, [0, 1, 10, 11, 20, 21])
         try stage.apply(#"["text",12,"Changed"]"#)
@@ -30,6 +33,42 @@ final class RedrawTests: XCTestCase {
         XCTAssertEqual(stage.drawn, [])
         try stage.apply("")
         XCTAssertEqual(stage.drawn, [])
+    }
+
+    /// A change draws the drawing it is in, and leaves the ones in and around it alone.
+    @MainActor func testDrawsOnlyTheDrawingThatChanged() throws {
+        let stage = stage()
+        try stage.apply(screen + ##",["create",30,"ts:pressable"],["create",31,"ts:text"],["create",32,"#text"],["text",32,"In"],["insert",31,32,null],["insert",30,31,null],["insert",10,30,null]"##)
+        XCTAssertEqual(stage.drawn, [0, 1, 10, 11, 20, 21, 30, 31])
+        try stage.apply(#"["text",32,"Changed"]"#)
+        XCTAssertEqual(stage.drawn.intersection([10, 11, 20, 21]), [])
+        XCTAssertTrue(stage.drawn.contains(31))
+        try stage.apply(#"["text",22,"Changed"]"#)
+        XCTAssertEqual(stage.drawn.intersection([30, 31]), [])
+        XCTAssertTrue(stage.drawn.contains(21))
+        try stage.apply("")
+        XCTAssertEqual(stage.drawn, [])
+    }
+
+    /// Also where a change moves nothing, and a canvas keeps its size.
+    @MainActor func testDrawsTheCanvasAgainForAColour() throws {
+        let stage = stage()
+        func paint(_ color: String) -> String {
+            #"["props",1,{"style":{"h":"\#(color)","e":[{"c":{},"d":{"width":100,"height":50,"background":[\#(color),1]}}]}}]"#
+        }
+        try stage.apply(#"["create",1,"ts:box"],["insert",0,1,null],"# + paint("1,0,0"))
+        stage.draw(20)
+        var before = HiddenWindow.canvasesDrawn
+        XCTAssertGreaterThan(before, 0)
+        try stage.apply("")
+        stage.draw(20)
+        XCTAssertEqual(HiddenWindow.canvasesDrawn, before, "nothing changed")
+        for color in ["0,0,1", "0,1,0"] {
+            before = HiddenWindow.canvasesDrawn
+            try stage.apply(paint(color))
+            stage.draw(20)
+            XCTAssertGreaterThan(HiddenWindow.canvasesDrawn, before, color)
+        }
     }
 
     /// A reset sends the whole tree again, with ids that are already on screen.

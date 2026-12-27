@@ -105,6 +105,9 @@ actor Pictures {
         return picture
     }
 
+    /// One written into its address, which is there from the start. Others come later, and are faded in.
+    nonisolated static func inline(_ address: String) -> Picture? { address.hasPrefix("data:") ? ready(address) : nil }
+
     private nonisolated static func keep(_ picture: Picture?, _ address: String) {
         let cost = if case .bitmap(let image) = picture { image.bytesPerRow * image.height } else { 4096 }
         ready.setObject(Kept(picture), forKey: address as NSString, cost: cost)
@@ -206,7 +209,7 @@ extension TesseraPicture where Missing == EmptyView {
 }
 
 /// The size of a picture: what it is offered, and what its shape makes of the rest.
-private struct PictureFrame: Layout {
+struct PictureFrame: Layout {
     let size: CGSize?
 
     /// The largest screen there is, and a good way around it.
@@ -215,10 +218,13 @@ private struct PictureFrame: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let own = size ?? .zero
+        PictureFrame.size(size ?? .zero, width: proposal.width, height: proposal.height)
+    }
+
+    static func size(_ own: CGSize, width: CGFloat?, height: CGFloat?) -> CGSize {
         let ratio = own.height > 0 ? own.width / own.height : nil
-        let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }
+        let width = width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        let height = height.flatMap { $0.isFinite ? $0 : nil }
         return CGSize(
             width: width ?? height.flatMap { height in ratio.map { height * $0 } } ?? own.width,
             height: height ?? width.flatMap { width in ratio.map { width / $0 } } ?? own.height
@@ -242,22 +248,25 @@ private struct Fitted: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard size.width > 0, size.height > 0 else { return }
-        let across = bounds.width / size.width, down = bounds.height / size.height
-        let drawn = switch fit {
-        case .fill: bounds.size
+        let drawn = fit.frame(size, position, in: bounds)
+        for view in subviews { view.place(at: drawn.origin, proposal: ProposedViewSize(drawn.size)) }
+    }
+}
+
+extension TesseraStyle.ImageFit {
+    /// Where a picture goes in a frame.
+    func frame(_ size: CGSize, _ position: UnitPoint, in frame: CGRect) -> CGRect {
+        let across = frame.width / size.width, down = frame.height / size.height
+        let drawn = switch self {
+        case .fill: frame.size
         case .none: size
         case .cover: CGSize(width: size.width * max(across, down), height: size.height * max(across, down))
         case .contain: CGSize(width: size.width * min(across, down), height: size.height * min(across, down))
         }
-        for view in subviews {
-            view.place(
-                at: CGPoint(
-                    x: bounds.minX + (bounds.width - drawn.width) * position.x,
-                    y: bounds.minY + (bounds.height - drawn.height) * position.y
-                ),
-                proposal: ProposedViewSize(drawn)
-            )
-        }
+        return CGRect(
+            x: frame.minX + (frame.width - drawn.width) * position.x,
+            y: frame.minY + (frame.height - drawn.height) * position.y, width: drawn.width, height: drawn.height
+        )
     }
 }
 
@@ -265,6 +274,7 @@ private struct Fitted: Layout {
 struct PictureView: View {
     let node: TesseraNode
     private let resolver = TesseraResolver()
+    private let flattener = Flattener()
     @State private var isHovered = false
 
     init(node: TesseraNode) { self.node = node }
@@ -273,7 +283,11 @@ struct PictureView: View {
         let _ = node.host?.onDraw?(node.id)
         let element = resolver.element(node, states: isHovered ? .hover : [])
         let style = element.style
-        if style.isHidden != true {
+        if style.isHidden == true {
+            EmptyView()
+        } else if let flat = flattener.view(element) {
+            flat.zIndex(style.depth).stylePlacement(style.placement)
+        } else {
             let isTemplate = node.flag("template")
             let name = node.string("alt")
             TesseraPicture(

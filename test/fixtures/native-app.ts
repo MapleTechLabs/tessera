@@ -31,7 +31,12 @@ const app = Effect.gen(function* () {
 	)
 	const native = yield* NativeHost
 	yield* Renderer.mount(Greeting, { greeting: text }, native.container)
+	// Something that computes for as long as the app runs.
+	const work = () => void setTimeout(work, 0)
+	if (nativeSetting("busy") === true) work()
 	yield* connectScript({
+		drew: (milliseconds, changes) => localStorage.setItem("drew", `${milliseconds} ${changes}`),
+		leave: Effect.sync(() => localStorage.setItem("left", "yes")).pipe(Effect.delay("5 millis")),
 		open: (href) =>
 			Effect.gen(function* () {
 				localStorage.setItem("last", new URL(href, "https://app.test").pathname)

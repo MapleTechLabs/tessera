@@ -8,6 +8,9 @@ extension TesseraElement {
 
     var paint: Paint { Paint(style: style, paints: paints, current: textStyle.color, takesTouches: !ignoresTouches) }
 
+    /// Whether anything is drawn for the element itself, in some state of it.
+    var isPainted: Bool { !paints.isEmpty }
+
     private var paints: Paints {
         var paints = node.sheet?.paints ?? []
         if node.tag == "ts:box", node.flag("fill") { paints.insert(.behind) }
@@ -105,7 +108,7 @@ struct Paint: ViewModifier {
         let current: TesseraColor?
 
         func body(content: Content) -> some View {
-            if isOn { content.overlay { Lines(style: style, current: current).allowsHitTesting(false) } }
+            if isOn { content.overlay { Edges(style: style, current: current).allowsHitTesting(false) } }
             else { content }
         }
     }
@@ -209,26 +212,37 @@ struct Background: View {
     }
 
     private static func paint(_ gradient: TesseraStyle.Gradient) -> LinearGradient {
-        let angle = (gradient.angle - 90) * .pi / 180
-        let (x, y) = (cos(angle) / 2, sin(angle) / 2)
+        let (start, end) = gradient.ends
         return LinearGradient(
             stops: gradient.stops.map { .init(color: $0.color.color, location: $0.at) },
-            startPoint: UnitPoint(x: 0.5 - x, y: 0.5 - y), endPoint: UnitPoint(x: 0.5 + x, y: 0.5 + y)
+            startPoint: start, endPoint: end
         )
     }
 }
 
+extension TesseraLine {
+    var stroke: StrokeStyle { StrokeStyle(lineWidth: width, dash: isDashed ? [width * 3, width * 2] : []) }
+}
+
+extension TesseraStyle.Gradient {
+    var ends: (UnitPoint, UnitPoint) {
+        let angle = (angle - 90) * .pi / 180
+        let (x, y) = (cos(angle) / 2, sin(angle) / 2)
+        return (UnitPoint(x: 0.5 - x, y: 0.5 - y), UnitPoint(x: 0.5 + x, y: 0.5 + y))
+    }
+}
+
 /// Everything drawn over the edge of an element.
-private struct Lines: View {
+private struct Edges: View {
     let style: TesseraStyle
     let current: TesseraColor?
 
     var body: some View {
         let shape = style.corners.shape
         ZStack {
-            if let line = style.border { shape.strokeBorder(line.color.color, style: Lines.stroke(line)) }
+            if let line = style.border { shape.strokeBorder(line.color.color, style: line.stroke) }
             if let line = style.textBorder {
-                shape.strokeBorder(current?.color ?? .primary, style: Lines.stroke(line))
+                shape.strokeBorder(current?.color ?? .primary, style: line.stroke)
             }
             if hasEdges {
                 ZStack {
@@ -255,15 +269,11 @@ private struct Lines: View {
         style.borderTop != nil || style.borderBottom != nil || style.borderStart != nil || style.borderEnd != nil
     }
 
-    private static func stroke(_ line: TesseraLine) -> StrokeStyle {
-        StrokeStyle(lineWidth: line.width, dash: line.isDashed ? [line.width * 3, line.width * 2] : [])
-    }
-
     @ViewBuilder private func edge(_ line: TesseraLine?, _ side: Edge) -> some View {
         if let line {
             let isLevel = side == .top || side == .bottom
             Line(isLevel: isLevel)
-                .stroke(line.color.color, style: Lines.stroke(line))
+                .stroke(line.color.color, style: line.stroke)
                 .frame(width: isLevel ? nil : line.width, height: isLevel ? line.width : nil)
                 .frame(
                     maxWidth: .infinity, maxHeight: .infinity,

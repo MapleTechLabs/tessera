@@ -149,7 +149,29 @@ Pass `shell.definitions` to `layerScriptHost`, and give `connectScript` the Rout
 - `tabs`, or a `stack` without tabs, fills the window. Of what stands next to it only sheets are drawn: put anything else that goes over the tabs into their `overlay`.
 - The style's `caretColor` on `tabs` is the accent of the bar.
 
-`TesseraDocked(ctx)`, returned for an element of your own, keeps its children in view at the bottom of the screen they are on. It takes the place of `position: sticky` and `fixed`. A screen with more than 30 children makes only those near the view, and docks nothing that it has not made. Use the `bottom` slot there, or put the long list into a box of its own.
+`TesseraDocked(ctx)`, returned for an element of your own, keeps its children in view at the bottom of the screen they are on. It takes the place of `position: sticky` and `fixed`. A screen with more than 8 children makes only those near the view, and docks nothing that it has not made. Use the `bottom` slot there, or put the long list into a box of its own.
+
+## Fast pages
+
+A script sends what changed once it has nothing left to compute, and after 100 milliseconds at the latest. A page that first draws a placeholder and has its answer at hand a moment later is so drawn once, with the answer.
+
+Most of what a long page costs is making its rows, first in the script and then as views. `nearRows` makes only the rows someone gets near, on a phone and in a browser, where the rest follow in idle time. On a server all of them are made.
+
+```ts
+nearRows(h, {
+	key: "cards",
+	rows: cards.map((card) => nearRow(cardRow, card, owned.has(card.id))),
+	style: styles.grid,
+	// Stands in for a row nobody was near yet. The page stays still where it is as large as one.
+	blank: styles.blankCard,
+	// Made at once, before anything is known of the screen.
+	start: 12,
+})
+```
+
+As with `h.lazy`, declare `cardRow` outside of the view. It returns an element with a key, and runs again only when one of its arguments changes.
+
+To see how long the screen is busy, pass `drew` to `connectScript`. It gets the milliseconds the main thread took for the changes before, up to the first frame that shows them. Instruments has the same under `draw` in the subsystem `Tessera`. `leave` runs as the app goes to the background, for example to send what was measured.
 
 ## Testing the bundle
 

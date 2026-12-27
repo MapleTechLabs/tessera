@@ -1,7 +1,7 @@
 /**
  * Tamagui + StyleX unified style authoring:
  *
- * - `style(def)`       → ALWAYS returns an immutable `Style` value (canonical longhands + pre-hashed).
+ * - `style(def)`       → ALWAYS returns an immutable `Style` value (canonical longhands, made on first use).
  * - `variants(def)`    → ALWAYS returns a memoized callable `(props?) => Style` (Tamagui variants + compounds).
  * - `dynamic(fn)`      → ALWAYS returns a callable `(arg) => Style` for runtime values (zero CSS rule leaks).
  * - `createStyles(map)` → Co-located stylesheet accepting static style defs, `variants(...)`, and `dynamic(...)`.
@@ -453,7 +453,7 @@ export interface StyleEntry {
 	readonly declarations: CanonicalDeclarations
 }
 
-/** An immutable, pre-normalized, pre-hashed cross-platform Style value. */
+/** An immutable, normalized cross-platform Style value. Its entries and hash are made on first use. */
 export interface Style {
 	readonly $style: true
 	readonly hash: string
@@ -495,10 +495,16 @@ export const registerLayoutStyle = (s: Style): void => {
 
 export const isRegisteredLayoutStyle = (s: Style): boolean => layoutStyleSet.has(s)
 
-export const getStyleTokenOwners = (s: Style): ReadonlySet<TokenSystemData> =>
-	styleOwnersMap.get(s) ?? EMPTY_OWNER_SET
-
-const EMPTY_OWNER_SET: ReadonlySet<TokenSystemData> = new Set()
+export const getStyleTokenOwners = (s: Style): ReadonlySet<TokenSystemData> => {
+	let owners = styleOwnersMap.get(s)
+	if (owners === undefined) {
+		const found = new Set<TokenSystemData>()
+		for (const e of s.entries) collectOwners(e.declarations, found)
+		collectOwners(s.dynamic, found)
+		styleOwnersMap.set(s, (owners = found))
+	}
+	return owners
+}
 
 const collectOwners = (value: unknown, out: Set<TokenSystemData>): void => {
 	if (value === null || value === undefined || typeof value !== "object") return
@@ -1001,29 +1007,60 @@ const collectEnvScoped = (map: Map<string, StyleEntry>, base: Condition, block: 
 const sortEntries = (entries: Iterable<StyleEntry>): StyleEntry[] =>
 	[...entries].sort((a, b) => a.tier - b.tier || a.specificity - b.specificity || a.key.localeCompare(b.key))
 
-const freezeStyle = (entries: readonly StyleEntry[], dynamicDecls?: CanonicalDeclarations): Style => {
-	const sorted = sortEntries(entries)
-	const hash = hashString(stableJson(dynamicDecls ? { e: sorted, d: dynamicDecls } : sorted))
-	const out: Style = Object.freeze({
-		$style: true as const,
-		hash,
-		entries: Object.freeze(sorted),
+// Bundlers put the value in here. An app may have no types for Node.
+declare const process: { readonly env: { readonly NODE_ENV?: string } }
+
+/** Whether mistakes in a style are looked for as it is defined. In production that waits until it is used. */
+const checksAtOnce = ((): boolean => {
+	try {
+		return process.env.NODE_ENV !== "production"
+	} catch {
+		return true
+	}
+})()
+
+/**
+ * A style whose content is made once something asks for it. An app defines all its styles as it starts and shows a
+ * few of them, and without a JIT, as on an iPhone, making them all takes a third of that start.
+ */
+const lazyStyle = (make: () => readonly StyleEntry[], dynamicDecls?: CanonicalDeclarations): Style => {
+	let sorted: readonly StyleEntry[] | undefined
+	let hash: string | undefined
+	// Own properties, so that two styles are equal to whoever compares values only where these are.
+	const out: Style = {
+		$style: true,
+		get hash() {
+			return (hash ??= hashString(
+				stableJson(dynamicDecls ? { e: this.entries, d: dynamicDecls } : this.entries),
+			))
+		},
+		get entries() {
+			return (sorted ??= Object.freeze(sortEntries(make())))
+		},
 		...(dynamicDecls && Object.keys(dynamicDecls).length > 0 ? { dynamic: dynamicDecls } : {}),
-	})
-	const owners = new Set<TokenSystemData>()
-	for (const e of sorted) collectOwners(e.declarations, owners)
-	if (dynamicDecls) collectOwners(dynamicDecls, owners)
-	if (owners.size > 0) styleOwnersMap.set(out, owners)
+	}
+	return Object.freeze(out)
+}
+
+/** `lazyStyle` of a definition, which may turn out to be wrong. */
+export const defineStyle = (make: () => StyleDef): Style => {
+	const out = lazyStyle(() => entriesOf(make()))
+	if (checksAtOnce) void out.entries
 	return out
 }
 
-export const EMPTY_STYLE: Style = freezeStyle([])
+export const EMPTY_STYLE: Style = lazyStyle(() => [])
 
 /**
  * Define an immutable, canonicalized, cross-platform `Style` value.
  * Always returns a `Style` (never a function). Use `variants(...)` for parameterized styles.
+ * `def` may be read later on, so it must not change.
  */
 export function style(def: StyleDef): Style {
+	return defineStyle(() => def)
+}
+
+const entriesOf = (def: StyleDef): readonly StyleEntry[] => {
 	const map = new Map<string, StyleEntry>()
 	collectEnvScoped(map, {}, def)
 	if (def.compact) {
@@ -1050,7 +1087,7 @@ export function style(def: StyleDef): Style {
 		addEntry(map, { reducedMotion: true }, def.reducedMotion)
 		collectInteractions(map, { reducedMotion: true }, def.reducedMotion)
 	}
-	return freezeStyle([...map.values()])
+	return [...map.values()]
 }
 
 // ---------------------------------------------------------------------------
@@ -1119,7 +1156,7 @@ const mergeTwoStyles = (a: Style, b: Style): Style => {
 		if (Object.keys(mergedDyn).length === 0) mergedDyn = undefined
 	}
 
-	const result = freezeStyle([...map.values()], mergedDyn as CanonicalDeclarations | undefined)
+	const result = lazyStyle(() => [...map.values()], mergedDyn as CanonicalDeclarations | undefined)
 	const sysA = styleSystemMap.get(a)
 	const sysB = styleSystemMap.get(b)
 	if (sysA !== undefined && sysA === sysB) {
@@ -1397,7 +1434,7 @@ export function dynamic<Args extends readonly unknown[]>(
 ): DynamicStyle<Args> {
 	const wrapped = ((...args: Args): Style => {
 		const canonical = normalizeDeclarations(fn(...args))
-		return freezeStyle([], canonical)
+		return lazyStyle(() => [], canonical)
 	}) as DynamicStyle<Args>
 	return Object.assign(wrapped, { $dynamic: true as const })
 }

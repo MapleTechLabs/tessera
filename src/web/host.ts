@@ -18,6 +18,7 @@ import { acquireDocumentStyleSheet, type WebStyleSheet } from "../style/web.ts"
 import { bindWebExtensions, WebExtensions } from "./extensions.ts"
 import { measureNode } from "./focus/measure.ts"
 import { afterRemoved } from "./motion.ts"
+import { watchNear } from "./near.ts"
 import type { Plain } from "./primitives/define.ts"
 import { type Primitive, type Registry, WebPrimitives } from "./primitives.ts"
 import { revealRow, scrollTo } from "./scroll.ts"
@@ -373,6 +374,12 @@ const wrapRendererHost = (
 			const primitive = primitives.get(node)
 			if (primitive === undefined) return inner.setEvents(node, handlers, dispatch, options)
 			primitive.events = { handlers, dispatch }
+			if (handlers.near !== undefined)
+				watchNear(primitive.content, (rows) => {
+					const near = primitive.events?.handlers.near
+					if (near !== undefined) primitive.events?.dispatch("near", near, rows)
+					return near !== undefined
+				})
 			const mapped: Record<string, View.Handler<unknown, any>> = {}
 			for (const [name, handler] of Object.entries(handlers)) {
 				const dom = primitive.handlesPress ? undefined : domEvent.get(name)

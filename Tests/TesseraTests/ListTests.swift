@@ -48,8 +48,7 @@ private final class Screen {
         }
         host.register("holder") { ctx in VStack { ctx.children } }
         view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200, height: 300))
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 300), styleMask: .titled, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = HiddenWindow(CGSize(width: 200, height: 300))
         window.contentView = view
         window.orderBack(nil)
         seen = { [unowned self] in built[$0, default: []].insert($1) }
@@ -150,6 +149,39 @@ final class ListTests: XCTestCase {
         XCTAssertEqual(stage.visible.last, 399)
         XCTAssertEqual(stage.visible, stage.visible.sorted())
         XCTAssertGreaterThan(stage.count("reachEnd"), 0)
+    }
+
+    /// The script makes the rows around the ones in view, and hears of each only once.
+    @MainActor func testTellsWhichRowsAreNear() throws {
+        let listens = #"["events",1,["near"]]"#
+        func told(_ stage: Screen) -> [ClosedRange<Int>] {
+            stage.sent.compactMap { message in
+                guard let fired = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? [Any], fired.count > 3,
+                      fired[2] as? String == "near", let rows = fired[3] as? [String: Int] else { return nil }
+                return rows["first"]!...rows["last"]!
+            }
+        }
+        let long = stage()
+        try long.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],\#(listens),["insert",0,1,null]"#,
+                       (100..<400).map { Screen.row($0) }.joined(separator: ","), Screen.filler())
+        XCTAssertEqual(told(long).map(\.lowerBound).min(), 0)
+        let first = try XCTUnwrap(told(long).map(\.upperBound).max())
+        XCTAssertGreaterThan(first, 20)
+        XCTAssertLessThan(first, 60)
+        long.scroll(to: 6000)
+        XCTAssertTrue(told(long).contains { $0.contains(150) })
+        let count = told(long).count
+        XCTAssertLessThan(count, 8)
+        long.scroll(to: 0)
+        long.scroll(to: 6000)
+        XCTAssertEqual(told(long).count, count)
+
+        let short = stage()
+        try short.apply(#"["create",1,"ts:box"],\#(listens),["insert",0,1,null]"#, (100..<105).map { Screen.row($0) }.joined(separator: ","))
+        XCTAssertEqual(told(short), [0...4])
+        // The script takes no event from before it moved what the list stands in.
+        try short.apply(#"["create",2,"ts:box"],["insert",0,2,null],["insert",2,1,null]"#)
+        XCTAssertEqual(told(short), [0...4, 0...4])
     }
 
     @MainActor func testRowStateSurvivesScrolling() throws {

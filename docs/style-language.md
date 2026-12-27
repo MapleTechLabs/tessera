@@ -93,7 +93,7 @@ h.box
 | --- | --- | --- |
 | `defineTokens(defs)` + `.extend((t, p) => ...)` | `TokenSystem<S>` | Typed token references (`t.color.primary`, `t.space[2]`, `t.material.floating`). Bare numbers are always logical px; `"62%"` is always a percent. |
 | `createTheme(base, overrides \| (t, p) => overrides)` | `Theme<S>` | Sparse delta theme overrides (object or callback with palette access, nestable, extendable via `.extend(...)`, transitively recomputes derived `color`/`material`/`shadow`). |
-| `style(def)` | `Style` | Always returns an immutable, pre-normalized, pre-hashed style value. |
+| `style(def)` | `Style` | Always returns an immutable, normalized style value. It is worked out on first use; in development also as it is defined, so a mistake shows where it was made. The definition must not change afterwards. |
 | `variants(def)` | `(props?) => Style` | Always returns a memoized callable supporting `base`, `variants`, `defaultVariants`, `compoundVariants`, and `VariantProps<typeof fn>`. |
 | `dynamic(fn)` | `(...args) => Style` | Runtime-computed values (progress widths, virtual scroll offsets) applied via inline CSS variables on Web (zero CSS rule leaks) and directly on SwiftUI. |
 

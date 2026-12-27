@@ -1,3 +1,4 @@
+import CoreText
 import Observation
 import SwiftUI
 
@@ -15,6 +16,7 @@ public final class TesseraHost {
     @ObservationIgnored private(set) var sequence = 0
     @ObservationIgnored private var renderers: [String: Renderer] = [:]
     @ObservationIgnored private var boxless: Set<String> = []
+    @ObservationIgnored private let reveal = Reveal()
     @ObservationIgnored private let reader = TesseraBatchReader()
     @ObservationIgnored private let send: (String) -> Void
 
@@ -22,13 +24,19 @@ public final class TesseraHost {
     @ObservationIgnored public var onFiles: (([URL]) -> Void)?
 
     /// The app's own faces, such as for the font tokens of its design system. It gets a style and the size to draw
-    /// it at, which follows the text size someone set. Nil leaves the style to the system's font. Set it before the
+    /// it at, which follows the text size someone set. The style has the size, weight and name of the font, and whether
+    /// it is italic or has figures of one width. Nil leaves the style to the system's font. Set it before the
     /// first batch.
-    @ObservationIgnored public var font: ((TesseraTextStyle, CGFloat) -> Font?)?
+    @ObservationIgnored public var font: ((TesseraTextStyle, CGFloat) -> CTFont?)?
+    @ObservationIgnored var cuts: [Typeface.Cut: CTFont] = [:]
 
     /// Gets the address of a link that was pressed, such as to hand the app's own pages to its router. True if it
     /// dealt with it. The system opens the others.
     @ObservationIgnored public var onLink: ((String) -> Bool)?
+
+    /// What the view around it opens addresses with. A pressable that asked for it itself would be drawn twice, so
+    /// a view of the app notes it for what it holds.
+    @ObservationIgnored var openURL: OpenURLAction?
 
     /// Whether an element only stands in for content that is still loading. A `screen` takes no title from it.
     @ObservationIgnored public var isPlaceholder: ((TesseraNode) -> Bool)?
@@ -82,7 +90,10 @@ public final class TesseraHost {
         let modals = nodes.values.filter(\.isModal).sorted { $0.id < $1.id }
         if !modals.elementsEqual(self.modals, by: ===) { self.modals = modals }
         TesseraNode.noteHeadings(in: nodes.values)
+        reveal.start(staging.tops(nodes))
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
+        for node in staging.rehomed(nodes) { node.forgetOpenURL() }
+        for node in staging.moved(nodes) { node.tellNearAgain() }
         for request in staging.commands { post(["reply", request, false, "unsupported"]) }
     }
 
@@ -113,10 +124,12 @@ public final class TesseraHost {
 /// Draws the script's view.
 public struct TesseraView: View {
     private let host: TesseraHost
+    @Environment(\.openURL) private var openURL
 
     public init(host: TesseraHost) { self.host = host }
 
     public var body: some View {
+        let _ = host.openURL = openURL
         Group {
             // Tabs and stacks fill the window, under its bars too.
             if let top = host.root.children.first(where: \.isNavigation) { ElementView(node: top) }

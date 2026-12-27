@@ -29,8 +29,7 @@ final class Stage {
         var post: (String) -> Void = { _ in }
         host = TesseraHost { post($0) }
         view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height))
-        window = NSWindow(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: .titled, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = HiddenWindow(Self.size)
         window.contentView = view
         window.orderBack(nil)
         post = { [unowned self] in sent.append($0) }
