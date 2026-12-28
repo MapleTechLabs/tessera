@@ -7,6 +7,7 @@
  * - Optional props argument when all props are optional (`Separator()`, `Spinner()`)
  * - Optional partial event handlers (`Input({ value }, { change: ... })` without dummy handlers)
  * - Composable `children` (element children or text/element children)
+ * - A `native` view of the system's own controls, beside the one every host can draw
  */
 import type * as View from "@effect/ui/View"
 import type {
@@ -18,9 +19,13 @@ import type {
 	StrictStyleSlot,
 } from "@mapletechlabs/tessera"
 import { composeStyles, isStyle, StyleContractError } from "@mapletechlabs/tessera/style"
+import { composeControls, type ControlBuilders } from "@mapletechlabs/tessera/native/controls"
+import { drawsNatively } from "@mapletechlabs/tessera/platform"
 import { kit, type KitTokenSchema } from "./style/index.ts"
 
 export type KitBuilders<Msg> = StrictBuilders<"tessera-kit", KitTokenSchema, Msg>
+/** The kit's elements, and the system's own controls. */
+export type KitNativeBuilders<Msg> = KitBuilders<Msg> & ControlBuilders<Msg>
 export type KitNode<Msg, R = any> = NoTextInput<Msg, R>
 export type KitTextOrNode<Msg, R = any> = View.Input<Msg, R>
 
@@ -90,6 +95,17 @@ export function kitComponent<
 		props: P,
 		on: KitPartialHandlers<E, Msg>,
 	) => NoTextContent<Msg, any>
+	/**
+	 * Drawn in place of `view` in an app of `TesseraScript`. It takes the same props, so no page has to know.
+	 * Where it gives `undefined`, such as for a size the system has not, `view` is drawn there too.
+	 */
+	readonly native?:
+		| (<Msg>(
+				h: KitNativeBuilders<Msg>,
+				props: P,
+				on: KitPartialHandlers<E, Msg>,
+		  ) => NoTextContent<Msg, any> | undefined)
+		| undefined
 }) {
 	const slot = (options.styleSlot ?? "layout") as Slot
 
@@ -123,7 +139,12 @@ export function kitComponent<
 		if (values.style !== undefined) assertKitStyleInput(values.style, slot)
 		if (values.theme) kit.assertTheme(values.theme, "component.theme")
 		return kit.compose<any, any>((h) => {
-			let built = options.view(h, values, handlers) as any
+			const { native } = options
+			const own =
+				native !== undefined && drawsNatively()
+					? composeControls<any, unknown>((system) => native({ ...system, ...h }, values, handlers))
+					: undefined
+			let built = (own ?? options.view(h, values, handlers)) as any
 			const isEl = built && typeof built === "object" && built._tag === "Element"
 			if (values.key !== undefined) {
 				if (typeof built?.key === "function") built = built.key(values.key)

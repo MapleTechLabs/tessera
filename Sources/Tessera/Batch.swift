@@ -15,7 +15,7 @@ enum Operation: Sendable {
     case insert(parent: Int, child: Int, before: Int?)
     case detach(Int)
     case remove(Int)
-    case command(request: Int, Int)
+    case command(Command, Int)
 }
 
 enum StyleChange: Sendable {
@@ -74,7 +74,9 @@ public final class TesseraBatchReader {
             return .insert(parent: id, child: try part(2), before: isLast ? nil : try part(3, Int.self))
         case "detach": return .detach(id)
         case "remove": return .remove(id)
-        case "command": return .command(request: id, try part(2))
+        case "command":
+            let arguments = parts.count > 4 ? Value(json: parts[4]) : .null
+            return .command(Command(request: id, name: try part(3), arguments: arguments), try part(2))
         case "props":
             var props = try part(2, [String: Any].self).mapValues(Value.init(json:))
             guard let style = props.removeValue(forKey: "style") else { return .props(id, props, style: .keep) }

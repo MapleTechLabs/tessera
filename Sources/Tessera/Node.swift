@@ -23,6 +23,8 @@ public final class TesseraNode: Identifiable {
     /// Whether this element or one inside it has the keyboard's focus.
     public internal(set) var holdsFocus = false
     var sheet: StyleSheet?
+    /// What the script asked of it and its view has not done yet.
+    var command: Command?
     /// Whether it may stand outside the line of its siblings. Its parent asks, and is drawn again for this alone and
     /// not for every other change of the style.
     fileprivate(set) var mayBePinned = false
@@ -263,7 +265,7 @@ struct Staging {
     private let known: [Int: TesseraNode]
     private(set) var drafts: [Int: Draft] = [:]
     private(set) var removed: Set<Int> = []
-    private(set) var commands: [Int] = []
+    private(set) var commands: [(command: Command, node: Int)] = []
 
     init(_ known: [Int: TesseraNode]) { self.known = known }
 
@@ -344,10 +346,11 @@ struct Staging {
                 guard !batch.resets else { throw WireError.invalidOperation }
                 try detach(id)
                 forget(id)
-            case let .command(request, id):
+            case let .command(command, id):
                 _ = try draft(id)
-                guard !commands.contains(request) else { throw WireError.invalidOperation }
-                commands.append(request)
+                guard !commands.contains(where: { $0.command.request == command.request })
+                else { throw WireError.invalidOperation }
+                commands.append((command, id))
             }
         }
     }

@@ -171,6 +171,23 @@ export const launchNative = (source: string, options: LaunchOptions = {}) => {
 		/** Something someone does on the screen. */
 		fire: (node: ShownNode | number, event: string, payload: Readonly<Record<string, Json>> = {}): void =>
 			receive(["fire", typeof node === "number" ? node : node.id, event, payload, tree.lastSeq]),
+		/** Several things at once, as a phone sends what someone did while the script was busy. */
+		fireAll: (
+			events: ReadonlyArray<readonly [node: ShownNode | number, event: string, payload?: Readonly<Record<string, Json>>]>,
+		): void => {
+			if (handlers?.receiveMany === undefined) throw new Error("The script takes no messages: call connectScript in it")
+			handlers.receiveMany(
+				JSON.stringify(
+					events.map(([node, event, payload = {}]) => [
+						"fire",
+						typeof node === "number" ? node : node.id,
+						event,
+						payload,
+						tree.lastSeq,
+					]),
+				),
+			)
+		},
 		/** Says the screen was busy this long with the batches before. */
 		drew: (milliseconds: number, changes = 1): void => handlers?.drew?.(milliseconds, changes),
 		/** Sends the app to the background, and waits for what the script still does there. */

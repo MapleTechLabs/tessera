@@ -1,6 +1,7 @@
 import Foundation
 import JavaScriptCore
 import QuartzCore
+import Synchronization
 import SwiftUI
 import os
 
@@ -49,7 +50,7 @@ public final class TesseraScript {
         self.settings = settings
         let runner = Runner(storage: storage, configuration: configuration)
         self.runner = runner
-        host = TesseraHost { message in runner.perform { $0.receive(message) } }
+        host = TesseraHost { runner.tell($0) }
         // The pages of the app start with a slash. The rest belongs to a browser.
         host.onLink = { href in
             guard href.hasPrefix("/"), !href.hasPrefix("//") else { return false }
@@ -115,7 +116,7 @@ public final class TesseraScript {
         } catch {
             Runner.log.error("Batch \(batch.sequence) was refused: \(String(describing: error), privacy: .public)")
             // The script can send all of it again, unless that is what this was.
-            if !batch.resets { runner.perform { [sequence = host.sequence] in $0.receive("[\"resync\",\(sequence)]") } }
+            if !batch.resets { runner.tell("[\"resync\",\(host.sequence)]") }
         }
     }
 }
@@ -151,7 +152,37 @@ private final class Runner: @unchecked Sendable {
         session = URLSession(configuration: configuration)
     }
 
-    func perform(_ work: @escaping @Sendable (Runner) -> Void) { thread.perform { work(self) } }
+    /// Messages the script takes in one turn. Only touched under the lock of `burst`.
+    private final class Burst: @unchecked Sendable {
+        var messages: [String]
+        init(_ message: String) { messages = [message] }
+    }
+    /// The one that still takes more: nothing was sent to the thread after it, and the thread was busy since.
+    private let burst = Mutex<Burst?>(nil)
+
+    func perform(_ work: @escaping @Sendable (Runner) -> Void) {
+        burst.withLock { $0 = nil }
+        thread.perform { work(self) }
+    }
+
+    /// Has the script receive a message, together with those that come before it has time for it.
+    func tell(_ message: String) {
+        let made: Burst? = burst.withLock { open in
+            if let open {
+                open.messages.append(message)
+                return nil
+            }
+            open = Burst(message)
+            return open
+        }
+        guard let made else { return }
+        thread.perform { [self] in
+            receive(burst.withLock { open in
+                if open === made { open = nil }
+                return made.messages
+            })
+        }
+    }
 
     func stop() {
         perform { runner in
@@ -188,7 +219,12 @@ private final class Runner: @unchecked Sendable {
         context.evaluateScript(source, withSourceURL: name)
     }
 
-    func receive(_ message: String) { call("receive", message) }
+    private func receive(_ messages: [String]) {
+        guard messages.count > 1, let handlers, handlers.hasProperty("receiveMany") else {
+            return messages.forEach { call("receive", $0) }
+        }
+        handlers.invokeMethod("receiveMany", withArguments: ["[\(messages.joined(separator: ","))]"])
+    }
 
     func open(_ href: String) { call("open", href) }
 

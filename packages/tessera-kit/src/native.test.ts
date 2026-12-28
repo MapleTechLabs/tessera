@@ -1,0 +1,75 @@
+import { View } from "@effect/ui"
+import { Schema } from "effect"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { kit, kitComponent, RadioGroup, Select, Switch as KitSwitch } from "./index.ts"
+
+const events = { change: Schema.Struct({ checked: Schema.Boolean }) }
+const Switch = kitComponent<{ readonly label: string; readonly on: boolean }, typeof events>({
+	name: "Switch",
+	events,
+	view: (h, p, on) => h.pressable.label(p.label).on("press", () => on.change?.({ checked: !p.on })),
+	native: (h, p, on) =>
+		h.toggle
+			.label(p.label)
+			.checked(p.on)
+			.on("change", ({ checked }) => on.change?.({ checked })),
+})
+
+const tagOf = (view: Parameters<typeof View.toNode>[0]) => {
+	const node = View.toNode(view)
+	return node._tag === "Element" ? node : undefined
+}
+const make = () => Switch({ key: "sound", label: "Sound", on: true, style: kit.layout({ width: "full" }) }, { change: ({ checked }) => checked })
+
+describe("a control with a native view", () => {
+	afterEach(() => void Reflect.deleteProperty(globalThis, "__tessera"))
+
+	it("is made of the shared elements in a browser", () => {
+		expect(tagOf(make())).toMatchObject({ tag: "ts:pressable", elementKey: "sound", props: { label: "Sound" } })
+	})
+
+	it("is the system's own in an app, with the same key, style and handlers", () => {
+		Reflect.set(globalThis, "__tessera", {})
+		const drawn = tagOf(make())
+		expect(drawn).toMatchObject({ tag: "ts:toggle", elementKey: "sound", props: { label: "Sound", checked: true } })
+		expect(drawn?.props.style).toBeDefined()
+	})
+
+	it("is the shared one where the system has none for it", () => {
+		Reflect.set(globalThis, "__tessera", {})
+		const Text = kitComponent({ name: "Text", view: (h) => h.text("Same"), native: () => undefined })
+		expect(tagOf(Text())).toMatchObject({ tag: "ts:text" })
+	})
+
+	it("may still be built of the kit's own elements", () => {
+		Reflect.set(globalThis, "__tessera", {})
+		const Group = kitComponent({ name: "Group", view: (h) => h.box, native: (h) => h.box.children(h.rows.label("One")) })
+		expect(tagOf(Group())).toMatchObject({ tag: "ts:box", children: [{ tag: "ts:rows" }] })
+	})
+})
+
+describe("the kit's controls in an app", () => {
+	beforeEach(() => void Reflect.set(globalThis, "__tessera", {}))
+	afterEach(() => void Reflect.deleteProperty(globalThis, "__tessera"))
+	const options = [
+		{ value: "a", label: "One" },
+		{ value: "b", label: "Two" },
+	]
+
+	it("are the system's", () => {
+		expect(tagOf(KitSwitch({ label: "Sound", checked: true }))).toMatchObject({ tag: "ts:toggle", props: { checked: true } })
+		expect(tagOf(Select({ label: "Plan", value: "b", options }))).toMatchObject({
+			tag: "ts:picker",
+			children: [{ props: { label: "One" } }, { props: { label: "Two", selected: true } }],
+		})
+		expect(tagOf(RadioGroup({ value: "a", options }))).toMatchObject({
+			children: [{ tag: "ts:rows", children: [{ props: { selected: true } }, { props: { label: "Two" } }] }],
+		})
+	})
+
+	it("are the kit's for what the system cannot show", () => {
+		expect(tagOf(KitSwitch({ ariaLabel: "Sound" }))).toMatchObject({ tag: "ts:pressable" })
+		expect(tagOf(Select({ placeholder: "Pick one", options }))).toMatchObject({ tag: "ts:box" })
+		expect(JSON.stringify(tagOf(RadioGroup({ value: "a", options, invalid: true })))).not.toContain("ts:rows")
+	})
+})

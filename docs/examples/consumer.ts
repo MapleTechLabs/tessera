@@ -7,7 +7,6 @@ import { ui as standalone } from "@mapletechlabs/tessera-ui/style"
 import { tokens } from "@mapletechlabs/tessera-ui/style/tokens"
 import { Badge } from "@mapletechlabs/tessera-ui"
 import { Button as KitButton, kit } from "@mapletechlabs/tessera/kit"
-import { KitPortableLayer } from "@mapletechlabs/tessera/kit/host"
 import { Badge as KitBadge, kit as standaloneKit } from "@mapletechlabs/tessera-kit"
 import { type Batch } from "@mapletechlabs/tessera/native/wire"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
@@ -29,7 +28,6 @@ it("resolves UI subpaths and shares one design system across package names", () 
 })
 
 it("ships Tessera Kit from the core tarball and as its own package", () => {
-	expect(KitPortableLayer).toBeDefined()
 	for (const [system, control] of [
 		[kit, KitButton({ label: "Save" })],
 		[standaloneKit, KitBadge({ label: "New" })],

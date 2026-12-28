@@ -111,6 +111,34 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(link, "/sets")
     }
 
+    /// What someone does while the script is busy reaches it in one turn, and a link after it stays after it.
+    func testSendsWhatHappenedMeanwhileInOneTurn() async throws {
+        let script = run("""
+        const log = []
+        const ids = (message) => log.push(JSON.parse(message)[1])
+        __tessera.connect({
+          receive: (message) => { ids(message); if (log.length === 1) { const end = performance.now() + 150; while (performance.now() < end); } },
+          receiveMany: (messages) => log.push(JSON.parse(messages).map((message) => message[1]).join("+")),
+          open: (href) => { log.push(href); if (href === "/last") note("log", log) },
+        })
+        __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [1, 2, 3, 4].flatMap((id) => [
+          ["create", id, "ts:pressable"], ["events", id, ["press"]], ["insert", 0, id, null]]) }))
+        """)
+        for _ in 0..<200 where script.host.root.children.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
+        let nodes = script.host.root.children
+        // The script heard of the draw before it is pressed.
+        try await Task.sleep(for: .milliseconds(50))
+        nodes[0].emit("press")
+        try await Task.sleep(for: .milliseconds(50))
+        nodes[1].emit("press")
+        nodes[2].emit("press")
+        script.open("/between")
+        nodes[3].emit("press")
+        script.open("/last")
+        let log = await wait(for: "log", script)
+        XCTAssertEqual(log, "1,2+3,/between,4,/last")
+    }
+
     func testLinksWaitForTheScript() async {
         let script = TesseraScript(storage: notes.storage)
         script.open("/one")

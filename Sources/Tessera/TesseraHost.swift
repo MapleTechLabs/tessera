@@ -14,7 +14,7 @@ public final class TesseraHost {
     @ObservationIgnored private var fields: [TesseraNode] = []
     @ObservationIgnored private(set) var nodes: [Int: TesseraNode] = [:]
     @ObservationIgnored private(set) var sequence = 0
-    @ObservationIgnored private var renderers: [String: Renderer] = [:]
+    @ObservationIgnored private var renderers = Controls.renderers
     @ObservationIgnored private var boxless: Set<String> = []
     @ObservationIgnored private let reveal = Reveal()
     @ObservationIgnored private let reader = TesseraBatchReader()
@@ -56,7 +56,7 @@ public final class TesseraHost {
         nodes = [0: root]
     }
 
-    /// Draws every element named `tag` with `content`, also one of Tessera's own such as `box`. Call it before the
+    /// Draws every element named `tag` with `content`, also one of Tessera's own such as `box` or `button`. Call it before the
     /// first batch: what is on screen already is not drawn again for it.
     ///
     /// One that is not a box takes no part in the layout. Return its `element.passthrough` from `content`, and its
@@ -99,7 +99,9 @@ public final class TesseraHost {
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
         for node in staging.rehomed(nodes) { node.forgetOpenURL() }
         for node in staging.moved(nodes) { node.tellNearAgain() }
-        for request in staging.commands { post(["reply", request, false, "unsupported"]) }
+        for (command, id) in staging.commands {
+            if let node = nodes[id] { ask(command, of: node) } else { answer(command, "removed") }
+        }
     }
 
     /// Whether a field stands somewhere inside of `node`.
@@ -120,7 +122,7 @@ public final class TesseraHost {
         post(["fire", node.id, event, payload, sequence])
     }
 
-    private func post(_ message: [Any]) {
+    func post(_ message: [Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         send(String(decoding: data, as: UTF8.self))
     }

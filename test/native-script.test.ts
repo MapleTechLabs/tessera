@@ -61,6 +61,16 @@ describe("a bundled script in a bare context", () => {
 		expect(app.batches).toHaveLength(length + 1)
 	})
 
+	it("takes what happened while it was busy in one turn", async () => {
+		const app = launch()
+		await expect.poll(app.text).toBe("offline Pressed 0")
+		const { length } = app.batches
+		const button = app.shown().find(({ tag }) => tag === "ts:pressable")!
+		app.fireAll([[button, "press"], [button, "press"], [button, "press"]])
+		await expect.poll(app.text).toBe("offline Pressed 3")
+		expect(app.batches).toHaveLength(length + 1)
+	})
+
 	it("shows something soon, even if it never rests", async () => {
 		await expect.poll(launch({ settings: { origin: "https://api.test", busy: true } }).text).toBe("offline Pressed 0")
 	})

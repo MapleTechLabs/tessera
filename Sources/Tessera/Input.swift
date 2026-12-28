@@ -104,7 +104,7 @@ private struct Input: View {
 
     @ViewBuilder private var control: some View {
         switch node.string("kind") {
-        case "password": SecureField("", text: text, prompt: prompt).textContentType(.password)
+        case "password": SecureField("", text: text, prompt: prompt).textContentType(content ?? .password)
         case "multiline": TextField("", text: text, prompt: prompt, axis: .vertical)
         case "range": slider
         case "date", "dateTime", "time": date
@@ -117,8 +117,9 @@ private struct Input: View {
                 .keyboardType(keyboards[node.string("kind")] ?? .default)
                 .textInputAutocapitalization(isProse ? .sentences : .never)
                 .autocorrectionDisabled(!isProse)
+                .textContentType(content)
             #else
-            TextField("", text: text, prompt: prompt).autocorrectionDisabled(!isProse)
+            TextField("", text: text, prompt: prompt).autocorrectionDisabled(!isProse).textContentType(content)
             #endif
         }
     }
@@ -128,11 +129,36 @@ private struct Input: View {
         return element.style.placeholderColor.map { words.foregroundStyle($0.color) } ?? words
     }
 
-    private var takesText: Bool { !["range", "date", "dateTime", "time", "file"].contains(node.string("kind")) }
-    private var isLocked: Bool { node.flag("disabled") || node.flag("readOnly") }
+    private var takesText: Bool { node.takesText }
+    private var isLocked: Bool { node.isLocked }
 
     #if os(iOS)
     private let keyboards: [String: UIKeyboardType] = ["email": .emailAddress, "url": .URL, "number": .decimalPad]
+    #endif
+
+    /// What the system may fill in, from the web's word for it.
+    #if os(iOS)
+    private var content: UITextContentType? {
+        switch node.string("autocomplete") {
+        case "username": .username
+        case "email": .emailAddress
+        case "current-password": .password
+        case "new-password": .newPassword
+        case "one-time-code": .oneTimeCode
+        default: nil
+        }
+    }
+    #else
+    private var content: NSTextContentType? {
+        switch node.string("autocomplete") {
+        case "username": .username
+        case "email": .emailAddress
+        case "current-password": .password
+        case "new-password": .newPassword
+        case "one-time-code": .oneTimeCode
+        default: nil
+        }
+    }
     #endif
 
     private var returnKey: SubmitLabel {
@@ -179,6 +205,12 @@ private struct Input: View {
                     node.props["value"] != nil && node.events.contains("change") { draft = node.string("value") }
                 node.setHoldsFocus(value)
                 node.emit(value ? "focus" : "blur")
+                if node.command?.name == (value ? "focus" : "blur") { node.finish(["focused": value]) }
+            }
+            .onChange(of: node.command, initial: true) { _, command in
+                guard let command, ["focus", "blur"].contains(command.name) else { return }
+                let isWanted = command.name == "focus"
+                if focused == isWanted { node.finish(["focused": isWanted]) } else { focused = isWanted }
             }
             .onChange(of: node.string("value")) { _, value in draft = value }
             .onChange(of: InputState(node)) { _, state in receive(state) }

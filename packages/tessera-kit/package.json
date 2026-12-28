@@ -17,7 +17,6 @@
 		"./style": "./src/style/index.ts",
 		"./tokens": "./src/style/tokens.ts",
 		"./components": "./src/components/index.ts",
-		"./host": "./src/host.ts",
 		"./*": "./src/*.ts"
 	},
 	"peerDependencies": {
