@@ -24,11 +24,13 @@ final class Stage {
     var title = "before"
     private(set) var context: TesseraElement?
 
-    init() {
+    /// Animations stand still while the display sleeps, and on a Mac without one: `reducesMotion` does without them.
+    init(reducesMotion: Bool = false) {
         overlaysScrollBars
         var post: (String) -> Void = { _ in }
         host = TesseraHost { post($0) }
-        view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height))
+        view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height)
+            .environment(\._accessibilityReduceMotion, reducesMotion))
         window = HiddenWindow(Self.size)
         window.contentView = view
         window.orderBack(nil)

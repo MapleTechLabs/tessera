@@ -6,8 +6,8 @@ import XCTest
 /// What the script asks of an element: `Tessera.Host` in `src/vocabulary`.
 final class CommandTests: XCTestCase {
     @MainActor
-    private func stage(_ ops: String) throws -> Stage {
-        let stage = Stage()
+    private func stage(_ ops: String, reducesMotion: Bool = false) throws -> Stage {
+        let stage = Stage(reducesMotion: reducesMotion)
         addTeardownBlock { @MainActor in stage.close() }
         stage.window.makeKeyAndOrderFront(nil)
         try stage.apply(ops)
@@ -107,7 +107,7 @@ final class CommandTests: XCTestCase {
 
     @MainActor
     func testScrollsToEitherEndAndPageByPage() throws {
-        let stage = try stage(Self.list)
+        let stage = try stage(Self.list, reducesMotion: true)
         func told(_ event: String) -> Bool {
             for _ in 0..<130 where !stage.sent.contains(where: { $0.contains(event) }) { stage.draw() }
             return stage.sent.contains { $0.contains(event) }
@@ -122,11 +122,12 @@ final class CommandTests: XCTestCase {
         for request in 3...6 {
             try stage.apply(#"["command",\#(request),1,"scrollTo",{"page":"down"}]"#)
             XCTAssertNotNil(reply(request, stage))
-            stage.draw(130)
+            stage.draw(20)
         }
         XCTAssertEqual(stage.sent.filter { $0.contains("reachEnd") }.count, before)
         try stage.apply(#"["command",7,1,"scrollTo",{"page":"down"}]"#)
-        stage.draw(130)
+        XCTAssertNotNil(reply(7, stage))
+        stage.draw(20)
         XCTAssertEqual(stage.sent.filter { $0.contains("reachEnd") }.count, before + 1)
     }
 }

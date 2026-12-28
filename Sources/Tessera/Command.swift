@@ -87,6 +87,7 @@ struct Scrolled: ViewModifier {
     let axes: Axis.Set
     @State private var position = ScrollPosition()
     @State private var place = Place()
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
         content
@@ -109,7 +110,7 @@ struct Scrolled: ViewModifier {
 
     private func move(_ target: Value) {
         let isAcross = axes == .horizontal
-        withAnimation {
+        withAnimation(reducesMotion ? nil : .default) {
             switch target["to"]?.stringValue {
             case "start": position.scrollTo(edge: isAcross ? .leading : .top)
             case "end": position.scrollTo(edge: isAcross ? .trailing : .bottom)
