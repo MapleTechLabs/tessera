@@ -46,6 +46,7 @@ const Everything = screen({
 			h.input.kind("dateTime").disabled(true),
 			h.input.kind("file").accept("image/*").multiple(true),
 			list.compose<never, NoTextContent<never>>((e) => e.options.label("Results").children(e.pressable.children(e.text("Row")))),
+			list.compose<never, NoTextContent<never>>((e) => e.options.label("Results").children(e.text('No "pressable" here'))),
 		),
 })
 
@@ -137,6 +138,15 @@ describe("renderMarkup", () => {
 			>[0]).html.replace(/<[^>]*>/g, "")
 		expect(written("\nDraft")).toBe("\n\nDraft")
 		expect(written("Draft")).toBe("Draft")
+	})
+
+	it("has the browser focus the field that asks for it, before the app is there", () => {
+		const written = (autofocus: boolean) =>
+			renderMarkup([{ _tag: "Element", tag: "ts:input", props: { autofocus }, children: [] }] as unknown as Parameters<
+				typeof renderMarkup
+			>[0]).html
+		expect(written(true)).toMatch(/ autofocus(=""|[ >])/)
+		expect(written(false)).not.toContain("autofocus")
 	})
 
 	it("escapes what a page quotes", () => {

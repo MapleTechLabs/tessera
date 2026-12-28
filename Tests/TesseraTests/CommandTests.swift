@@ -57,6 +57,18 @@ final class CommandTests: XCTestCase {
         ])
     }
 
+    @MainActor
+    func testRefusesAtOnceToScrollABoxThatNeverDoes() throws {
+        let stage = try stage(#"""
+        ["create",1,"ts:box"],["props",1,{"style":{"h":"v","e":[{"c":{},"d":{"overflow":"visible"}}]}}],["insert",0,1,null],
+        ["create",2,"ts:box"],["props",2,{"style":{"h":"c","e":[{"c":{},"d":{"overflow":"clip"}}]}}],["insert",0,2,null],
+        ["command",1,1,"scrollTo",{"to":"end"}],["command",2,2,"scrollTo",{"to":"end"}]
+        """#)
+        XCTAssertEqual(stage.sent.filter { $0.contains("reply") }, [
+            #"["reply",1,false,"unsupported"]"#, #"["reply",2,false,"unsupported"]"#,
+        ])
+    }
+
     /// One nobody sees cannot take the focus, and must not once it is shown much later.
     @MainActor
     func testGivesUpOnWhatIsNotDrawn() throws {

@@ -116,6 +116,53 @@ describe("layerKeepFocus", () => {
 			expect(focused()).toBe("Add one: Milk")
 		}).pipe(Effect.scoped, Effect.runPromise),
 	)
+
+	/** Switches the control off while it has the focus, and says what has it a moment later and once it is on again. */
+	const switchedOff = (name: string, others: string) =>
+		Effect.gen(function* () {
+			yield* Layer.build(layerKeepFocus())
+			document.body.innerHTML = `<main><button>Before</button><div>${others}<button aria-label="${name}"></button></div></main>`
+			document.querySelector<HTMLElement>("main > button")!.focus()
+			const control = document.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!
+			control.focus()
+			// happy-dom leaves the focus where it is. A browser takes it away a moment later.
+			control.disabled = true
+			yield* Effect.promise(settled)
+			const atOnce = focused()
+			yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 600)))
+			const later = focused()
+			control.disabled = false
+			yield* Effect.promise(settled)
+			return [atOnce, later, focused()]
+		}).pipe(Effect.scoped, Effect.runPromise)
+
+	it("goes to the same item's other control once one stays switched off", async () => {
+		const others = '<button aria-label="Remove one: Eggs"></button><button aria-label="Remove one: Milk"></button>'
+		expect(await switchedOff("Add one: Milk", others)).toEqual(["Add one: Milk", "Remove one: Milk", "Remove one: Milk"])
+	})
+
+	it("does not go from a button that is busy to the one beside it", async () => {
+		expect(await switchedOff("Save", '<button aria-label="Cancel"></button>')).toEqual(["Save", "Save", "Save"])
+	})
+
+	it("comes back to a control that was switched off for a moment", () =>
+		Effect.gen(function* () {
+			yield* Layer.build(layerKeepFocus())
+			document.body.innerHTML = `<main>${remove}${add}</main>`
+			const control = document.querySelector<HTMLButtonElement>('[aria-label="Add one: Milk"]')!
+			control.focus()
+			control.disabled = true
+			// As in a browser, where the focus is gone by then.
+			const nowhere = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body)
+			yield* Effect.promise(settled)
+			const focus = vi.spyOn(control, "focus")
+			control.disabled = false
+			yield* Effect.promise(settled)
+			nowhere.mockRestore()
+			expect(focus).toHaveBeenCalledTimes(1)
+			yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 600)))
+			expect(focused()).toBe("Add one: Milk")
+		}).pipe(Effect.scoped, Effect.runPromise))
 })
 
 describe("a heading", () => {
@@ -232,6 +279,37 @@ describe("options that change around their rows", () => {
 			expect(field.getAttribute("role")).toBe("combobox")
 			expect(field.getAttribute("aria-activedescendant")).toBe(row.id)
 		}))
+
+	it("are tied to the field beside them once they are said to be beside it", async () => {
+		const Menu = list.component({ name: "Menu", model: Schema.Struct({ beside: Schema.Boolean }), message: Message }).make({
+			init: () => ({ beside: false }),
+			update: { Swapped: ($) => $.evolve({ beside: (beside) => !beside }) },
+			view: (h, { beside }) =>
+				h.box.children(
+					h.pressable.on("press", () => Message.Swapped()).children(h.text("Swap")),
+					h.input.label("Search"),
+					h.options.label("Results").beside(beside).children(h.pressable.selected(true).children(h.text("One"))),
+				),
+		})
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Menu, {}, document.body)
+			yield* Effect.promise(settled)
+			const field = document.querySelector("input")!
+			const said = () => [field.hasAttribute("aria-controls"), field.hasAttribute("aria-activedescendant")]
+			expect(said()).toEqual([false, false])
+			const next = (expected: ReadonlyArray<boolean>) =>
+				Effect.promise(() => {
+					document.querySelector("button")!.click()
+					return vi.waitFor(() => expect(said()).toEqual(expected))
+				})
+			yield* next([true, true])
+			yield* next([false, false])
+		}).pipe(
+			Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.scoped,
+			Effect.runPromise,
+		)
+	})
 
 	it("leave the focus in the field when one is pressed", () =>
 		mounted(["One"], async () => {

@@ -204,6 +204,8 @@ const input: MarkupWriter = ({ props, shared }) => {
 		["readonly", props.readOnly === true],
 		["disabled", props.disabled === true],
 		["data-disabled", props.disabled === true],
+		// Of the host it is the script that focuses the field, which is not there yet.
+		["autofocus", props.autofocus === true],
 	]
 	return kind === "multiline"
 		? // A browser drops a line break right after the tag, so the text gets one more.
@@ -215,9 +217,11 @@ const input: MarkupWriter = ({ props, shared }) => {
 			])
 }
 
-/** Of `src/options.ts`, for an app that has it. */
-const options: MarkupWriter = ({ props, content, shared }) =>
-	writeElement("div", [...shared(), ["role", "listbox"], ["tabindex", "-1"], ["aria-label", said(props.label)]], content)
+/** Of `src/options.ts`, for an app that has it. A list without rows holds a note. The quotes of a text are escaped. */
+const options: MarkupWriter = ({ props, content, shared }) => {
+	const role = content.includes('data-ts="pressable"') ? "listbox" : "status"
+	return writeElement("div", [...shared(), ["role", role], ["tabindex", "-1"], ["aria-label", said(props.label)]], content)
+}
 
 const writers: Readonly<Record<string, MarkupWriter>> = { box, text, pressable, image, input, options }
 

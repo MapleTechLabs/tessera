@@ -20,15 +20,22 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 	let beside = false
 	/** What the field stands in too. */
 	let around: Element | null = null
+	const letGo = () => {
+		field?.setAttribute("aria-expanded", "false")
+		field?.removeAttribute("aria-controls")
+		field?.removeAttribute("aria-activedescendant")
+	}
 	const sync = () => {
 		const now = beside ? node.parentElement : node.closest("dialog")
 		if (now !== around) watch((around = now))
-		field = around?.querySelector("input")
-		if (!field) return
-		node.id = id
+		const next = around?.querySelector("input")
+		if (next !== field) letGo()
+		field = next
 		const all = rows()
 		// Without a row there is a note in its place, which is only read out by itself.
 		node.setAttribute("role", all.length === 0 ? "status" : "listbox")
+		if (!field) return
+		node.id = id
 		all.forEach((row, index) => {
 			row.id = `${id}-${index}`
 			row.tabIndex = -1
@@ -66,7 +73,10 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 			if (typeof value === "string") node.setAttribute("aria-label", value)
 			else node.removeAttribute("aria-label")
 		}
-		if (key === "beside") beside = value === true
+		if (key === "beside") {
+			beside = value === true
+			sync()
+		}
 	})
 	let at = { x: -1, y: -1 }
 	node.addEventListener("pointermove", ({ clientX: x, clientY: y, target }) => {
@@ -86,9 +96,7 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 	})
 	const dispose = () => {
 		changes.disconnect()
-		field?.setAttribute("aria-expanded", "false")
-		field?.removeAttribute("aria-controls")
-		field?.removeAttribute("aria-activedescendant")
+		letGo()
 	}
 	// The same object: the host gives it the handlers `send` looks for.
 	return Object.assign(primitive, { dispose })

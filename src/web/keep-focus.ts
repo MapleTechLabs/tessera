@@ -2,6 +2,8 @@
 import { Effect, Layer } from "effect"
 
 const CONTROLS = 'a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"]'
+/** How long a control may be switched off, as while it saves, before the focus goes on without it. */
+const PATIENCE = 500
 /** Past these it is another page, and no longer the control's place. */
 const WIDEST = "main, footer, header, body"
 
@@ -21,6 +23,8 @@ const nameOf = (control: Element): string => control.getAttribute("aria-label") 
 const verbOf = (name: string) => name.split(" ")[0]
 /** "Add one" of "Add one: Milk", or the whole name of a control that is not one of many. */
 const kindOf = (name: string) => name.split(": ")[0]
+/** "Milk" of "Add one: Milk". */
+const itemOf = (name: string) => name.split(": ")[1]
 
 export interface KeepFocusOptions {
 	readonly document?: Document | undefined
@@ -55,11 +59,25 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 	const nearest = (controls: ReadonlyArray<HTMLElement>, name: string) =>
 		controls.find((control) => verbOf(nameOf(control)) === verbOf(name)) ?? controls[0]
 
+	const controlsIn = (place: Element) =>
+		[...place.querySelectorAll<HTMLElement>(CONTROLS)].filter((control) => control.checkVisibility())
+
+	/** The nearest other control of the same item. Beside "Save" there may be a "Cancel", which nobody asked for. */
+	const partner = ({ name, around }: Held) => {
+		const item = itemOf(name)
+		if (item === undefined) return undefined
+		for (const place of around) {
+			const found = controlsIn(place).find((control) => itemOf(nameOf(control)) === item)
+			if (found) return found
+		}
+		return undefined
+	}
+
 	/** The one of the same name, else that of the item beside it, else one that does the same: "Add one" for "Add to list". */
 	const successor = ({ name, around, beside }: Held) => {
 		const place = around.find((place) => place.isConnected)
 		if (place === undefined) return undefined
-		const controls = [...place.querySelectorAll<HTMLElement>(CONTROLS)].filter((control) => control.checkVisibility())
+		const controls = controlsIn(place)
 		return (
 			controls.find((control) => nameOf(control) === name) ??
 			beside.find((control) => controls.includes(control)) ??
@@ -89,21 +107,48 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 			held = undefined
 		})
 	}
+	const give = ({ visible }: Held, next: HTMLElement | undefined) => {
+		// `focusVisible` is newer than the DOM types.
+		const options: FocusOptions & { readonly focusVisible: boolean } = { preventScroll: true, focusVisible: visible }
+		next?.focus(options)
+	}
+	/** The one that is switched off, and the wait for it to be on again. */
+	let off: { readonly lost: Held; readonly wait: ReturnType<typeof setTimeout> } | undefined
+	const settle = () => {
+		clearTimeout(off?.wait)
+		off = undefined
+	}
 	const changes = new MutationObserver(() => {
-		if (held === undefined || held.control.isConnected || document.activeElement !== document.body) return
+		if (off !== undefined && off.lost !== held) settle()
+		if (held === undefined) return
 		const lost = held
+		// A browser takes the focus from a control that is switched off, but only a moment later.
+		const isIdle = () => document.activeElement === document.body || document.activeElement === lost.control
+		if (!isIdle()) return
+		if (lost.control.isConnected) {
+			if (!lost.control.matches(":disabled")) {
+				if (off === undefined) return
+				settle()
+				give(lost, lost.control)
+			} else if (off === undefined) {
+				const wait = setTimeout(() => {
+					if (held === lost && lost.control.isConnected && isIdle()) give(lost, partner(lost))
+				}, PATIENCE)
+				off = { lost, wait }
+			}
+			return
+		}
+		settle()
 		held = undefined
 		// Another page has a title for the focus, which whoever opened it gives it.
 		if (lost.page !== document.location.pathname) return
-		const next = successor(lost) ?? (before?.control.isConnected ? before.control : undefined)
-		// `focusVisible` is newer than the DOM types.
-		const options: FocusOptions & { readonly focusVisible: boolean } = { preventScroll: true, focusVisible: lost.visible }
-		next?.focus(options)
+		give(lost, successor(lost) ?? (before?.control.isConnected ? before.control : undefined))
 	})
 	document.addEventListener("focusin", listen)
 	document.addEventListener("focusout", leave)
-	changes.observe(document.body, { childList: true, subtree: true })
+	changes.observe(document.body, { childList: true, subtree: true, attributeFilter: ["disabled"] })
 	return () => {
+		settle()
 		document.removeEventListener("focusin", listen)
 		document.removeEventListener("focusout", leave)
 		changes.disconnect()

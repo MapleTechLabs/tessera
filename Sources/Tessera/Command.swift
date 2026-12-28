@@ -65,7 +65,7 @@ extension TesseraNode {
     private var scrolls: Bool {
         switch tag {
         case "ts:screen": !flag("fixed")
-        case "ts:box": ["vertical", "horizontal"].contains(string("scroll")) || sheet?.properties.contains("overflow") == true
+        case "ts:box": ["vertical", "horizontal"].contains(string("scroll")) || sheet?.mayScroll == true
         default: false
         }
     }
