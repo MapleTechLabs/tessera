@@ -31,7 +31,7 @@ final class Stage {
         host = TesseraHost { post($0) }
         let screen = NSHostingView(rootView: TesseraView(host: host)
             .environment(\._accessibilityReduceMotion, reducesMotion))
-        // The window alone has the size. On macOS 15 no field takes the focus on a screen in a `frame`.
+        // The window alone has the size, whatever is on the screen.
         screen.sizingOptions = []
         view = screen
         window = HiddenWindow(Self.size)
@@ -61,6 +61,8 @@ final class Stage {
         drawn = []
         try host.apply(#"{"v":3,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
         draw()
+        // Or macOS 15 gives no field the focus that came into the window after it opened.
+        window.recalculateKeyViewLoop()
     }
 
     /// The size, in points, of the part of the window whose colours match.
