@@ -25,15 +25,26 @@ final class CommandTests: XCTestCase {
 
     private static let field = #"["create",1,"ts:input"],["props",1,{"label":"Name"}],["events",1,["focus","blur"]],["insert",0,1,null]"#
 
-    /// A field of SwiftUI's own, which takes the focus once it is drawn.
+    /// A field of SwiftUI's own, which comes into a window that is there already and then asks for the focus.
     private struct Plain: View {
-        let told: (Bool) -> Void
+        let took: () -> Void
+        @State private var isShown = false
+        @State private var hasAsked = false
         @FocusState private var isFocused: Bool
 
         var body: some View {
-            TextField("", text: .constant("")).focused($isFocused)
-                .onChange(of: isFocused) { told($1) }
-                .task { try? await Task.sleep(for: .milliseconds(100)); isFocused = true }
+            VStack { if isShown { TextField("", text: .constant("")).focused($isFocused) } }
+                .frame(width: 200, height: 60)
+                // AppKit may give a field the focus unasked, which says nothing about one that asks.
+                .onChange(of: isFocused) { if $1, hasAsked { took() } }
+                .task {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    isShown = true
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard !isFocused else { return }
+                    hasAsked = true
+                    isFocused = true
+                }
         }
     }
 
@@ -43,7 +54,7 @@ final class CommandTests: XCTestCase {
         let window = HiddenWindow(CGSize(width: 200, height: 60))
         defer { window.contentView = nil; window.close() }
         var isFocused = false
-        window.contentView = NSHostingView(rootView: Plain { isFocused = $0 })
+        window.contentView = NSHostingView(rootView: Plain { isFocused = true })
         window.makeKeyAndOrderFront(nil)
         for _ in 0..<60 where !isFocused { RunLoop.main.run(until: .now + 0.05) }
         try XCTSkipUnless(isFocused, "no field of SwiftUI's takes the focus here")
