@@ -1,36 +1,7 @@
-/**
- * Builds Tessera's static documentation site into `docs/site/out/`:
- *
- * Main Docs (8 pages):
- *   - docs/site/out/index.html           (Introduction)
- *   - docs/site/out/primitives.html      (Primitives, Composition, Commands & Vocabularies API)
- *   - docs/site/out/styling.html         (Styling Engine Guide)
- *   - docs/site/out/style-reference.html (Exhaustive Style Properties & Engine API Reference)
- *   - docs/site/out/design-system.html   (Strict Design Systems API)
- *   - docs/site/out/host-mapping.html    (Host Component Mapping Guide & API)
- *   - docs/site/out/hosts-runtime.html   (WebHost, NativeHost, Wire v2 & Testing API)
- *   - docs/site/out/compilers.html       (Compilers & Targets)
- *
- * Components Reference (6 pages):
- *   - docs/site/out/components/index.html    (All Components Directory)
- *   - docs/site/out/components/actions.html  (Actions & Inputs)
- *   - docs/site/out/components/feedback.html (Feedback & Display)
- *   - docs/site/out/components/overlays.html (Overlays & Navigation)
- *   - docs/site/out/components/layout.html   (Layout & Surfaces)
- *   - docs/site/out/components/tokens.html   (Themes & Design Tokens)
- *
- * Run via:
- *   bun run docs
- */
+/** Builds the documentation into `docs/site/out`: the guide, and the kit's pages under `kit/`. */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { buildComponentsActions } from "./pages/components-actions.ts"
-import { buildComponentsFeedback } from "./pages/components-feedback.ts"
-import { buildComponentsIndex } from "./pages/components-index.ts"
-import { buildComponentsLayout } from "./pages/components-layout.ts"
-import { buildComponentsOverlays } from "./pages/components-overlays.ts"
-import { buildComponentsTokens } from "./pages/components-tokens.ts"
 import { buildDocsCompilers } from "./pages/docs-compilers.ts"
 import { buildDocsDesignSystem } from "./pages/docs-design-system.ts"
 import { buildDocsHostMapping } from "./pages/docs-host-mapping.ts"
@@ -47,7 +18,6 @@ const out = join(here, "out")
 const notices = readFileSync(join(root, "NOTICE"), "utf8")
 
 const pages: ReadonlyArray<readonly [string, string]> = [
-	// Main Docs
 	["index.html", buildDocsOverview(notices)],
 	["primitives.html", buildDocsPrimitives()],
 	["styling.html", buildDocsStyling()],
@@ -56,13 +26,6 @@ const pages: ReadonlyArray<readonly [string, string]> = [
 	["host-mapping.html", buildDocsHostMapping()],
 	["hosts-runtime.html", buildDocsHostsRuntime()],
 	["compilers.html", buildDocsCompilers()],
-	// Components Reference
-	["components/index.html", buildComponentsIndex()],
-	["components/actions.html", buildComponentsActions()],
-	["components/feedback.html", buildComponentsFeedback()],
-	["components/overlays.html", buildComponentsOverlays()],
-	["components/layout.html", buildComponentsLayout()],
-	["components/tokens.html", buildComponentsTokens()],
 ]
 
 rmSync(out, { recursive: true, force: true })
@@ -76,6 +39,8 @@ for (const [relPath, html] of pages) {
 	totalBytes += Buffer.byteLength(html, "utf8")
 }
 
+await import("./kit/build.ts")
+
 console.log(
-	`Built ${pages.length} docs pages in ${out} (${Math.round(totalBytes / 1024)} KB total) — open ${join(out, "index.html")}`,
+	`Built ${pages.length} guide pages in ${out} (${Math.round(totalBytes / 1024)} KB total) — open ${join(out, "index.html")}`,
 )

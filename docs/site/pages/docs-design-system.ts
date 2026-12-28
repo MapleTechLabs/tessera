@@ -4,7 +4,7 @@
  * layout-only overrides (`ds.layout`), and `WebHost.layer({ designSystem })` runtime auditing.
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, uiStyles } from "../theme-data.ts"
+import { cls, kitStyles } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, compareCards, demoCard, inlineCode, section, steps } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -22,49 +22,49 @@ export const buildDocsDesignSystem = (): string => {
 		"Closed Token Domain",
 		"While <code class=\"ic\">style()</code> and <code class=\"ic\">createStyles()</code> accept arbitrary literals for rapid prototyping, <code class=\"ic\">createDesignSystem(tokens, config)</code> locks every style, variant, theme, and component to one nominal <code class=\"ic\">Brand</code> — enforced both at <strong>TypeScript compile time</strong> and at <strong>runtime</strong> via <code class=\"ic\">StyleContractError</code>.",
 		compareCards({
-			goodTitle: "Allowed in ui.style(...) / ui.layout(...)",
-			goodCode: `const t = ui.tokens
+			goodTitle: "Allowed in kit.style(...) / kit.layout(...)",
+			goodCode: `const t = kit.tokens
 
-const card = ui.style({
+const card = kit.style({
   layout: "column",
   gap: t.space[3],
   padding: t.space[4],
-  background: t.color.surface,
+  background: t.color.card,
   color: t.color.fg,
   radius: t.radius.xl,
   shadow: t.shadow.xs,
-  press: { scale: ui.scale.press },
-  focusVisible: { focusRing: ui.focusRing.default },
+  press: { scale: kit.scale.press },
+  focusVisible: { focusRing: kit.focusRing.default },
 })
 
 // Layout-only placement safe for component props:
-const full = ui.layout({
+const full = kit.layout({
   width: "full",
   marginTop: t.space[2],
 })`,
 			badTitle: "Rejected at compile-time & runtime (StyleContractError)",
 			badCode: `// ✗ Raw hex/oklch colors or inline light/dark
-ui.style({ background: "#ff0000" })
-ui.style({ dark: { background: t.color.bg } })
+kit.style({ background: "#ff0000" })
+kit.style({ dark: { background: t.color.bg } })
 
 // ✗ Magic px numbers for spacing, radii, or font sizes
-ui.style({ padding: 13, radius: 9, fontSize: 15 })
+kit.style({ padding: 13, radius: 9, fontSize: 15 })
 
 // ✗ Raw opacity, shadows, or host.web escape hatches
-ui.style({ opacity: 0.42, host: { web: { color: "red" } } })
+kit.style({ opacity: 0.42, host: { web: { color: "red" } } })
 
 // ✗ Foreign tokens from another TokenSystem
-ui.style({ background: otherTokens.color.bg })
+kit.style({ background: otherTokens.color.bg })
 
 // ✗ Repainting visual tokens inside ds.layout()
-ui.layout({ background: t.color.primary })`,
+kit.layout({ background: t.color.primary })`,
 		}),
 	)
 
 	const createSection = section(
 		"create",
 		"createDesignSystem & bindDesignSystem",
-		"Pair <code class=\"ic\">createDesignSystem(tokens, { name, scales })</code> with <code class=\"ic\">bindDesignSystem(ds)</code> to export one branded design system handle (just like <code class=\"ic\">ui</code> in <code class=\"ic\">@mapletechlabs/tessera/ui/style</code>).",
+		"Pair <code class=\"ic\">createDesignSystem(tokens, { name, scales })</code> with <code class=\"ic\">bindDesignSystem(ds)</code> to export one branded design system handle (just like <code class=\"ic\">kit</code> in <code class=\"ic\">@mapletechlabs/tessera/kit/style</code>).",
 		steps([
 			{
 				title: "Define your closed design system & named scales",
@@ -74,24 +74,24 @@ ui.layout({ background: t.color.primary })`,
 						lang: "ts",
 						code: `import { bindDesignSystem } from "@mapletechlabs/tessera"
 import { createDesignSystem } from "@mapletechlabs/tessera/style"
-import { uiTokens } from "@mapletechlabs/tessera/ui/style"
+import { kitTokens } from "@mapletechlabs/tessera/kit/style"
 
-const ds = createDesignSystem(uiTokens, {
-  name: "tessera-ui",
+const ds = createDesignSystem(kitTokens, {
+  name: "tessera-kit",
   scales: {
     size: { controlSm: 32, controlMd: 36, controlLg: 44, contentMax: 720 },
     opacity: { disabled: 0.5, muted: 0.8, hover: 0.92, full: 1 },
     scale: { press: 0.98, normal: 1 },
     zIndex: { base: 0, sticky: 10, overlay: 20, modal: 30, toast: 40 },
     focusRing: {
-      default: { color: uiTokens.color["focus-ring"], width: 2, offset: 2 },
-      tight: { color: uiTokens.color["focus-ring"], width: 2, offset: 1 },
+      default: { color: kitTokens.color.ring, width: 2, offset: 2 },
+      tight: { color: kitTokens.color.ring, width: 2, offset: 1 },
     },
   },
 })
 
 // Combines token/style/theme APIs with branded screen(), component(), and compose()
-export const ui = Object.freeze({
+export const kit = Object.freeze({
   ...ds,
   ...bindDesignSystem(ds),
 })`,
@@ -104,18 +104,18 @@ export const ui = Object.freeze({
 					{
 						label: "styles.ts",
 						lang: "ts",
-						code: `const t = ui.tokens
+						code: `const t = kit.tokens
 
-export const styles = ui.createStyles({
+export const styles = kit.createStyles({
   progressTrack: {
     width: "full",
-    height: ui.size.progressTrack,
+    height: kit.size.progressTrack,
     radius: t.radius.full,
     background: t.color.muted,
     overflow: "clip",
   },
   // Static base stays closed to tokens; dynamic callback only emits geometry!
-  progressFill: ui.dynamic(
+  progressFill: kit.dynamic(
     { height: "full", radius: t.radius.full, background: t.color.primary },
     (pct: number) => ({ width: \`\${Math.max(0, Math.min(100, pct))}%\` }),
   ),
@@ -156,7 +156,7 @@ export const styles = ui.createStyles({
 		"Named Scales (Zero Magic Numbers)",
 		"Non-CSS-variable properties like control heights, press scales, disabled opacity, z-index layers, and focus rings are declared once under <code class=\"ic\">scales</code> and referenced as strongly-typed <code class=\"ic\">ScaleRef</code> values — with zero wire-format changes.",
 		apiTable(
-			["Scale Category", "Tessera UI Examples", "Eliminates"],
+			["Scale Category", "Tessera Kit Examples", "Eliminates"],
 			[
 				[inlineCode("ds.size.*"), "`controlXs (24)`, `controlSm (32)`, `controlMd (36)`, `controlLg (44)`, `dialogMax (520)`", "Arbitrary `width` / `height` / `maxWidth` px literals"],
 				[inlineCode("ds.opacity.*"), "`disabled (0.5)`, `muted (0.8)`, `hover (0.92)`, `full (1)`", "Ad-hoc `opacity: 0.42` magic floats"],
@@ -167,22 +167,22 @@ export const styles = ui.createStyles({
 		),
 	)
 
-	const layoutPreview = `<div data-ts="box" class="${cls(uiStyles.card)}" style="max-width:440px;width:100%">
+	const layoutPreview = `<div data-ts="box" class="${cls(kitStyles.card)}" style="max-width:440px;width:100%">
 	<div class="row" style="justify-content:space-between">
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Strict Component Placement</span>
-		<span class="mono-pill">LayoutStyle&lt;"tessera-ui"&gt;</span>
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "label", weight: "semibold" }))}">Strict Component Placement</span>
+		<span class="mono-pill">LayoutStyle&lt;"tessera-kit"&gt;</span>
 	</div>
-	<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Callers can stretch or position a strict component with <code class="ic">uiLayouts.fullWidth</code> without ever overriding its brand colors or radius.</span>
-	<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "regular" }))}" style="width:100%">Continue with uiLayouts.fullWidth</button>
+	<span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">Callers can stretch or position a strict component with <code class="ic">kitLayouts.fullWidth</code> without ever overriding its brand colors or radius.</span>
+	<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "default", size: "default" }))}" style="width:100%">Continue with kitLayouts.fullWidth</button>
 </div>`
 
 	const layoutSection = section(
 		"layout-overrides",
 		"Layout-Only Overrides (ds.layout)",
-		"Components built with <code class=\"ic\">ui.component(...)</code> accept <code class=\"ic\">LayoutStyle&lt;Brand&gt;</code> in their <code class=\"ic\">style</code> prop — letting callers control width, flex growth, margins, alignment, and z-index while making it impossible to repaint the component's visual identity.",
+		"Components built with <code class=\"ic\">kit.component(...)</code> accept <code class=\"ic\">LayoutStyle&lt;Brand&gt;</code> in their <code class=\"ic\">style</code> prop — letting callers control width, flex growth, margins, alignment, and z-index while making it impossible to repaint the component's visual identity.",
 		demoCard({
 			title: "Layout-Safe Component Overrides",
-			subtitle: "Use reusable module-interned presets from uiLayouts or compose with ui.layout(...)",
+			subtitle: "Use reusable module-interned presets from kitLayouts or compose with kit.layout(...)",
 			badge: "ds.layout(...)",
 			centered: true,
 			preview: layoutPreview,
@@ -190,28 +190,28 @@ export const styles = ui.createStyles({
 				{
 					label: "TypeScript",
 					lang: "ts",
-					code: `import { ui, uiLayouts, uiStyles } from "@mapletechlabs/tessera/ui/style"
+					code: `import { kit, kitLayouts, kitStyles } from "@mapletechlabs/tessera/kit/style"
 import { Schema } from "effect"
 
-const PrimaryButton = ui.component({
+const PrimaryButton = kit.component({
   props: { label: Schema.String },
   events: { press: Schema.Void },
   view: (h, props, emit) =>
     h.pressable
-      .style(uiStyles.button({ variant: "primary" }))
+      .style(kitStyles.button({ variant: "default" }))
       .on("press", emit.press)
       .children(h.text(props.label)),
 })
 
-// ✓ Allowed: positioning & sizing via uiLayouts or ui.layout(...)
+// ✓ Allowed: positioning & sizing via kitLayouts or kit.layout(...)
 PrimaryButton(
-  { label: "Continue", style: uiLayouts.fullWidth },
+  { label: "Continue", style: kitLayouts.fullWidth },
   { press: () => Msg.Continue() },
 )
 
 // ✗ Compile-time & runtime error: visual styles cannot be passed as component overrides
 PrimaryButton(
-  { label: "Continue", style: ui.style({ background: ui.tokens.color.danger }) },
+  { label: "Continue", style: kit.style({ background: kit.tokens.color.destructive }) },
   { press: () => Msg.Continue() },
 )`,
 				},
@@ -222,33 +222,32 @@ PrimaryButton(
 	const auditSection = section(
 		"runtime-audit",
 		"Runtime Auditing in WebHost",
-		"Pass <code class=\"ic\">{ designSystem: ui }</code> to <code class=\"ic\">WebHost.layer(...)</code> to verify every mounted style and theme at runtime — catching any <code class=\"ic\">as any</code> bypasses in tests or development.",
+		"Pass <code class=\"ic\">{ designSystem: kit }</code> to <code class=\"ic\">WebHost.layer(...)</code> to verify every mounted style and theme at runtime — catching any <code class=\"ic\">as any</code> bypasses in tests or development.",
 		codeTabs([
 			{
 				label: "WebHost Auditing",
 				lang: "ts",
 				code: `import { Renderer } from "@effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { ui, UiPortableLayer } from "@mapletechlabs/tessera/ui/style"
+import { kit } from "@mapletechlabs/tessera/kit/style"
 import { Effect } from "effect"
 
 const app = Renderer.mount(MyScreen, {}, document.body).pipe(
-  Effect.provide(WebHost.layer({ designSystem: ui })),
-  Effect.provide(UiPortableLayer),
+  Effect.provide(WebHost.layer({ designSystem: kit })),
   Effect.andThen(Effect.never),
   Effect.scoped,
   Effect.runFork,
 )
 
 // Also inspect or assert styles directly in unit tests:
-ui.validateStyle(myStyle) // -> readonly StyleIssue[]
-ui.assertStyle(myStyle)   // -> throws StyleContractError on violation`,
+kit.validateStyle(myStyle) // -> readonly StyleIssue[]
+kit.assertStyle(myStyle)   // -> throws StyleContractError on violation`,
 			},
 		]) +
 			callout(
 				"info",
 				"Zero runtime cost when not enabled",
-				`If you omit <code class="ic">designSystem</code> from <code class="ic">WebHost.layer()</code>, unrestricted styles continue to work normally. Enable <code class="ic">{ designSystem: ui }</code> in tests and dev builds to guarantee 100% token hygiene across your entire app.`,
+				`If you omit <code class="ic">designSystem</code> from <code class="ic">WebHost.layer()</code>, unrestricted styles continue to work normally. Enable <code class="ic">{ designSystem: kit }</code> in tests and dev builds to guarantee 100% token hygiene across your entire app.`,
 			),
 	)
 
@@ -258,7 +257,6 @@ ui.assertStyle(myStyle)   // -> throws StyleContractError on violation`,
 		eyebrow: "Docs · Getting Started",
 		description:
 			"Enforce a strict, token-closed design system with createDesignSystem, named scales, layout-only component overrides, and runtime WebHost auditing.",
-		section: "docs",
 		toc,
 		content: whySection + createSection + apiSection + scalesSection + layoutSection + auditSection,
 	})

@@ -426,20 +426,6 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					} else push(["props", target.id, { [name]: parsed }])
 				}
 
-				const presentation = (tag: string, value: unknown) => {
-					const key = tag.startsWith("ts:") ? tag.slice(3) : undefined
-					const resolved = Tessera.resolvePresentationResult(
-						tag,
-						value,
-						key !== undefined && caps.systemControls.includes(key),
-					)
-					if (Result.isFailure(resolved)) {
-						reapAbandoned()
-						throw resolved.failure
-					}
-					return resolved.success
-				}
-
 				const sentThemes = new Map<string, WireTheme>()
 				let themesDirty = false
 
@@ -484,11 +470,6 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				}
 
 				const setProp = (target: NativeNode, name: string, value: unknown) => {
-					if (name === Tessera.ANNOTATIONS_PROP && value && typeof value === "object") {
-						const mode = presentation(target.tag, value)
-						if (mode)
-							return sendProp(target, name, { ...value, [Tessera.PRESENTATION_KEY]: mode })
-					}
 					if (name === Tessera.STYLE_PROP) {
 						if (isStyle(value)) {
 							for (const owner of getStyleTokenOwners(value)) ensureTokenSystemWire(owner)
@@ -528,8 +509,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				const attached = new WeakMap<NativeNode, number>()
 
 				const host: Renderer.Host<NativeNode> = {
-					createElement: (tag, props) => {
-						if (props[Tessera.ANNOTATIONS_PROP]) presentation(tag, props[Tessera.ANNOTATIONS_PROP])
+					createElement: (tag) => {
 						const made = node(tag)
 						push(["create", made.id, tag])
 						return made

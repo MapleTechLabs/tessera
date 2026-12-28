@@ -13,8 +13,6 @@ export const commandNames = ["focus", "blur", "scrollTo", "measure", "select"] a
 export const CommandNameSchema = Schema.Literals(commandNames)
 export type CommandName = typeof CommandNameSchema.Type
 
-export const opNames = ["create", "props", "text", "insert", "remove", "events", "detach", "command", "style"] as const
-
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const JsonValue: Schema.Codec<Json, unknown> = Schema.Any as never
 const JsonRecord = Schema.Record(Schema.String, JsonValue)
@@ -185,15 +183,6 @@ export const decodeBatchResult = (raw: unknown): Result.Result<Batch, WireError>
 export const decodeBatch = (raw: unknown): Effect.Effect<Batch, WireError> =>
 	Effect.fromResult(decodeBatchResult(raw))
 
-/** Parses and validates a JSON-encoded wire batch. */
-export const decodeBatchJson = (json: string): Effect.Effect<Batch, WireError> =>
-	Effect.flatMap(
-		Effect.fromResult(decodeJsonResult(json)).pipe(
-			Effect.mapError(() => new WireError({ reason: "batch is not JSON" })),
-		),
-		decodeBatch,
-	)
-
 /** Validates a parsed inbound message, returning a `Result`. */
 export const decodeInboundResult = (raw: unknown): Result.Result<Inbound, WireError> => {
 	const decoded = decodeRawInbound(raw)
@@ -213,10 +202,6 @@ export const parseJson = (json: string): Effect.Effect<Json, WireError> =>
 		Effect.map((value) => value as Json),
 		Effect.mapError(() => new WireError({ reason: "inbound is not JSON" })),
 	)
-
-/** Parses and validates a JSON-encoded inbound message. */
-export const decodeInboundJson = (json: string): Effect.Effect<Inbound, WireError> =>
-	Effect.flatMap(parseJson(json), decodeInbound)
 
 // ---------------------------------------------------------------------------
 // canonical text: what both sides print for the same message (the goldens' `ops` and `inbound`)

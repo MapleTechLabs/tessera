@@ -4,15 +4,15 @@ Build cross-platform [Effect UI](https://github.com/Effect-TS/ui) apps from one 
 
 ## Where to start
 
-Use `@mapletechlabs/tessera/ui` for ready-made controls and `@mapletechlabs/tessera/ui/style` for the default design system. The root entry point loads the framework without importing the catalog. The [host support matrix](docs/host-support.md) covers all 56 controls.
+Use the [kit](docs/kit.md) at `@mapletechlabs/tessera/kit` for ready-made controls and their design system. The root entry point is the framework alone, without them.
 
 | Goal | API |
 | --- | --- |
-| Build a screen with the default design system | `ui.screen` and the component functions |
-| Define your own vocabulary or design system | Core `screen`, `component`, `extendPrimitives` and `createDesignSystem` |
-| Swap an implementation by platform | `HostComponent.Service` with a portable or Apple layer |
-| Maintain a fluent screen | `UI.component` or `UI.subset` |
-| Keep older specialized renderers and wire tags | `Legacy` with `withLegacyWebHost` or your native registry |
+| Build a screen from ready-made controls | `kit.screen` and the kit's components |
+| Bring your own design system | Core `screen`, `component` and `createDesignSystem` |
+| Draw a control as the system's own on an iPhone | A [`native` view](docs/native-app.md#the-systems-own-controls) beside its `view` |
+| Add an element of your own | [`extendPrimitives`](docs/custom-elements.md) and a renderer for each host |
+| Define a vocabulary with none of Tessera's elements | [`defineVocabulary`](docs/custom-elements.md) |
 
 Run the [preferences screen](docs/examples/Preferences.ts) with its [web entry point](docs/examples/web.ts) or [native bridge](docs/examples/native.ts). CI compiles these files against packed packages and mounts the screen on both TypeScript hosts.
 
@@ -51,7 +51,7 @@ const Save = screen({
 })
 ```
 
-You can also import [`Button`](packages/tessera-ui/src/Button.ts) from `@mapletechlabs/tessera/ui`. All 56 [Tessera UI components](packages/tessera-ui/README.md) run on these same hosts, including the fluent builders in `UI.component`. Both versions of Button render a pressable containing text. Each platform supplies the button behavior, including the disabled state and the accessible name from the label.
+The kit's `Button` is made the same way: a pressable with text in it. Each platform supplies the behavior of a button, including the disabled state and the accessible name from the label.
 
 ## Shared primitives
 
@@ -109,34 +109,21 @@ let host = TesseraHost(send: sendToJS)
 let root = TesseraView(host: host)
 ```
 
-The SwiftUI host implements the five core primitives, wire updates, and open native component registration via `host.register("tag") { ctx in ... }` (so you can map any component to native SwiftUI views like `Toggle`, `DatePicker`, `NavigationStack`, or `.sheet` while keeping Effect UI screens host-agnostic with `HostComponent.Service` + `Layer`). It has the [system's own controls](docs/native-app.md#the-systems-own-controls) without any registration, and does `focus`, `blur` and `scrollTo` for a ref. It refuses `select` and `measure`. The [settings screen](packages/tessera-ui/src/components.test.ts), [host mapping test](test/host-mapping.test.ts), and [Swift tests](Tests/TesseraTests/HostTests.swift) verify both shared primitives and custom native views.
+The SwiftUI host draws the five primitives and the [system's own controls](docs/native-app.md#the-systems-own-controls) without any registration, and does `focus`, `blur` and `scrollTo` for a ref. It refuses `select` and `measure`. Add a view of your own with `host.register("tag") { ctx in ... }`. The [host support guide](docs/host-support.md) says where it differs from the web.
 
 To run a whole app on an iPhone, script included, see [the iPhone guide](docs/native-app.md). For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers typed tokens, scoped themes, composable styles, variants, and CSS, Swift, and JSON generation. The [materials guide](docs/materials.md) explains host fallbacks. Import the Rune adapter from `@mapletechlabs/tessera/rune`.
 
 ## Install
 
-The repository root is the core package. Tessera UI is a private Bun workspace under `packages/tessera-ui`. Use Effect 4 and `@effect/ui` (tested with build `9a74c82`). The UI peer is optional for standalone style generation. For a new app, pack the root package and install its tarball with both peers. The root tarball includes the UI subpaths. Pack the second package from the same checkout only if your app imports `@mapletechlabs/tessera-ui` directly.
+Tessera is one package. Use Effect 4 and `@effect/ui` (tested with build `9a74c82`), which is optional if you only generate styles. Pack it and install the tarball with both peers:
 
 ```sh
 bun install --frozen-lockfile
 bun pm pack --destination ./dist
-(cd packages/tessera-ui && bun pm pack --destination ../../dist)
 ```
-
-## Migrating from the combined package
-
-This split changes imports. Existing UI components keep their builder syntax. `UI` now expands those builders into primitives, so the tags on the wire and in the DOM change. Use `Legacy as UI` and `withLegacyWebHost` for apps depending on the previous control tags or platform-specific behavior.
-
-| API | Import from |
-| --- | --- |
-| `UI`, `Spec`, `Content`, `TextField`, control options | `@mapletechlabs/tessera-ui` |
-| `withWebHost`, default renderers, icons | `@mapletechlabs/tessera-ui/web/mount`, `/web/defaults`, `/web/icons`, `/web/tabler` |
-| Native host with UI capability checks, Apple annotations | `@mapletechlabs/tessera-ui/native/host`, `/apple` |
-| Default UI preset, tokens, themes, styles, Swift defaults | `@mapletechlabs/tessera-ui/style`, `/style/tokens`, `/swift` |
-| `TesseraCommand`, custom hosts, wire protocol, styling engine and compilers | Keep the corresponding `@mapletechlabs/tessera` imports |
 
 ## Develop
 
-Run `bun run check` at the repository root to verify generated icons, type-check both packages, run their TypeScript tests, build the docs and exercise the quickstart in a temporary consumer project. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
+Run `bun run check` to check the types, run the tests, build the docs and use the packed package in a temporary project. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
 
-Run `bun run docs` to build Tessera's static documentation site (Main Docs, API References & Tessera UI Components Reference) into `docs/site/out/` via [`docs/site/build.ts`](docs/site/build.ts) using `@mapletechlabs/tessera/css`, `/swift`, and `/json`.
+Run `bun run docs` to build the documentation into `docs/site/out`: the guide, the API reference and the kit with a live preview of every control. `bun run docs:dev` serves it and builds it again as you edit.

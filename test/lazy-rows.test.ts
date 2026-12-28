@@ -4,7 +4,6 @@ import { screen, type Builders } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { kit, TableBody, TableCell, TableRow } from "@mapletechlabs/tessera/kit"
-import { Item, List } from "@mapletechlabs/tessera/ui"
 import { Effect, Schema, type Scope } from "effect"
 import { beforeEach, describe, expect, it } from "vitest"
 import { keepUnchanged, ServiceTable } from "../docs/examples/LazyRows.ts"
@@ -53,9 +52,11 @@ const tableRow = (_h: unknown, row: Row, pressed: boolean) => {
 		children: TableCell({ text: row.name }, { press: () => press(row) }),
 	})
 }
-const item = (_h: unknown, row: Row, pressed: boolean) => {
+/** A list of an app's own, whose rows are its children. */
+const List = kit.component({ props: {}, children: "elements", view: (h, props) => h.box.children(props.children) })
+const item = (h: Builders<Msg>, row: Row, pressed: boolean) => {
 	ran.push(row.id)
-	return Item({ title: row.name, selected: pressed }, { press: () => press(row) }).key(row.id)
+	return h.pressable.key(row.id).selected(pressed).on("press", press(row)).children(h.text(row.name))
 }
 const box = (h: Builders<Msg>, row: Row, pressed: boolean) => {
 	ran.push(row.id)

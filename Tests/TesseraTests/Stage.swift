@@ -25,21 +25,29 @@ final class Stage {
     private(set) var context: TesseraElement?
 
     /// Animations stand still while the display sleeps, and on a Mac without one: `reducesMotion` does without them.
-    init(reducesMotion: Bool = false) {
+    init(reducesMotion: Bool = false, opens: Bool = true) {
         overlaysScrollBars
         var post: (String) -> Void = { _ in }
         host = TesseraHost { post($0) }
-        view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height)
+        let screen = NSHostingView(rootView: TesseraView(host: host)
             .environment(\._accessibilityReduceMotion, reducesMotion))
+        // The window alone has the size, whatever is on the screen.
+        screen.sizingOptions = []
+        view = screen
         window = HiddenWindow(Self.size)
-        window.contentView = view
-        window.orderBack(nil)
         post = { [unowned self] in sent.append($0) }
         host.onDraw = { [unowned self] in drawn.insert($0) }
         host.register("card") { [unowned self] ctx in
             let _ = context = ctx
             VStack { Text(ctx.string("title") + title); if ctx.hasSlot("header") { ctx.slot("header") }; ctx.children }
         }
+        if opens { open() }
+    }
+
+    /// On macOS 15 a field takes the focus for sure only where it was there before the window opened.
+    func open() {
+        window.contentView = view
+        window.orderBack(nil)
     }
 
     func close() {
@@ -56,8 +64,13 @@ final class Stage {
 
     func apply(_ ops: String, reset: Bool = false) throws {
         drawn = []
-        try host.apply(#"{"v":3,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
+        try change(ops, reset: reset)
         draw()
+    }
+
+    /// Applies `ops` without drawing them.
+    func change(_ ops: String, reset: Bool = false) throws {
+        try host.apply(#"{"v":3,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
     }
 
     /// The size, in points, of the part of the window whose colours match.

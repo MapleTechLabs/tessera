@@ -21,7 +21,7 @@ export const buildDocsPrimitives = (): string => {
 	const universalNote = callout(
 		"info",
 		"Universal builder chain methods on every element",
-		`Every Tessera element builder supports <code class="ic">.key(id)</code>, <code class="ic">.ref(ref)</code>, <code class="ic">.style(...inputs)</code>, <code class="ic">.theme(theme | false | null)</code>, <code class="ic">.group(name | true)</code>, <code class="ic">.on(event, handler)</code>, and <code class="ic">.children(...nodes)</code> (for container/text tags). Under a strict <code class="ic">DesignSystem</code> (<code class="ic">ui.screen</code> / <code class="ic">ui.component</code>), raw pixel props (<code class="ic">box.padding/gap/width/height/columns</code>, <code class="ic">text.size</code>, <code class="ic">image.width/height</code>) are removed at compile time so all styling flows through tokens.`,
+		`Every Tessera element builder supports <code class="ic">.key(id)</code>, <code class="ic">.ref(ref)</code>, <code class="ic">.style(...inputs)</code>, <code class="ic">.theme(theme | false | null)</code>, <code class="ic">.group(name | true)</code>, <code class="ic">.on(event, handler)</code>, and <code class="ic">.children(...nodes)</code> (for container/text tags). Under a strict <code class="ic">DesignSystem</code> (<code class="ic">kit.screen</code> / <code class="ic">kit.component</code>), raw pixel props (<code class="ic">box.padding/gap/width/height/columns</code>, <code class="ic">text.size</code>, <code class="ic">image.width/height</code>) are removed at compile time so all styling flows through tokens.`,
 	)
 
 	const boxSection = section(
@@ -131,8 +131,7 @@ export const buildDocsPrimitives = (): string => {
 					label: "Revision-Rebased Input (TS)",
 					lang: "ts",
 					code: `import { UiSchema } from "@effect/ui"
-import { InputChange, InputState, screen } from "@mapletechlabs/tessera"
-import { TextField } from "@mapletechlabs/tessera/ui"
+import { InputChange, InputState, screen, TextField } from "@mapletechlabs/tessera"
 import { Schema } from "effect"
 
 const Msg = UiSchema.TaggedEnum({
@@ -148,8 +147,8 @@ export const DraftForm = screen({
 }).make({
   init: () => ({ draft: TextField.empty }), // { text: "", rev: 0, edit: 0 }
   update: {
-    // TextField.apply records the host's rev without overwriting newer local keystrokes
-    Edited: ($, { event }) => $.evolve({ draft: TextField.apply($.model.draft, event) }),
+    // TextField.changed records the host's rev without overwriting newer local keystrokes
+    Edited: ($, { event }) => $.evolve({ draft: TextField.changed($.model.draft, event) }),
     // TextField.set bumps \`edit\` so the host rebases any buffered keystrokes onto the new text
     Submitted: ($) => $.evolve({ draft: TextField.set($.model.draft, "") }),
   },
@@ -182,7 +181,7 @@ export const DraftForm = screen({
 					label: "Stateless Component with Typed Events",
 					lang: "ts",
 					code: `import { component } from "@mapletechlabs/tessera"
-import { uiStyles } from "@mapletechlabs/tessera/ui/style"
+import { kitStyles } from "@mapletechlabs/tessera/kit/style"
 import { Schema } from "effect"
 
 export const ActionChip = component({
@@ -196,14 +195,14 @@ export const ActionChip = component({
   view: (h, props, emit) =>
     h.pressable
       .selected(props.selected ?? false)
-      .style(uiStyles.button({ variant: "chip", size: "small" }))
+      .style(kitStyles.button({ variant: "secondary", size: "sm" }))
       .on("press", () => emit.toggle({ label: props.label }))
       .children(h.text(props.label)),
 })
 
 // Callers can pass key, style, theme, and group automatically:
 ActionChip(
-  { key: "rust", label: "SwiftUI", selected: true, theme: uiThemes.dense },
+  { key: "rust", label: "SwiftUI", selected: true, theme: kitThemes.compact },
   { toggle: ({ label }) => Msg.ToggleFilter({ label }) },
 )`,
 				},
@@ -344,7 +343,6 @@ const ReadOnlyMap = MapElements.subset(["mapView"])`,
 		eyebrow: "Docs · API Reference",
 		description:
 			"Complete API reference for Tessera's 5 core primitive builders, revision-rebased InputState, component/screen composition, TesseraCommand imperative refs, and custom vocabularies.",
-		section: "docs",
 		toc,
 		content:
 			universalNote +

@@ -4,7 +4,6 @@
  * numbered guide steps, side-by-side Do/Don't comparisons, and crisp property tables.
  */
 import { escapeHtml, highlight, type CodeLanguage } from "./highlight.ts"
-import { cls, uiStyles } from "./theme-data.ts"
 
 export interface CodeTab {
 	readonly label: string
@@ -179,6 +178,3 @@ export const compareCards = (opts: {
 		<pre class="code-pre"><code>${highlight(opts.badCode.replace(/^\n+|\n+$/g, ""), "ts")}</code></pre>
 	</div>
 </div>`
-
-export const badgePill = (label: string, tone: "neutral" | "accent" | "success" | "info" = "neutral"): string =>
-	`<span data-ts="box" class="${cls(uiStyles.badge({ tone, size: "small" }))}">${escapeHtml(label)}</span>`

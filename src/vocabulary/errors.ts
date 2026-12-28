@@ -54,14 +54,6 @@ export class InvalidReceiptError extends Schema.TaggedError<InvalidReceiptError>
 	}
 }
 
-export const HostCommandErrorSchema = Schema.Union([
-	MissingRefError,
-	CommandRefusedError,
-	CommandUnsupportedError,
-	CommandTimedOutError,
-	InvalidReceiptError,
-])
-
 export type HostCommandError =
 	| MissingRefError
 	| CommandRefusedError
@@ -69,14 +61,14 @@ export type HostCommandError =
 	| CommandTimedOutError
 	| InvalidReceiptError
 
-export class ReservedAnnotationNameError extends Schema.TaggedError<ReservedAnnotationNameError>()(
-	"ReservedAnnotationNameError",
+export class InvalidAnnotationNameError extends Schema.TaggedError<InvalidAnnotationNameError>()(
+	"InvalidAnnotationNameError",
 	{
 		annotation: Schema.String,
 	},
 ) {
 	override get message() {
-		return `Invalid or reserved annotation name: ${this.annotation}`
+		return `Invalid annotation name: ${this.annotation}`
 	}
 }
 
@@ -103,20 +95,3 @@ export class InvalidAnnotationValueError extends Schema.TaggedError<InvalidAnnot
 		return `Invalid value for annotation ${this.annotation}: ${this.reason}`
 	}
 }
-
-export class SystemPresentationUnavailableError extends Schema.TaggedError<SystemPresentationUnavailableError>()(
-	"SystemPresentationUnavailableError",
-	{
-		tag: Schema.String,
-	},
-) {
-	override get message() {
-		return `System presentation unavailable for ${this.tag}`
-	}
-}
-
-export type AnnotationError =
-	| ReservedAnnotationNameError
-	| InvalidAnnotationTargetError
-	| InvalidAnnotationValueError
-	| SystemPresentationUnavailableError

@@ -12,23 +12,49 @@ import { generateCss } from "./css.ts"
 import { generateJson, readJson } from "./json.ts"
 import { generateSwift } from "./swift.ts"
 import {
+	alpha,
 	composeStyles,
 	createEngine,
+	createTheme,
+	defineTokens,
 	dynamic,
 	style,
 	toHex,
+	variants,
 } from "../src/style/index.ts"
 import { compileDynamicInline, compileStyleAtoms } from "../src/style/internal.ts"
 import { bindRune } from "../src/style/rune.ts"
-import { uiStyles, uiThemes, uiTokens } from "../packages/tessera-ui/src/style/default/index.ts"
 
-const t = uiTokens
-const dense = uiThemes.dense
-const dark = uiThemes.dark
+const t = defineTokens({
+	palette: { white: "#ffffff", ink: "oklch(0.185 0 0)", blue: "#2563eb" },
+	space: { 0: 0, 2: 8 },
+	radius: { lg: 8, full: 9999 },
+	duration: { fast: 150 },
+	easing: { out: [0.23, 1, 0.32, 1] },
+	weight: { regular: 400 },
+	text: { body: { compact: { size: 16, lineHeight: 22 }, regular: { size: 14, lineHeight: 20 } } },
+}).extend((_, p) => ({
+	color: {
+		bg: { light: p.white, dark: p.ink },
+		fg: { light: p.ink, dark: p.white },
+		border: { light: alpha(p.ink, 0.1), dark: alpha(p.white, 0.1) },
+		primary: p.blue,
+	},
+})).extend((t) => ({
+	material: { floating: { kind: "glass", variant: "regular", fallback: t.color.bg } },
+}))
+const dense = createTheme(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
+const dark = createTheme(t, { name: "dark", colorScheme: "dark" })
+
+const pill = variants({
+	base: { background: t.color.primary, radius: t.radius.full },
+	variants: { plain: { true: { background: "transparent" }, false: { paddingX: t.space[2] } } },
+	compoundVariants: [{ when: { plain: true }, style: { paddingX: t.space[0] } }],
+})
 
 const probeStyles = {
-	plainPill: uiStyles.badge({ tone: "accent", appearance: "plain", pill: true }),
-	solidPill: uiStyles.badge({ tone: "accent", appearance: "solid", pill: true }),
+	plainPill: pill({ plain: true }),
+	solidPill: pill({ plain: false }),
 	denseBox: style({ paddingX: t.space[2], transition: t.duration.fast }),
 	unclampedRow: composeStyles(
 		style({ layout: "row", lineClamp: 2 }),
@@ -94,15 +120,15 @@ const decoded = Effect.runSync(readJson(json))
 assertEq("json version", decoded.version, 4)
 
 // 3. Rune symbolic snapshot check
-const runeMenu = rune.current(uiStyles.menuPanel)
+const runeMenu = rune.current(probeStyles.glassWithBg)
 assertEq("rune glass material", runeMenu.material, "glass")
 
 // 4. CSS + Swift generation
 const cssPlain = Effect.runSync(
-	generateCss({ tokens: t, themes: [dense, dark], styles: [uiStyles, probeStyles], layers: false }),
+	generateCss({ tokens: t, themes: [dense, dark], styles: [probeStyles], layers: false }),
 )
 const cssLayered = Effect.runSync(
-	generateCss({ tokens: t, themes: [dense, dark], styles: [uiStyles, probeStyles], layers: true }),
+	generateCss({ tokens: t, themes: [dense, dark], styles: [probeStyles], layers: true }),
 )
 const swift = Effect.runSync(
 	generateSwift({ tokens: t, themes: [dense, dark], namespace: "TesseraTheme" }),

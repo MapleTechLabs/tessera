@@ -557,6 +557,378 @@
             {
               "c": {},
               "d": {
+                "align": "center",
+                "background": {
+                  "$token": "color",
+                  "name": "input-surface"
+                },
+                "borderColor": {
+                  "$token": "color",
+                  "name": "input"
+                },
+                "borderWidth": 1,
+                "caretColor": {
+                  "$token": "color",
+                  "name": "primary"
+                },
+                "color": {
+                  "$token": "color",
+                  "name": "foreground"
+                },
+                "height": 36,
+                "layout": "row",
+                "minWidth": {
+                  "$token": "space",
+                  "name": "0"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "3"
+                },
+                "placeholderColor": {
+                  "$token": "color",
+                  "name": "muted-foreground"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "md"
+                },
+                "shadow": {
+                  "$token": "shadow",
+                  "name": "surface"
+                },
+                "text": {
+                  "$token": "text",
+                  "name": "body"
+                },
+                "transition": {
+                  "duration": {
+                    "$token": "duration",
+                    "name": "fast"
+                  },
+                  "easing": {
+                    "$token": "easing",
+                    "name": "out"
+                  },
+                  "property": [
+                    "colors",
+                    "shadow"
+                  ]
+                },
+                "width": "full"
+              }
+            },
+            {
+              "c": {
+                "sizeClass": "regular"
+              },
+              "d": {
+                "height": 32
+              }
+            },
+            {
+              "c": {
+                "interaction": "hover"
+              },
+              "d": {
+                "borderColor": {
+                  "$token": "color",
+                  "name": "border-strong"
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "focusWithin"
+              },
+              "d": {
+                "borderColor": {
+                  "$token": "color",
+                  "name": "ring"
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "focusVisible"
+              },
+              "d": {
+                "focusRing": {
+                  "color": {
+                    "$token": "color",
+                    "name": "ring"
+                  },
+                  "offset": 1,
+                  "width": 2
+                }
+              }
+            },
+            {
+              "c": {
+                "state": "disabled"
+              },
+              "d": {
+                "cursor": "not-allowed",
+                "opacity": 0.64
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        17,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "columnGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "grow": 1,
+                "layout": "row",
+                "minWidth": {
+                  "$token": "space",
+                  "name": "0"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "width": "full"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        18,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "align": "center",
+                "color": {
+                  "$token": "color",
+                  "name": "foreground"
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "cursor": "pointer",
+                "justify": "between",
+                "layout": "row",
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "1.5"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "1.5"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "sm"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "2"
+                },
+                "text": {
+                  "$token": "text",
+                  "name": "sm"
+                },
+                "transition": {
+                  "duration": {
+                    "$token": "duration",
+                    "name": "micro"
+                  },
+                  "easing": {
+                    "$token": "easing",
+                    "name": "out"
+                  },
+                  "property": "colors"
+                },
+                "width": "full"
+              }
+            },
+            {
+              "c": {
+                "interaction": "hover"
+              },
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "accent"
+                }
+              }
+            },
+            {
+              "c": {
+                "interaction": "focusVisible"
+              },
+              "d": {
+                "focusRing": {
+                  "color": {
+                    "$token": "color",
+                    "name": "ring"
+                  },
+                  "offset": 0,
+                  "width": 2
+                }
+              }
+            },
+            {
+              "c": {
+                "state": "selected"
+              },
+              "d": {
+                "background": {
+                  "$token": "color",
+                  "name": "accent"
+                },
+                "fontWeight": {
+                  "$token": "weight",
+                  "name": "medium"
+                }
+              }
+            },
+            {
+              "c": {
+                "state": "disabled"
+              },
+              "d": {
+                "cursor": "not-allowed",
+                "opacity": 0.64
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        19,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
+                "borderColor": {
+                  "$token": "color",
+                  "name": "border"
+                },
+                "borderWidth": 1,
+                "color": {
+                  "$token": "color",
+                  "name": "popover-foreground"
+                },
+                "columnGap": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "layout": "column",
+                "material": {
+                  "$token": "material",
+                  "name": "popover"
+                },
+                "maxWidth": 280,
+                "minWidth": 180,
+                "paddingBottom": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "paddingEnd": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "paddingStart": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "paddingTop": {
+                  "$token": "space",
+                  "name": "1"
+                },
+                "radiusBottomEnd": {
+                  "$token": "radius",
+                  "name": "xl"
+                },
+                "radiusBottomStart": {
+                  "$token": "radius",
+                  "name": "xl"
+                },
+                "radiusTopEnd": {
+                  "$token": "radius",
+                  "name": "xl"
+                },
+                "radiusTopStart": {
+                  "$token": "radius",
+                  "name": "xl"
+                },
+                "rowGap": {
+                  "$token": "space",
+                  "name": "0.5"
+                },
+                "shadow": {
+                  "$token": "shadow",
+                  "name": "md"
+                },
+                "zIndex": 20
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "style",
+        20,
+        {
+          "e": [
+            {
+              "c": {},
+              "d": {
                 "columnGap": {
                   "$token": "space",
                   "name": "4"
@@ -589,7 +961,7 @@
       ],
       [
         "style",
-        17,
+        21,
         {
           "e": [
             {
@@ -737,7 +1109,7 @@
       ],
       [
         "style",
-        18,
+        22,
         {
           "e": [
             {
@@ -789,7 +1161,7 @@
       ],
       [
         "style",
-        19,
+        23,
         {
           "e": [
             {
@@ -2586,87 +2958,208 @@
         null
       ],
       [
+        "create",
+        26,
+        "ts:input"
+      ],
+      [
         "props",
-        11,
+        26,
         {
-          "style": 16
+          "style": 16,
+          "kind": "password",
+          "label": "Token",
+          "value": ""
         }
       ],
       [
         "insert",
-        1,
         11,
+        26,
         null
       ],
       [
         "create",
-        26,
+        27,
         "ts:box"
       ],
       [
         "create",
-        27,
+        28,
+        "ts:box"
+      ],
+      [
+        "create",
+        29,
         "ts:pressable"
       ],
       [
         "create",
-        28,
+        30,
+        "ts:box"
+      ],
+      [
+        "create",
+        31,
         "ts:text"
       ],
       [
         "create",
-        29,
+        32,
         "#text"
       ],
       [
         "text",
-        29,
-        "Deploy"
+        32,
+        "Duplicate"
       ],
       [
         "insert",
-        28,
-        29,
+        31,
+        32,
         null
       ],
       [
         "insert",
-        27,
-        28,
+        30,
+        31,
         null
       ],
       [
         "props",
-        27,
+        30,
         {
-          "style": 17,
-          "label": "Deploy"
+          "style": 17
         }
       ],
       [
         "insert",
-        26,
-        27,
+        29,
+        30,
         null
       ],
       [
         "props",
-        26,
+        29,
         {
+          "label": "Duplicate",
           "style": 18
         }
       ],
       [
         "insert",
+        28,
+        29,
+        null
+      ],
+      [
+        "props",
+        28,
+        {
+          "style": 19
+        }
+      ],
+      [
+        "insert",
+        27,
+        28,
+        null
+      ],
+      [
+        "props",
+        27,
+        {
+          "disclosure": "More"
+        }
+      ],
+      [
+        "insert",
+        11,
+        27,
+        null
+      ],
+      [
+        "props",
+        11,
+        {
+          "style": 20
+        }
+      ],
+      [
+        "insert",
         1,
-        26,
+        11,
+        null
+      ],
+      [
+        "create",
+        33,
+        "ts:box"
+      ],
+      [
+        "create",
+        34,
+        "ts:pressable"
+      ],
+      [
+        "create",
+        35,
+        "ts:text"
+      ],
+      [
+        "create",
+        36,
+        "#text"
+      ],
+      [
+        "text",
+        36,
+        "Deploy"
+      ],
+      [
+        "insert",
+        35,
+        36,
+        null
+      ],
+      [
+        "insert",
+        34,
+        35,
+        null
+      ],
+      [
+        "props",
+        34,
+        {
+          "style": 21,
+          "label": "Deploy"
+        }
+      ],
+      [
+        "insert",
+        33,
+        34,
+        null
+      ],
+      [
+        "props",
+        33,
+        {
+          "style": 22
+        }
+      ],
+      [
+        "insert",
+        1,
+        33,
         null
       ],
       [
         "props",
         1,
         {
-          "style": 19,
+          "style": 23,
           "theme": "kit-light-i1l1a4"
         }
       ],
@@ -2691,7 +3184,7 @@
     "ops": [
       [
         "style",
-        20,
+        24,
         {
           "e": [
             {
@@ -2765,7 +3258,7 @@
       ],
       [
         "style",
-        21,
+        25,
         {
           "e": [
             {
@@ -4185,14 +4678,14 @@
         "props",
         8,
         {
-          "style": 20
+          "style": 24
         }
       ],
       [
         "props",
         16,
         {
-          "style": 21
+          "style": 25
         }
       ],
       [
@@ -4217,6 +4710,19 @@
             },
             "s": 13
           }
+        }
+      ],
+      [
+        "text",
+        36,
+        "Deployed"
+      ],
+      [
+        "props",
+        34,
+        {
+          "disabled": true,
+          "label": "Deployed"
         }
       ],
       [

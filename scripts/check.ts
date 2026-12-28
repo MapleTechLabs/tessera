@@ -1,8 +1,7 @@
-/** Runs every step of `bun run check` in three lanes and prints each step's output once it ends. */
+/** Runs every step of `bun run check` at the same time and prints each step's output once it ends. */
 import { spawn } from "node:child_process"
 
-// The generated sites, icons and packed tarballs share files on disk, so they stay in order.
-const lanes = [["typecheck"], ["test"], ["icons --check", "docs", "docs:kit", "check:consumer"]]
+const lanes = [["typecheck"], ["test"], ["docs"], ["check:consumer"]]
 
 const run = (step: string) =>
 	new Promise<boolean>((done) => {

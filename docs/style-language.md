@@ -99,7 +99,7 @@ h.box
 
 `createStyles(map)` groups any mix of plain style definitions, `variants(...)`, and `dynamic(...)` into one co-located object. `composeStyles(...inputs)` merges styles left-to-right (supporting nested arrays and falsy entries) and interns results via a `WeakMap` trie so repeated compositions return identical references (`===`).
 
-Attach styles and themes to any builder (`.style(a, cond && b)`, `.theme(cond && dense)`, `.group("option")`) or pass `style` / `theme` / `group` props directly to any `component(...)` or `@mapletechlabs/tessera-ui` control (`Button({ label: "Save", style: s.accent, theme: dense }, { press })`) — `component(...)` automatically composes caller-supplied `style`, `theme`, and `group` onto its returned root element.
+Attach styles and themes to any builder (`.style(a, cond && b)`, `.theme(cond && dense)`, `.group("option")`) or pass `style` / `theme` / `group` props directly to any `component(...)` or kit control (`Button({ label: "Save", style: s.accent, theme: dense }, { press })`) — `component(...)` automatically composes caller-supplied `style`, `theme`, and `group` onto its returned root element.
 
 On the web, changing the theme of an element that is on the page shows the new values at once: transitions do not run for what the theme changes, and still run for everything else.
 
