@@ -78,12 +78,19 @@ final class Stage {
     /// Clicks at a point, from the top left.
     func click(_ x: CGFloat, _ y: CGFloat) {
         let point = NSPoint(x: x, y: Self.size.height - y)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            let event = NSEvent.mouseEvent(
+        func event(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.mouseEvent(
                 with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )!
-            window.sendEvent(event)
+        }
+        // A control of AppKit's, as macOS 15 has for a button, waits for the release before it returns from the press.
+        let app = NSApplication.shared
+        app.postEvent(event(.leftMouseUp), atStart: false)
+        window.sendEvent(event(.leftMouseDown))
+        draw()
+        if let release = app.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) {
+            window.sendEvent(release)
             draw()
         }
     }
