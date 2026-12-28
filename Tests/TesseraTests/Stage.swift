@@ -29,8 +29,11 @@ final class Stage {
         overlaysScrollBars
         var post: (String) -> Void = { _ in }
         host = TesseraHost { post($0) }
-        view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height)
+        let screen = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height)
             .environment(\._accessibilityReduceMotion, reducesMotion))
+        // The window has the size. On macOS 15 no field takes the focus in a view that also sizes its window.
+        screen.sizingOptions = []
+        view = screen
         window = HiddenWindow(Self.size)
         window.contentView = view
         window.orderBack(nil)
