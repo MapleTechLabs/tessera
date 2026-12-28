@@ -22,9 +22,13 @@ concurrency:
 jobs:
   test:
     runs-on: macos-15-intel
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Unbuffered, or the log of a test that hangs does not say which.
       - run: swift test
+        env:
+          NSUnbufferedIO: "YES"
 
   ios:
     runs-on: macos-15-intel

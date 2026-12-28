@@ -46,18 +46,113 @@ extension TesseraNode {
     var hasLargeTitle: Bool { bars.contains { $0.string("titleSize") == "large" } }
 }
 
+/// An element of a bar, with what it takes over from the boxes around it, which are not drawn themselves.
+struct BarTool {
+    let node: TesseraNode
+    let inherited: TesseraInherited
+}
+
+extension TesseraNode {
+    /// Whether the app draws this one itself, instead of the system.
+    fileprivate var isRegistered: Bool { host?.isRegistered(tag) == true }
+    private var isSearch: Bool { tag == "ts:search" && !isRegistered }
+
+    /// What a `bar` holds for the system's bar, also where boxes stand around it. A bar in a bar has its own.
+    func tools(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> [BarTool] {
+        children.flatMap { child -> [BarTool] in
+            if child.isBar || child.isSearch { return [] }
+            let element = resolver.element(child, in: inherited)
+            if element.style.isHidden == true { return [] }
+            return child.tag == "ts:box" && !child.isModal && !child.isRegistered
+                ? child.tools(in: element.passedDown, resolver) : [BarTool(node: child, inherited: inherited)]
+        }
+    }
+
+    /// What a `menu` holds that is not hidden.
+    func menuParts(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> [TesseraNode] {
+        children.filter { resolver.element($0, in: inherited).style.isHidden != true }
+    }
+
+    private func search(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> TesseraNode? {
+        let element = resolver.element(self, in: inherited)
+        if isModal || element.style.isHidden == true { return nil }
+        if isSearch { return self }
+        let passed = element.passedDown
+        // A bar in this one is asked by itself, once it is ready.
+        return children.lazy.filter { !$0.isBar }.compactMap { $0.search(in: passed, resolver) }.first
+    }
+
+    /// The page's search field, which there can be only one of.
+    func searchField(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> TesseraNode? {
+        func field(in bars: [TesseraNode]) -> TesseraNode? {
+            bars.lazy.compactMap { $0.search(in: inherited, resolver) }.first
+        }
+        // One that is still loading keeps the place of the real one.
+        return field(in: readyBars) ?? field(in: bars)
+    }
+
+    /// The pickers of a `menu`, and whether one of them leaves something out.
+    fileprivate var isNarrowed: Bool {
+        flag("active") || children.contains { $0.tag == "ts:picker" && $0.flag("narrows") && ($0.chosen ?? 0) > 0 }
+    }
+}
+
 /// The tools of a page's bars on one side.
 struct BarTools: View {
-    let tools: [TesseraNode]
+    /// One button of the bar. Menus of the same name are one, wherever in the page their parts stand.
+    private struct Tool: Identifiable {
+        let inherited: TesseraInherited
+        var nodes: [TesseraNode]
+        var id: Int { nodes[0].id }
+    }
+
+    private let tools: [Tool]
+
+    init(tools: [BarTool]) {
+        var joined: [Tool] = []
+        for tool in tools {
+            let node = tool.node, name = node.string("label")
+            if node.tag == "ts:menu", !name.isEmpty, !node.isRegistered,
+               let index = joined.firstIndex(where: { $0.nodes[0].tag == "ts:menu" && $0.nodes[0].string("label") == name }) {
+                joined[index].nodes.append(node)
+            } else {
+                joined.append(Tool(inherited: tool.inherited, nodes: [node]))
+            }
+        }
+        self.tools = joined
+    }
 
     var body: some View {
         ForEach(tools) { tool in
-            switch tool.tag {
-            case "ts:action": BarAction(node: tool)
-            case "ts:menu": BarMenu(node: tool)
-            default: TesseraChildren([tool])
+            let node = tool.nodes[0]
+            Group {
+                switch node.isRegistered ? "" : node.tag {
+                case "ts:action": BarAction(node: node)
+                case "ts:button": BarButton(node: node)
+                case "ts:menu": BarMenu(nodes: tool.nodes)
+                default: TesseraChildren([node])
+                }
             }
+            .environment(\.tesseraInherited, tool.inherited)
         }
+    }
+}
+
+/// A `button` of the page that stands in the bar, which has a look of its own for it.
+private struct BarButton: View {
+    let node: TesseraNode
+
+    var body: some View {
+        let isDestructive = node.string("role") == "destructive", symbol = node.string("symbol")
+        let label = node.string("label"), words = node.string("words")
+        Button(role: isDestructive ? .destructive : nil) { node.pressFelt() } label: {
+            if node.flag("busy") { ProgressView().controlSize(.small) }
+            else if symbol.isEmpty { Text(verbatim: words) }
+            else { Image(systemName: symbol) }
+        }
+        .tint(isDestructive ? .red : .primary)
+        .disabled(node.flag("disabled"))
+        .accessibilityLabelIfPresent(label.isEmpty ? words : label)
     }
 }
 
@@ -76,26 +171,45 @@ private struct BarAction: View {
 }
 
 private struct BarMenu: View {
-    let node: TesseraNode
+    let nodes: [TesseraNode]
+    @Environment(\.tesseraInherited) private var inherited
+    private let resolver = TesseraResolver()
+
+    init(nodes: [TesseraNode]) { self.nodes = nodes }
 
     var body: some View {
-        let isActive = node.flag("active")
+        let isActive = nodes.contains(where: \.isNarrowed)
         Menu {
-            ForEach(node.children) { child in
+            ForEach(nodes.flatMap { $0.menuParts(in: inherited, resolver) }) { child in
                 switch child.tag {
+                case _ where child.isRegistered: TesseraChildren([child])
                 case "ts:choices": ChoicePicker(node: child)
+                case "ts:picker": MenuPicker(node: child)
                 case "ts:action": MenuAction(node: child)
                 default: let _ = Undrawn.report(tag: child.tag)
                 }
             }
         } label: {
-            Named(words: node.string("label"), symbol: node.string("symbol"))
+            Named(words: nodes[0].string("label"), symbol: nodes[0].string("symbol"))
         }
         // As a button it takes a button's look, which a menu in a bar otherwise ignores.
         .menuStyle(.button)
         .tint(isActive ? nil : .primary)
         .modifier(Prominent(isOn: isActive))
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+}
+
+/// A `picker` in a menu. More than a few choices are a menu of their own.
+private struct MenuPicker: View {
+    let node: TesseraNode
+
+    var body: some View {
+        Group {
+            if node.choices.count > 3 { OptionPicker(node: node).pickerStyle(.menu) }
+            else { OptionPicker(node: node).pickerStyle(.inline) }
+        }
+        .disabled(node.flag("disabled"))
     }
 }
 

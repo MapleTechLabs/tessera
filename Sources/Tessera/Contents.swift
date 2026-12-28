@@ -56,6 +56,7 @@ private struct Scrolling: View {
     private func scroller(_ style: TesseraStyle) -> some View {
         let node = element.node
         return ScrollView(axes) { Arranged(element: element, style: style, nodes: nodes, viewport: viewport, window: window) }
+            .modifier(Scrolled(node: node, axes: axes))
             .scrollIndicators(style.hidesScrollIndicators ? .hidden : .automatic)
             .scrollClipDisabled(axes == .horizontal)
             .scrollBounceBehavior(.basedOnSize, axes: axes)

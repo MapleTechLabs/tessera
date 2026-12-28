@@ -311,6 +311,13 @@ it("honors CommandTimeout via Context.Reference and TestClock without wall-clock
 		yield* Effect.yieldNow
 		yield* TestClock.adjust("100 millis")
 		const outcome = yield* Fiber.join(fiber)
+		// Swift gives up as soon as its caller does. It knows the default.
+		yield* Effect.forkChild(Effect.result(host.setFocus(field, true)))
+		yield* Effect.yieldNow
+		yield* TestClock.adjust("100 millis")
+		const sent = (yield* (yield* NativeTestHarness).takeBatches).flatMap(({ ops }) => ops.filter((op) => op[0] === "command"))
+		expect(sent.map((op) => op.slice(3))).toEqual([["focus", null, 100], ["focus", null]])
+		yield* TestClock.adjust("3 seconds")
 		expect(Result.isFailure(outcome)).toBe(true)
 		if (Result.isFailure(outcome)) {
 			expect(outcome.failure._tag).toBe("CommandTimedOutError")

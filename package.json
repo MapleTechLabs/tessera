@@ -51,7 +51,6 @@
 		"./kit": "./packages/tessera-kit/src/index.ts",
 		"./kit/style": "./packages/tessera-kit/src/style/index.ts",
 		"./kit/components": "./packages/tessera-kit/src/components/index.ts",
-		"./kit/host": "./packages/tessera-kit/src/host.ts",
 		"./kit/*": "./packages/tessera-kit/src/*.ts",
 		"./*": "./src/*.ts"
 	},

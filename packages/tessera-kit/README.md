@@ -15,9 +15,9 @@ Cross-platform [Tessera UI](https://tessera.dev/ui) built natively on [Tessera](
   - **Forms & Inputs**: `Input`, `Textarea`, `InputGroup`, `Field`, `Fieldset`, `Form`, `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Switch`, `Slider`, `NumberField`, `OTPField`, `Calendar`, `DatePicker`
   - **Navigation**: `Tabs`, `Accordion`, `Collapsible`, `Breadcrumb`, `Pagination`, `Sidebar`
   - **Overlays & Pickers**: `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `PreviewCard` (`HoverCard`), `Menu` (`DropdownMenu`), `ContextMenu`, `Select`, `Combobox`, `Autocomplete`, `Command`, `Toast`
-- **Adaptive native host mapping** (`@mapletechlabs/tessera-kit/host`):
-  - `KitSwitch`, `KitDialog`, `KitSheet`, `KitMenu`, `KitSelect`, `KitDatePicker`, `KitSlider`
-  - Swap `KitPortableLayer` (styled 5-primitive default) for `KitAppleLayer` + `KitAppleElements` to bind the exact same screens to native SwiftUI controls via `host.register(...)`.
+- **The system's own controls in an app**: `Switch`, `Select`, `RadioGroup` and `CheckboxGroup` have a `native` view beside
+  the portable one. An app of `TesseraScript` draws that, with nothing to register, and the screens stay the same. Give
+  your own `kitComponent` one the same way.
 
 ## Quick start
 

@@ -87,6 +87,8 @@ final class StyleSheet: Sendable {
     /// Whether it may be a row, and one that scrolls sideways.
     let isRow: Bool
     let isStrip: Bool
+    /// Whether it scrolls in some state, either way.
+    let mayScroll: Bool
     @MainActor private var resolved: [StyleContext: TesseraStyle] = [:]
 
     convenience init(_ style: Value) {
@@ -119,6 +121,7 @@ final class StyleSheet: Sendable {
         let all = [base] + rules.map(\.declarations)
         isRow = all.contains { ["row", "inline-row"].contains($0["layout"]?.stringValue) }
         isStrip = all.contains { $0["overflow"]?.stringValue == "scrollX" }
+        mayScroll = all.contains { ["scrollX", "scrollY", "scroll"].contains($0["overflow"]?.stringValue) }
         Undrawn.report(properties: properties)
     }
 

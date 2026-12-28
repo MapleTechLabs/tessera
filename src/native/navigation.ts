@@ -76,7 +76,8 @@ export const navigation = {
 		},
 	}),
 	/**
-	 * What a page puts in the bar over it: `action`s, `menu`s and anything else, drawn there and not where it stands.
+	 * What a page puts in the bar over it: `action`s, `button`s, `menu`s, a `search` and anything else, drawn there and
+	 * not where it stands. Boxes around them do not count.
 	 *
 	 * It may stand anywhere in the page. Those of one page are joined in the order they are read.
 	 */
@@ -104,14 +105,18 @@ export const navigation = {
 		},
 		events: { press: Schema.Struct({}) },
 	}),
-	/** A button in a `bar` that opens a menu of `choices` and `action`s. */
+	/**
+	 * A button in a `bar` that opens a menu of `choices`, `picker`s and `action`s.
+	 *
+	 * Those with the same `label` are one, so that each filter of a page may stand with what it filters.
+	 */
 	menu: defineElement({
 		content: "elements",
 		props: {
 			label: text,
 			/** The name of one of the system's symbols. */
 			symbol: text,
-			/** Fills the button with the accent, such as while a filter is on. */
+			/** Fills the button with the accent, such as while a filter is on. A `picker` that `narrows` does so itself. */
 			active: flag,
 		},
 	}),

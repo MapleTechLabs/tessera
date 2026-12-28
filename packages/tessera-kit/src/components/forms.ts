@@ -341,12 +341,39 @@ export interface CheckboxGroupProps {
 
 const StringArray = Schema.Array(Schema.String)
 
+/** Whether the system's rows can show a group: they hold options alone, one below the other, and have no look for an invalid one. */
+const isPlainGroup = <P extends Pick<CheckboxGroupProps | RadioGroupProps, "options" | "orientation" | "invalid" | "children">>(
+	p: P,
+): p is P & { readonly options: NonNullable<P["options"]> } =>
+	p.options !== undefined && p.children === undefined && !p.invalid && p.orientation !== "horizontal"
+
 export const CheckboxGroup = kitComponent<
 	CheckboxGroupProps,
 	{ readonly change: Schema.Struct<{ readonly value: typeof StringArray }> }
 >({
 	name: "CheckboxGroup",
 	events: { change: Schema.Struct({ value: StringArray }) },
+	native: (h, p, on) => {
+		if (!isPlainGroup(p)) return undefined
+		const selected = p.value ?? []
+		return h.box.style(kitStyles.stack({ gap: 2 })).children(
+			p.label !== undefined && Label({ text: p.label, disabled: p.disabled }),
+			h.rows.label(p.label).children(
+				p.options.map((opt) => {
+					const checked = selected.includes(opt.value)
+					return h.row
+						.key(opt.value)
+						.label(opt.label)
+						.detail(opt.description)
+						.selected(checked)
+						.disabled(Boolean(p.disabled || opt.disabled))
+						.on("press", () =>
+							on.change?.({ value: checked ? selected.filter((v) => v !== opt.value) : [...selected, opt.value] }),
+						)
+				}),
+			),
+		)
+	},
 	view: (h, p, on) => {
 		const selected = p.value ?? []
 		return h.box
@@ -454,6 +481,23 @@ export const RadioGroup = kitComponent<
 >({
 	name: "RadioGroup",
 	events: { change: Schema.Struct({ value: Schema.String }) },
+	native: (h, p, on) =>
+		isPlainGroup(p)
+			? h.box.style(kitStyles.stack({ gap: 2 })).children(
+					p.label !== undefined && Label({ text: p.label, disabled: p.disabled }),
+					h.rows.label(p.label).children(
+						p.options.map((opt) =>
+							h.row
+								.key(opt.value)
+								.label(opt.label)
+								.detail(opt.description)
+								.selected(opt.value === p.value)
+								.disabled(Boolean(p.disabled || opt.disabled))
+								.on("press", () => on.change?.({ value: opt.value })),
+						),
+					),
+				)
+			: undefined,
 	view: (h, p, on) =>
 		h.box
 			.label(p.label)
@@ -506,6 +550,16 @@ export const Switch = kitComponent<
 >({
 	name: "Switch",
 	events: { change: Schema.Struct({ checked: Schema.Boolean }) },
+	// The system draws a switch with its words, reads those out and has one size, so any other stays the kit's.
+	native: (h, p, on) =>
+		p.label === undefined || (p.ariaLabel ?? p.label) !== p.label || p.size === "sm"
+			? undefined
+			: h.toggle
+					.label(p.label)
+					.detail(p.description)
+					.checked(Boolean(p.checked))
+					.disabled(Boolean(p.disabled))
+					.on("change", ({ checked }) => on.change?.({ checked })),
 	view: (h, p, on) => {
 		const checked = Boolean(p.checked)
 		const size = p.size ?? "default"

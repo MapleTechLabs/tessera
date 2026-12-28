@@ -5,6 +5,8 @@ import type { Json } from "./wire.ts"
 export interface ScriptHandlers {
 	/** One message from the Tessera host: an event, a reply or a request to resync. */
 	readonly receive: (message: string) => void
+	/** Several messages at once, as a JSON array: all that came while the script was busy. */
+	readonly receiveMany?: (messages: string) => void
 	/** Follows a link that was pressed, or one the system opened the app with. */
 	readonly open: (href: string) => void
 	/** The screen was busy this long with the batches before. */

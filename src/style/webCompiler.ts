@@ -232,6 +232,12 @@ export const BASE_RESET_CSS = `
 :where([data-ts="box"][data-hidden], [data-ts="box"] > [data-ts-content][data-hidden]) {
   --ts-visibility: none;
 }
+:where([data-ts="text"]) {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
 :where([data-ts="pressable"]) {
   font: inherit;
   color: inherit;

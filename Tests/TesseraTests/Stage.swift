@@ -24,11 +24,13 @@ final class Stage {
     var title = "before"
     private(set) var context: TesseraElement?
 
-    init() {
+    /// Animations stand still while the display sleeps, and on a Mac without one: `reducesMotion` does without them.
+    init(reducesMotion: Bool = false) {
         overlaysScrollBars
         var post: (String) -> Void = { _ in }
         host = TesseraHost { post($0) }
-        view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height))
+        view = NSHostingView(rootView: TesseraView(host: host).frame(width: Self.size.width, height: Self.size.height)
+            .environment(\._accessibilityReduceMotion, reducesMotion))
         window = HiddenWindow(Self.size)
         window.contentView = view
         window.orderBack(nil)
@@ -76,12 +78,19 @@ final class Stage {
     /// Clicks at a point, from the top left.
     func click(_ x: CGFloat, _ y: CGFloat) {
         let point = NSPoint(x: x, y: Self.size.height - y)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            let event = NSEvent.mouseEvent(
+        func event(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.mouseEvent(
                 with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )!
-            window.sendEvent(event)
+        }
+        // A control of AppKit's, as macOS 15 has for a button, waits for the release before it returns from the press.
+        let app = NSApplication.shared
+        app.postEvent(event(.leftMouseUp), atStart: false)
+        window.sendEvent(event(.leftMouseDown))
+        draw()
+        if let release = app.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) {
+            window.sendEvent(release)
             draw()
         }
     }

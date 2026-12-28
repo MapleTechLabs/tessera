@@ -97,6 +97,27 @@ interface Account {
 const account = nativeObject<Account>("account") // undefined where the app exposes none
 ```
 
+## The system's own controls
+
+`button`, `picker` with its `choice`s, `search`, `rows` of `row`s and `toggle`s, `stepper` and `confirm` are the system's. `layerScriptHost` knows them and the Swift package draws them, so there is nothing to list or to register. [`src/native/controls.ts`](../src/native/controls.ts) says what each takes.
+
+Pages should not have to know which platform they are on. Give a control of your design system a `native` view beside its `view`, with the same props and events:
+
+```ts
+export const Switch = kitComponent<SwitchProps, typeof events>({
+	name: "Switch",
+	events,
+	view: (h, p, on) => h.pressable.selected(p.checked).on("press", () => on.change?.({ checked: !p.checked })).children(/* … */),
+	native: (h, p, on) =>
+		h.toggle.label(p.label).checked(p.checked).on("change", ({ checked }) => on.change?.({ checked })),
+})
+```
+
+- An app of `TesseraScript` draws `native`, and every other host `view`. Where `native` gives `undefined`, the app draws `view` too. `Switch`, `Select`, `RadioGroup` and `CheckboxGroup` of the [kit](../packages/tessera-kit/README.md) work like this.
+- A control shows what someone chose at once. If the script has not taken it over after a second, it goes back.
+- Your own `host.register("toggle") { … }` takes the place of Tessera's view.
+- `drawsNatively()` from `@mapletechlabs/tessera/platform` says whether it is an app, for the rare thing that is not a control.
+
 ## Tabs, pages and Back
 
 `native/navigation` has the system's tab bar and navigation stacks as elements, and a Router history that keeps a stack of pages for each tab. Pages are drawn by the same screens as on the web, with the same links.
@@ -171,6 +192,8 @@ h.bar.title("Base Set").titleSize("large").children(
 - The page is called by the first `bar` with a `title`, then by the `title` of the `screen`, then by its first level 1 heading. A `large` title stands over the page, so leave out a heading that says the same.
 - A large title is in the system's font, and it is what the page on top calls its way back: `backTitle` is for pages without one.
 - What `host.isPlaceholder` says is still loading stays out of the bar. Give the placeholder a `bar` with `titleSize("large")` too, and the room for the title is kept until it comes.
+- Menus with the same `label` are one button, wherever in the page they stand. So each filter can bring its own `menu` with its [`picker`](#the-systems-own-controls), and there is one "Sort and filter". A `picker` that `narrows` lights it while it is not on its first choice.
+- A `search` in a `bar` is the system's search field. There is one to a page.
 - `place("leading")` puts it on the other side. Elements other than `action` and `menu` are drawn in the bar as they are, and the slots of `screen` work as before, ahead of these.
 - VoiceOver calls an `active` menu selected on iOS 26, but iOS 27 leaves that out. Say it in the `label` where it matters.
 - In a sheet a `bar` is not drawn, as there is none over it.

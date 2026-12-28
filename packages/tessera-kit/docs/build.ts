@@ -66,7 +66,7 @@ interface ComponentDoc {
 	readonly description: string
 	readonly exports: readonly string[]
 	readonly primitives: string
-	readonly appleHost?: string
+	readonly native?: string
 	readonly code: string
 	readonly previewKey: string
 }
@@ -269,6 +269,7 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Provides shared multi-select state to related checkboxes.",
 		exports: ["CheckboxGroup"],
 		primitives: "box + pressable + text",
+		native: "SwiftUI.Button, in a group of rows",
 		code: `CheckboxGroup(
   {
     label: "Build targets",
@@ -371,7 +372,6 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Trigger control paired with an interactive cross-platform Calendar.",
 		exports: ["DatePicker"],
 		primitives: "box + pressable + text",
-		appleHost: "KitDatePicker -> SwiftUI.DatePicker (KitAppleLayer)",
 		code: `DatePicker(
   { label: "Launch date", value: m.date, open: m.open, clearable: true },
   {
@@ -388,7 +388,6 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Modal overlay rendering to <dialog> on Web and .sheet on SwiftUI.",
 		exports: ["Dialog", "DialogTrigger", "DialogPopup", "DialogHeader", "DialogTitle", "DialogDescription", "DialogPanel", "DialogFooter", "DialogClose"],
 		primitives: "box(modal) + pressable + text",
-		appleHost: "KitDialog -> SwiftUI .sheet (KitAppleLayer)",
 		code: `Dialog(
   {
     open: m.open,
@@ -571,7 +570,6 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Floating frosted-material action menu with shortcuts & check items.",
 		exports: ["Menu", "MenuTrigger", "MenuPopup", "MenuGroup", "MenuGroupLabel", "MenuItem", "MenuCheckboxItem", "MenuRadioItem", "MenuSeparator", "MenuShortcut", "DropdownMenu"],
 		primitives: "box + pressable + text",
-		appleHost: "KitMenu -> SwiftUI.Menu (KitAppleLayer)",
 		code: `Menu({
   open: m.open,
   trigger: MenuTrigger({ label: "Actions" }, { toggle: () => Msg.Toggle() }),
@@ -688,6 +686,7 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Mutually exclusive options presented as crisp radio buttons.",
 		exports: ["RadioGroup", "Radio", "RadioGroupItem"],
 		primitives: "box + pressable + text",
+		native: "SwiftUI.Button, in a group of rows",
 		code: `RadioGroup(
   {
     label: "Deployment tier",
@@ -718,7 +717,7 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Dropdown picker with selected checkmark and native SwiftUI mapping.",
 		exports: ["Select", "SelectTrigger", "SelectValue", "SelectPopup", "SelectGroup", "SelectGroupLabel", "SelectItem", "SelectSeparator"],
 		primitives: "box + pressable + text",
-		appleHost: "KitSelect -> SwiftUI.Picker (KitAppleLayer)",
+		native: "SwiftUI.Picker, which opens by itself: `open` and `openChange` do nothing there",
 		code: `Select(
   {
     label: "Host target",
@@ -750,7 +749,6 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Slide-over flyout panel supporting all four edges and inset framing.",
 		exports: ["Sheet", "SheetTrigger", "SheetPopup", "SheetHeader", "SheetTitle", "SheetDescription", "SheetPanel", "SheetFooter", "SheetClose"],
 		primitives: "box(modal) + pressable + text",
-		appleHost: "KitSheet -> SwiftUI .sheet (KitAppleLayer)",
 		code: `Sheet(
   { open: m.open, side: "right", variant: "inset", title: "Inspector" },
   { dismiss: () => Msg.Close() },
@@ -795,7 +793,6 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Continuous range control compiling to range input & SwiftUI Slider.",
 		exports: ["Slider", "SliderValue"],
 		primitives: "box + input(range) + text",
-		appleHost: "KitSlider -> SwiftUI.Slider (KitAppleLayer)",
 		code: `Slider(
   { label: "Opacity", value: m.opacity, min: 0, max: 100, showValue: true },
   { change: ({ value }) => Msg.SetOpacity({ value }) },
@@ -819,7 +816,7 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Binary toggle pill switch with optional native SwiftUI.Toggle binding.",
 		exports: ["Switch"],
 		primitives: "pressable + box + text",
-		appleHost: "KitSwitch -> SwiftUI.Toggle (KitAppleLayer)",
+		native: "SwiftUI.Toggle",
 		code: `Switch(
   { label: "Dark mode", description: "Sync with system appearance", checked: m.dark },
   { change: ({ checked }) => Msg.SetDark({ checked }) },
@@ -1087,7 +1084,7 @@ const previewTemplates: Record<string, string> = {
 			<button type="button" data-ts="pressable" data-acc-trigger="" class="${cls(kitStyles.accordionTrigger)}">
 				<span>Can I opt into native Apple controls?</span><span data-acc-arrow="">▾</span>
 			</button>
-			<div data-ts="box" data-acc-panel="" hidden class="${cls(kitStyles.accordionPanel)}">Yes — swap KitPortableLayer for KitAppleLayer to render SwiftUI.Toggle, .sheet, Menu, Picker, DatePicker, and Slider.</div>
+			<div data-ts="box" data-acc-panel="" hidden class="${cls(kitStyles.accordionPanel)}">Yes — a switch, a select and a group of choices are drawn as the controls of the system, wherever those can show all of it. Otherwise they look as they do on the web.</div>
 		</div>
 	</div>`,
 	breadcrumb: `<div class="demo-stack">
@@ -1666,8 +1663,8 @@ const page = `<!doctype html>
             </div>
             <button type="button" data-ts="pressable" data-demo-switch="" aria-pressed="true" class="${cls(kitStyles.switchRow)}" style="width:100%">
               <span data-ts="box" class="${cls(kitStyles.stack({ gap: 0 }))}" style="text-align:left">
-                <span data-ts="text" class="${cls(kitStyles.text({ role: "label" }))}">KitAppleLayer</span>
-                <span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">Swap portable switch for SwiftUI.Toggle</span>
+                <span data-ts="text" class="${cls(kitStyles.text({ role: "label" }))}">Live updates</span>
+                <span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">A SwiftUI.Toggle in an app</span>
               </span>
               <span data-ts="box" data-switch-track="" class="${trackOn}"><span data-ts="box" class="${cls(kitStyles.switchThumb())}"></span></span>
             </button>
@@ -2055,7 +2052,7 @@ function initDocsSidebar() {
       items.map((c) =>
         '<button type="button" class="docs-side-btn" data-side-slug="' + c.slug + '" data-active="' + String(c.slug === currentSlug) + '">' +
         '<span>' + escHtml(c.name) + '</span>' +
-        (c.appleHost ? '<span style="font-size:10px;opacity:0.65"></span>' : '') +
+        (c.native ? '<span style="font-size:10px;opacity:0.65"></span>' : '') +
         '</button>'
       ).join("");
   }).join("");
@@ -2090,7 +2087,7 @@ function renderDocs(options) {
   document.getElementById("doc-desc").textContent = doc.description;
   document.getElementById("doc-badges").innerHTML =
     '<span data-ts="box" class="' + CLS.badgeSecondarySm + '">' + escHtml(doc.primitives) + '</span>' +
-    (doc.appleHost ? '<span data-ts="box" class="' + CLS.badgeInfoSm + '">SwiftUI Host Layer</span>' : '<span data-ts="box" class="' + CLS.badgeSuccessSm + '">Web + SwiftUI</span>');
+    (doc.native ? '<span data-ts="box" class="' + CLS.badgeInfoSm + '">System control in apps, where it fits</span>' : '<span data-ts="box" class="' + CLS.badgeSuccessSm + '">Web + SwiftUI</span>');
   const previewEl = document.getElementById("doc-panel-preview");
   previewEl.innerHTML = PREVIEWS[doc.previewKey] || PREVIEWS.button;
   wireInteractiveControls(previewEl);
@@ -2100,7 +2097,7 @@ function renderDocs(options) {
     '<div class="swatch" style="justify-content:space-between"><strong>Shared Primitives</strong><code>' + escHtml(doc.primitives) + '</code></div>' +
     '<div class="swatch" style="justify-content:space-between"><strong>WebHost Target</strong><code>Atomic CSS + Semantic DOM</code></div>' +
     '<div class="swatch" style="justify-content:space-between"><strong>SwiftUI Target</strong><code>TesseraHost Wire + Environment</code></div>' +
-    (doc.appleHost ? '<div class="swatch" style="justify-content:space-between"><strong>Native Apple Override</strong><code>' + escHtml(doc.appleHost) + '</code></div>' : '');
+    (doc.native ? '<div class="swatch" style="justify-content:space-between"><strong>In an app of TesseraScript</strong><code>' + escHtml(doc.native) + '</code></div>' : '');
   document.getElementById("doc-exports").innerHTML = doc.exports
     .map((e) => '<span data-ts="box" class="' + CLS.badgeOutlineSm + '"><code>' + escHtml(e) + '</code></span>')
     .join("");
@@ -2271,7 +2268,7 @@ function openModal(kind) {
       '<div data-ts="box" data-edge="" class="' + CLS.sheetPopup + '">' +
         '<div data-ts="box" class="' + CLS.dialogHeader + '">' +
           '<div class="row" style="justify-content:space-between"><span class="' + CLS.heading + '">Inspector Sheet</span><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnGhostXs + '">×</button></div>' +
-          '<span class="' + CLS.smMuted + '">Inset sheet panel with KitAppleLayer native SwiftUI option.</span>' +
+          '<span class="' + CLS.smMuted + '">Inset sheet panel.</span>' +
         '</div>' +
         '<div data-ts="box" class="' + CLS.dialogPanel + '"><span class="' + CLS.smMuted + '">Design System: tessera-kit · Targets: Web, iOS 18+, macOS 15+</span></div>' +
         '<div data-ts="box" class="' + CLS.dialogFooter + '"><button type="button" data-ts="pressable" data-close-modal="" class="' + CLS.btnDefaultSm + '">Done</button></div>' +

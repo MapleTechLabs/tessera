@@ -37,6 +37,7 @@ const CommandOp = Schema.Tuple([
 	NonNegativeInt,
 	CommandNameSchema,
 	Schema.optional(JsonValue),
+	Schema.optional(NonNegativeInt),
 ])
 const StyleOp = Schema.Tuple([
 	Schema.Literal("style"),
@@ -73,7 +74,8 @@ export type Op =
 	| readonly ["remove", id: number]
 	| readonly ["events", id: number, names: ReadonlyArray<string>]
 	| readonly ["detach", id: number]
-	| readonly ["command", request: number, id: number, name: CommandName, args: Json]
+	/** `patience` is in milliseconds, where the caller waits for another time than `CommandTimeout` says. */
+	| readonly ["command", request: number, id: number, name: CommandName, args: Json, patience?: number]
 	| readonly ["style", style: number, declared: { readonly e: ReadonlyArray<Json> }]
 
 export const RawBatchSchema = Schema.Struct({
@@ -145,7 +147,9 @@ const normalizeOp = (op: typeof RawOpSchema.Type): Op => {
 		case "insert":
 			return ["insert", op[1], op[2], op[3] ?? null]
 		case "command":
-			return ["command", op[1], op[2], op[3], (op[4] ?? null) as Json]
+			return op[5] === undefined
+				? ["command", op[1], op[2], op[3], (op[4] ?? null) as Json]
+				: ["command", op[1], op[2], op[3], (op[4] ?? null) as Json, op[5]]
 		default:
 			return op as Op
 	}

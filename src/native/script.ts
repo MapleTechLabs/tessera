@@ -10,7 +10,10 @@ import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { bridge, missingGlobals } from "./bridge.ts"
 import { type NativeCapabilitiesOptions, nativeCapabilitiesLayer } from "./capabilities.ts"
+import { controls } from "./controls.ts"
 import { NativeHost, NativeTransport } from "./host.ts"
+import { navigation } from "./navigation.ts"
+import { primitives } from "../primitives.ts"
 import type { Json } from "./wire.ts"
 
 export type { NativeBridge, ScriptHandlers } from "./bridge.ts"
@@ -44,6 +47,9 @@ export interface ScriptHostOptions extends NativeCapabilitiesOptions {
 	readonly onDraw?: () => void
 }
 
+/** What Tessera's Swift package draws by itself, so no app has to list it. */
+const drawn = { ...primitives, ...navigation, ...controls }
+
 /** Nobody waits longer than this to see that something happens, in milliseconds. */
 const PATIENCE = 100
 
@@ -64,7 +70,7 @@ const whenComputed = (send: () => void): void => {
 }
 
 /** `NativeHost.layer` that draws on the screen. */
-export const layerScriptHost = ({ onDraw, ...options }: ScriptHostOptions = {}) => {
+export const layerScriptHost = ({ onDraw, definitions, ...options }: ScriptHostOptions = {}) => {
 	checkGlobals()
 	return NativeHost.layer.pipe(
 		Layer.provide(
@@ -76,7 +82,7 @@ export const layerScriptHost = ({ onDraw, ...options }: ScriptHostOptions = {}) 
 				{ later: whenComputed },
 			),
 		),
-		Layer.provide(nativeCapabilitiesLayer(options)),
+		Layer.provide(nativeCapabilitiesLayer({ ...options, definitions: { ...drawn, ...definitions } })),
 	)
 }
 
@@ -170,6 +176,8 @@ export const connectScript = Effect.fn("tessera.native.connect")(function* <E, R
 	yield* Effect.sync(() =>
 		bridge().connect({
 			receive: (message) => void run(host.receive(message).pipe(reported("A message from Swift was refused"))),
+			receiveMany: (messages) =>
+				void run(host.receiveMany(messages).pipe(reported("Messages from Swift were refused"))),
 			open: (href) => void run(options.open(href).pipe(reported(`Could not open ${href}`))),
 			...(drew === undefined ? undefined : { drew }),
 			...(leave === undefined
