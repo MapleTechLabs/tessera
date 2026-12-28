@@ -1,13 +1,7 @@
 // @vitest-environment happy-dom
-import { Button, Icon } from "@mapletechlabs/tessera/ui"
-import * as components from "@mapletechlabs/tessera/ui/components"
-import { Spec } from "@mapletechlabs/tessera/ui/vocabulary"
-import { ui, uiTokens } from "@mapletechlabs/tessera/ui/style"
-import { ui as standalone } from "@mapletechlabs/tessera-ui/style"
-import { tokens } from "@mapletechlabs/tessera-ui/style/tokens"
-import { Badge } from "@mapletechlabs/tessera-ui"
-import { Button as KitButton, kit } from "@mapletechlabs/tessera/kit"
-import { Badge as KitBadge, kit as standaloneKit } from "@mapletechlabs/tessera-kit"
+import { Button, kit } from "@mapletechlabs/tessera/kit"
+import { Badge } from "@mapletechlabs/tessera/kit/components"
+import { kit as styles } from "@mapletechlabs/tessera/kit/style"
 import { type Batch } from "@mapletechlabs/tessera/native/wire"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Renderer, View } from "@effect/ui"
@@ -16,24 +10,11 @@ import { expect, it, vi } from "vitest"
 import { ServiceTable } from "./LazyRows.ts"
 import { mountNative } from "./native.ts"
 
-it("resolves UI subpaths and shares one design system across package names", () => {
-	expect(components.Button).toBe(Button)
-	expect(Spec.tagKeys).toContain("button")
-	expect(standalone).toBe(ui)
-	expect(tokens).toBe(uiTokens)
-	for (const control of [Icon({ name: "grid" }), Badge({ label: "New" })]) {
+it("ships one kit under each of its paths", () => {
+	expect(styles).toBe(kit)
+	for (const control of [Button({ label: "Save" }), Badge({ label: "New" })]) {
 		const node = View.toNode(control)
-		expect(node._tag === "Element" && ui.isStyle(node.props.style)).toBe(true)
-	}
-})
-
-it("ships Tessera Kit from the core tarball and as its own package", () => {
-	for (const [system, control] of [
-		[kit, KitButton({ label: "Save" })],
-		[standaloneKit, KitBadge({ label: "New" })],
-	] as const) {
-		const node = View.toNode(control)
-		expect(node._tag === "Element" && system.isStyle(node.props.style)).toBe(true)
+		expect(node._tag === "Element" && kit.isStyle(node.props.style)).toBe(true)
 	}
 })
 
@@ -53,17 +34,17 @@ it("runs the documented web app until explicitly unmounted", async () => {
 	expect(document.querySelectorAll("style[data-ts-bucket]")).toHaveLength(0)
 })
 
-it("mounts the same documented screen with Apple controls", async () => {
+it("mounts the same documented screen on the native host", async () => {
 	const batches: Batch[] = []
 	await Effect.gen(function* () {
 		const receive = yield* mountNative((json) => batches.push(JSON.parse(json)))
 		yield* Effect.promise(() => vi.waitFor(() => expect(batches.length).toBeGreaterThan(0)))
 		const initial = batches[0]!
-		const toggle = initial.ops.find((op) => op[0] === "create" && op[2] === "ts:appleToggle")
+		const toggle = initial.ops.find((op) => op[0] === "props" && op[2].label === "Sync across devices")
 		expect(toggle).toBeDefined()
-		yield* receive(JSON.stringify(["fire", toggle![1], "change", { checked: false }, initial.seq]))
+		yield* receive(JSON.stringify(["fire", toggle![1], "press", {}, initial.seq]))
 		yield* Effect.promise(() => vi.waitFor(() =>
-			expect(batches.slice(1).flatMap((b) => b.ops)).toContainEqual(["props", toggle![1], { checked: null }]),
+			expect(batches.slice(1).flatMap((b) => b.ops)).toContainEqual(["props", toggle![1], { selected: false }]),
 		))
 	}).pipe(Effect.scoped, Effect.runPromise)
 })

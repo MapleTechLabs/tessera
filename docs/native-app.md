@@ -113,7 +113,7 @@ export const Switch = kitComponent<SwitchProps, typeof events>({
 })
 ```
 
-- An app of `TesseraScript` draws `native`, and every other host `view`. Where `native` gives `undefined`, the app draws `view` too. `Switch`, `Select`, `RadioGroup` and `CheckboxGroup` of the [kit](../packages/tessera-kit/README.md) work like this.
+- An app of `TesseraScript` draws `native`, and every other host `view`. Where `native` gives `undefined`, the app draws `view` too. `Switch`, `Select`, `RadioGroup` and `CheckboxGroup` of the [kit](kit.md) work like this.
 - A control shows what someone chose at once. If the script has not taken it over after a second, it goes back.
 - Your own `host.register("toggle") { … }` takes the place of Tessera's view.
 - `drawsNatively()` from `@mapletechlabs/tessera/platform` says whether it is an app, for the rare thing that is not a control.

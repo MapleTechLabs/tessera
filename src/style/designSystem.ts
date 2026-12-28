@@ -223,8 +223,6 @@ const FORBIDDEN_RAW_KEYS = new Set(["fontSize", "lineHeight", "letterSpacing", "
 const INTERACTION_BLOCKS = new Set(["hover", "focus", "focusWithin", "focusVisible", "press"])
 const GROUP_SHORTCUT_BLOCKS = new Set(["groupHover", "groupPress", "groupFocusWithin", "groupSelected"])
 
-export const getDesignSystemTag = (ds: AnyDesignSystem): object | undefined => dsTagMap.get(ds)
-
 /**
  * Create a strict, nominally-branded Design System bound to a `TokenSystem`.
  * Every style, variant, layout override, and theme created through the returned handle enforces

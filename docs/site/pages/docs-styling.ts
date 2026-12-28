@@ -2,7 +2,7 @@
  * Main Docs — Styling Guide (`styling.html`).
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { cls, dynAttrs, uiStyles, uiThemes } from "../theme-data.ts"
+import { cls, docStyles, dynAttrs, kitStyles, kitThemes } from "../theme-data.ts"
 import { apiTable, callout, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
@@ -61,7 +61,7 @@ export const tokens = defineTokens({
       "primary-subtle": alpha(t.color.primary, 0.15),
     },
     material: {
-      floating: { kind: "glass", variant: "regular", fallback: t.color.surface },
+      floating: { kind: "glass", variant: "regular", fallback: t.color.card },
     },
   }))`,
 			},
@@ -78,20 +78,20 @@ export const tokens = defineTokens({
 	)
 
 	const scopedThemesPreview = `<div class="two-col">
-	<div data-ts="box" data-ts-theme="${uiThemes.light.id}" class="${cls(uiStyles.card)}">
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Pinned Light Subtree</span>
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "body" }))}">Always resolves light surface tokens — even when the page is in Dark mode.</span>
+	<div data-ts="box" data-ts-theme="${kitThemes.light.id}" class="${cls(kitStyles.card)}">
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "overline", tone: "muted" }))}">Pinned Light Subtree</span>
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "body" }))}">Always resolves light surface tokens — even when the page is in Dark mode.</span>
 		<div class="row">
-			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Deploy</button>
-			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Inspect</button>
+			<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "default", size: "sm" }))}">Deploy</button>
+			<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "outline", size: "sm" }))}">Inspect</button>
 		</div>
 	</div>
-	<div data-ts="box" data-ts-theme="${uiThemes.dark.id}" class="${cls(uiStyles.card)}">
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}">Pinned Dark Subtree</span>
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "body" }))}">Always resolves dark surface tokens — even when the page is in Light mode.</span>
+	<div data-ts="box" data-ts-theme="${kitThemes.dark.id}" class="${cls(kitStyles.card)}">
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "overline", tone: "muted" }))}">Pinned Dark Subtree</span>
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "body" }))}">Always resolves dark surface tokens — even when the page is in Light mode.</span>
 		<div class="row">
-			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Deploy</button>
-			<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Inspect</button>
+			<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "default", size: "sm" }))}">Deploy</button>
+			<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "outline", size: "sm" }))}">Inspect</button>
 		</div>
 	</div>
 </div>`
@@ -102,7 +102,7 @@ export const tokens = defineTokens({
 		"<code class=\"ic\">createTheme(base, overrides)</code> creates sparse delta themes that can be nested freely on any subtree via <code class=\"ic\">.theme(...)</code>. Derived tokens (such as <code class=\"ic\">primary-subtle</code> or glass <code class=\"ic\">material</code> fallbacks) recompute transitively with zero boilerplate.",
 		demoCard({
 			title: "Scoped Sub-Theme Isolation",
-			subtitle: "Pinning uiThemes.light and uiThemes.dark side-by-side; flip the global Dark/Light button above to see them hold steady",
+			subtitle: "Pinning kitThemes.light and kitThemes.dark side-by-side; flip the global Dark/Light button above to see them hold steady",
 			badge: ".theme(...)",
 			preview: scopedThemesPreview,
 			tabs: [
@@ -110,17 +110,17 @@ export const tokens = defineTokens({
 					label: "TypeScript",
 					lang: "ts",
 					code: `import { alpha, createTheme } from "@mapletechlabs/tessera/style"
-import { ui, uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
+import { kit, kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 
 // Sparse delta theme: only overridden keys emit CSS vars or WireTheme entries
-const dense = createTheme(uiTokens, {
+const dense = createTheme(kitTokens, {
   name: "dense",
   space: { 1: 3, 2: 5, 3: 8, 4: 12 },
   duration: { fast: 75, normal: 120 },
 })
 
 // Brand delta theme created through the strict DesignSystem handle
-const rose = ui.createTheme({
+const rose = kit.createTheme({
   name: "rose",
   color: {
     primary: "#E11D48",
@@ -133,29 +133,29 @@ const rose = ui.createTheme({
 
 // Scope any subtree — nested themes inherit outer overrides before falling back to root
 h.box.theme(rose).children(
-  h.box.theme(uiThemes.light).style(uiStyles.card).children(/* always light */),
-  h.box.theme(uiThemes.dark).style(uiStyles.card).children(/* always dark */),
-  h.box.theme(dense).style(uiStyles.card).children(/* tighter spacing & motion */),
+  h.box.theme(kitThemes.light).style(kitStyles.card).children(/* always light */),
+  h.box.theme(kitThemes.dark).style(kitStyles.card).children(/* always dark */),
+  h.box.theme(dense).style(kitStyles.card).children(/* tighter spacing & motion */),
 )`,
 				},
 			],
 		}),
 	)
 
-	const authoringPreview = `<div data-ts="box" class="${cls(uiStyles.stack({ density: "cozy" }))}" style="max-width:480px">
+	const authoringPreview = `<div data-ts="box" class="${cls(kitStyles.stack({ gap: 3 }))}" style="max-width:480px">
 	<div class="row">
-		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Primary</button>
-		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "outline", size: "small" }))}">Outline</button>
-		<button type="button" data-ts="pressable" class="${cls(uiStyles.button({ variant: "danger", size: "small" }))}">Danger</button>
-		<button type="button" data-ts="pressable" disabled class="${cls(uiStyles.button({ variant: "primary", size: "small" }))}">Disabled</button>
+		<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "default", size: "sm" }))}">Primary</button>
+		<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "outline", size: "sm" }))}">Outline</button>
+		<button type="button" data-ts="pressable" class="${cls(kitStyles.button({ variant: "destructive", size: "sm" }))}">Danger</button>
+		<button type="button" data-ts="pressable" disabled class="${cls(kitStyles.button({ variant: "default", size: "sm" }))}">Disabled</button>
 	</div>
-	<div data-ts="box" class="${cls(uiStyles.stack({ density: "snug" }))}">
+	<div data-ts="box" class="${cls(kitStyles.stack({ gap: 1.5 }))}">
 		<div class="row" style="justify-content:space-between">
-			<span data-ts="text" class="${cls(uiStyles.text({ role: "label" }))}">Dynamic width (<span id="style-prog-lbl">64%</span>)</span>
+			<span data-ts="text" class="${cls(kitStyles.text({ role: "label" }))}">Dynamic width (<span id="style-prog-lbl">64%</span>)</span>
 			<input type="range" min="0" max="100" value="64" data-progress-slider="" data-progress-fill="style-prog-fill" data-progress-label="style-prog-lbl" aria-label="Dynamic progress percentage">
 		</div>
-		<div data-ts="box" class="${cls(uiStyles.progressTrack)}">
-			<div id="style-prog-fill" data-ts="box" ${dynAttrs(uiStyles.progressFill(64))}></div>
+		<div data-ts="box" class="${cls(kitStyles.progressTrack)}">
+			<div id="style-prog-fill" data-ts="box" ${dynAttrs(kitStyles.progressIndicator(64))}></div>
 		</div>
 	</div>
 </div>`
@@ -184,7 +184,7 @@ h.box.theme(rose).children(
 						label: "TypeScript",
 						lang: "ts",
 						code: `import { composeStyles, createStyles, dynamic, style, variants, type VariantProps } from "@mapletechlabs/tessera/style"
-import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
+import { kitTokens as t } from "@mapletechlabs/tessera/kit/style"
 
 const s = createStyles({
   button: variants({
@@ -200,16 +200,16 @@ const s = createStyles({
     },
     variants: {
       variant: {
-        primary: { background: t.color.primary, color: t.color["primary-fg"], hover: { background: t.color["primary-hover"] } },
+        primary: { background: t.color.primary, color: t.color["primary-foreground"], hover: { background: t.color["primary-hover"] } },
         outline: { background: "transparent", color: t.color.fg, borderWidth: "hairline", borderColor: t.color.border },
-        danger: { background: t.color.danger, color: t.color["danger-fg"] },
+        danger: { background: t.color.destructive, color: t.color["destructive-on-solid"] },
       },
       size: {
         small: { height: 32, text: t.text.label },
         regular: { height: 36, text: t.text.label },
       },
     },
-    defaultVariants: { variant: "primary", size: "regular" },
+    defaultVariants: { variant: "default", size: "default" },
   }),
   progressFill: dynamic((pct: number) => ({
     width: \`\${Math.max(0, Math.min(100, pct))}%\`,
@@ -220,25 +220,25 @@ const s = createStyles({
 })
 
 type ButtonVariants = VariantProps<typeof s.button>
-const custom = composeStyles(s.button({ variant: "primary" }), style({ radius: t.radius.full }))`,
+const custom = composeStyles(s.button({ variant: "default" }), style({ radius: t.radius.full }))`,
 					},
 				],
 			}),
 	)
 
-	const groupPreview = `<div data-ts="box" data-choice-group="" class="${cls(uiStyles.stack({ density: "compact" }))}" style="max-width:460px">
-	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="a" data-selected="" class="${cls(uiStyles.choiceOption)}" style="width:100%;text-align:left">
-		<span data-ts="box" class="${cls(uiStyles.choiceMark)}"></span>
-		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}">
-			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Named group("option")</span>
-			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">Hover or click — parent state drives the child radio dot automatically.</span>
+	const groupPreview = `<div data-ts="box" data-choice-group="" class="${cls(kitStyles.stack({ gap: 2 }))}" style="max-width:460px">
+	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="a" data-selected="" class="${cls(docStyles.choiceOption)}" style="width:100%;text-align:left">
+		<span data-ts="box" class="${cls(docStyles.choiceMark)}"></span>
+		<span data-ts="box" class="${cls(kitStyles.stack({ gap: 0 }))}">
+			<span data-ts="text" class="${cls(kitStyles.text({ role: "label", weight: "semibold" }))}">Named group("option")</span>
+			<span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">Hover or click — parent state drives the child radio dot automatically.</span>
 		</span>
 	</button>
-	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="b" class="${cls(uiStyles.choiceOption)}" style="width:100%;text-align:left">
-		<span data-ts="box" class="${cls(uiStyles.choiceMark)}"></span>
-		<span data-ts="box" class="${cls(uiStyles.stack({ density: "none" }))}">
-			<span data-ts="text" class="${cls(uiStyles.text({ role: "label", strong: true }))}">Zero extra JS state</span>
-			<span data-ts="text" class="${cls(uiStyles.text({ role: "caption", tone: "muted" }))}">CSS descendant selectors on Web; @Environment(\\.tesseraGroups) on SwiftUI.</span>
+	<button type="button" data-ts="pressable" data-ts-group="option" data-choice-option="b" class="${cls(docStyles.choiceOption)}" style="width:100%;text-align:left">
+		<span data-ts="box" class="${cls(docStyles.choiceMark)}"></span>
+		<span data-ts="box" class="${cls(kitStyles.stack({ gap: 0 }))}">
+			<span data-ts="text" class="${cls(kitStyles.text({ role: "label", weight: "semibold" }))}">Zero extra JS state</span>
+			<span data-ts="text" class="${cls(kitStyles.text({ role: "xs", tone: "muted" }))}">CSS descendant selectors on Web; @Environment(\\.tesseraGroups) on SwiftUI.</span>
 		</span>
 	</button>
 </div>`
@@ -264,8 +264,8 @@ const custom = composeStyles(s.button({ variant: "primary" }), style({ radius: t
     paddingX: t.space[3],
     paddingY: t.space[2],
     radius: t.radius.md,
-    hover: { background: t.color.wash },
-    selected: { background: t.color["primary-subtle"] },
+    hover: { background: t.color.accent },
+    selected: { background: t.color.accent },
   },
   mark: {
     size: 16,
@@ -274,7 +274,7 @@ const custom = composeStyles(s.button({ variant: "primary" }), style({ radius: t
     borderColor: t.color.border,
     groups: {
       option: {
-        hover: { background: t.color["control-hover-fill"] },
+        hover: { background: t.color["accent-hover"] },
         selected: { background: t.color.primary, borderColor: t.color.primary },
       },
     },
@@ -324,17 +324,17 @@ h.pressable
 	)
 
 	const glassPreview = `<div class="glass-stage">
-	<div data-ts="box" class="${cls(uiStyles.menuPanel)}" style="width:270px">
-		<span data-ts="text" class="${cls(uiStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">t.material.floating</span>
-		<button type="button" data-ts="pressable" class="${cls(uiStyles.listItem({ dense: true }))}">
-			<span>Pin to sidebar</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘P</span>
+	<div data-ts="box" class="${cls(kitStyles.menuPopup)}" style="width:270px">
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "overline", tone: "muted" }))}" style="padding:4px 10px">t.material.popover</span>
+		<button type="button" data-ts="pressable" class="${cls(kitStyles.menuItem())}">
+			<span>Pin to sidebar</span><span data-ts="text" class="${cls(kitStyles.text({ role: "kbd", tone: "muted" }))}">⌘P</span>
 		</button>
-		<button type="button" data-ts="pressable" data-selected="" class="${cls(uiStyles.listItem({ dense: true }))}">
-			<span>Mark as unread</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "muted" }))}">⌘U</span>
+		<button type="button" data-ts="pressable" data-selected="" class="${cls(kitStyles.menuItem())}">
+			<span>Mark as unread</span><span data-ts="text" class="${cls(kitStyles.text({ role: "kbd", tone: "muted" }))}">⌘U</span>
 		</button>
-		<div data-ts="box" class="${cls(uiStyles.divider)}"></div>
-		<button type="button" data-ts="pressable" class="${cls(uiStyles.listItem({ dense: true, destructive: true }))}">
-			<span>Archive channel</span><span data-ts="text" class="${cls(uiStyles.text({ role: "kbd", tone: "danger" }))}">⌫</span>
+		<div data-ts="box" class="${cls(kitStyles.separator())}"></div>
+		<button type="button" data-ts="pressable" class="${cls(kitStyles.menuItem({ variant: "destructive" }))}">
+			<span>Archive channel</span><span data-ts="text" class="${cls(kitStyles.text({ role: "kbd", tone: "destructive" }))}">⌫</span>
 		</button>
 	</div>
 </div>`
@@ -345,7 +345,7 @@ h.pressable
 		"Materials declare translucent backdrop paint (<code class=\"ic\">regular</code>, <code class=\"ic\">clear</code>, or <code class=\"ic\">tinted</code>) paired with a required opaque <code class=\"ic\">fallback</code> token for Reduce Transparency and Forced Colors.",
 		demoCard({
 			title: "Live Translucent Floating Material",
-			subtitle: "Uses uiStyles.menuPanel with t.material.floating — adapts automatically to Light/Dark & brand themes",
+			subtitle: "Uses kitStyles.menuPopup with t.material.popover — adapts automatically to Light/Dark & brand themes",
 			badge: "material: glass",
 			preview: glassPreview,
 			stageClass: "showcase-stage-plain",
@@ -354,27 +354,27 @@ h.pressable
 					label: "TypeScript",
 					lang: "ts",
 					code: `import { createStyles, createTheme } from "@mapletechlabs/tessera/style"
-import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
+import { kitTokens as t } from "@mapletechlabs/tessera/kit/style"
 
 const overlays = createStyles({
   menuPanel: {
     layout: "column",
     gap: t.space["0.5"],
     padding: t.space["1.5"],
-    material: t.material.floating,
+    material: t.material.popover,
     radius: t.radius.xl,
     borderWidth: "hairline",
-    borderColor: t.color["overlay-border"],
+    borderColor: t.color.border,
     shadow: t.shadow.md,
   },
   // Clear material on a composed override to fall back to solid background:
-  solidPanel: { material: null, background: t.color.overlay },
+  solidPanel: { material: null, background: t.color.popover },
 })
 
 const clearGlass = createTheme(t, {
   name: "clearGlass",
   material: {
-    floating: { kind: "glass", variant: "clear", fallback: t.color.surface },
+    floating: { kind: "glass", variant: "clear", fallback: t.color.card },
   },
 })`,
 				},
@@ -398,7 +398,6 @@ let mat = TesseraUiTokens.material("floating", theme: .dense)
 		eyebrow: "Main Docs · Core Guides",
 		description:
 			"Author typed tokens, sparse delta themes, Tamagui-style variants, dynamic runtime styles, group states, and frosted glass materials with deterministic 12-bucket precedence across Web and SwiftUI.",
-		section: "docs",
 		toc,
 		content:
 			tokensSection +

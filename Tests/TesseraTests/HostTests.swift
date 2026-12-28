@@ -19,30 +19,6 @@ private func renders(_ view: some View) -> Bool {
 
 final class HostTests: XCTestCase {
     @MainActor
-    func testSharedButton() async throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "button", withExtension: "json", subdirectory: "Fixtures"))
-        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        func json(_ name: String) throws -> String {
-            let value = try XCTUnwrap(fixture[name])
-            return String(decoding: try JSONSerialization.data(withJSONObject: value), as: UTF8.self)
-        }
-        var sent = [String]()
-        let host = TesseraHost { sent.append($0) }
-        try host.apply(json("initial"))
-        XCTAssertEqual(host.nodes[3]?.text, "Save")
-        XCTAssertEqual(host.nodes[1]?.tag, "ts:pressable")
-        let view = TesseraView(host: host)
-        XCTAssertTrue(renders(view))
-        host.nodes[1]?.emit("press", [:])
-        let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
-        XCTAssertEqual(event, fixture["press"] as? NSArray)
-        try host.apply(json("updated"))
-        XCTAssertEqual(host.nodes[3]?.text, "Saved")
-        host.nodes[1]?.emit("press", [:])
-        XCTAssertEqual(sent.count, 1)
-    }
-
-    @MainActor
     func testSnapshotAndInputs() async throws {
         var sent = [String]()
         let host = TesseraHost { sent.append($0) }
@@ -74,37 +50,6 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(sent.last, #"["resync",2]"#)
         try host.apply(#"{"v":3,"seq":5,"reset":true,"ops":[]}"#)
         XCTAssertEqual(host.nodes.count, 1)
-    }
-}
-
-extension HostTests {
-    @MainActor
-    func testSharedSettings() async throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "settings", withExtension: "json", subdirectory: "Fixtures"))
-        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        func json(_ name: String) throws -> String {
-            String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(fixture[name])), as: UTF8.self)
-        }
-        var sent = [String]()
-        let host = TesseraHost { sent.append($0) }
-        try host.apply(json("initial"))
-        let toggle = try XCTUnwrap(host.nodes.values.first { $0.string("label") == "Email" })
-        XCTAssertEqual(toggle.tag, "ts:pressable")
-        XCTAssertFalse(toggle.flag("selected"))
-        XCTAssertTrue(host.nodes.values.contains { $0.tag == "ts:input" && $0.string("kind") == "password" })
-        XCTAssertTrue(host.nodes.values.contains { $0.string("disclosure") == "More" })
-        let form = TesseraView(host: host).frame(width: 350, height: 480)
-        #if os(macOS)
-        XCTAssertEqual(NSHostingView(rootView: form).fittingSize.width, 350)
-        #else
-        let controller = UIHostingController(rootView: form)
-        XCTAssertEqual(controller.sizeThatFits(in: CGSize(width: 350, height: 480)).width, 350)
-        #endif
-        host.nodes[toggle.id]?.emit("press", [:])
-        let event = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(sent.first).utf8)) as? NSArray
-        XCTAssertEqual(event, fixture["press"] as? NSArray)
-        try host.apply(json("updated"))
-        XCTAssertEqual(host.nodes[toggle.id]?.flag("selected"), true)
     }
 }
 
@@ -319,6 +264,8 @@ extension HostTests {
         XCTAssertFalse(toggle.flag("selected"))
         XCTAssertTrue(host.nodes.values.contains { $0.text == "Tessera UI" })
         XCTAssertTrue(host.nodes.values.contains { $0.text == "60%" })
+        XCTAssertTrue(host.nodes.values.contains { $0.tag == "ts:input" && $0.string("kind") == "password" })
+        XCTAssertTrue(host.nodes.values.contains { $0.string("disclosure") == "More" })
 
         let view = TesseraView(host: host).frame(width: 360, height: 320)
         XCTAssertTrue(renders(view))
@@ -331,6 +278,9 @@ extension HostTests {
         XCTAssertEqual(host.nodes[toggle.id]?.flag("selected"), true)
         XCTAssertTrue(host.nodes.values.contains { $0.text == "Dark" })
         XCTAssertTrue(host.nodes.values.contains { $0.text == "100%" })
+        let deployed = try XCTUnwrap(host.nodes.values.first { $0.flag("disabled") })
+        deployed.emit("press", [:])
+        XCTAssertEqual(sent.count, 1)
         XCTAssertTrue(renders(TesseraView(host: host).frame(width: 360, height: 320)))
     }
 }

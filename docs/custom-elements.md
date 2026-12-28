@@ -92,83 +92,35 @@ const mountProfile = (send: (batch: Batch) => void) =>
 	)
 ```
 
-Run the mount effect in a scope that lives as long as the screen. See the [cross-platform counter test](../test/vocabulary.test.ts) for a complete example with updates, slots, and events, and [test/host-mapping.test.ts](../test/host-mapping.test.ts) for idiomatic `@effect/ui` host component swapping. The [styling guide](style-language.md) covers tokens, scoped themes, composable styles, and CSS, Swift, and JSON generation.
+Run the mount effect in a scope that lives as long as the screen. See the [cross-platform counter test](../test/vocabulary.test.ts) for a complete example with updates, slots, and events. The [styling guide](style-language.md) covers tokens, scoped themes, composable styles, and CSS, Swift, and JSON generation.
 
-## Extend the 5 core primitives & map native SwiftUI / Web components
+## Keep Tessera's elements and add your own
 
-Tessera ships 5 universal primitives (`box`, `text`, `pressable`, `image`, `input`) that run everywhere, and lets you add as many additional primitives or native host controls as you want with `extendPrimitives(...)` and `HostComponent.Service`:
+`extendPrimitives` gives you a vocabulary with `box`, `text`, `pressable`, `image` and `input`, and yours beside them:
 
 ```ts
-import { Component, Renderer, UiSchema } from "@effect/ui"
-import { defineElement, extendPrimitives, flag, HostComponent, screen, text } from "@mapletechlabs/tessera"
-import { StyleInputSchema } from "@mapletechlabs/tessera/style"
-import { Effect, Layer, Schema } from "effect"
+import { defineElement, extendPrimitives, text, value } from "@mapletechlabs/tessera"
+import { Schema } from "effect"
 
-// 1. Declare the cross-platform component contract (props, events, optional slots)
-class Toggle extends HostComponent.Service<Toggle>()("Toggle", {
-	props: Schema.Struct({
-		label: Schema.String,
-		checked: Schema.Boolean,
-		style: Schema.optional(StyleInputSchema),
-	}),
-	events: UiSchema.TaggedEnum({ Changed: { checked: Schema.Boolean } }),
-}) {}
+const Point = Schema.Struct({ lat: Schema.Number, lng: Schema.Number })
 
-// 2. Share host-independent state/update logic via `@effect/ui` `Component.define(...).logic(...)`
-const ToggleMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
-const ToggleLogic = Component.define({
-	name: "Toggle",
-	props: Toggle.props,
-	model: Schema.Struct({}),
-	message: ToggleMsg,
-	events: Toggle.events,
-}).logic({
-	init: () => ({}),
-	update: { Toggled: ($, { checked }) => $.emit(Toggle.events.Changed({ checked })) },
+export const AppElements = extendPrimitives({
+	map: defineElement({ props: { label: text, center: value(Point) }, events: { pick: Point } }),
 })
-
-// 3a. Portable 5-primitive implementation (works on any host)
-const PortableToggle = screen(ToggleLogic).make({
-	view: (h) =>
-		h.pressable
-			.style(h.props.style)
-			.selected(h.props.checked)
-			.label(h.props.label)
-			.on("press", ToggleMsg.Toggled({ checked: !h.props.checked }))
-			.children(h.text(h.props.label)),
-})
-
-// 3b. Extended native SwiftUI implementation (`extendPrimitives` adds `nativeToggle` alongside the 5 core primitives)
-const AppleElements = extendPrimitives({
-	nativeToggle: defineElement({
-		props: { label: text, checked: flag },
-		events: { change: Schema.Struct({ checked: Schema.Boolean }) },
-	}),
-})
-
-const SwiftUIToggle = AppleElements.component(ToggleLogic).make({
-	view: (h) =>
-		h.nativeToggle
-			.style(h.props.style)
-			.label(h.props.label)
-			.checked(h.props.checked)
-			.on("change", ({ checked }) => ToggleMsg.Toggled({ checked })),
-})
-
-// 4. Write screens once against `Toggle.render(...)` and swap implementations purely via Effect `Layer`!
-//    Web:     Effect.provide(Toggle.toLayer(PortableToggle))
-//    SwiftUI: Effect.provide(Toggle.toLayer(SwiftUIToggle))
 ```
 
-On SwiftUI, register any native SwiftUI view on `TesseraHost` with `host.register(...)` — `TesseraElement` gives you typed props, `ctx.children`, `ctx.slot("name")`, `ctx.emit(...)`, and `.modifier(ctx.surface)` for Tessera styles:
+Draw it on the web with `definePrimitive`, and hand that to the host with `WebHost.layer().pipe(Layer.provide(extendWebPrimitives([map])))`. Give the native host the definitions with `nativeCapabilitiesLayer({ definitions: AppElements.definitions })`, or `layerScriptHost({ definitions })` in an app of `TesseraScript`.
+
+For a control that exists on both platforms you need neither. Give it a [`native` view](native-app.md#the-systems-own-controls) of the system's own controls.
+
+In SwiftUI, register a view for the element. `TesseraElement` has its typed props, `ctx.children`, `ctx.slot("name")`, `ctx.emit(...)`, and `ctx.surface` for its style:
 
 ```swift
 let host = TesseraHost(send: sendToJS)
-    .register("nativeToggle") { ctx in
-        SwiftUI.Toggle(ctx.string("label"), isOn: Binding(
-            get: { ctx.bool("checked") },
-            set: { ctx.emit("change", ["checked": $0]) }
-        ))
+    .register("map") { ctx in
+        PlaceMap(label: ctx.string("label"), center: ctx.value("center")) { point in
+            ctx.emit("pick", ["lat": point.latitude, "lng": point.longitude])
+        }
         .modifier(ctx.surface)
     }
 ```

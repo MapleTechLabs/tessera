@@ -50,10 +50,6 @@ export interface TokenSchema {
 	readonly motion: string
 }
 
-export type EmptyTokenSchema = {
-	readonly [K in keyof TokenSchema]: never
-}
-
 export type MergeSchema<A extends TokenSchema, B extends Partial<TokenSchema>> = {
 	readonly [K in keyof TokenSchema]: A[K] | (K extends keyof B ? Exclude<B[K], undefined> : never)
 }

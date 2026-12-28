@@ -4,7 +4,6 @@
  */
 import { UiSchema, type View } from "@effect/ui"
 import { screen, type Builders } from "@mapletechlabs/tessera"
-import { Item, List } from "@mapletechlabs/tessera/ui"
 import { Schema } from "effect"
 import { kit, TableBody, TableCell, TableRow } from "@mapletechlabs/tessera/kit"
 
@@ -24,8 +23,10 @@ const tableRow = (_h: unknown, row: Row, selected: boolean) =>
 		selected,
 		children: TableCell({ text: row.name }, { press: () => Msg.Select({ id: row.id }) }),
 	})
-const item = (_h: unknown, row: Row, selected: boolean) =>
-	Item({ title: row.name, selected }, { press: () => Msg.Select({ id: row.id }) }).key(row.id)
+/** A list of an app's own, whose rows are its children. */
+const List = kit.component({ props: {}, children: "elements", view: (h, props) => h.box.children(props.children) })
+const item = (h: Builders<Msg>, row: Row, selected: boolean) =>
+	h.pressable.key(row.id).selected(selected).on("press", Msg.Select({ id: row.id })).children(h.text(row.name))
 const box = (h: Builders<Msg>, row: Row) =>
 	h.box.key(row.id).children(h.pressable.on("press", Msg.Select({ id: row.id })).children(h.text(row.name)))
 const maybeText = (_h: unknown, row: Row, selected: boolean): View.Node<Msg> =>

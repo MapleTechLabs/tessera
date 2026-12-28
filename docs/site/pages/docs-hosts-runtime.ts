@@ -34,7 +34,7 @@ export const buildDocsHostsRuntime = (): string => {
 					code: `import { Renderer } from "@effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { definePrimitive, extendWebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
-import { ui, UiPortableLayer } from "@mapletechlabs/tessera/ui/style"
+import { kit } from "@mapletechlabs/tessera/kit/style"
 import { Effect, Layer } from "effect"
 
 const badgeTimer = definePrimitive("countdown", ({ outer, self }) => {
@@ -47,13 +47,12 @@ const badgeTimer = definePrimitive("countdown", ({ outer, self }) => {
 })
 
 const webLayer = WebHost.layer({
-  designSystem: ui,
+  designSystem: kit,
   onStyleViolation: (err) => console.error(err.message),
 }).pipe(Layer.provide(extendWebPrimitives([badgeTimer])))
 
 const run = Renderer.mount(MyApp, {}, document.body).pipe(
   Effect.provide(webLayer),
-  Effect.provide(UiPortableLayer),
   Effect.andThen(Effect.never),
   Effect.scoped,
   Effect.runFork,
@@ -71,7 +70,7 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 			[
 				[inlineCode("NativeHost"), "`host`, `container`, `nodes`, `fire(id, event, payload?)`, `receive(json)`, `receiveMany(json)`, `flush`, `pendingCommands`", "Effect service acquired via `NativeHost.layer`."],
 				[inlineCode("NativeTransport"), "`NativeTransport.make(send)` / `NativeTransport.fromQueue(queue)`", "Outbound sink receiving each `Batch`."],
-				[inlineCode("nativeCapabilitiesLayer"), "`nativeCapabilitiesLayer({ definitions })`", "Registers schema validation for custom/extended tags (e.g. `UiAppleElements.definitions`)."],
+				[inlineCode("nativeCapabilitiesLayer"), "`nativeCapabilitiesLayer({ definitions })`", "Registers schema validation for custom/extended tags (e.g. `MyElements.definitions`)."],
 				[inlineCode("Observability Metrics"), "`nativeBatchesTotal`, `nativeResyncsTotal`, `nativeInvalidEventsTotal`", "Built-in Effect `Metric.counter` instruments."],
 				[inlineCode("WireError"), "Tagged Effect error (`{ reason: string }`)", "Returned by `native.receive(...)` on malformed inbound JSON."],
 			],
@@ -103,19 +102,18 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 	const testingSection = section(
 		"testing",
 		"NativeTestHarness & Effect Testing",
-		"Test cross-platform screens and SwiftUI host mappings synchronously in Vitest with <code class=\"ic\">NativeHost.testLayer(...)</code> and <code class=\"ic\">NativeTestHarness</code> — zero simulator required.",
+		"Test cross-platform screens and what they send to SwiftUI synchronously in Vitest with <code class=\"ic\">NativeHost.testLayer(...)</code> and <code class=\"ic\">NativeTestHarness</code> — zero simulator required.",
 		codeTabs([
 			{
 				label: "Vitest + NativeTestHarness",
 				lang: "ts",
 				code: `import { Renderer } from "@effect/ui"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
-import { UiAppleElements, UiAppleLayer } from "@mapletechlabs/tessera/ui/style"
 import { Effect } from "effect"
 import { expect, it } from "vitest"
 import { Preferences } from "./Preferences.ts"
 
-it("maps UiToggle to ts:appleToggle and handles native change events", async () => {
+it("switches sync off from the phone", async () => {
   await Effect.gen(function* () {
     const native = yield* NativeHost
     const harness = yield* NativeTestHarness
@@ -123,18 +121,16 @@ it("maps UiToggle to ts:appleToggle and handles native change events", async () 
     yield* Effect.sleep("25 millis")
 
     const batches = yield* harness.peekBatches
-    const toggleOp = batches[0]!.ops.find((op) => op[0] === "create" && op[2] === "ts:appleToggle")
-    expect(toggleOp).toBeDefined()
+    const toggle = batches[0]!.ops.find((op) => op[0] === "props" && op[2].label === "Sync across devices")!
 
-    // Simulate SwiftUI.Toggle sending a wire fire message back to JS
+    // What Swift sends when someone presses it
     yield* native.receive(
-      JSON.stringify(["fire", toggleOp![1], "change", { checked: false }, batches[0]!.seq]),
+      JSON.stringify(["fire", toggle[1], "press", {}, batches[0]!.seq]),
     )
     yield* Effect.sleep("25 millis")
     expect((yield* harness.peekBatches).length).toBeGreaterThan(1)
   }).pipe(
-    Effect.provide(NativeHost.testLayer({ definitions: UiAppleElements.definitions })),
-    Effect.provide(UiAppleLayer),
+    Effect.provide(NativeHost.testLayer()),
     Effect.scoped,
     Effect.runPromise,
   )
@@ -146,27 +142,26 @@ it("maps UiToggle to ts:appleToggle and handles native change events", async () 
 	const styleSheetSection = section(
 		"web-stylesheet",
 		"Shared WebStyleSheet & Scoped Themes",
-		"Multiple independent Effect UI roots mounted into the same <code class=\"ic\">Document</code> automatically share one reference-counted <code class=\"ic\">WebStyleSheet</code> (12 ordered <code class=\"ic\">&lt;style data-ts-bucket=\"0..11\"&gt;</code> tags). Scoped themes created with <code class=\"ic\">ui.createTheme(...)</code> inject lazily and clean up automatically when the final mount's <code class=\"ic\">Scope</code> closes.",
+		"Multiple independent Effect UI roots mounted into the same <code class=\"ic\">Document</code> automatically share one reference-counted <code class=\"ic\">WebStyleSheet</code> (12 ordered <code class=\"ic\">&lt;style data-ts-bucket=\"0..11\"&gt;</code> tags). Scoped themes created with <code class=\"ic\">kit.createTheme(...)</code> inject lazily and clean up automatically when the final mount's <code class=\"ic\">Scope</code> closes.",
 		codeTabs([
 			{
 				label: "Dynamic Scoped Theme Updates (TS)",
 				lang: "ts",
 				code: `import { alpha } from "@mapletechlabs/tessera/style"
-import { ui, uiStyles } from "@mapletechlabs/tessera/ui/style"
+import { kit, kitStyles } from "@mapletechlabs/tessera/kit/style"
 
 // Create a brand delta theme once and pass it to any subtree via .theme(...)
-const rose = ui.createTheme({
+const rose = kit.createTheme({
   name: "rose",
   color: {
     primary: "#E11D48",
-    "primary-subtle": alpha("#E11D48", 0.15),
-    "primary-subtle-fg": { light: "#BE123C", dark: "#FDA4AF" },
+    "primary-hover": alpha("#E11D48", 0.9),
     ring: { light: "#E11D48", dark: "#FB7185" },
   },
   radius: { sm: 6, md: 9, lg: 12, xl: 18 },
 })
 
-h.box.theme(model.useRose ? rose : undefined).style(uiStyles.card).children(/* ... */)`,
+h.box.theme(model.useRose ? rose : undefined).style(kitStyles.card).children(/* ... */)`,
 			},
 		]) +
 			callout(
@@ -182,7 +177,6 @@ h.box.theme(model.useRose ? rose : undefined).style(uiStyles.card).children(/* .
 		eyebrow: "Docs · Hosts & Compilers",
 		description:
 			"Complete API reference for WebHost, custom WebPrimitives, NativeHost, NativeTransport, Wire opcodes, NativeTestHarness testing, and shared WebStyleSheet lifecycle.",
-		section: "docs",
 		toc,
 		content: webHostSection + nativeHostSection + wireSection + testingSection + styleSheetSection,
 	})

@@ -69,7 +69,7 @@ export const buildDocsStyleReference = (): string => {
 		apiTable(
 			["Property", "Accepted Types", "Notes"],
 			[
-				[inlineCode("material"), "`TokenRef<\"material\"> | null`", "Translucent glass backdrop (`t.material.floating` / `elevated`). Set `null` to reveal cascaded `background`."],
+				[inlineCode("material"), "`TokenRef<\"material\"> | null`", "Translucent glass backdrop (`t.material.popover`). Set `null` to reveal cascaded `background`."],
 				[inlineCode("background / backgroundOverlay"), "`StyleColor | null`", "Fill color and optional layered overlay tint."],
 				[inlineCode("backgroundGradient"), "`LinearGradient | null`", "Created via `linearGradient(angle, stops)`."],
 				[inlineCode("color"), "`StyleColor | null`", "Foreground text & template-image tint color."],
@@ -146,7 +146,7 @@ export const buildDocsStyleReference = (): string => {
 				label: "Value Expressions (TS)",
 				lang: "ts",
 				code: `import { alpha, linearGradient, mix, neg, offset, spring, style } from "@mapletechlabs/tessera/style"
-import { uiTokens as t } from "@mapletechlabs/tessera/ui/style"
+import { kitTokens as t } from "@mapletechlabs/tessera/kit/style"
 
 const heroPill = style({
   // alpha(color, 0..1): multiplies alpha channel in sRGB
@@ -191,18 +191,18 @@ const heroPill = style({
 					label: "Inspecting Resolved Styles (TS)",
 					lang: "ts",
 					code: `import { createEngine } from "@mapletechlabs/tessera/style"
-import { uiStyles, uiThemes, uiTokens } from "@mapletechlabs/tessera/ui/style"
+import { kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 
-const engine = createEngine(uiTokens)
+const engine = createEngine(kitTokens)
 
-const resolved = engine.resolve(uiStyles.button({ variant: "primary" }), {
-  theme: uiThemes.dense,
+const resolved = engine.resolve(kitStyles.button({ variant: "default" }), {
+  theme: kitThemes.compact,
   scheme: "dark",
   hovered: true,
 })
 
 // Debug why a specific property won in the 12-bucket cascade:
-const report = engine.inspect(uiStyles.button({ variant: "primary" }), {
+const report = engine.inspect(kitStyles.button({ variant: "default" }), {
   scheme: "dark",
   pressed: true,
 })`,
@@ -216,7 +216,6 @@ const report = engine.inspect(uiStyles.button({ variant: "primary" }), {
 		eyebrow: "Docs · API Reference",
 		description:
 			"Exhaustive reference for every declaration in StyleDeclarations, condition blocks, color/length/spring helpers, StyleEngine resolution, Effect Schemas, and typed errors.",
-		section: "docs",
 		toc,
 		content:
 			layoutSizing +

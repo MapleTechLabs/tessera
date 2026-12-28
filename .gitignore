@@ -4,4 +4,3 @@ coverage/
 .DS_Store
 .build/
 docs/site/out/
-packages/tessera-kit/docs/out/

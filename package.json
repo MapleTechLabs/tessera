@@ -11,23 +11,12 @@
 		"src",
 		"Sources",
 		"Package.swift",
-		"packages/tessera-ui/src",
-		"packages/tessera-ui/LICENSE",
-		"packages/tessera-ui/README.md",
 		"docs/host-support.md",
+		"docs/kit.md",
 		"docs/examples/LazyRows.ts",
 		"docs/examples/Preferences.ts",
 		"docs/examples/web.ts",
 		"docs/examples/native.ts",
-		"packages/tessera-ui/NOTICE",
-		"packages/tessera-kit/src",
-		"packages/tessera-kit/README.md",
-		"!packages/tessera-ui/src/**/*.test.ts",
-		"!packages/tessera-ui/src/**/*.typetest.ts",
-		"!packages/tessera-ui/src/native/__goldens__",
-		"!packages/tessera-ui/src/demo",
-		"!packages/tessera-kit/src/**/*.test.ts",
-		"!packages/tessera-kit/src/demo",
 		"scripts/css.ts",
 		"scripts/swift.ts",
 		"scripts/json.ts",
@@ -43,22 +32,14 @@
 		"./css": "./scripts/css.ts",
 		"./swift": "./scripts/swift.ts",
 		"./json": "./scripts/json.ts",
-		"./ui": "./packages/tessera-ui/src/index.ts",
-		"./ui/style": "./packages/tessera-ui/src/style/default/index.ts",
-		"./ui/components": "./packages/tessera-ui/src/components/index.ts",
-		"./ui/vocabulary": "./packages/tessera-ui/src/vocabulary/index.ts",
-		"./ui/*": "./packages/tessera-ui/src/*.ts",
-		"./kit": "./packages/tessera-kit/src/index.ts",
-		"./kit/style": "./packages/tessera-kit/src/style/index.ts",
-		"./kit/components": "./packages/tessera-kit/src/components/index.ts",
-		"./kit/*": "./packages/tessera-kit/src/*.ts",
+		"./kit": "./src/kit/index.ts",
+		"./kit/style": "./src/kit/style/index.ts",
+		"./kit/components": "./src/kit/components/index.ts",
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
-		"icons": "bun packages/tessera-ui/scripts/icons.ts",
 		"docs": "bun docs/site/build.ts",
-		"docs:kit": "bun packages/tessera-kit/docs/build.ts",
-		"dev:kit": "bun packages/tessera-kit/docs/dev.ts",
+		"docs:dev": "bun docs/site/dev.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.sheets.json",
 		"check:consumer": "bun scripts/check-consumer.ts",
@@ -82,9 +63,6 @@
 			"optional": true
 		}
 	},
-	"workspaces": [
-		"packages/*"
-	],
 	"dependencies": {
 		"core-js": "3.52.0"
 	}

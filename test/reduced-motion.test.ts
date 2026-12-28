@@ -5,7 +5,7 @@ import { getTokenData } from "@mapletechlabs/tessera/style/internal"
 import { createWebStyleSheet } from "@mapletechlabs/tessera/style/web"
 import { Result } from "effect"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
-import { kitThemes, kitTokens } from "../packages/tessera-kit/src/style/index.ts"
+import { kitThemes, kitTokens } from "../src/kit/style/index.ts"
 
 const define = (reducedMotion: "instant" | "none") =>
 	defineTokens({

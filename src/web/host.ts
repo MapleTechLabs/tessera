@@ -308,17 +308,8 @@ const wrapRendererHost = (
 	return {
 		...inner,
 		createElement: (tag, props) => {
-			if (tag.startsWith("ts:")) {
-				if (designSystem) {
-					for (const [k, v] of Object.entries(props)) {
-						checkStrictProp(designSystem, onStyleViolation, tag, k, v)
-					}
-				}
-				if (props[Tessera.ANNOTATIONS_PROP]) {
-					Result.getOrThrow(
-						Tessera.resolvePresentationResult(tag, props[Tessera.ANNOTATIONS_PROP], false),
-					)
-				}
+			if (tag.startsWith("ts:") && designSystem) {
+				for (const [k, v] of Object.entries(props)) checkStrictProp(designSystem, onStyleViolation, tag, k, v)
 			}
 			const primitive = tag.startsWith("ts:") ? create(document, tag, props) : undefined
 			if (primitive === undefined) return inner.createElement(tag, props)
@@ -336,9 +327,9 @@ const wrapRendererHost = (
 		setProp: (node, name, value) => {
 			const primitive = primitives.get(node)
 			if (primitive === undefined) inner.setProp(node, name, value)
-			else if (name === Tessera.ANNOTATIONS_PROP) {
-				Result.getOrThrow(Tessera.resolvePresentationResult(primitive.tag, value, false))
-			} else if (name === Tessera.KEY_PROP) {
+			// Hints are for a host that draws with its own controls. A browser has none.
+			else if (name === Tessera.ANNOTATIONS_PROP) return
+			else if (name === Tessera.KEY_PROP) {
 				if (!(node instanceof Element)) return
 				if (typeof value === "string") node.setAttribute("data-ts-key", value)
 				else node.removeAttribute("data-ts-key")

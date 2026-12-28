@@ -1,14 +1,12 @@
 /**
  * shadcn/ui × Tailwind CSS v4 documentation shell:
  * - Monochrome hairline chrome (#ffffff / #09090b) with zero heavy chrome shadows
- * - Flat top navigation (Docs · Components · Themes) + instant ⌘K Command Search
- * - Tailwind-style vertical rail sidebar listing every doc page & every Tessera UI component
+ * - Flat top navigation (Docs · Components) + instant ⌘K Command Search
+ * - Tailwind-style vertical rail sidebar listing every doc page & a link to the kit
  * - Live ScrollSpy right-hand TOC + persistent Light/Dark, Dense, and Brand Theme controls
  */
 import { escapeHtml } from "./highlight.ts"
-import { brandPresets, cls, compiledUiCss, uiStyles, uiThemes } from "./theme-data.ts"
-
-export type SiteSection = "docs" | "components" | "themes"
+import { accentPresets, cls, kitStyles, kitThemes, siteCss } from "./theme-data.ts"
 
 export interface TocItem {
 	readonly id: string
@@ -29,7 +27,6 @@ export interface SidebarGroup {
 export interface PageNavEntry {
 	readonly path: string
 	readonly title: string
-	readonly section: SiteSection
 }
 
 export interface SearchIndexItem {
@@ -58,82 +55,29 @@ export const DOCS_SIDEBAR: readonly SidebarGroup[] = [
 	{
 		title: "Hosts & Compilers",
 		items: [
-			{ path: "host-mapping.html", label: "Host Mapping" },
+			{ path: "host-mapping.html", label: "Native Controls" },
 			{ path: "hosts-runtime.html", label: "Runtime Hosts & Wire", badge: "API" },
 			{ path: "compilers.html", label: "Compilers & Targets" },
 		],
 	},
 ]
 
-export const COMPONENTS_SIDEBAR: readonly SidebarGroup[] = [
-	{
-		title: "Overview",
-		items: [
-			{ path: "components/index.html", label: "All Components" },
-			{ path: "components/tokens.html", label: "Themes & Tokens" },
-		],
-	},
-	{
-		title: "Actions & Inputs",
-		items: [
-			{ path: "components/actions.html#button", label: "Button" },
-			{ path: "components/actions.html#textfield", label: "TextField" },
-			{ path: "components/actions.html#toggle", label: "Toggle & UiToggle", badge: "Apple" },
-			{ path: "components/actions.html#choicegroup", label: "ChoiceGroup" },
-			{ path: "components/actions.html#datepicker", label: "DatePicker", badge: "Apple" },
-		],
-	},
-	{
-		title: "Feedback & Display",
-		items: [
-			{ path: "components/feedback.html#badge", label: "Badge" },
-			{ path: "components/feedback.html#banner", label: "Banner" },
-			{ path: "components/feedback.html#progress", label: "Progress" },
-			{ path: "components/feedback.html#avatar", label: "Avatar" },
-			{ path: "components/feedback.html#typography", label: "Typography" },
-		],
-	},
-	{
-		title: "Overlays & Navigation",
-		items: [
-			{ path: "components/overlays.html#menu", label: "Menu & UiMenu", badge: "Apple" },
-			{ path: "components/overlays.html#dialog", label: "Dialog" },
-			{ path: "components/overlays.html#sheet", label: "Sheet & UiSheet", badge: "Apple" },
-			{ path: "components/overlays.html#tabbar", label: "TabBar" },
-		],
-	},
-	{
-		title: "Layout & Surfaces",
-		items: [
-			{ path: "components/layout.html#frame", label: "Card & Frame" },
-			{ path: "components/layout.html#stack", label: "Stack" },
-			{ path: "components/layout.html#divider", label: "Divider" },
-			{ path: "components/layout.html#materials", label: "Glass Materials" },
-		],
-	},
-]
-
 export const NAV_ORDER: readonly PageNavEntry[] = [
-	{ path: "index.html", title: "Introduction", section: "docs" },
-	{ path: "primitives.html", title: "Primitives & Builders", section: "docs" },
-	{ path: "styling.html", title: "Styling Engine", section: "docs" },
-	{ path: "style-reference.html", title: "Style Properties", section: "docs" },
-	{ path: "design-system.html", title: "Design Systems", section: "docs" },
-	{ path: "host-mapping.html", title: "Host Mapping", section: "docs" },
-	{ path: "hosts-runtime.html", title: "Runtime Hosts & Wire", section: "docs" },
-	{ path: "compilers.html", title: "Compilers & Targets", section: "docs" },
-	{ path: "components/index.html", title: "All Components", section: "components" },
-	{ path: "components/actions.html", title: "Actions & Inputs", section: "components" },
-	{ path: "components/feedback.html", title: "Feedback & Display", section: "components" },
-	{ path: "components/overlays.html", title: "Overlays & Navigation", section: "components" },
-	{ path: "components/layout.html", title: "Layout & Surfaces", section: "components" },
-	{ path: "components/tokens.html", title: "Themes & Tokens", section: "components" },
+	{ path: "index.html", title: "Introduction" },
+	{ path: "primitives.html", title: "Primitives & Builders" },
+	{ path: "styling.html", title: "Styling Engine" },
+	{ path: "style-reference.html", title: "Style Properties" },
+	{ path: "design-system.html", title: "Design Systems" },
+	{ path: "host-mapping.html", title: "Native Controls" },
+	{ path: "hosts-runtime.html", title: "Runtime Hosts & Wire" },
+	{ path: "compilers.html", title: "Compilers & Targets" },
 ]
 
 export const SEARCH_INDEX: readonly SearchIndexItem[] = [
-	{ title: "Introduction & Philosophy", group: "Docs", path: "index.html", keywords: "overview primitives quickstart ui subpaths" },
+	{ title: "Tessera Kit Components", group: "Components", path: "kit/index.html", keywords: "kit catalog button input switch select dialog sheet menu tabs table theme" },
+	{ title: "Introduction & Philosophy", group: "Docs", path: "index.html", keywords: "overview primitives quickstart kit subpaths" },
 	{ title: "Primitives & Builders API (h.box, h.text, h.pressable, h.image, h.input)", group: "API", path: "primitives.html", keywords: "box text pressable image input modal disclosure scroll href template kind" },
-	{ title: "Controlled Text Revisions (InputState / InputChange)", group: "API", path: "primitives.html#input", keywords: "state edit commit rev TextField.apply TextField.set rebase typing" },
+	{ title: "Controlled Text Revisions (InputState / InputChange)", group: "API", path: "primitives.html#input", keywords: "state edit commit rev TextField.changed TextField.set rebase typing" },
 	{ title: "component, screen & compose", group: "API", path: "primitives.html#composition", keywords: "StatelessComponent ComponentStyleProps bindDesignSystem strictPrimitives" },
 	{ title: "TesseraCommand (focus, blur, select, scrollTo, revealRow, measure)", group: "API", path: "primitives.html#commands", keywords: "Renderer.Ref FocusReceipt SelectionReceipt RowReceipt Rect MissingRefError HostCommandError" },
 	{ title: "defineElement & defineVocabulary", group: "API", path: "primitives.html#vocabularies", keywords: "text count flag option value controlled subset slots custom" },
@@ -143,35 +87,15 @@ export const SEARCH_INDEX: readonly SearchIndexItem[] = [
 	{ title: "Style Conditions, States & Groups", group: "API", path: "style-reference.html#conditions", keywords: "compact regular light dark reducedMotion groupHover groupSelected groups hover focus focusVisible focusWithin press selected disabled" },
 	{ title: "Color, Length & Spring Helpers (alpha, mix, offset, neg, spring)", group: "API", path: "style-reference.html#expressions", keywords: "alpha mix oklab srgb linearGradient offset neg spring" },
 	{ title: "StyleEngine, Schemas & Errors", group: "API", path: "style-reference.html#engine-api", keywords: "createEngine resolve resolveInteractive inspect resolveColor resolvePair validateTokens StyleInputSchema stylePropsFields StyleValidationError StyleContractError" },
-	{ title: "Strict Design Systems (createDesignSystem)", group: "Docs", path: "design-system.html", keywords: "createDesignSystem bindDesignSystem ui layout uiLayouts StyleContractError scales size opacity focusRing WebHost designSystem" },
+	{ title: "Strict Design Systems (createDesignSystem)", group: "Docs", path: "design-system.html", keywords: "createDesignSystem bindDesignSystem kit layout kitLayouts StyleContractError scales size opacity focusRing WebHost designSystem" },
 	{ title: "DesignSystem API Surface", group: "API", path: "design-system.html#ds-api", keywords: "ds.style ds.variants ds.dynamic ds.layout ds.mount ds.component styleSlot ds.validateStyle ds.assertStyle" },
-	{ title: "Host Component Mapping", group: "Docs", path: "host-mapping.html", keywords: "HostComponent.Service HostComponent.layer extendPrimitives extendWebPrimitives TesseraHost.register TesseraElement UiAppleLayer UiPortableLayer" },
+	{ title: "Native Controls & Elements of Your Own", group: "Docs", path: "host-mapping.html", keywords: "kitComponent native view extendPrimitives extendWebPrimitives TesseraHost.register TesseraElement SwiftUI" },
 	{ title: "SwiftUI TesseraHost.register(...) & TesseraElement", group: "API", path: "host-mapping.html#swiftui-register", keywords: "swift ios macos TesseraElement surface children slot children emit" },
 	{ title: "Runtime Hosts & Wire (WebHost, NativeHost)", group: "API", path: "hosts-runtime.html", keywords: "WebHost.layer withWebHost WebPrimitives definePrimitive extendWebPrimitives NativeHost NativeTransport nativeCapabilitiesLayer" },
 	{ title: "Wire Protocol Opcodes & Inbound Messages", group: "API", path: "hosts-runtime.html#wire", keywords: "batch seq ops create props events text insert detach remove command fire reply resync" },
 	{ title: "NativeTestHarness & Effect Testing", group: "API", path: "hosts-runtime.html#testing", keywords: "NativeHost.testLayer peekBatches takeBatches vitest" },
 	{ title: "Shared per-Document WebStyleSheet", group: "API", path: "hosts-runtime.html#web-stylesheet", keywords: "WebStyleSheet acquireDocumentStyleSheet dispose buckets Scope" },
 	{ title: "Compilers & Targets (CSS, Swift 6, JSON v4, Rune)", group: "Docs", path: "compilers.html", keywords: "generateCss generateSwift generateJson readJson bindRune DerivedRunePalette" },
-	{ title: "All Components", group: "Components", path: "components/index.html", keywords: "tessera-ui catalog gallery controls" },
-	{ title: "Button", group: "Component", path: "components/actions.html#button", keywords: "primary secondary outline ghost quiet dashed warning danger chip filter tag iconOnly circle sizes" },
-	{ title: "TextField", group: "Component", path: "components/actions.html#textfield", keywords: "input text area InputState revision focus placeholder" },
-	{ title: "Toggle & UiToggle", group: "Component", path: "components/actions.html#toggle", keywords: "switch boolean checked SwiftUI.Toggle UiAppleLayer" },
-	{ title: "ChoiceGroup", group: "Component", path: "components/actions.html#choicegroup", keywords: "radio select group option choiceMark" },
-	{ title: "DatePicker & UiDatePicker", group: "Component", path: "components/actions.html#datepicker", keywords: "date calendar min max SwiftUI.DatePicker" },
-	{ title: "Badge", group: "Component", path: "components/feedback.html#badge", keywords: "pill tag status tone solid outline quiet" },
-	{ title: "Banner", group: "Component", path: "components/feedback.html#banner", keywords: "alert notice callout info warning danger success" },
-	{ title: "Progress", group: "Component", path: "components/feedback.html#progress", keywords: "bar dynamic width percent slider indeterminate" },
-	{ title: "Avatar", group: "Component", path: "components/feedback.html#avatar", keywords: "initials user image circle square" },
-	{ title: "Typography (Text)", group: "Component", path: "components/feedback.html#typography", keywords: "font display headline title body label caption overline code kbd numeric" },
-	{ title: "Menu & UiMenu", group: "Component", path: "components/overlays.html#menu", keywords: "dropdown actions glass listItem destructive SwiftUI.Menu" },
-	{ title: "Dialog", group: "Component", path: "components/overlays.html#dialog", keywords: "modal confirm overlay scrim" },
-	{ title: "Sheet & UiSheet", group: "Component", path: "components/overlays.html#sheet", keywords: "drawer bottom modal slots body footer SwiftUI sheet" },
-	{ title: "TabBar", group: "Component", path: "components/overlays.html#tabbar", keywords: "tabs navigation selected panel" },
-	{ title: "Card & Frame Surfaces", group: "Component", path: "components/layout.html#frame", keywords: "surface card inset muted overlay danger hint tile row" },
-	{ title: "Stack", group: "Component", path: "components/layout.html#stack", keywords: "flex row column reflow density gap align justify" },
-	{ title: "Divider", group: "Component", path: "components/layout.html#divider", keywords: "separator hairline line" },
-	{ title: "Frosted Glass Materials", group: "Component", path: "components/layout.html#materials", keywords: "material floating elevated backdrop blur glass toast" },
-	{ title: "Themes & Design Tokens", group: "Themes", path: "components/tokens.html", keywords: "createTheme blue rose emerald amber indigo colors spacing radius shadows motion scales" },
 ]
 
 export interface RenderPageOptions {
@@ -179,7 +103,6 @@ export interface RenderPageOptions {
 	readonly title: string
 	readonly eyebrow: string
 	readonly description: string
-	readonly section: SiteSection
 	readonly toc: readonly TocItem[]
 	readonly content: string
 	readonly notices?: string
@@ -1198,9 +1121,8 @@ input[type="range"] { accent-color: var(--ts-color-primary); }
 }
 `
 
-const buildSidebar = (currentPath: string, currentSection: SiteSection, brandDotsHtml: string): string => {
-	const groups = currentSection === "docs" ? DOCS_SIDEBAR : COMPONENTS_SIDEBAR
-	const groupHtml = groups
+const buildSidebar = (currentPath: string, brandDotsHtml: string): string => {
+	const groupHtml = DOCS_SIDEBAR
 		.map((g) => {
 			const items = g.items
 				.map((item) => {
@@ -1227,12 +1149,11 @@ const buildSidebar = (currentPath: string, currentSection: SiteSection, brandDot
 </aside>`
 }
 
-const buildPager = (currentPath: string, currentSection: SiteSection): string => {
-	const list = NAV_ORDER.filter((p) => (currentSection === "docs" ? p.section === "docs" : p.section !== "docs"))
-	const idx = list.findIndex((p) => p.path === currentPath)
+const buildPager = (currentPath: string): string => {
+	const idx = NAV_ORDER.findIndex((p) => p.path === currentPath)
 	if (idx === -1) return ""
-	const prev = list[idx - 1]
-	const next = list[idx + 1]
+	const prev = NAV_ORDER[idx - 1]
+	const next = NAV_ORDER[idx + 1]
 	return `<nav class="doc-pager" aria-label="Pagination">
 	${
 		prev
@@ -1247,8 +1168,8 @@ const buildPager = (currentPath: string, currentSection: SiteSection): string =>
 </nav>`
 }
 
-const trackOffCls = cls(uiStyles.toggleTrack({ checked: false }))
-const trackOnCls = cls(uiStyles.toggleTrack({ checked: true }))
+const trackOffCls = cls(kitStyles.switchTrack({ checked: false }))
+const trackOnCls = cls(kitStyles.switchTrack({ checked: true }))
 
 const buildClientScript = (fromPath: string): string => {
 	const prefix = fromPath.includes("/") ? "../" : ""
@@ -1258,7 +1179,7 @@ const buildClientScript = (fromPath: string): string => {
 
 	return `(() => {
   const STORAGE_KEY = 'tessera-docs-prefs-v2';
-  const DENSE_ID = '${uiThemes.dense.id}';
+  const DENSE_ID = '${kitThemes.compact.id}';
   const TRACK_ON = '${trackOnCls}';
   const TRACK_OFF = '${trackOffCls}';
   const SEARCH_ITEMS = ${searchDataJson};
@@ -1501,22 +1422,6 @@ const buildClientScript = (fromPath: string): string => {
     });
   });
 
-  // Interactive TabBar
-  document.querySelectorAll('[data-tabbar]').forEach((bar) => {
-    bar.querySelectorAll('[data-tab-item]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const key = tab.getAttribute('data-tab-item');
-        bar.querySelectorAll('[data-tab-item]').forEach((t) => t.toggleAttribute('data-selected', t === tab));
-        const target = bar.getAttribute('data-tabbar-panels');
-        if (target) {
-          document.querySelectorAll('[data-tabbar-panel="' + target + '"]').forEach((panel) => {
-            panel.hidden = panel.getAttribute('data-tab-key') !== key;
-          });
-        }
-      });
-    });
-  });
-
   // Interactive Progress sliders
   document.querySelectorAll('[data-progress-slider]').forEach((slider) => {
     const fillId = slider.getAttribute('data-progress-fill');
@@ -1528,106 +1433,6 @@ const buildClientScript = (fromPath: string): string => {
       if (lbl) lbl.textContent = slider.value + '%';
     });
   });
-
-  // Interactive Menu selection
-  document.querySelectorAll('[data-menu-item]').forEach((item) => {
-    item.addEventListener('click', () => {
-      const outId = item.getAttribute('data-menu-output');
-      const container = item.closest('[data-menu-list]');
-      if (container) {
-        container.querySelectorAll('[data-menu-item]').forEach((el) => el.removeAttribute('data-selected'));
-        item.setAttribute('data-selected', '');
-      }
-      if (outId) {
-        const out = document.getElementById(outId);
-        if (out) out.textContent = item.getAttribute('data-menu-item') || '';
-      }
-    });
-  });
-
-  // Interactive Dialogs & Sheets
-  document.querySelectorAll('[data-open-modal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const dlg = document.getElementById(btn.getAttribute('data-open-modal') || '');
-      if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
-    });
-  });
-  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const dlg = btn.closest('dialog');
-      if (dlg && typeof dlg.close === 'function') dlg.close();
-    });
-  });
-  document.querySelectorAll('dialog.ui-modal, dialog.ui-sheet').forEach((dlg) => {
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-  });
-
-  // Interactive DatePicker readout
-  document.querySelectorAll('[data-date-input]').forEach((input) => {
-    const outId = input.getAttribute('data-date-out');
-    input.addEventListener('change', () => {
-      const out = outId && document.getElementById(outId);
-      if (out) out.textContent = input.value || '(cleared)';
-    });
-  });
-
-  // Interactive Button Playground
-  const btnPreview = document.getElementById('btn-playground-target');
-  const btnReadout = document.getElementById('btn-playground-readout');
-  if (btnPreview) {
-    const stateMap = { variant: 'primary', size: 'regular', disabled: false };
-    const mapAttr = btnPreview.getAttribute('data-btn-map');
-    const classMap = mapAttr ? JSON.parse(mapAttr) : {};
-    const updateBtn = () => {
-      const key = stateMap.variant + ':' + stateMap.size;
-      if (classMap[key]) btnPreview.className = classMap[key];
-      btnPreview.disabled = stateMap.disabled;
-      btnPreview.toggleAttribute('data-selected', stateMap.variant === 'chip' || stateMap.variant === 'filter');
-      if (btnReadout) {
-        btnReadout.textContent = 'uiStyles.button({ variant: "' + stateMap.variant + '", size: "' + stateMap.size + '" })' + (stateMap.disabled ? ' · disabled' : '');
-      }
-    };
-    document.querySelectorAll('[data-pg-variant]').forEach((b) => {
-      b.addEventListener('click', () => {
-        stateMap.variant = b.getAttribute('data-pg-variant') || 'primary';
-        document.querySelectorAll('[data-pg-variant]').forEach((x) => x.toggleAttribute('data-selected', x === b));
-        updateBtn();
-      });
-    });
-    document.querySelectorAll('[data-pg-size]').forEach((b) => {
-      b.addEventListener('click', () => {
-        stateMap.size = b.getAttribute('data-pg-size') || 'regular';
-        document.querySelectorAll('[data-pg-size]').forEach((x) => x.toggleAttribute('data-selected', x === b));
-        updateBtn();
-      });
-    });
-    const pgDis = document.getElementById('pg-disabled');
-    if (pgDis) {
-      pgDis.addEventListener('click', () => {
-        stateMap.disabled = !stateMap.disabled;
-        pgDis.toggleAttribute('data-selected', stateMap.disabled);
-        pgDis.textContent = stateMap.disabled ? 'Disabled: On' : 'Disabled: Off';
-        updateBtn();
-      });
-    }
-  }
-
-  // Interactive Token Search
-  const tokenSearch = document.getElementById('token-search');
-  if (tokenSearch) {
-    const countEl = document.getElementById('token-match-count');
-    tokenSearch.addEventListener('input', () => {
-      const q = tokenSearch.value.trim().toLowerCase();
-      let shown = 0;
-      document.querySelectorAll('[data-token-name]').forEach((el) => {
-        const name = (el.getAttribute('data-token-name') || '').toLowerCase();
-        const match = !q || name.includes(q);
-        el.style.display = match ? '' : 'none';
-        if (match) shown++;
-      });
-      if (countEl) countEl.textContent = shown + ' tokens';
-    });
-  }
 })();`
 }
 
@@ -1645,10 +1450,10 @@ const NO_FLASH_SCRIPT = `(() => {
 })();`
 
 export const renderPage = (opts: RenderPageOptions): string => {
-	const brandDots = brandPresets
+	const brandDots = accentPresets
 		.map(
 			(p, i) =>
-				`<button type="button" class="swatch-dot-btn" style="--swatch:${p.swatch}" data-brand-btn="${p.theme ? p.theme.id : ""}" ${i === 0 ? 'data-selected=""' : ""} title="${p.label} (${p.radiusLabel} radius)" aria-label="${p.label} brand theme"></button>`,
+				`<button type="button" class="swatch-dot-btn" style="--swatch:${p.swatch}" data-brand-btn="${p.theme ? p.theme.id : ""}" ${i === 0 ? 'data-selected=""' : ""} title="${p.label}" aria-label="${p.label} brand theme"></button>`,
 		)
 		.join("")
 
@@ -1662,8 +1467,6 @@ export const renderPage = (opts: RenderPageOptions): string => {
 </aside>`
 			: `<aside class="site-toc"></aside>`
 
-	const isThemes = opts.path === "components/tokens.html"
-
 	return `<!doctype html>
 <html lang="en">
 <head>
@@ -1672,7 +1475,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 <title>${escapeHtml(opts.title)} — Tessera</title>
 <meta name="description" content="${escapeHtml(opts.description)}">
 <script>${NO_FLASH_SCRIPT}</script>
-<style>${compiledUiCss}</style>
+<style>${siteCss}</style>
 <style>${DOCS_SITE_CSS}</style>
 </head>
 <body>
@@ -1686,9 +1489,8 @@ export const renderPage = (opts: RenderPageOptions): string => {
 					<span class="brand-wordmark">tessera</span>
 				</a>
 				<nav class="top-nav" aria-label="Primary navigation">
-					<a class="top-nav-link" href="${hrefTo(opts.path, "index.html")}" ${opts.section === "docs" ? 'aria-current="true"' : ""}>Docs</a>
-					<a class="top-nav-link" href="${hrefTo(opts.path, "components/index.html")}" ${opts.section === "components" && !isThemes ? 'aria-current="true"' : ""}>Components</a>
-					<a class="top-nav-link top-nav-hide-sm" href="${hrefTo(opts.path, "components/tokens.html")}" ${isThemes ? 'aria-current="true"' : ""}>Themes</a>
+					<a class="top-nav-link" href="${hrefTo(opts.path, "index.html")}" aria-current="true">Docs</a>
+					<a class="top-nav-link" href="${hrefTo(opts.path, "kit/index.html")}">Components</a>
 				</nav>
 			</div>
 			<div class="header-right">
@@ -1698,7 +1500,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 				</button>
 				<span class="header-sep" aria-hidden="true"></span>
 				<div class="swatch-bar header-swatch-bar" role="group" aria-label="Brand theme presets">${brandDots}</div>
-				<button type="button" class="icon-btn" id="dense-btn" aria-pressed="false" title="Toggle Tessera UI dense theme">Dense</button>
+				<button type="button" class="icon-btn" id="dense-btn" aria-pressed="false" title="Toggle the compact theme">Dense</button>
 				<button type="button" class="icon-btn icon-btn-sq" id="scheme-btn" aria-pressed="false" title="Toggle Light / Dark mode" aria-label="Toggle color scheme">${SUN_ICON}${MOON_ICON}</button>
 			</div>
 		</div>
@@ -1716,7 +1518,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 	<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
 	<div class="site-shell">
-		${buildSidebar(opts.path, opts.section, brandDots)}
+		${buildSidebar(opts.path, brandDots)}
 		<main class="site-main">
 			<article class="doc-article">
 				${
@@ -1729,7 +1531,7 @@ export const renderPage = (opts: RenderPageOptions): string => {
 				</header>
 				${opts.content}`
 				}
-				${buildPager(opts.path, opts.section)}
+				${buildPager(opts.path)}
 			</article>
 		</main>
 		${tocHtml}

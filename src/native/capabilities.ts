@@ -95,8 +95,6 @@ export interface NativeCapabilitiesConfig {
 	/** Product-specific capability checks before publishing a batch. */
 	readonly validateNode?: (node: NativeNode) => Result.Result<void, Error> | void
 	readonly supportsRevealRow?: boolean
-	/** Controls for which the installed host has a system presentation. */
-	readonly systemControls: ReadonlyArray<string>
 	/** Extensions whose props are encoded and whose events are decoded with their Schemas. */
 	readonly extensions: ReadonlyArray<AnyExtension>
 }
@@ -106,7 +104,6 @@ export const NativeCapabilities = Context.Reference<NativeCapabilitiesConfig>(
 	{
 		defaultValue: () => ({
 			definitions: primitives,
-			systemControls: [],
 			extensions: [],
 		}),
 	},
@@ -116,7 +113,6 @@ export interface NativeCapabilitiesOptions {
 	readonly definitions?: Definitions
 	readonly validateNode?: (node: NativeNode) => Result.Result<void, Error> | void
 	readonly supportsRevealRow?: boolean
-	readonly systemControls?: ReadonlyArray<string>
 	readonly extensions?: ReadonlyArray<AnyExtension>
 	/** When supplied, validates installed provider extensions at Layer construction time. */
 	readonly installedExtensions?: {
@@ -141,7 +137,6 @@ export const nativeCapabilitiesLayer = (
 			}
 			return {
 				definitions: options.definitions ?? primitives,
-				systemControls: options.systemControls ?? [],
 				extensions,
 				...(options.validateNode ? { validateNode: options.validateNode } : {}),
 				...(options.supportsRevealRow !== undefined

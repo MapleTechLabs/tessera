@@ -4,6 +4,3 @@ The native host and screen header include updates from Hazel commits
 905f5cb31 and f76d01999, respectively.
 See LICENSE for the original terms. The hz wire format, identifiers and CSS hooks
 are retained for compatibility with the deployed renderers.
-
-The optional web/tabler module includes Tabler Icons, distributed under the MIT license.
-The full notice is exported as tablerLicense in that module.
