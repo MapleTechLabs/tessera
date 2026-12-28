@@ -63,9 +63,14 @@ extension TesseraNode {
             if child.isBar || child.isSearch { return [] }
             let element = resolver.element(child, in: inherited)
             if element.style.isHidden == true { return [] }
-            return child.tag == "ts:box" && !child.isModal
+            return child.tag == "ts:box" && !child.isModal && !child.isRegistered
                 ? child.tools(in: element.passedDown, resolver) : [BarTool(node: child, inherited: inherited)]
         }
+    }
+
+    /// What a `menu` holds that is not hidden.
+    func menuParts(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> [TesseraNode] {
+        children.filter { resolver.element($0, in: inherited).style.isHidden != true }
     }
 
     private func search(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> TesseraNode? {
@@ -73,7 +78,8 @@ extension TesseraNode {
         if isModal || element.style.isHidden == true { return nil }
         if isSearch { return self }
         let passed = element.passedDown
-        return children.lazy.compactMap { $0.search(in: passed, resolver) }.first
+        // A bar in this one is asked by itself, once it is ready.
+        return children.lazy.filter { !$0.isBar }.compactMap { $0.search(in: passed, resolver) }.first
     }
 
     /// The page's search field, which there can be only one of.
@@ -166,12 +172,17 @@ private struct BarAction: View {
 
 private struct BarMenu: View {
     let nodes: [TesseraNode]
+    @Environment(\.tesseraInherited) private var inherited
+    private let resolver = TesseraResolver()
+
+    init(nodes: [TesseraNode]) { self.nodes = nodes }
 
     var body: some View {
         let isActive = nodes.contains(where: \.isNarrowed)
         Menu {
-            ForEach(nodes.flatMap(\.children)) { child in
+            ForEach(nodes.flatMap { $0.menuParts(in: inherited, resolver) }) { child in
                 switch child.tag {
+                case _ where child.isRegistered: TesseraChildren([child])
                 case "ts:choices": ChoicePicker(node: child)
                 case "ts:picker": MenuPicker(node: child)
                 case "ts:action": MenuAction(node: child)

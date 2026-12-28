@@ -5,12 +5,11 @@ struct Command: Equatable, Sendable {
     let request: Int
     let name: String
     let arguments: Value
+    /// How long the script waits for it. It says so where that is not `CommandTimeout` in `src/vocabulary`.
+    var patience = Duration.milliseconds(2500)
 }
 
 extension TesseraHost {
-    /// How long an element has to do what it is asked. The script waits as long: `CommandTimeout` in `src/vocabulary`.
-    private static let patience = Duration.milliseconds(2500)
-
     /// Hands a command to the element's view, and says so where there is none that could do it.
     func ask(_ command: Command, of node: TesseraNode) {
         if let reason = node.refusal(of: command) { return answer(command, reason) }
@@ -19,7 +18,7 @@ extension TesseraHost {
         asked.append(node)
         // An element that comes on screen later must not take the focus for something long past.
         Task { [weak node] in
-            try? await Task.sleep(for: TesseraHost.patience)
+            try? await Task.sleep(for: command.patience)
             guard let node, node.command == command else { return }
             node.refuse("timedOut")
         }

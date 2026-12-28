@@ -8,7 +8,7 @@ import { options as optionsWeb } from "@mapletechlabs/tessera/web/options"
 import { extendWebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 import { makeStage } from "@mapletechlabs/tessera/web/takeover"
 import { Effect, Layer, Schema } from "effect"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 /** happy-dom tells of a change a moment later than a browser. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -144,6 +144,32 @@ describe("layerKeepFocus", () => {
 	it("does not go from a button that is busy to the one beside it", async () => {
 		expect(await switchedOff("Save", '<button aria-label="Cancel"></button>')).toEqual(["Save", "Save", "Save"])
 	})
+
+	it("goes from a field of several lines to what took its place", async () => {
+		const note = '<textarea aria-label="Note"></textarea>'
+		expect(await after(note, "Note", `${remove}${note}`)).toBe("Note")
+	})
+
+	it.each([
+		["stays switched off", 600, false],
+		["is on again", 20, true],
+	])("leaves another page alone when a control of the last one %s", (_, wait, isOnAgain) =>
+		Effect.gen(function* () {
+			yield* Layer.build(layerKeepFocus())
+			const path = document.location.pathname
+			document.body.innerHTML = `<main>${remove}${add}</main>`
+			const control = document.querySelector<HTMLButtonElement>('[aria-label="Add one: Milk"]')!
+			control.focus()
+			control.disabled = true
+			yield* Effect.promise(settled)
+			history.pushState(null, "", "/another")
+			yield* Effect.addFinalizer(() => Effect.sync(() => history.pushState(null, "", path)))
+			const focus = [...document.querySelectorAll("button")].map((button) => vi.spyOn(button, "focus"))
+			if (isOnAgain) control.disabled = false
+			yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, wait)))
+			expect(focus.map((spy) => spy.mock.calls.length)).toEqual([0, 0])
+		}).pipe(Effect.scoped, Effect.runPromise),
+	)
 
 	it("comes back to a control that was switched off for a moment", () =>
 		Effect.gen(function* () {
@@ -302,8 +328,13 @@ describe("options that change around their rows", () => {
 					document.querySelector("button")!.click()
 					return vi.waitFor(() => expect(said()).toEqual(expected))
 				})
+			const row = document.querySelector('[data-ts="options"] button')!
+			const attributes = () => row.getAttributeNames().map((name) => `${name}=${row.getAttribute(name)}`).sort()
+			const unbound = attributes()
 			yield* next([true, true])
+			expect(row.getAttribute("role")).toBe("option")
 			yield* next([false, false])
+			expect(attributes(), "a row without a field is a button again, which Tab reaches").toEqual(unbound)
 		}).pipe(
 			Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
 			Effect.scoped,
@@ -425,6 +456,50 @@ describe("makeStage", () => {
 		container.innerHTML = '<input type="file" aria-label="Scan">'
 		await Effect.runPromise(reveal)
 		expect(served.isConnected).toBe(false)
+	})
+
+	it("takes a slider for touched only once someone moved it", async () => {
+		const slider = (value = "") => `<input type="range" aria-label="Size"${value}>`
+		const taken = async (move: (field: HTMLInputElement) => void) => {
+			document.body.innerHTML = `<div id="app">${slider()}</div>`
+			const served = document.getElementById("app")!
+			move(served.querySelector("input")!)
+			const { container, reveal } = makeStage(served)
+			container.innerHTML = slider(' value="75"')
+			await Effect.runPromise(reveal)
+			return container.querySelector("input")!.value
+		}
+		// happy-dom leaves one without a value empty, where a browser puts it in the middle.
+		const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!
+		vi.spyOn(HTMLInputElement.prototype, "value", "get").mockImplementation(function (this: HTMLInputElement) {
+			return value.get!.call(this) || "50"
+		})
+		onTestFinished(() => void vi.restoreAllMocks())
+		expect(await taken(() => {})).toBe("75")
+		expect(await taken((field) => (field.value = "20"))).toBe("20")
+	})
+
+	it("knows a page of nothing but words", async () => {
+		document.body.innerHTML = '<div id="app">Served</div>'
+		const served = document.getElementById("app")!
+		const { container, reveal } = makeStage(served)
+		expect(container).not.toBe(served)
+		container.append(document.createComment("nothing yet"))
+		const revealed = Effect.runPromise(reveal)
+		await new Promise((resolve) => setTimeout(resolve, 60))
+		expect(served.isConnected).toBe(true)
+		container.append("Drawn")
+		await revealed
+		expect(document.body.textContent).toBe("Drawn")
+	})
+
+	it("leaves the styles alone that the app gave its element", async () => {
+		document.body.innerHTML = '<div id="app"><p>Page</p></div>'
+		const { container, reveal } = makeStage(document.getElementById("app")!)
+		container.style.backgroundColor = "red"
+		container.innerHTML = "<p>Page</p>"
+		await Effect.runPromise(reveal)
+		expect(container.getAttribute("style")?.trim()).toBe("background-color: red;")
 	})
 
 	it("draws into an empty one as it is", () => {

@@ -70,10 +70,12 @@ const pixels = (value: unknown) => (typeof value === "number" ? `${Math.max(0, v
 
 const box: MarkupWriter = ({ props, content, shared }) => {
 	const columns = typeof props.columns === "number" && props.columns > 0 ? props.columns : undefined
+	// Only a script can open a dialog over the page. Written open it would stand among the rest of it.
+	const hidden = props.hidden === true || props.modal === true
 	const layout: Attributes = [
 		["data-axis", props.axis === "horizontal" ? "horizontal" : undefined],
 		["data-grid", columns !== undefined],
-		["data-hidden", props.hidden === true],
+		["data-hidden", hidden],
 	]
 	const inline = inlineOf([
 		["flex-direction", props.axis === "horizontal" && "row"],
@@ -92,9 +94,9 @@ const box: MarkupWriter = ({ props, content, shared }) => {
 		["role", said(props.role)],
 		["aria-sort", said(props.sort)],
 		["data-choices", props.choices === true],
-		["aria-label", said(props.label)],
-		["title", said(props.hint)],
-		["hidden", props.hidden === true],
+		["aria-label", written(props.label)],
+		["title", written(props.hint)],
+		["hidden", hidden],
 	]
 	const summary = said(props.disclosure)
 	if (props.modal !== true && summary !== undefined)
@@ -131,7 +133,7 @@ const pressable: MarkupWriter = ({ props, content, shared }) => {
 	const disabled = props.disabled === true
 	const common: Attributes = [
 		...shared(),
-		["aria-label", said(props.label)],
+		["aria-label", written(props.label)],
 		["aria-expanded", bool(props.expanded)],
 		["data-selected", props.selected === true],
 		["data-disabled", disabled],
@@ -178,7 +180,7 @@ const image: MarkupWriter = ({ props, shared }) => {
 		["mask-image", src !== undefined && `url(${JSON.stringify(src)})`],
 		...size,
 	])
-	return writeElement("span", [...shared(mask), ["aria-label", said(props.alt)]])
+	return writeElement("span", [...shared(mask), ["aria-label", written(props.alt)]])
 }
 
 const input: MarkupWriter = ({ props, shared }) => {
@@ -188,17 +190,17 @@ const input: MarkupWriter = ({ props, shared }) => {
 	const common: Attributes = [
 		...shared(inlineOf([["font-family", props.mono === true && "monospace"]])),
 		["data-ts-focus", true],
-		["placeholder", said(props.placeholder)],
-		["aria-label", said(props.label)],
+		["placeholder", written(props.placeholder)],
+		["aria-label", written(props.label)],
 		["aria-invalid", props.invalid === true ? "true" : undefined],
-		["aria-description", said(props.hint)],
-		["autocomplete", said(props.autocomplete)],
-		["min", said(props.min)],
-		["max", said(props.max)],
+		["aria-description", written(props.hint)],
+		["autocomplete", written(props.autocomplete)],
+		["min", written(props.min)],
+		["max", written(props.max)],
 		["step", number(props.step)],
-		["accept", said(props.accept)],
+		["accept", written(props.accept)],
 		["maxlength", number(props.maxLength)],
-		["enterkeyhint", said(props.submitLabel)],
+		["enterkeyhint", written(props.submitLabel)],
 		["multiple", props.multiple === true],
 		["required", props.required === true],
 		["readonly", props.readOnly === true],
@@ -220,7 +222,7 @@ const input: MarkupWriter = ({ props, shared }) => {
 /** Of `src/options.ts`, for an app that has it. A list without rows holds a note. The quotes of a text are escaped. */
 const options: MarkupWriter = ({ props, content, shared }) => {
 	const role = content.includes('data-ts="pressable"') ? "listbox" : "status"
-	return writeElement("div", [...shared(), ["role", role], ["tabindex", "-1"], ["aria-label", said(props.label)]], content)
+	return writeElement("div", [...shared(), ["role", role], ["tabindex", "-1"], ["aria-label", written(props.label)]], content)
 }
 
 const writers: Readonly<Record<string, MarkupWriter>> = { box, text, pressable, image, input, options }
@@ -262,9 +264,13 @@ const makeSheet = () => {
 type Sheet = ReturnType<typeof makeSheet>
 
 const sharedOf = (sheet: Sheet, { tag, props }: ServerElement, inline: string): Attributes => {
-	const styled = isStyle(props.style) ? sheet.useStyle(props.style) : undefined
 	const theme = isTheme(props.theme) ? getThemeData(props.theme) : undefined
-	if (theme) sheet.useTheme(theme)
+	// In the order they were given, as in a browser: the later tokens say where the page breaks.
+	const names = Object.keys(props)
+	const isThemeFirst = names.indexOf("theme") < names.indexOf("style")
+	if (theme && isThemeFirst) sheet.useTheme(theme)
+	const styled = isStyle(props.style) ? sheet.useStyle(props.style) : undefined
+	if (theme && !isThemeFirst) sheet.useTheme(theme)
 	return [
 		["data-ts", tag.slice(3)],
 		["class", said(styled?.classes.join(" "))],
@@ -305,7 +311,9 @@ export const renderMarkup = (
 	return { html, css: sheet.css() }
 }
 
-const CLASS_LIST = / class="([^"]+)"/gu
+/** A tag, and an attribute of one. An app's own writer may take either quotes, which a text may hold as well. */
+const TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/giu
+const ATTRIBUTE = /(\s[^\s=>"']+)=("[^"]*"|'[^']*')/gu
 /** A class, or a quoted text or an address, where a dot means something else. */
 const CLASS_IN_RULE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[uU][rR][lL]\([^)"']*\)|\.([A-Za-z_-][\w-]*)/gsu
 
@@ -315,11 +323,14 @@ const CLASS_IN_RULE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[uU][rR][lL]\([^)"']*
  */
 export const shortenClasses = ({ html, css }: Markup): Markup => {
 	const names = new Map<string, string>()
-	const shortHtml = html.replace(CLASS_LIST, (_, list: string) => {
+	const shorten = (found: string, attribute: string, quoted: string) => {
+		const list = quoted.slice(1, -1)
+		if (attribute.trim() !== "class" || list === "") return found
 		const name = names.get(list) ?? `s${names.size.toString(36)}`
 		names.set(list, name)
 		return ` class="${name}"`
-	})
+	}
+	const shortHtml = html.replace(TAG, (tag) => tag.replace(ATTRIBUTE, shorten))
 	const owners = new Map<string, Array<string>>()
 	for (const [list, name] of names)
 		for (const part of list.split(" ")) owners.set(part, [...(owners.get(part) ?? []), `.${name}`])

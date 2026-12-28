@@ -80,6 +80,17 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(stage.host.node(1)?.holdsFocus, false)
     }
 
+    /// The script may wait for less than usual, and has given up by then.
+    @MainActor
+    func testGivesUpAsSoonAsTheScriptDoes() throws {
+        let stage = try stage(Self.field + #",["props",1,{"style":{"h":"x","e":[{"c":{},"d":{"hidden":true}}]}}],["command",1,1,"focus",null,100]"#)
+        for _ in 0..<10 { RunLoop.main.run(until: .now + 0.05) }
+        XCTAssertEqual(stage.sent.last, #"["reply",1,false,"timedOut"]"#)
+        try stage.apply(#"["props",1,{"style":null}]"#)
+        stage.draw(20)
+        XCTAssertEqual(stage.host.node(1)?.holdsFocus, false)
+    }
+
     /// Whoever asked hears at once that it is gone, not once they would have given up.
     @MainActor
     func testAnswersForWhatIsRemovedMeanwhile() throws {

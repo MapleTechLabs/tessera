@@ -43,6 +43,9 @@ const decoded = (container: HTMLElement, blank: string | undefined) =>
 		{ concurrency: "unbounded", discard: true },
 	)
 
+/** Whether anything is drawn in it, be it only words. A renderer's comments do not count. */
+const isFilled = (container: HTMLElement) => container.childElementCount > 0 || (container.textContent ?? "").trim() !== ""
+
 /** A script may not fill in a file field. */
 const FIELDS = 'input:not([type="file"]), textarea'
 type Field = HTMLInputElement | HTMLTextAreaElement
@@ -57,13 +60,23 @@ const copyOf = (from: Field, served: HTMLElement, drawn: HTMLElement): Field | u
 	return name === null && own.length !== theirs.length ? undefined : own[theirs.indexOf(from)]
 }
 
+/** What a field holds that nobody touched: a browser puts a slider without a value in the middle. */
+const untouched = (field: Field): string => {
+	if (!(field instanceof HTMLInputElement) || field.hasAttribute("value")) return field.defaultValue
+	const fresh = field.ownerDocument.createElement("input")
+	for (const { name, value } of field.attributes) if (name !== "type") fresh.setAttribute(name, value)
+	// Last, as this is what picks the value, from the smallest and the largest.
+	fresh.type = field.type
+	return fresh.value
+}
+
 /** What someone typed into the served page before the app was ready stays typed, and so does the place of the cursor. */
 const carryInput = (served: HTMLElement, drawn: HTMLElement) => {
 	const active = served.ownerDocument.activeElement
 	for (const from of served.querySelectorAll<Field>(FIELDS)) {
 		const to = copyOf(from, served, drawn)
 		if (to === undefined) continue
-		const isTyped = from.value !== from.defaultValue && from.value !== to.value
+		const isTyped = from.value !== untouched(from) && from.value !== to.value
 		if (isTyped) to.value = from.value
 		if (from === active) {
 			to.focus()
@@ -78,10 +91,10 @@ const carryInput = (served: HTMLElement, drawn: HTMLElement) => {
 
 /** `served` is the element the server filled. An empty one is drawn into as it is. */
 export const makeStage = (served: HTMLElement, options: TakeoverOptions = {}): Stage => {
-	if (served.childElementCount === 0) return { container: served, reveal: Effect.void }
+	if (!isFilled(served)) return { container: served, reveal: Effect.void }
 	const {
 		style,
-		isDrawn = (container) => container.childElementCount > 0,
+		isDrawn = isFilled,
 		drawnWithin = "10 seconds",
 		blank,
 		decodedWithin = "1 second",
@@ -101,10 +114,12 @@ export const makeStage = (served: HTMLElement, options: TakeoverOptions = {}): S
 				Duration.fromInputUnsafe(drawnWithin),
 			)
 			// An app that failed or is still on its way has nothing to show, and must not take the page away.
-			yield* until(() => container.childElementCount > 0, "100 millis")
+			yield* until(() => isFilled(container), "100 millis")
 			yield* Effect.timeoutOption(decoded(container, blank), Duration.fromInputUnsafe(decodedWithin))
 			yield* before
-			container.removeAttribute("style")
+			// The app may have given it styles of its own.
+			for (const name of ["visibility", "position", "inset"]) container.style.removeProperty(name)
+			if (!container.getAttribute("style")) container.removeAttribute("style")
 			carryInput(served, container)
 			served.remove()
 			// Only now, as two elements may not share an id. What the app set itself stays.

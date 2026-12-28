@@ -2,6 +2,8 @@
 import { definePrimitive, send } from "./primitives/define.ts"
 
 const ROWS = '[data-ts="pressable"]'
+/** What a row has only while a field speaks for it. */
+const BOUND = ["id", "role", "tabindex", "aria-selected"]
 
 let lists = 0
 
@@ -20,6 +22,17 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 	let beside = false
 	/** What the field stands in too. */
 	let around: Element | null = null
+	/** Of each row a field speaks for, what it had of `BOUND` before. */
+	let before = new Map<HTMLElement, ReadonlyArray<string | null>>()
+	const unbind = () => {
+		for (const [row, had] of before)
+			BOUND.forEach((name, at) => {
+				const value = had[at] ?? null
+				if (value === null) row.removeAttribute(name)
+				else row.setAttribute(name, value)
+			})
+		before = new Map()
+	}
 	const letGo = () => {
 		field?.setAttribute("aria-expanded", "false")
 		field?.removeAttribute("aria-controls")
@@ -34,8 +47,10 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 		const all = rows()
 		// Without a row there is a note in its place, which is only read out by itself.
 		node.setAttribute("role", all.length === 0 ? "status" : "listbox")
-		if (!field) return
+		// Then each is a button of its own again, which Tab has to reach.
+		if (!field) return unbind()
 		node.id = id
+		before = new Map(all.map((row) => [row, before.get(row) ?? BOUND.map((name) => row.getAttribute(name))]))
 		all.forEach((row, index) => {
 			row.id = `${id}-${index}`
 			row.tabIndex = -1

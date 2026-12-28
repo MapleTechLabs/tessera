@@ -82,6 +82,55 @@ final class ControlTests: XCTestCase {
         XCTAssertEqual(try control().selectedSegment, 0)
     }
 
+    /// Someone went to another choice and back before the script answered the first.
+    @MainActor
+    func testPickerKeepsWhatWasPressedSinceTheAnswer() throws {
+        let stage = try stage(Self.picker)
+        let control = { try XCTUnwrap(self.find(NSSegmentedControl.self, in: stage.window.contentView)) }
+        for segment in [1, 0] {
+            try control().selectedSegment = segment
+            try control().sendAction(control().action, to: control().target)
+            stage.draw()
+        }
+        try stage.apply(#"["props",2,{"selected":null}],["props",3,{"selected":true}]"#)
+        XCTAssertEqual(try control().selectedSegment, 0, "the second answer is still on its way")
+        try stage.apply(#"["props",2,{"selected":true}],["props",3,{"selected":null}]"#)
+        XCTAssertEqual(try control().selectedSegment, 0)
+        try stage.apply(#"["props",2,{"selected":null}],["props",3,{"selected":true}]"#)
+        XCTAssertEqual(try control().selectedSegment, 1, "the script chose this one itself")
+    }
+
+    @MainActor
+    func testToggleKeepsWhatWasPressedSinceTheAnswer() throws {
+        let stage = try stage(#"["create",1,"ts:toggle"],["props",1,{"label":"Sound"}],["events",1,["change"]],["insert",0,1,null]"#)
+        let control = { try XCTUnwrap(self.find(NSSwitch.self, in: stage.window.contentView)) }
+        for state in [NSControl.StateValue.on, .off] {
+            try control().state = state
+            try control().sendAction(control().action, to: control().target)
+            stage.draw()
+        }
+        XCTAssertEqual(stage.sent.count, 2)
+        try stage.apply(#"["props",1,{"checked":true}]"#)
+        XCTAssertEqual(try control().state, .off, "the second answer is still on its way")
+        try stage.apply(#"["props",1,{"checked":false}]"#)
+        XCTAssertEqual(try control().state, .off)
+        try stage.apply(#"["props",1,{"checked":true}]"#)
+        XCTAssertEqual(try control().state, .on)
+    }
+
+    /// Padding goes around a control of the system's, whose own look stays.
+    @MainActor
+    func testControlsStandInTheirPadding() throws {
+        let place = { (style: String) throws -> CGRect in
+            let stage = try self.stage(Self.picker + #",["props",1,{"style":{"h":"\#(style.count)","e":[{"c":{},"d":{\#(style)}}]}}]"#)
+            let control = try XCTUnwrap(self.find(NSSegmentedControl.self, in: stage.window.contentView))
+            return control.convert(control.bounds, to: nil)
+        }
+        let (plain, padded) = (try place(""), try place(#""paddingStart":20,"paddingTop":20"#))
+        XCTAssertEqual(padded.midX - plain.midX, 10, accuracy: 1, "it stands in the middle of what is left")
+        XCTAssertEqual(plain.maxY - padded.maxY, 20, accuracy: 1)
+    }
+
     @MainActor
     private func find<Kind: NSView>(_ kind: Kind.Type, in view: NSView?) -> Kind? {
         guard let view else { return nil }
@@ -155,6 +204,32 @@ final class ControlTests: XCTestCase {
         XCTAssertEqual(search(page), 41)
     }
 
+    /// The search of a bar in a bar that still loads must not go before that of a page that is there.
+    @MainActor
+    func testSearchFieldIsThatOfABarThatIsReady() throws {
+        let inner = #",["create",50,"ts:bar"],["props",50,{"loading":true}],["create",51,"ts:search"],["insert",50,51,null],["insert",20,50,21]"#
+        let stage = try stage(Self.page + inner) { $0.isPlaceholder = { $0.flag("loading") } }
+        let page = try XCTUnwrap(stage.host.node(11))
+        XCTAssertEqual(page.readyBars.map(\.id), [20, 30, 40])
+        XCTAssertEqual(search(page), 41)
+    }
+
+    @MainActor
+    func testAppMayDrawItsOwnBoxInABar() throws {
+        let stage = try stage(Self.page) { $0.register("box") { _ in Color.red } }
+        XCTAssertEqual(tools(try XCTUnwrap(stage.host.node(11))), [[21], [31], []])
+    }
+
+    @MainActor
+    func testMenuLeavesOutWhatIsHidden() throws {
+        let stage = try stage(Self.page)
+        let menu = try XCTUnwrap(stage.host.node(31))
+        let parts = { menu.menuParts(in: TesseraInherited(), TesseraResolver()).map(\.id) }
+        XCTAssertEqual(parts(), [32])
+        try stage.apply(#"["props",32,{\#(Self.hidden)}]"#)
+        XCTAssertEqual(parts(), [])
+    }
+
     /// A tool may be shown for the state of a box around it, which is not drawn itself.
     @MainActor
     func testToolsTakeOverFromTheBoxesAroundThem() throws {
@@ -206,7 +281,7 @@ final class ControlTests: XCTestCase {
 
     /// Someone typed `a`, `ab`, `a` and `abc` before the first answer came.
     func testLateAnswersLeaveWhatWasTypedSince() {
-        var told = Told()
+        var told = Told<String>()
         for text in ["a", "ab", "a", "abc"] { told.add(text) }
         for text in ["a", "ab", "a"] {
             XCTAssertTrue(told.takesBack(text))
@@ -219,7 +294,7 @@ final class ControlTests: XCTestCase {
 
     /// Someone typed `a` and `ab`, and the script takes longer over them than it is given to repeat the last of several.
     func testVeryLateAnswersLeaveWhatWasTypedSince() {
-        var told = Told()
+        var told = Told<String>()
         told.add("a")
         told.add("ab")
         told.settle(at: "")
@@ -230,7 +305,7 @@ final class ControlTests: XCTestCase {
 
     /// Someone typed `a` and removed it. A script that took both in one turn repeats neither, and may set `a` later.
     func testForgetsWhatTheScriptHasPassedOver() {
-        var told = Told()
+        var told = Told<String>()
         told.add("a")
         told.add("")
         told.settle(at: "")

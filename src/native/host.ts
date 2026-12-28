@@ -754,6 +754,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				// commands: a `command` op each, resolved by its `reply` with `CommandTimeout`
 				// ---------------------------------------------------------------------------
 
+				const usualTimeoutMs = Duration.toMillis(Tessera.CommandTimeout.defaultValue())
 				const sendCommand = (
 					target: Tessera.HostNode,
 					name: CommandName,
@@ -789,7 +790,11 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 								return
 							}
 							const request = nextRequest++
-							const op: Op = ["command", request, at.id, name, args]
+							// Swift has to give up when the caller does, or it would do it when nobody asks for it any more.
+							const isUsual = timeoutMs === usualTimeoutMs || !Number.isFinite(timeoutMs)
+							const op: Op = isUsual
+								? ["command", request, at.id, name, args]
+								: ["command", request, at.id, name, args, Math.round(timeoutMs)]
 							commandOps.set(request, op)
 							waiting.set(request, {
 								name,

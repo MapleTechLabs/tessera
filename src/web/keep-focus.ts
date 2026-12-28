@@ -1,7 +1,7 @@
 /** A press can replace the control it was made on: a plus becomes a count. The focus then goes to what took its place. */
 import { Effect, Layer } from "effect"
 
-const CONTROLS = 'a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"]'
+const CONTROLS = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
 /** How long a control may be switched off, as while it saves, before the focus goes on without it. */
 const PATIENCE = 500
 /** Past these it is another page, and no longer the control's place. */
@@ -93,7 +93,7 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		if (!(target instanceof HTMLElement) || target === document.body) return
 		if (held !== undefined && held.control !== target) before = held
 		// A link is gone because it was followed, and the router has a place for the focus.
-		held = target.matches("button, input") ? hold(target) : undefined
+		held = target.matches("button, input, textarea") ? hold(target) : undefined
 	}
 	/** The focus can also go nowhere, to the background. A control that is gone or switched off lost it to a render instead. */
 	const leave = ({ target, relatedTarget }: FocusEvent) => {
@@ -125,14 +125,16 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		// A browser takes the focus from a control that is switched off, but only a moment later.
 		const isIdle = () => document.activeElement === document.body || document.activeElement === lost.control
 		if (!isIdle()) return
+		// Another page has a title for the focus, which whoever opened it gives it.
+		const isLeft = () => lost.page !== document.location.pathname
 		if (lost.control.isConnected) {
 			if (!lost.control.matches(":disabled")) {
 				if (off === undefined) return
 				settle()
-				give(lost, lost.control)
+				if (!isLeft()) give(lost, lost.control)
 			} else if (off === undefined) {
 				const wait = setTimeout(() => {
-					if (held === lost && lost.control.isConnected && isIdle()) give(lost, partner(lost))
+					if (held === lost && lost.control.isConnected && isIdle() && !isLeft()) give(lost, partner(lost))
 				}, PATIENCE)
 				off = { lost, wait }
 			}
@@ -140,8 +142,7 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		}
 		settle()
 		held = undefined
-		// Another page has a title for the focus, which whoever opened it gives it.
-		if (lost.page !== document.location.pathname) return
+		if (isLeft()) return
 		give(lost, successor(lost) ?? (before?.control.isConnected ? before.control : undefined))
 	})
 	document.addEventListener("focusin", listen)

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
 import { extendPrimitives, type NoTextContent, screen } from "@mapletechlabs/tessera"
-import { defineTokens, style } from "@mapletechlabs/tessera/style"
+import { createTheme, defineTokens, style } from "@mapletechlabs/tessera/style"
 import { kit, kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
 import { options } from "@mapletechlabs/tessera/options"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
@@ -44,6 +44,9 @@ const Everything = screen({
 			h.input.state({ text: "Draft", rev: 1, edit: 0 }).hint("Short").invalid(true).mono(true).maxLength(9),
 			h.input.kind("number").min("1").max("9").step(2).required(true).readOnly(true).submitLabel("send"),
 			h.input.kind("dateTime").disabled(true),
+			h.input.label("").placeholder("").hint(""),
+			h.pressable.label(""),
+			h.box.label("").hint(""),
 			h.input.kind("file").accept("image/*").multiple(true),
 			list.compose<never, NoTextContent<never>>((e) => e.options.label("Results").children(e.pressable.children(e.text("Row")))),
 			list.compose<never, NoTextContent<never>>((e) => e.options.label("Results").children(e.text('No "pressable" here'))),
@@ -131,6 +134,38 @@ describe("renderMarkup", () => {
 		}).pipe(Effect.provide(WebHost.layer({ document: page })), Effect.scoped, Effect.runPromise)
 	})
 
+	it.each([
+		["the theme first", true],
+		["the style first", false],
+	])("breaks as the browser's sheet does, with %s", async (_, isThemeFirst) => {
+		const own = defineTokens({ space: { one: 4 }, breakpoint: { regular: 500 } })
+		const theme = createTheme(own, { name: "own" })
+		const wide = style({ regular: { width: 100 } })
+		const Card = screen({ name: "Card", model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Pressed: {} }) }).make({
+			init: () => ({}),
+			update: { Pressed: ($) => $.set({}) },
+			view: (h) => (isThemeFirst ? h.box.theme(theme).style(wide) : h.box.style(wide).theme(theme)),
+		})
+		const page = document.implementation.createHTMLDocument()
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Card, {}, page.body)
+			const { nodes } = yield* Renderer.prerender(Card, {}, { elements: "any" })
+			const mediaIn = (css: string) => css.match(/@media[^{]*/g)
+			const live = [...page.querySelectorAll("style")].map((sheet) => sheet.textContent).join("\n")
+			expect(mediaIn(live)).not.toBeNull()
+			expect(mediaIn(renderMarkup(nodes).css)).toEqual(mediaIn(live))
+		}).pipe(Effect.provide(WebHost.layer({ document: page })), Effect.scoped, Effect.runPromise)
+	})
+
+	it("leaves an open dialog to the app, as only a script can open one over the page", () => {
+		const written = (hidden: boolean) =>
+			renderMarkup([{ _tag: "Element", tag: "ts:box", props: { modal: true, hidden }, children: [] }] as unknown as Parameters<
+				typeof renderMarkup
+			>[0]).html
+		expect(written(false)).toBe('<dialog data-ts="box" hidden="" data-hidden=""></dialog>')
+		expect(written(true)).toBe(written(false))
+	})
+
 	it("keeps a line break that a text of several lines starts with", () => {
 		const written = (value: string) =>
 			renderMarkup([{ _tag: "Element", tag: "ts:input", props: { kind: "multiline", value }, children: [] }] as unknown as Parameters<
@@ -170,6 +205,15 @@ describe("shortenClasses", () => {
 		const values = `background: url(/icon.svg), URL(/icon.svg), url("a b.svg"); content: '.svg \\'.svg'`
 		const { css } = shortenClasses({ html: '<i class="svg"></i>', css: `.svg[data-a=".svg"] { ${values}; }` })
 		expect(css).toBe(`:is(.s0)[data-a=".svg"] { ${values}; }`)
+	})
+
+	it("shortens the classes of an app's own writer too, whichever quotes it takes", () => {
+		const { html, css } = shortenClasses({
+			html: `<a class="ts-1-a"></a><b title=" class='ts-1-a'" class='ts-1-a'> class='ts-1-a'</b>`,
+			css: ".ts-1-a { top: 0; }",
+		})
+		expect(html).toBe(`<a class="s0"></a><b title=" class='ts-1-a'" class="s0"> class='ts-1-a'</b>`)
+		expect(css).toBe(":is(.s0) { top: 0; }")
 	})
 
 	it("gives each list of classes one name, and every rule to the names that had it", () => {

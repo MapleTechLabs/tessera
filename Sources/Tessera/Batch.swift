@@ -76,7 +76,9 @@ public final class TesseraBatchReader {
         case "remove": return .remove(id)
         case "command":
             let arguments = parts.count > 4 ? Value(json: parts[4]) : .null
-            return .command(Command(request: id, name: try part(3), arguments: arguments), try part(2))
+            var command = Command(request: id, name: try part(3), arguments: arguments)
+            if parts.count > 5 { command.patience = .milliseconds(try part(5, Int.self)) }
+            return .command(command, try part(2))
         case "props":
             var props = try part(2, [String: Any].self).mapValues(Value.init(json:))
             guard let style = props.removeValue(forKey: "style") else { return .props(id, props, style: .keep) }

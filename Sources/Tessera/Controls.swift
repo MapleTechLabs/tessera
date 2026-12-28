@@ -3,7 +3,12 @@ import SwiftUI
 /// The system's own controls, for the elements of `src/native/controls.ts`. An app may register its own view for any.
 @MainActor
 enum Controls {
-    static let renderers: [String: TesseraHost.Renderer] = [
+    static let renderers: [String: TesseraHost.Renderer] = views.mapValues { view in
+        // Their own look has no use for the padding of a style, so it goes around it.
+        { element in AnyView(view(element).padding(element.style.arrangement.inset)) }
+    }
+
+    private static let views: [String: TesseraHost.Renderer] = [
         "ts:button": { AnyView(ButtonView(element: $0)) },
         "ts:picker": { AnyView(PickerView(element: $0)) },
         "ts:rows": { AnyView(RowsView(element: $0)) },
@@ -109,16 +114,16 @@ private struct ButtonView: View {
 /// The system's picker over the `choice`s of an element. One shows at once, before the script has drawn it.
 struct OptionPicker: View {
     let node: TesseraNode
-    /// By its id, since the choices may change places meanwhile.
-    @State private var pressed: Int?
+    /// By their ids, since the choices may change places meanwhile.
+    @State private var told = Told<Int>()
 
     var body: some View {
         let choices = node.choices
         let chosen = choices.first { $0.flag("selected") }?.id
-        let shown = choices.first { $0.id == pressed }?.id ?? chosen
+        let shown = choices.first { $0.id == told.last }?.id ?? chosen
         Picker(selection: Binding { shown ?? -1 } set: { id in
             guard id != shown, let choice = choices.first(where: { $0.id == id }) else { return }
-            pressed = id
+            told.add(id)
             choice.press()
         }) {
             ForEach(choices) { choice in
@@ -129,10 +134,10 @@ struct OptionPicker: View {
         } label: {
             Text(verbatim: node.string("label"))
         }
-        .onChange(of: chosen) { pressed = nil }
-        .onChange(of: choices.map(\.id)) { _, ids in if let id = pressed, !ids.contains(id) { pressed = nil } }
-        .task(id: pressed) {
-            if pressed != nil, (try? await Task.sleep(for: Controls.patience)) != nil { pressed = nil }
+        .onChange(of: chosen) { _, id in if !told.takesBack(id) { told = Told() } }
+        .onChange(of: choices.map(\.id)) { _, ids in if let id = told.last, !ids.contains(id) { told = Told() } }
+        .task(id: told) {
+            if told.last != nil, (try? await Task.sleep(for: Controls.patience)) != nil { told = Told() }
         }
     }
 }
@@ -249,20 +254,20 @@ private struct RowView: View {
 private struct ToggleView: View {
     let element: TesseraElement
     @Environment(\.isInRows) private var isInRows
-    @State private var pressed: Bool?
+    @State private var told = Told<Bool>()
 
     var body: some View {
         let isOn = element.bool("checked")
-        Toggle(isOn: Binding { pressed ?? isOn } set: { next in
-            pressed = next
+        Toggle(isOn: Binding { told.last ?? isOn } set: { next in
+            told.add(next)
             element.emit("change", ["checked": next])
         }) {
             RowWords(element: element)
         }
         .toggleStyle(.switch)
-        .onChange(of: isOn) { pressed = nil }
-        .task(id: pressed) {
-            if pressed != nil, (try? await Task.sleep(for: Controls.patience)) != nil { pressed = nil }
+        .onChange(of: isOn) { _, isOn in if !told.takesBack(isOn) { told = Told() } }
+        .task(id: told) {
+            if told.last != nil, (try? await Task.sleep(for: Controls.patience)) != nil { told = Told() }
         }
         .disabled(element.isDisabled || element.isBlank)
         .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity)
@@ -341,29 +346,29 @@ struct SearchHome: View {
 }
 
 /// What the script was told and has not repeated yet, the earliest first. A late answer must not undo what was typed
-/// since.
-struct Told: Equatable {
-    private var texts: [String] = []
-    var last: String? { texts.last }
+/// or chosen since.
+struct Told<Value: Equatable>: Equatable {
+    private var values: [Value] = []
+    var last: Value? { values.last }
 
-    mutating func add(_ text: String) { texts.append(text) }
+    mutating func add(_ value: Value) { values.append(value) }
 
     /// Whether the script only repeats what it was told. What it was told after that is still on its way.
-    mutating func takesBack(_ text: String) -> Bool {
-        guard let known = texts.firstIndex(of: text) else { return false }
-        texts.removeSubrange(...known)
+    mutating func takesBack(_ value: Value?) -> Bool {
+        guard let known = values.firstIndex(where: { $0 == value }) else { return false }
+        values.removeSubrange(...known)
         return true
     }
 
     /// Nothing came for a while. Unless the script is at the newest text its answers are only late, and still count.
-    mutating func settle(at value: String) { if last == value { self = Told() } }
+    mutating func settle(at value: Value) { if last == value { self = Told() } }
 }
 
 /// What is typed shows at once, before the script knows of it.
 private struct SearchView: View {
     let node: TesseraNode
     @State private var typed = ""
-    @State private var told = Told()
+    @State private var told = Told<String>()
 
     var body: some View {
         let value = node.string("value")
