@@ -5,13 +5,15 @@
 import { Duration, Effect, Schedule } from "effect"
 
 const LOOK_EVERY = Schedule.spaced("16 millis")
+const until = (holds: () => boolean) =>
+	Effect.repeat(Effect.sync(holds), { until: (held: boolean) => held, schedule: LOOK_EVERY })
 
 export interface TakeoverOptions {
 	/** The served page's own `<style>`, which goes with it. */
 	readonly style?: HTMLElement | null | undefined
 	/** Whether the copy shows what the served page does. Left out, it does as soon as there is anything in it. */
 	readonly isDrawn?: ((container: HTMLElement) => boolean) | undefined
-	/** The served page can be read meanwhile, which beats blanks in its place. */
+	/** The served page can be read meanwhile, which beats blanks in its place. After this the blanks are shown. */
 	readonly drawnWithin?: Duration.Input | undefined
 	/** Pictures in these are not waited for, such as those of a placeholder. */
 	readonly blank?: string | undefined
@@ -45,22 +47,34 @@ const decoded = (container: HTMLElement, blank: string | undefined) =>
 /** A script may not fill in a file field. */
 const FIELDS = 'input:not([type="file"]), textarea'
 type Field = HTMLInputElement | HTMLTextAreaElement
-const isField = (node: Element): node is Field => node.matches(FIELDS)
 
-/** Text typed into the served page before the app was ready stays typed. */
-const carryInput = (served: HTMLElement, drawn: HTMLElement) => {
-	const from = served.ownerDocument.activeElement
-	if (from === null || !served.contains(from) || !isField(from)) return
+/** The app's own copy of a served field: by its place among those of its name, as a name may stand for several. */
+const copyOf = (from: Field, served: HTMLElement, drawn: HTMLElement): Field | undefined => {
 	const name = from.getAttribute("aria-label")
 	const alike = (page: HTMLElement) =>
 		[...page.querySelectorAll<Field>(FIELDS)].filter((field) => field.getAttribute("aria-label") === name)
 	const [theirs, own] = [alike(served), alike(drawn)]
-	// By its place among those of its name. Where the pages differ in those, a name is still worth following.
-	const to = own.length === theirs.length ? own[theirs.indexOf(from)] : name === null ? undefined : own[0]
-	if (to === undefined) return
-	to.value = from.value
-	to.focus()
-	if (from.value !== "") to.dispatchEvent(new Event("input", { bubbles: true }))
+	// Without a name there is only the place, which says nothing where the pages differ.
+	return name === null && own.length !== theirs.length ? undefined : own[theirs.indexOf(from)]
+}
+
+/** What someone typed into the served page before the app was ready stays typed, and so does the place of the cursor. */
+const carryInput = (served: HTMLElement, drawn: HTMLElement) => {
+	const active = served.ownerDocument.activeElement
+	for (const from of served.querySelectorAll<Field>(FIELDS)) {
+		const to = copyOf(from, served, drawn)
+		if (to === undefined) continue
+		const isTyped = from.value !== from.defaultValue && from.value !== to.value
+		if (isTyped) to.value = from.value
+		if (from === active) {
+			to.focus()
+			// Null for a kind without a cursor, such as a number.
+			const { selectionStart, selectionEnd, selectionDirection } = from
+			if (selectionStart !== null && to.selectionStart !== null)
+				to.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined)
+		}
+		if (isTyped) to.dispatchEvent(new Event("input", { bubbles: true }))
+	}
 }
 
 /** `served` is the element the server filled. An empty one is drawn into as it is. */
@@ -83,10 +97,12 @@ export const makeStage = (served: HTMLElement, options: TakeoverOptions = {}): S
 		reveal: Effect.gen(function* () {
 			// After the app's own rules, so the served page keeps its look until it goes.
 			if (style) served.ownerDocument.head.append(style)
-			yield* Effect.sync(() => isDrawn(container)).pipe(
-				Effect.repeat({ until: (drawn: boolean) => drawn, schedule: LOOK_EVERY }),
-				Effect.timeoutOption(Duration.fromInputUnsafe(drawnWithin)),
+			yield* Effect.timeoutOption(
+				until(() => isDrawn(container)),
+				Duration.fromInputUnsafe(drawnWithin),
 			)
+			// An app that failed or is still on its way has nothing to show, and must not take the page away.
+			yield* until(() => container.childElementCount > 0)
 			yield* Effect.timeoutOption(decoded(container, blank), Duration.fromInputUnsafe(decodedWithin))
 			yield* before
 			container.removeAttribute("style")

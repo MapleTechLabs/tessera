@@ -45,6 +45,25 @@ describe("layerKeepFocus", () => {
 		expect(await after(inside, pressed, next)).toBe(expected)
 	})
 
+	it("looks in the whole page for the same control, and for no other", () =>
+		Effect.gen(function* () {
+			yield* Layer.build(layerKeepFocus())
+			const act = '<button aria-label="Act"></button>'
+			const main = document.createElement("main")
+			document.body.append(main)
+			const swap = (next: string) =>
+				Effect.promise(async () => {
+					main.innerHTML = act
+					main.querySelector("button")!.focus()
+					await settled()
+					main.innerHTML = next
+					await settled()
+					return focused()
+				})
+			expect(yield* swap(`<button>Other</button>${act}`)).toBe("Act")
+			expect(yield* swap("<button>Other</button>")).toBeUndefined()
+		}).pipe(Effect.scoped, Effect.runPromise))
+
 	it("goes to the item beside one that left the list, not to the first", () =>
 		Effect.gen(function* () {
 			yield* Layer.build(layerKeepFocus())
@@ -168,6 +187,63 @@ describe("options", () => {
 	})
 })
 
+describe("options that change around their rows", () => {
+	const list = extendPrimitives({ options })
+	const Message = UiSchema.TaggedEnum({ Swapped: {} })
+	const menuOf = (rows: ReadonlyArray<string>) =>
+		list.component({ name: "Menu", model: Schema.Struct({ field: Schema.Int }), message: Message }).make({
+			init: () => ({ field: 0 }),
+			update: { Swapped: ($) => $.evolve({ field: (field) => field + 1 }) },
+			view: (h, { field }) =>
+				h.box.children(
+					h.pressable.key("swap").on("press", () => Message.Swapped()).children(h.text("Swap")),
+					h.input.key(`field-${field}`).label("Search"),
+					h.options
+						.label("Results")
+						.beside(true)
+						.children(rows.map((name) => h.pressable.key(name).selected(true).children(h.text(name)))),
+				),
+		})
+	const mounted = (rows: ReadonlyArray<string>, check: () => Promise<void>) =>
+		Effect.gen(function* () {
+			yield* Renderer.mount(menuOf(rows), {}, document.body)
+			yield* Effect.promise(settled)
+			yield* Effect.promise(check)
+		}).pipe(
+			Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.scoped,
+			Effect.runPromise,
+		)
+
+	it("are a note from the start where there are none", () =>
+		mounted([], async () => {
+			expect(document.querySelector('[data-ts="options"]')!.getAttribute("role")).toBe("status")
+			expect(document.querySelector("input")!.getAttribute("aria-expanded")).toBe("false")
+		}))
+
+	it("are tied to a field that takes the place of the first", () =>
+		mounted(["One"], async () => {
+			const first = document.querySelector("input")!
+			const row = document.querySelector("[role=option]")!
+			document.querySelector("button")!.click()
+			await vi.waitFor(() => expect(first.isConnected).toBe(false))
+			await settled()
+			const field = document.querySelector("input")!
+			expect(field.getAttribute("role")).toBe("combobox")
+			expect(field.getAttribute("aria-activedescendant")).toBe(row.id)
+		}))
+
+	it("leave the focus in the field when one is pressed", () =>
+		mounted(["One"], async () => {
+			const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+			document.querySelector("[role=option]")!.dispatchEvent(press)
+			expect(press.defaultPrevented).toBe(true)
+			const beside = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+			document.querySelector("[role=listbox]")!.dispatchEvent(beside)
+			expect(beside.defaultPrevented).toBe(false)
+		}))
+})
+
 describe("makeStage", () => {
 	it("keeps the served page until the app's is drawn, and what was typed in it", async () => {
 		document.body.innerHTML = '<style id="s"></style><div id="app" class="root"><input aria-label="Search"></div>'
@@ -216,6 +292,55 @@ describe("makeStage", () => {
 		["without a name, not into another one", "<input>", 0, "<input><input>", ["", ""], -1],
 	])("keeps what was typed in a field %s", async (_, served, at, drawn, values, focus) => {
 		expect(await carried(served, at, drawn)).toEqual({ values, focus })
+	})
+
+	it("keeps what was typed in every field, and the cursor in the last", async () => {
+		const field = (name: string, value = "") => `<input aria-label="${name}" value="${value}">`
+		const page = field("One") + field("Two") + field("Three", "old") + field("Four", "same") + '<input type="number" aria-label="Five">'
+		document.body.innerHTML = `<div id="app">${page}</div>`
+		const served = document.getElementById("app")!
+		const [one, two, three] = [...served.querySelectorAll("input")]
+		one!.value = "first"
+		three!.value = ""
+		two!.focus()
+		two!.value = "abcdef"
+		two!.setSelectionRange(1, 3, "backward")
+		const { container, reveal } = makeStage(served)
+		container.innerHTML = page.replace("same", "newer")
+		const heard: Array<string> = []
+		container.addEventListener("input", ({ target }) => {
+			const { value, selectionStart, selectionEnd } = target as HTMLInputElement
+			heard.push(`${value} ${target === document.activeElement ? `${selectionStart}-${selectionEnd}` : ""}`.trim())
+		})
+		await Effect.runPromise(reveal)
+		const own = [...container.querySelectorAll("input")]
+		expect(own.map(({ value }) => value)).toEqual(["first", "abcdef", "", "newer", ""])
+		expect(document.activeElement).toBe(own[1])
+		expect(heard, "the app hears of a field that was emptied, and of none that nobody touched").toEqual(["first", "abcdef 1-3", ""])
+	})
+
+	it("keeps the served page for as long as the app has drawn nothing at all", async () => {
+		document.body.innerHTML = '<div id="app"><h1>Page</h1></div>'
+		const served = document.getElementById("app")!
+		const { container, reveal } = makeStage(served, { isDrawn: () => false, drawnWithin: "10 millis" })
+		const revealed = Effect.runPromise(reveal)
+		await new Promise((resolve) => setTimeout(resolve, 80))
+		expect([served.isConnected, container.style.visibility]).toEqual([true, "hidden"])
+		container.innerHTML = "<p>Loading</p>"
+		await revealed
+		expect(served.isConnected).toBe(false)
+	})
+
+	it("is not held up by a file someone chose", async () => {
+		document.body.innerHTML = '<div id="app"><input type="file" aria-label="Scan"></div>'
+		const served = document.getElementById("app")!
+		const field = served.querySelector("input")!
+		Object.defineProperty(field, "value", { value: "C:\\fakepath\\scan.png" })
+		field.focus()
+		const { container, reveal } = makeStage(served)
+		container.innerHTML = '<input type="file" aria-label="Scan">'
+		await Effect.runPromise(reveal)
+		expect(served.isConnected).toBe(false)
 	})
 
 	it("draws into an empty one as it is", () => {

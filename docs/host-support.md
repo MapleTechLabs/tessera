@@ -24,7 +24,7 @@ The Swift package lays boxes out by the web's flex and grid rules and paints the
 - **Inputs** of one line are about 20 letters wide where the style gives no width, like the web's.
 - **Links**: `host.onLink` gets the address of a pressed `href`, to hand the app's own pages to its router. The system opens what it does not take.
 - **Focus** in `focus`, `focusVisible` and `focusWithin` styles is the keyboard's. A style that comes with the focus cannot hide the element. A list of more than 8 children with an input in it makes all of them, since an input that is taken away loses the focus.
-- **Commands to a ref**: `focus` and `blur` work on an input, and `scrollTo` with `to` or `page` on what scrolls. `select`, `measure` and `scrollTo` with a `key` fail as "unsupported", as does any command to an element of your own.
+- **Commands to a ref**: `focus` and `blur` work on an input that takes text, so not on one of the kind `range`, `date`, `dateTime`, `time` or `file`, and `scrollTo` with `to` or `page` on what scrolls. `select`, `measure` and `scrollTo` with a `key` fail as "unsupported", as does any command to an element of your own.
 - **Tabs and pages**: `ts:tabs`, `ts:stack` and `ts:screen` are the system's own bars and stacks. See [An iPhone app](native-app.md#tabs-pages-and-back).
 - **Colour schemes**: a theme with a `colorScheme` overrides the device's for everything inside of it, system controls included.
 - **Not drawn**: `selectionBackground`, `selectionColor`, `scrollPadding`, `overflowWrap` and motion bindings. A debug build logs each one once, and also every element no view is registered for.

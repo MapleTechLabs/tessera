@@ -206,7 +206,8 @@ const input: MarkupWriter = ({ props, shared }) => {
 		["data-disabled", props.disabled === true],
 	]
 	return kind === "multiline"
-		? writeElement("textarea", common, escapeHtml(typed ?? ""))
+		? // A browser drops a line break right after the tag, so the text gets one more.
+			writeElement("textarea", common, `${typed?.startsWith("\n") ? "\n" : ""}${escapeHtml(typed ?? "")}`)
 		: writeVoid("input", [
 				...common,
 				["type", kind === "dateTime" ? "datetime-local" : (said(kind) ?? "text")],
@@ -225,8 +226,12 @@ const makeSheet = () => {
 	const atoms = new Map<string, CompiledAtom>()
 	const tokens = new Map<string, string>()
 
+	/** That of the tokens in use, as in `createWebStyleSheet`. */
+	let breakpoint: number | undefined
 	const useTokens = (data: TokenSystemData) => {
-		if (!tokens.has(data.id)) tokens.set(data.id, emitRootTokensCss(data))
+		if (tokens.has(data.id)) return
+		breakpoint = data.regularBreakpoint
+		tokens.set(data.id, emitRootTokensCss(data))
 	}
 	const useTheme = (theme: ThemeData) => {
 		useTokens(theme.root)
@@ -236,7 +241,7 @@ const makeSheet = () => {
 	/** The classes and custom properties of one style. */
 	const useStyle = (style: Style) => {
 		for (const owner of getStyleTokenOwners(style)) useTokens(owner)
-		const fixed = compileStyleAtoms(style)
+		const fixed = compileStyleAtoms(style, breakpoint)
 		const dynamic = style.dynamic === undefined ? undefined : compileDynamicInline(style.dynamic)
 		for (const atom of [...fixed, ...(dynamic?.atoms ?? [])]) atoms.set(atom.className, atom)
 		return {
@@ -297,7 +302,8 @@ export const renderMarkup = (
 }
 
 const CLASS_LIST = / class="([^"]+)"/gu
-const CLASS_IN_RULE = /\.([A-Za-z_-][\w-]*)/gu
+/** A class, or a quoted text or an address, where a dot means something else. */
+const CLASS_IN_RULE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^)"']*\)|\.([A-Za-z_-][\w-]*)/gsu
 
 /**
  * The same page with one short class for each list of them, which is about half the bytes of a long page. `WebHost`
@@ -314,8 +320,8 @@ export const shortenClasses = ({ html, css }: Markup): Markup => {
 	for (const [list, name] of names)
 		for (const part of list.split(" ")) owners.set(part, [...(owners.get(part) ?? []), `.${name}`])
 	// `:is` weighs as much as the one class it replaces, so the same rules win.
-	const shortCss = css.replace(CLASS_IN_RULE, (found, part: string) => {
-		const used = owners.get(part)
+	const shortCss = css.replace(CLASS_IN_RULE, (found, part: string | undefined) => {
+		const used = part === undefined ? undefined : owners.get(part)
 		return used === undefined ? found : `:is(${used.join(",")})`
 	})
 	return { html: shortHtml, css: shortCss }

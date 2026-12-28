@@ -68,6 +68,20 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(stage.host.node(1)?.holdsFocus, false)
     }
 
+    /// Whoever asked hears at once that it is gone, not once they would have given up.
+    @MainActor
+    func testAnswersForWhatIsRemovedMeanwhile() throws {
+        let hidden = Self.field + #",["props",1,{"style":{"h":"x","e":[{"c":{},"d":{"hidden":true}}]}}],["command",1,1,"focus",null]"#
+        let stage = try stage(hidden)
+        XCTAssertEqual(stage.sent.filter { $0.contains("reply") }, [])
+        try stage.apply(#"["remove",1]"#)
+        XCTAssertEqual(stage.sent.filter { $0.contains("reply") }, [#"["reply",1,false,"removed"]"#])
+
+        try stage.apply(hidden.replacing(#""command",1"#, with: #""command",2"#))
+        try stage.apply(#"["create",1,"ts:box"],["insert",0,1,null]"#, reset: true)
+        XCTAssertEqual(stage.sent.last { $0.contains("reply") }, #"["reply",2,false,"removed"]"#)
+    }
+
     private static let list: String = {
         let rows = (10..<30).map {
             ##"["create",\##($0),"ts:box"],["props",\##($0),{"style":{"h":"r","e":[{"c":{},"d":{"height":100,"shrink":0}}]}}],["insert",1,\##($0),null]"##

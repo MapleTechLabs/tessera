@@ -117,24 +117,33 @@ final class ScriptTests: XCTestCase {
         const log = []
         const ids = (message) => log.push(JSON.parse(message)[1])
         __tessera.connect({
-          receive: (message) => { ids(message); if (log.length === 1) { const end = performance.now() + 150; while (performance.now() < end); } },
+          drew: () => note("drew", true),
+          receive: (message) => {
+            ids(message)
+            if (log.length > 1) return
+            note("busy", true)
+            const end = performance.now() + 5000
+            while (storage.get("go") === null && performance.now() < end);
+          },
           receiveMany: (messages) => log.push(JSON.parse(messages).map((message) => message[1]).join("+")),
           open: (href) => { log.push(href); if (href === "/last") note("log", log) },
         })
         __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [1, 2, 3, 4].flatMap((id) => [
           ["create", id, "ts:pressable"], ["events", id, ["press"]], ["insert", 0, id, null]]) }))
         """)
-        for _ in 0..<200 where script.host.root.children.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
-        let nodes = script.host.root.children
         // The script heard of the draw before it is pressed.
-        try await Task.sleep(for: .milliseconds(50))
+        _ = await wait(for: "drew", script)
+        let nodes = script.host.root.children
+        XCTAssertEqual(nodes.count, 4)
         nodes[0].emit("press")
-        try await Task.sleep(for: .milliseconds(50))
+        let busy = await wait(for: "busy", script)
+        XCTAssertNotNil(busy)
         nodes[1].emit("press")
         nodes[2].emit("press")
         script.open("/between")
         nodes[3].emit("press")
         script.open("/last")
+        notes["go"] = "now"
         let log = await wait(for: "log", script)
         XCTAssertEqual(log, "1,2+3,/between,4,/last")
     }

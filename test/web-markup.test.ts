@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
 import { extendPrimitives, type NoTextContent, screen } from "@mapletechlabs/tessera"
+import { defineTokens, style } from "@mapletechlabs/tessera/style"
 import { kit, kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
 import { options } from "@mapletechlabs/tessera/options"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
@@ -111,6 +112,33 @@ describe("renderMarkup", () => {
 		expect(rulesIn(renderMarkup(nodes).css).some((rule) => rule.startsWith(":root"))).toBe(true)
 	})
 
+	it("breaks where the tokens in use say, as the browser's sheet does", async () => {
+		const own = defineTokens({ space: { one: 4 }, breakpoint: { regular: 500 } })
+		const Card = screen({ name: "Card", model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Pressed: {} }) }).make({
+			init: () => ({}),
+			update: { Pressed: ($) => $.set({}) },
+			view: (h) => h.box.style(style({ padding: own.space.one, regular: { width: 100 } })),
+		})
+		const page = document.implementation.createHTMLDocument()
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Card, {}, page.body)
+			const { nodes } = yield* Renderer.prerender(Card, {}, { elements: "any" })
+			const mediaIn = (css: string) => css.match(/@media[^{]*/g)
+			const { css } = renderMarkup(nodes)
+			expect(mediaIn(css)?.join()).toContain("500px")
+			expect(mediaIn(css)).toEqual(mediaIn([...page.querySelectorAll("style")].map((sheet) => sheet.textContent).join("\n")))
+		}).pipe(Effect.provide(WebHost.layer({ document: page })), Effect.scoped, Effect.runPromise)
+	})
+
+	it("keeps a line break that a text of several lines starts with", () => {
+		const written = (value: string) =>
+			renderMarkup([{ _tag: "Element", tag: "ts:input", props: { kind: "multiline", value }, children: [] }] as unknown as Parameters<
+				typeof renderMarkup
+			>[0]).html.replace(/<[^>]*>/g, "")
+		expect(written("\nDraft")).toBe("\n\nDraft")
+		expect(written("Draft")).toBe("Draft")
+	})
+
 	it("escapes what a page quotes", () => {
 		expect(renderMarkup([{ _tag: "Text", text: `<script>"&'</script>` }]).html).toBe(
 			"&lt;script&gt;&quot;&amp;'&lt;/script&gt;",
@@ -128,6 +156,12 @@ describe("renderMarkup", () => {
 })
 
 describe("shortenClasses", () => {
+	it("leaves addresses and quoted texts in the rules alone", () => {
+		const values = `background: url(/icon.svg), url("a b.svg"); content: '.svg \\'.svg'`
+		const { css } = shortenClasses({ html: '<i class="svg"></i>', css: `.svg[data-a=".svg"] { ${values}; }` })
+		expect(css).toBe(`:is(.s0)[data-a=".svg"] { ${values}; }`)
+	})
+
 	it("gives each list of classes one name, and every rule to the names that had it", () => {
 		const short = shortenClasses({
 			html: '<a class="ts-1-a ts-1-b"><i class="ts-1-b" style="top: .5px;">class</i></a><a class="ts-1-a ts-1-b"></a>',

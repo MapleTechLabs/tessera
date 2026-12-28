@@ -109,24 +109,27 @@ private struct ButtonView: View {
 /// The system's picker over the `choice`s of an element. One shows at once, before the script has drawn it.
 struct OptionPicker: View {
     let node: TesseraNode
+    /// By its id, since the choices may change places meanwhile.
     @State private var pressed: Int?
 
     var body: some View {
         let choices = node.choices
-        Picker(selection: Binding { pressed ?? node.chosen ?? -1 } set: { index in
-            guard choices.indices.contains(index), index != node.chosen else { return }
-            pressed = index
-            choices[index].press()
+        let chosen = choices.first { $0.flag("selected") }?.id
+        let shown = choices.first { $0.id == pressed }?.id ?? chosen
+        Picker(selection: Binding { shown ?? -1 } set: { id in
+            guard id != shown, let choice = choices.first(where: { $0.id == id }) else { return }
+            pressed = id
+            choice.press()
         }) {
-            ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
+            ForEach(choices) { choice in
                 let symbol = choice.string("symbol")
-                if symbol.isEmpty { Text(verbatim: choice.string("label")).tag(index) }
-                else { Label(choice.string("label"), systemImage: symbol).tag(index) }
+                if symbol.isEmpty { Text(verbatim: choice.string("label")).tag(choice.id) }
+                else { Label(choice.string("label"), systemImage: symbol).tag(choice.id) }
             }
         } label: {
             Text(verbatim: node.string("label"))
         }
-        .onChange(of: node.chosen) { pressed = nil }
+        .onChange(of: chosen) { pressed = nil }
         .task(id: pressed) {
             if pressed != nil, (try? await Task.sleep(for: Controls.patience)) != nil { pressed = nil }
         }
@@ -328,16 +331,35 @@ private struct ConfirmView: View {
 /// Puts a page's `search` in the system's bar. It stands beside the page, which it would otherwise make anew.
 struct SearchHome: View {
     let page: TesseraNode
+    let inherited: TesseraInherited
+    private let resolver = TesseraResolver()
 
-    var body: some View { if let field = page.searchField { SearchView(node: field) } }
+    init(page: TesseraNode, inherited: TesseraInherited) { (self.page, self.inherited) = (page, inherited) }
+
+    var body: some View { if let field = page.searchField(in: inherited, resolver) { SearchView(node: field) } }
+}
+
+/// What the script was told and has not repeated yet, the earliest first. A late answer must not undo what was typed
+/// since.
+struct Told: Equatable {
+    private var texts: [String] = []
+    var last: String? { texts.last }
+
+    mutating func add(_ text: String) { texts.append(text) }
+
+    /// Whether the script only repeats what it was told. What it was told after that is still on its way.
+    mutating func takesBack(_ text: String) -> Bool {
+        guard let known = texts.firstIndex(of: text) else { return false }
+        texts.removeSubrange(...known)
+        return true
+    }
 }
 
 /// What is typed shows at once, before the script knows of it.
 private struct SearchView: View {
     let node: TesseraNode
     @State private var typed = ""
-    /// What the script was told and has not repeated yet. A late answer must not undo what was typed since.
-    @State private var told: [String] = []
+    @State private var told = Told()
 
     var body: some View {
         let value = node.string("value")
@@ -348,12 +370,17 @@ private struct SearchView: View {
             .onSubmit(of: .search) { node.emit("submit", ["value": typed]) }
             .onChange(of: typed) { _, text in
                 guard text != told.last ?? node.string("value") else { return }
-                told.append(text)
+                told.add(text)
                 node.emit("change", ["value": text])
             }
             .onChange(of: value, initial: true) { _, text in
-                if let known = told.lastIndex(of: text) { return told.removeSubrange(...known) }
-                (told, typed) = ([], text)
+                if !told.takesBack(text) { (told, typed) = (Told(), text) }
+            }
+            // The page made another field, which keeps this view so that the bar does not move.
+            .onChange(of: node.id) { (told, typed) = (Told(), node.string("value")) }
+            // The script may take several in one turn and repeat only the last.
+            .task(id: told) {
+                if told.last != nil, (try? await Task.sleep(for: Controls.patience)) != nil { told = Told() }
             }
     }
 

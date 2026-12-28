@@ -46,19 +46,40 @@ extension TesseraNode {
     var hasLargeTitle: Bool { bars.contains { $0.string("titleSize") == "large" } }
 }
 
+/// An element of a bar, with what it takes over from the boxes around it, which are not drawn themselves.
+struct BarTool {
+    let node: TesseraNode
+    let inherited: TesseraInherited
+}
+
 extension TesseraNode {
+    /// Whether the app draws this one itself, instead of the system.
+    fileprivate var isRegistered: Bool { host?.isRegistered(tag) == true }
+    private var isSearch: Bool { tag == "ts:search" && !isRegistered }
+
     /// What a `bar` holds for the system's bar, also where boxes stand around it. A bar in a bar has its own.
-    func tools(without isHidden: (TesseraNode) -> Bool) -> [TesseraNode] {
-        children.flatMap { child -> [TesseraNode] in
-            if child.isBar || child.tag == "ts:search" || isHidden(child) { return [] }
-            return child.tag == "ts:box" && !child.isModal ? child.tools(without: isHidden) : [child]
+    func tools(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> [BarTool] {
+        children.flatMap { child -> [BarTool] in
+            if child.isBar || child.isSearch { return [] }
+            let element = resolver.element(child, in: inherited)
+            if element.style.isHidden == true { return [] }
+            return child.tag == "ts:box" && !child.isModal
+                ? child.tools(in: element.passedDown, resolver) : [BarTool(node: child, inherited: inherited)]
         }
     }
 
+    private func search(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> TesseraNode? {
+        let element = resolver.element(self, in: inherited)
+        if isModal || element.style.isHidden == true { return nil }
+        if isSearch { return self }
+        let passed = element.passedDown
+        return children.lazy.compactMap { $0.search(in: passed, resolver) }.first
+    }
+
     /// The page's search field, which there can be only one of.
-    var searchField: TesseraNode? {
-        func field(in nodes: [TesseraNode]) -> TesseraNode? {
-            nodes.lazy.compactMap { $0.first(skipping: \.isModal) { $0.tag == "ts:search" } }.first
+    func searchField(in inherited: TesseraInherited, _ resolver: TesseraResolver) -> TesseraNode? {
+        func field(in bars: [TesseraNode]) -> TesseraNode? {
+            bars.lazy.compactMap { $0.search(in: inherited, resolver) }.first
         }
         // One that is still loading keeps the place of the real one.
         return field(in: readyBars) ?? field(in: bars)
@@ -74,21 +95,22 @@ extension TesseraNode {
 struct BarTools: View {
     /// One button of the bar. Menus of the same name are one, wherever in the page their parts stand.
     private struct Tool: Identifiable {
+        let inherited: TesseraInherited
         var nodes: [TesseraNode]
         var id: Int { nodes[0].id }
     }
 
     private let tools: [Tool]
 
-    init(tools: [TesseraNode]) {
+    init(tools: [BarTool]) {
         var joined: [Tool] = []
-        for node in tools {
-            let name = node.string("label")
-            if node.tag == "ts:menu", !name.isEmpty,
+        for tool in tools {
+            let node = tool.node, name = node.string("label")
+            if node.tag == "ts:menu", !name.isEmpty, !node.isRegistered,
                let index = joined.firstIndex(where: { $0.nodes[0].tag == "ts:menu" && $0.nodes[0].string("label") == name }) {
                 joined[index].nodes.append(node)
             } else {
-                joined.append(Tool(nodes: [node]))
+                joined.append(Tool(inherited: tool.inherited, nodes: [node]))
             }
         }
         self.tools = joined
@@ -97,12 +119,15 @@ struct BarTools: View {
     var body: some View {
         ForEach(tools) { tool in
             let node = tool.nodes[0]
-            switch node.tag {
-            case "ts:action": BarAction(node: node)
-            case "ts:button": BarButton(node: node)
-            case "ts:menu": BarMenu(nodes: tool.nodes)
-            default: TesseraChildren([node])
+            Group {
+                switch node.isRegistered ? "" : node.tag {
+                case "ts:action": BarAction(node: node)
+                case "ts:button": BarButton(node: node)
+                case "ts:menu": BarMenu(nodes: tool.nodes)
+                default: TesseraChildren([node])
+                }
             }
+            .environment(\.tesseraInherited, tool.inherited)
         }
     }
 }
@@ -113,12 +138,15 @@ private struct BarButton: View {
 
     var body: some View {
         let isDestructive = node.string("role") == "destructive", symbol = node.string("symbol")
+        let label = node.string("label"), words = node.string("words")
         Button(role: isDestructive ? .destructive : nil) { node.pressFelt() } label: {
-            if symbol.isEmpty { Text(verbatim: node.string("words")) } else { Image(systemName: symbol) }
+            if node.flag("busy") { ProgressView().controlSize(.small) }
+            else if symbol.isEmpty { Text(verbatim: words) }
+            else { Image(systemName: symbol) }
         }
         .tint(isDestructive ? .red : .primary)
         .disabled(node.flag("disabled"))
-        .accessibilityLabelIfPresent(node.string("label"))
+        .accessibilityLabelIfPresent(label.isEmpty ? words : label)
     }
 }
 
@@ -166,8 +194,11 @@ private struct MenuPicker: View {
     let node: TesseraNode
 
     var body: some View {
-        if node.choices.count > 3 { OptionPicker(node: node).pickerStyle(.menu) }
-        else { OptionPicker(node: node).pickerStyle(.inline) }
+        Group {
+            if node.choices.count > 3 { OptionPicker(node: node).pickerStyle(.menu) }
+            else { OptionPicker(node: node).pickerStyle(.inline) }
+        }
+        .disabled(node.flag("disabled"))
     }
 }
 

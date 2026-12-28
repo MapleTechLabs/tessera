@@ -15,7 +15,11 @@ public final class TesseraHost {
     @ObservationIgnored private(set) var nodes: [Int: TesseraNode] = [:]
     @ObservationIgnored private(set) var sequence = 0
     @ObservationIgnored private var renderers = Controls.renderers
+    /// The elements the app draws itself, also in place of a control of the system's.
+    @ObservationIgnored private var registered: Set<String> = []
     @ObservationIgnored private var boxless: Set<String> = []
+    /// Those that were asked something, until the next batch.
+    @ObservationIgnored var asked: [TesseraNode] = []
     @ObservationIgnored private let reveal = Reveal()
     @ObservationIgnored private let reader = TesseraBatchReader()
     @ObservationIgnored private let send: (String) -> Void
@@ -67,11 +71,13 @@ public final class TesseraHost {
     ) -> Self {
         let tag = tag.contains(":") ? tag : "ts:\(tag)"
         renderers[tag] = { AnyView(content($0)) }
+        registered.insert(tag)
         if isBox { boxless.remove(tag) } else { boxless.insert(tag) }
         return self
     }
 
     func renderer(for tag: String) -> Renderer? { renderers[tag] }
+    func isRegistered(_ tag: String) -> Bool { registered.contains(tag) }
     func isBox(_ tag: String) -> Bool { !boxless.contains(tag) }
 
     /// The node with this id, while it is in the tree.
@@ -99,6 +105,8 @@ public final class TesseraHost {
         if batch.changesThemes || batch.resets { themes = ThemeTables(root.props["$themes"]) }
         for node in staging.rehomed(nodes) { node.forgetOpenURL() }
         for node in staging.moved(nodes) { node.tellNearAgain() }
+        for node in asked where nodes[node.id] !== node { node.refuse("removed") }
+        asked = []
         for (command, id) in staging.commands {
             if let node = nodes[id] { ask(command, of: node) } else { answer(command, "removed") }
         }

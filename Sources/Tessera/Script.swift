@@ -161,26 +161,25 @@ private final class Runner: @unchecked Sendable {
     private let burst = Mutex<Burst?>(nil)
 
     func perform(_ work: @escaping @Sendable (Runner) -> Void) {
-        burst.withLock { $0 = nil }
-        thread.perform { work(self) }
+        // Sent under the lock, or a message could still join a burst that this comes after.
+        burst.withLock { open in
+            open = nil
+            thread.perform { work(self) }
+        }
     }
 
     /// Has the script receive a message, together with those that come before it has time for it.
     func tell(_ message: String) {
-        let made: Burst? = burst.withLock { open in
-            if let open {
-                open.messages.append(message)
-                return nil
+        burst.withLock { open in
+            if let open { return open.messages.append(message) }
+            let made = Burst(message)
+            open = made
+            thread.perform { [self] in
+                receive(burst.withLock { open in
+                    if open === made { open = nil }
+                    return made.messages
+                })
             }
-            open = Burst(message)
-            return open
-        }
-        guard let made else { return }
-        thread.perform { [self] in
-            receive(burst.withLock { open in
-                if open === made { open = nil }
-                return made.messages
-            })
         }
     }
 

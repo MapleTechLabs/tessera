@@ -550,9 +550,9 @@ export const Switch = kitComponent<
 >({
 	name: "Switch",
 	events: { change: Schema.Struct({ checked: Schema.Boolean }) },
-	// The system draws a switch with its words, so one without any stays the kit's.
+	// The system draws a switch with its words and reads those out, so one without any or with another name stays the kit's.
 	native: (h, p, on) =>
-		p.label === undefined
+		p.label === undefined || (p.ariaLabel ?? p.label) !== p.label
 			? undefined
 			: h.toggle
 					.label(p.label)

@@ -50,6 +50,24 @@ final class ControlTests: XCTestCase {
         XCTAssertEqual(control.selectedSegment, 0)
     }
 
+    /// The script may put its choices in another order while it still thinks about the one that was pressed.
+    @MainActor
+    func testPickerKeepsWhatWasPressedWhereChoicesMove() throws {
+        let stage = try stage(Self.picker)
+        let control = { try XCTUnwrap(self.find(NSSegmentedControl.self, in: stage.window.contentView)) }
+        let press = { (segment: Int) in
+            try control().selectedSegment = segment
+            try control().sendAction(control().action, to: control().target)
+            stage.draw()
+        }
+        try press(1)
+        try stage.apply(#"["create",4,"ts:choice"],["props",4,{"label":"Name"}],["insert",1,4,3]"#)
+        XCTAssertEqual(try control().selectedSegment, 2, "Price is the third now")
+        try press(0)
+        XCTAssertEqual(stage.sent.map { String($0.prefix(9)) }, [#"["fire",3"#, #"["fire",2"#], "back to the one the script still has")
+        XCTAssertEqual(try control().selectedSegment, 0)
+    }
+
     @MainActor
     private func find<Kind: NSView>(_ kind: Kind.Type, in view: NSView?) -> Kind? {
         guard let view else { return nil }
@@ -93,12 +111,96 @@ final class ControlTests: XCTestCase {
         let stage = try stage(Self.page)
         let page = try XCTUnwrap(stage.host.node(11))
         XCTAssertEqual(page.readyBars.map(\.id), [20, 30, 40])
-        let tools = { (hidden: Int?) in page.readyBars.map { $0.tools { $0.id == hidden }.map(\.id) } }
-        XCTAssertEqual(tools(nil), [[22], [31], []], "a bar in a bar has its own")
-        XCTAssertEqual(tools(21), [[], [31], []])
-        XCTAssertEqual(page.searchField?.id, 41)
+        XCTAssertEqual(tools(page), [[22], [31], []], "a bar in a bar has its own")
+        XCTAssertEqual(search(page), 41)
+        try stage.apply(#"["props",21,{\#(Self.hidden)}]"#)
+        XCTAssertEqual(tools(page), [[], [31], []])
         try stage.apply(#"["remove",40]"#)
-        XCTAssertNil(page.searchField)
+        XCTAssertNil(search(page))
+    }
+
+    private static let hidden = ##""style":{"h":"hidden","e":[{"c":{},"d":{"hidden":true}}]}"##
+
+    @MainActor
+    private func tools(_ page: TesseraNode) -> [[Int]] {
+        page.readyBars.map { $0.tools(in: TesseraInherited(), TesseraResolver()).map(\.node.id) }
+    }
+
+    @MainActor
+    private func search(_ page: TesseraNode) -> Int? { page.searchField(in: TesseraInherited(), TesseraResolver())?.id }
+
+    @MainActor
+    func testSearchFieldMayBeHidden() throws {
+        let stage = try stage(Self.page)
+        let page = try XCTUnwrap(stage.host.node(11))
+        try stage.apply(#"["props",41,{\#(Self.hidden)}]"#)
+        XCTAssertNil(search(page))
+        try stage.apply(#"["props",41,{"style":null}],["create",42,"ts:box"],["props",42,{\#(Self.hidden)}],["insert",40,42,null],["insert",42,41,null]"#)
+        XCTAssertNil(search(page), "so is what stands in a hidden box")
+        try stage.apply(#"["props",42,{"style":null}]"#)
+        XCTAssertEqual(search(page), 41)
+    }
+
+    /// A tool may be shown for the state of a box around it, which is not drawn itself.
+    @MainActor
+    func testToolsTakeOverFromTheBoxesAroundThem() throws {
+        let shown = ##""style":{"h":"group","e":[{"c":{},"d":{"hidden":true}},{"c":{"group":{"name":"g","selected":true}},"d":{"hidden":false}}]}"##
+        let stage = try stage(Self.page + #",["props",21,{"group":"g"}],["props",22,{\#(shown)}]"#)
+        let page = try XCTUnwrap(stage.host.node(11))
+        XCTAssertEqual(tools(page)[0], [])
+        try stage.apply(#"["props",21,{"selected":true}]"#)
+        XCTAssertEqual(tools(page)[0], [22])
+        let tool = try XCTUnwrap(page.readyBars[0].tools(in: TesseraInherited(), TesseraResolver()).first)
+        XCTAssertEqual(tool.inherited.groups["g"], .selected)
+    }
+
+    /// The tools of a page's first bar, drawn in a window of their own: a test cannot look into the system's bar.
+    @MainActor
+    private func drawTools(_ stage: Stage) throws -> NSView {
+        let page = try XCTUnwrap(stage.host.node(11))
+        let tools = page.readyBars[0].tools(in: TesseraInherited(), TesseraResolver())
+        let window = HiddenWindow(CGSize(width: 200, height: 60))
+        addTeardownBlock { @MainActor in window.contentView = nil; window.close() }
+        window.contentView = NSHostingView(rootView: HStack { BarTools(tools: tools) })
+        window.orderBack(nil)
+        for _ in 0..<20 { RunLoop.main.run(until: .now + 0.005); window.contentView?.layoutSubtreeIfNeeded() }
+        return try XCTUnwrap(window.contentView)
+    }
+
+    @MainActor
+    func testButtonInABarTurnsWhileItIsBusy() throws {
+        let stage = try stage(Self.page)
+        XCTAssertNil(find(NSProgressIndicator.self, in: try drawTools(stage)))
+        try stage.apply(#"["props",22,{"busy":true}]"#)
+        XCTAssertNotNil(find(NSProgressIndicator.self, in: try drawTools(stage)))
+    }
+
+    @MainActor
+    func testAppMayDrawItsOwnInABar() throws {
+        final class Drawn { var tags: [String] = [] }
+        let drawn = Drawn()
+        let stage = try stage(Self.page) { host in
+            for tag in ["button", "search"] { host.register(tag) { let _ = drawn.tags.append($0.tag); Color.red } }
+        }
+        let page = try XCTUnwrap(stage.host.node(11))
+        XCTAssertNil(search(page), "the system has none to draw")
+        XCTAssertEqual(tools(page), [[22], [31], [41]])
+        drawn.tags = []
+        _ = try drawTools(stage)
+        XCTAssertEqual(Set(drawn.tags), ["ts:button"])
+    }
+
+    /// Someone typed `a`, `ab`, `a` and `abc` before the first answer came.
+    func testLateAnswersLeaveWhatWasTypedSince() {
+        var told = Told()
+        for text in ["a", "ab", "a", "abc"] { told.add(text) }
+        for text in ["a", "ab", "a"] {
+            XCTAssertTrue(told.takesBack(text))
+            XCTAssertEqual(told.last, "abc")
+        }
+        XCTAssertFalse(told.takesBack("another"), "the script changed it")
+        XCTAssertTrue(told.takesBack("abc"))
+        XCTAssertNil(told.last)
     }
 
     /// While a page loads its field is there already, so that nothing moves for it.
@@ -107,7 +209,7 @@ final class ControlTests: XCTestCase {
         let stage = try stage(Self.page + #",["props",20,{"loading":true}]"#) { $0.isPlaceholder = { $0.flag("loading") } }
         let page = try XCTUnwrap(stage.host.node(11))
         XCTAssertEqual(page.readyBars.count, 0)
-        XCTAssertEqual(page.searchField?.id, 41)
+        XCTAssertEqual(search(page), 41)
     }
 }
 #endif

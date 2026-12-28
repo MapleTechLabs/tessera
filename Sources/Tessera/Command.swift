@@ -14,14 +14,14 @@ extension TesseraHost {
     /// Hands a command to the element's view, and says so where there is none that could do it.
     func ask(_ command: Command, of node: TesseraNode) {
         if let reason = node.refusal(of: command) { return answer(command, reason) }
-        if let earlier = node.command { answer(earlier, "replaced") }
+        node.refuse("replaced")
         node.command = command
+        asked.append(node)
         // An element that comes on screen later must not take the focus for something long past.
-        Task { [weak self, weak node] in
+        Task { [weak node] in
             try? await Task.sleep(for: TesseraHost.patience)
-            guard let self, let node, node.command == command else { return }
-            node.command = nil
-            self.answer(command, "timedOut")
+            guard let node, node.command == command else { return }
+            node.refuse("timedOut")
         }
     }
 
@@ -38,6 +38,13 @@ extension TesseraNode {
         guard let command else { return }
         self.command = nil
         host?.post(["reply", command.request, true, result])
+    }
+
+    /// Its view will not do what the script asked, if anything.
+    func refuse(_ reason: String) {
+        guard let command else { return }
+        self.command = nil
+        host?.answer(command, reason)
     }
 
     /// Why it cannot do that, or nil where its view can.

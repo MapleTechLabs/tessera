@@ -18,8 +18,12 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 	let shown: Element | undefined
 	let field: Element | null | undefined
 	let beside = false
+	/** What the field stands in too. */
+	let around: Element | null = null
 	const sync = () => {
-		field = (beside ? node.parentElement : node.closest("dialog"))?.querySelector("input")
+		const now = beside ? node.parentElement : node.closest("dialog")
+		if (now !== around) watch((around = now))
+		field = around?.querySelector("input")
 		if (!field) return
 		node.id = id
 		const all = rows()
@@ -47,7 +51,15 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 		shown = active
 	}
 	const changes = new MutationObserver(sync)
-	changes.observe(node, { childList: true, subtree: true, attributeFilter: ["data-selected"] })
+	const watch = (around: Element | null) => {
+		changes.disconnect()
+		changes.observe(node, { childList: true, subtree: true, attributeFilter: ["data-selected"] })
+		// The field can be replaced while the rows stay.
+		if (around) changes.observe(around, { childList: true, subtree: true })
+	}
+	watch(null)
+	// A list that starts without rows changes nothing the observer would see.
+	queueMicrotask(sync)
 
 	const primitive = self(node, (key, value) => {
 		if (key === "label") {
@@ -64,6 +76,10 @@ export const options = definePrimitive("options", ({ outer, self }) => {
 		pointed = target instanceof Element ? target.closest(ROWS) : null
 		const index = rows().findIndex((row) => row === pointed)
 		if (index >= 0 && !pointed?.hasAttribute("data-selected")) send(primitive, "point", { index })
+	})
+	// A press on a row would take the focus from the field.
+	node.addEventListener("mousedown", (event) => {
+		if (event.target instanceof Element && event.target.closest(ROWS)) event.preventDefault()
 	})
 	node.addEventListener("pointerleave", () => {
 		pointed = null

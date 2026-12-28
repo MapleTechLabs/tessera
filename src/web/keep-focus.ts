@@ -40,6 +40,8 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		const around: Element[] = []
 		for (let place = control.parentElement; place && !place.matches(widest); place = place.parentElement)
 			around.push(place)
+		const page = control.closest(widest)
+		if (page) around.push(page)
 		return {
 			control,
 			name,
@@ -50,6 +52,9 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		}
 	}
 
+	const nearest = (controls: ReadonlyArray<HTMLElement>, name: string) =>
+		controls.find((control) => verbOf(nameOf(control)) === verbOf(name)) ?? controls[0]
+
 	/** The one of the same name, else that of the item beside it, else one that does the same: "Add one" for "Add to list". */
 	const successor = ({ name, around, beside }: Held) => {
 		const place = around.find((place) => place.isConnected)
@@ -58,8 +63,8 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		return (
 			controls.find((control) => nameOf(control) === name) ??
 			beside.find((control) => controls.includes(control)) ??
-			controls.find((control) => verbOf(nameOf(control)) === verbOf(name)) ??
-			controls[0]
+			// Nothing but the page is left around it, where any other control is far from its place.
+			(place.matches(widest) ? undefined : nearest(controls, name))
 		)
 	}
 

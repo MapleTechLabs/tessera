@@ -214,7 +214,7 @@ struct ScreenView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom(element) }
             .background { Background(style: element.style, current: element.textStyle.color).ignoresSafeArea() }
             .modifier(Bar(node: node, inherited: element.passedDown, isScrolled: isScrolled))
-            .background { SearchHome(page: node) }
+            .background { SearchHome(page: node, inherited: element.passedDown) }
             .environment(\.colorScheme, element.colorScheme)
     }
 
@@ -314,9 +314,9 @@ private struct Bar: ViewModifier {
     @ToolbarContentBuilder
     private func tools(_ bars: [TesseraNode], _ side: String, _ place: ToolbarItemPlacement) -> some ToolbarContent {
         let nodes = bars.filter { ($0.string("place").isEmpty ? "trailing" : $0.string("place")) == side }
-            .flatMap { $0.tools { resolver.element($0, in: inherited).style.isHidden == true } }
+            .flatMap { $0.tools(in: inherited, resolver) }
         if !nodes.isEmpty {
-            ToolbarItemGroup(placement: place) { BarTools(tools: nodes).environment(\.tesseraInherited, inherited) }
+            ToolbarItemGroup(placement: place) { BarTools(tools: nodes) }
         }
     }
 

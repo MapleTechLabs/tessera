@@ -717,7 +717,7 @@ const catalog: readonly ComponentDoc[] = [
 		description: "Dropdown picker with selected checkmark and native SwiftUI mapping.",
 		exports: ["Select", "SelectTrigger", "SelectValue", "SelectPopup", "SelectGroup", "SelectGroupLabel", "SelectItem", "SelectSeparator"],
 		primitives: "box + pressable + text",
-		native: "SwiftUI.Picker",
+		native: "SwiftUI.Picker, which opens by itself: `open` and `openChange` do nothing there",
 		code: `Select(
   {
     label: "Host target",
@@ -1084,7 +1084,7 @@ const previewTemplates: Record<string, string> = {
 			<button type="button" data-ts="pressable" data-acc-trigger="" class="${cls(kitStyles.accordionTrigger)}">
 				<span>Can I opt into native Apple controls?</span><span data-acc-arrow="">▾</span>
 			</button>
-			<div data-ts="box" data-acc-panel="" hidden class="${cls(kitStyles.accordionPanel)}">Yes — a switch, a select and a group of choices are drawn as the controls of the system.</div>
+			<div data-ts="box" data-acc-panel="" hidden class="${cls(kitStyles.accordionPanel)}">Yes — a switch, a select and a group of choices are drawn as the controls of the system, wherever those can show all of it. Otherwise they look as they do on the web.</div>
 		</div>
 	</div>`,
 	breadcrumb: `<div class="demo-stack">
@@ -2087,7 +2087,7 @@ function renderDocs(options) {
   document.getElementById("doc-desc").textContent = doc.description;
   document.getElementById("doc-badges").innerHTML =
     '<span data-ts="box" class="' + CLS.badgeSecondarySm + '">' + escHtml(doc.primitives) + '</span>' +
-    (doc.native ? '<span data-ts="box" class="' + CLS.badgeInfoSm + '">System control in apps</span>' : '<span data-ts="box" class="' + CLS.badgeSuccessSm + '">Web + SwiftUI</span>');
+    (doc.native ? '<span data-ts="box" class="' + CLS.badgeInfoSm + '">System control in apps, where it fits</span>' : '<span data-ts="box" class="' + CLS.badgeSuccessSm + '">Web + SwiftUI</span>');
   const previewEl = document.getElementById("doc-panel-preview");
   previewEl.innerHTML = PREVIEWS[doc.previewKey] || PREVIEWS.button;
   wireInteractiveControls(previewEl);
