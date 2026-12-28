@@ -217,6 +217,26 @@ final class ControlTests: XCTestCase {
         XCTAssertNil(told.last)
     }
 
+    /// Someone typed `a` and `ab`, and the script takes longer over them than it is given to repeat the last of several.
+    func testVeryLateAnswersLeaveWhatWasTypedSince() {
+        var told = Told()
+        told.add("a")
+        told.add("ab")
+        told.settle(at: "")
+        XCTAssertTrue(told.takesBack("a"))
+        told.settle(at: "a")
+        XCTAssertTrue(told.takesBack("ab"))
+    }
+
+    /// Someone typed `a` and removed it. A script that took both in one turn repeats neither, and may set `a` later.
+    func testForgetsWhatTheScriptHasPassedOver() {
+        var told = Told()
+        told.add("a")
+        told.add("")
+        told.settle(at: "")
+        XCTAssertFalse(told.takesBack("a"))
+    }
+
     /// While a page loads its field is there already, so that nothing moves for it.
     @MainActor
     func testSearchFieldStaysWhileThePageLoads() throws {

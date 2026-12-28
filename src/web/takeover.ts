@@ -107,6 +107,9 @@ export const makeStage = (served: HTMLElement, options: TakeoverOptions = {}): S
 			container.removeAttribute("style")
 			carryInput(served, container)
 			served.remove()
+			// Only now, as two elements may not share an id. What the app set itself stays.
+			for (const { name, value } of served.attributes)
+				if (!container.hasAttribute(name)) container.setAttribute(name, value)
 			style?.remove()
 		}),
 	}

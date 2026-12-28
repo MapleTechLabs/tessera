@@ -354,6 +354,9 @@ struct Told: Equatable {
         texts.removeSubrange(...known)
         return true
     }
+
+    /// Nothing came for a while. Unless the script is at the newest text its answers are only late, and still count.
+    mutating func settle(at value: String) { if last == value { self = Told() } }
 }
 
 /// What is typed shows at once, before the script knows of it.
@@ -381,7 +384,7 @@ private struct SearchView: View {
             .onChange(of: node.id) { (told, typed) = (Told(), node.string("value")) }
             // The script may take several in one turn and repeat only the last.
             .task(id: told) {
-                if told.last != nil, (try? await Task.sleep(for: Controls.patience)) != nil { told = Told() }
+                if told.last != nil, (try? await Task.sleep(for: Controls.patience)) != nil { told.settle(at: node.string("value")) }
             }
     }
 

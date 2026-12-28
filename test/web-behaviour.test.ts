@@ -324,7 +324,7 @@ describe("options that change around their rows", () => {
 
 describe("makeStage", () => {
 	it("keeps the served page until the app's is drawn, and what was typed in it", async () => {
-		document.body.innerHTML = '<style id="s"></style><div id="app" class="root"><input aria-label="Search"></div>'
+		document.body.innerHTML = '<style id="s"></style><div id="app" class="root" data-theme="dark"><input aria-label="Search"></div>'
 		const served = document.getElementById("app")!
 		const field = served.querySelector("input")!
 		field.focus()
@@ -337,7 +337,11 @@ describe("makeStage", () => {
 		expect(served.isConnected).toBe(true)
 		expect(container.style.visibility).toBe("hidden")
 
+		expect(document.getElementById("app"), "no two elements have the same id meanwhile").toBe(served)
+		expect(container.id).toBe("")
+
 		const typed = vi.fn()
+		container.dataset.theme = "light"
 		container.innerHTML = '<h1>Page</h1><input aria-label="Search">'
 		const own = container.querySelector("input")!
 		own.addEventListener("input", typed)
@@ -346,6 +350,8 @@ describe("makeStage", () => {
 		expect(style?.isConnected).toBe(false)
 		expect(container.getAttribute("style")).toBeNull()
 		expect(container.className).toBe("root")
+		expect(document.getElementById("app")).toBe(container)
+		expect(container.dataset.theme, "the app has the last word").toBe("light")
 		expect([own.value, document.activeElement === own, typed.mock.calls.length]).toEqual(["mew", true, 1])
 	})
 

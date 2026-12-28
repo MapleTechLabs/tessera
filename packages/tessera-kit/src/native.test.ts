@@ -88,6 +88,8 @@ describe("the kit's controls in an app", () => {
 		expect(tagOf(KitSwitch({ label: "On", ariaLabel: "Sound" }))).toMatchObject({ tag: "ts:pressable", props: { label: "Sound" } })
 		expect(tagOf(KitSwitch({ label: "Sound", size: "sm" }))).toMatchObject({ tag: "ts:pressable" })
 		expect(tagOf(Select({ placeholder: "Pick one", options }))).toMatchObject({ tag: "ts:box" })
+		expect(tagOf(Select({ value: "a", options, size: "sm" }))).toMatchObject({ tag: "ts:box" })
+		expect(tagOf(Select({ value: "a", options, size: "default" }))).toMatchObject({ tag: "ts:picker" })
 		const described = options.map((option) => ({ ...option, description: "More about it" }))
 		expect(tagOf(Select({ value: "a", options: described }))).toMatchObject({ tag: "ts:box" })
 		for (const group of [
