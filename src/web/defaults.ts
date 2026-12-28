@@ -145,11 +145,12 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 })
 
 const text = definePrimitive("text", ({ outer, self, props = {} }) => {
-	// Search engines and screen readers look for the real tags.
-	const node = outer(typeof props.heading === "string" ? `h${props.heading}` : "span")
+	// Search engines and screen readers look for the real tags. The tag stays, so a later change is told by the role.
+	const tag = typeof props.heading === "string" ? `h${props.heading}` : "span"
+	const node = outer(tag)
 	return self(node, (key, value) => {
 		if (key === "heading") {
-			attribute(node, "role", value ? "heading" : null)
+			attribute(node, "role", value ? "heading" : tag === "span" ? null : "none")
 			attribute(node, "aria-level", value)
 		}
 		if (key === "strong") node.style.fontWeight = value === true ? "bold" : ""

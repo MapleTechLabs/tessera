@@ -71,31 +71,44 @@ const outline = (node: Element, depth = 0): string[] => {
 	]
 }
 const outlineOf = (parent: Element) => [...parent.children].flatMap((child) => outline(child))
-const rulesIn = (css: string) => [...new Set([...css.matchAll(/^\.([\w-]+)/gm)].map((match) => match[1]))]
+/** What each rule is for, tokens and themes included. A rule inside `@media` counts too. */
+const rulesIn = (css: string) => [
+	...new Set([...css.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{};]+)\{/g)].map((match) => match[1]!.trim().replace(/\s+/g, " "))),
+]
 
 describe("renderMarkup", () => {
 	it("writes what the web host draws, with the same rules in the same order", async () => {
-		const drawn = document.createElement("div")
-		document.body.append(drawn)
-		try {
-			await Effect.gen(function* () {
-				yield* Renderer.mount(Everything, {}, drawn)
-				const browserCss = [...document.querySelectorAll("style")].map((sheet) => sheet.textContent).join("\n")
-				const { nodes } = yield* Renderer.prerender(Everything, {}, { elements: "any" })
-				const { html, css } = renderMarkup(nodes)
-				const written = document.createElement("div")
-				written.innerHTML = html
-				expect(outlineOf(written)).toEqual(outlineOf(drawn))
-				expect(rulesIn(css)).toEqual(rulesIn(browserCss))
-				expect(rulesIn(css).length).toBeGreaterThan(5)
-			}).pipe(
-				Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
-				Effect.scoped,
-				Effect.runPromise,
-			)
-		} finally {
-			drawn.remove()
-		}
+		// Its own document: the test files share the other, and the rules they put there.
+		const page = document.implementation.createHTMLDocument()
+		const drawn = page.createElement("div")
+		page.body.append(drawn)
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Everything, {}, drawn)
+			const browserCss = [...page.querySelectorAll("style")].map((sheet) => sheet.textContent).join("\n")
+			const { nodes } = yield* Renderer.prerender(Everything, {}, { elements: "any" })
+			const { html, css } = renderMarkup(nodes)
+			const written = document.createElement("div")
+			written.innerHTML = html
+			expect(outlineOf(written)).toEqual(outlineOf(drawn))
+			expect(rulesIn(css)).toEqual(rulesIn(browserCss))
+			expect(rulesIn(css).filter((rule) => rule.startsWith(".")).length).toBeGreaterThan(5)
+			expect(rulesIn(css).some((rule) => rule.startsWith(":root"))).toBe(true)
+			expect(rulesIn(css).some((rule) => rule.startsWith("[data-ts-theme="))).toBe(true)
+		}).pipe(
+			Effect.provide(WebHost.layer({ document: page }).pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.scoped,
+			Effect.runPromise,
+		)
+	})
+
+	it("writes the tokens of a style without a theme around it", async () => {
+		const Card = screen({ name: "Card", model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Pressed: {} }) }).make({
+			init: () => ({}),
+			update: { Pressed: ($) => $.set({}) },
+			view: (h) => h.box.style(kitStyles.card),
+		})
+		const { nodes } = await Effect.runPromise(Effect.scoped(Renderer.prerender(Card, {}, { elements: "any" })))
+		expect(rulesIn(renderMarkup(nodes).css).some((rule) => rule.startsWith(":root"))).toBe(true)
 	})
 
 	it("escapes what a page quotes", () => {

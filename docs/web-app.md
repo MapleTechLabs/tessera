@@ -32,5 +32,5 @@ const stage = makeStage(document.getElementById("app")!, {
 
 - `layerKeepFocus()` from `web/keep-focus`: where a press replaces the control it was made on, the focus goes to what took its place. It goes by the names of controls, so call those of a list alike: "Add one: Milk", "Add one: Tea".
 - `options`, from `options` for the vocabulary and `web/options` for `extendWebPrimitives`: rows that a search field picks from while it keeps the focus, such as a command menu. Screen readers hear the highlighted row, and the list scrolls to it.
-- A `text` with a `heading` is a real `h1` to `h6`, with the look its style gives it and none of the browser's.
+- A `text` with a `heading` is a real `h1` to `h6`, with the look its style gives it and none of the browser's. The tag is that of the first level it had; screen readers follow a level that changes, and a new `key` changes the tag too.
 - An `input` with `autocomplete` is filled in by the browser, or on an iPhone by the system.

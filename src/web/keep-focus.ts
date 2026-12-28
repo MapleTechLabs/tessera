@@ -72,6 +72,18 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		// A link is gone because it was followed, and the router has a place for the focus.
 		held = target.matches("button, input") ? hold(target) : undefined
 	}
+	/** The focus can also go nowhere, to the background. A control that is gone or switched off lost it to a render instead. */
+	const leave = ({ target, relatedTarget }: FocusEvent) => {
+		if (relatedTarget !== null || held === undefined || held.control !== target) return
+		const left = held
+		queueMicrotask(() => {
+			if (held !== left || !left.control.isConnected || left.control.matches(":disabled")) return
+			// Another window has the focus, and gives it back to the control.
+			if (document.activeElement === left.control) return
+			before = left
+			held = undefined
+		})
+	}
 	const changes = new MutationObserver(() => {
 		if (held === undefined || held.control.isConnected || document.activeElement !== document.body) return
 		const lost = held
@@ -84,9 +96,11 @@ const keep = ({ document = globalThis.document, pages }: KeepFocusOptions) => {
 		next?.focus(options)
 	})
 	document.addEventListener("focusin", listen)
+	document.addEventListener("focusout", leave)
 	changes.observe(document.body, { childList: true, subtree: true })
 	return () => {
 		document.removeEventListener("focusin", listen)
+		document.removeEventListener("focusout", leave)
 		changes.disconnect()
 	}
 }

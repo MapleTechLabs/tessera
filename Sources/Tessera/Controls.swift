@@ -77,7 +77,7 @@ private struct ButtonView: View {
         styled
             .disabled(element.isDisabled || element.isBlank)
             .redacted(reason: element.isBlank ? .placeholder : [])
-            .accessibilityLabel(Text(verbatim: element.string("label")))
+            .accessibilityLabelIfPresent(element.string("label"))
     }
 
     // The script leaves out a default, such as `filled` and `large`.
@@ -178,7 +178,7 @@ private struct RowsView: View {
         .background(Controls.ground)
         .clipShape(.rect(cornerRadius: Controls.corner))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: element.string("label")))
+        .accessibilityLabelIfPresent(element.string("label"))
     }
 }
 
@@ -290,7 +290,7 @@ private struct StepperView: View {
         .disabled(element.isDisabled || element.isBlank)
         .redacted(reason: element.isBlank ? .placeholder : [])
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: element.string("label")))
+        .accessibilityLabelIfPresent(element.string("label"))
         .accessibilityValue(Text(verbatim: "\(count)"))
     }
 }

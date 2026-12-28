@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
-import { extendPrimitives } from "@mapletechlabs/tessera"
+import { extendPrimitives, screen } from "@mapletechlabs/tessera"
 import { options } from "@mapletechlabs/tessera/options"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { layerKeepFocus } from "@mapletechlabs/tessera/web/keep-focus"
@@ -12,7 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 /** happy-dom tells of a change a moment later than a browser. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
-const nameOf = (node: Element | null) => node?.getAttribute("aria-label") ?? node?.textContent
+/** Of what has the focus. The body has it when nothing does, and its text is that of the whole page. */
+const focused = () => {
+	const node = document.activeElement
+	return node === null || node === document.body ? undefined : (node.getAttribute("aria-label") ?? node.textContent)
+}
 
 afterEach(() => void (document.body.innerHTML = ""))
 
@@ -27,7 +31,7 @@ describe("layerKeepFocus", () => {
 			box.querySelector<HTMLElement>(`[aria-label="${pressed}"]`)!.focus()
 			box.innerHTML = next
 			yield* Effect.promise(settled)
-			return nameOf(document.activeElement)
+			return focused()
 		}).pipe(Effect.scoped, Effect.runPromise)
 	const add = '<button aria-label="Add one: Milk"></button>'
 	const remove = '<button aria-label="Remove one: Milk"></button>'
@@ -50,8 +54,79 @@ describe("layerKeepFocus", () => {
 			milk.focus()
 			milk.parentElement!.remove()
 			yield* Effect.promise(settled)
-			expect(nameOf(document.activeElement)).toBe("Add one: Tea")
+			expect(focused()).toBe("Add one: Tea")
 		}).pipe(Effect.scoped, Effect.runPromise))
+
+	it("leaves the focus alone once a press on the background took it away", () =>
+		Effect.gen(function* () {
+			yield* Layer.build(layerKeepFocus())
+			document.body.innerHTML = `<main><button>Before</button><div id="box">${add}</div></main>`
+			const control = document.querySelector<HTMLElement>('[aria-label="Add one: Milk"]')!
+			control.focus()
+			control.blur()
+			yield* Effect.promise(settled)
+			document.getElementById("box")!.innerHTML = add
+			yield* Effect.promise(settled)
+			expect(focused()).toBeUndefined()
+		}).pipe(Effect.scoped, Effect.runPromise))
+
+	/** Chrome tells of the lost focus while the control is still in the page, for both of these. happy-dom tells of neither. */
+	const lost = () => new FocusEvent("focusout", { bubbles: true, relatedTarget: null })
+	it.each([
+		["is about to go", (control: HTMLButtonElement) => void control.dispatchEvent(lost())],
+		[
+			"was switched off first",
+			async (control: HTMLButtonElement) => {
+				control.disabled = true
+				vi.spyOn(document, "activeElement", "get").mockReturnValueOnce(document.body)
+				control.dispatchEvent(lost())
+				await settled()
+			},
+		],
+	])("still follows a control that %s", (_, lose) =>
+		Effect.gen(function* () {
+			yield* Layer.build(layerKeepFocus())
+			document.body.innerHTML = `<main><button>Before</button><div id="box">${add}</div></main>`
+			const control = document.querySelector<HTMLButtonElement>('[aria-label="Add one: Milk"]')!
+			control.focus()
+			yield* Effect.promise(settled)
+			const losing = lose(control)
+			if (losing) yield* Effect.promise(() => losing)
+			document.getElementById("box")!.innerHTML = add
+			yield* Effect.promise(settled)
+			expect(focused()).toBe("Add one: Milk")
+		}).pipe(Effect.scoped, Effect.runPromise),
+	)
+})
+
+describe("a heading", () => {
+	it("is told by its role once its level changes, or is gone", async () => {
+		const Message = UiSchema.TaggedEnum({ Pressed: {} })
+		const Title = screen({ name: "Title", model: Schema.Struct({ at: Schema.Int }), message: Message }).make({
+			init: () => ({ at: 0 }),
+			update: { Pressed: ($) => $.evolve({ at: (at) => at + 1 }) },
+			view: (h, { at }) =>
+				h.box.children(
+					h.pressable.on("press", () => Message.Pressed()).children(h.text("Next")),
+					h.text.heading((["2", "3", undefined] as const)[at]).children("Title"),
+				),
+		})
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Title, {}, document.body)
+			const said = () => {
+				const title = document.querySelector("h2")!
+				return [title.getAttribute("role"), title.getAttribute("aria-level")]
+			}
+			const next = (expected: ReadonlyArray<string | null>) =>
+				Effect.promise(() => {
+					document.querySelector("button")!.click()
+					return vi.waitFor(() => expect(said()).toEqual(expected))
+				})
+			yield* Effect.promise(() => vi.waitFor(() => expect(said()).toEqual(["heading", "2"])))
+			yield* next(["heading", "3"])
+			yield* next(["none", null])
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+	})
 })
 
 describe("options", () => {
@@ -118,6 +193,29 @@ describe("makeStage", () => {
 		expect(container.getAttribute("style")).toBeNull()
 		expect(container.className).toBe("root")
 		expect([own.value, document.activeElement === own, typed.mock.calls.length]).toEqual(["mew", true, 1])
+	})
+
+	/** Types "mew" into the served field at `at`, and says what the app's fields hold after the swap. */
+	const carried = async (served: string, at: number, drawn: string) => {
+		document.body.innerHTML = `<div id="app">${served}</div>`
+		const root = document.getElementById("app")!
+		const field = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")[at]!
+		field.focus()
+		field.value = "mew"
+		const { container, reveal } = makeStage(root)
+		container.innerHTML = drawn
+		await Effect.runPromise(reveal)
+		const own = [...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")]
+		return { values: own.map(({ value }) => value), focus: own.findIndex((one) => one === document.activeElement) }
+	}
+
+	it.each([
+		["of several lines", '<textarea aria-label="Note"></textarea>', 0, '<textarea aria-label="Note"></textarea>', ["mew"], 0],
+		["without a name, by its place", "<input><input>", 1, "<input><input>", ["", "mew"], 1],
+		["of a name two have, by its place", '<input aria-label="A"><input aria-label="A">', 1, '<input aria-label="A"><input aria-label="A">', ["", "mew"], 1],
+		["without a name, not into another one", "<input>", 0, "<input><input>", ["", ""], -1],
+	])("keeps what was typed in a field %s", async (_, served, at, drawn, values, focus) => {
+		expect(await carried(served, at, drawn)).toEqual({ values, focus })
 	})
 
 	it("draws into an empty one as it is", () => {

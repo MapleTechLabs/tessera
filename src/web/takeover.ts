@@ -42,12 +42,21 @@ const decoded = (container: HTMLElement, blank: string | undefined) =>
 		{ concurrency: "unbounded", discard: true },
 	)
 
+/** A script may not fill in a file field. */
+const FIELDS = 'input:not([type="file"]), textarea'
+type Field = HTMLInputElement | HTMLTextAreaElement
+const isField = (node: Element): node is Field => node.matches(FIELDS)
+
 /** Text typed into the served page before the app was ready stays typed. */
 const carryInput = (served: HTMLElement, drawn: HTMLElement) => {
 	const from = served.ownerDocument.activeElement
-	if (!(from instanceof HTMLInputElement) || !served.contains(from)) return
+	if (from === null || !served.contains(from) || !isField(from)) return
 	const name = from.getAttribute("aria-label")
-	const to = [...drawn.querySelectorAll("input")].find((input) => input.getAttribute("aria-label") === name)
+	const alike = (page: HTMLElement) =>
+		[...page.querySelectorAll<Field>(FIELDS)].filter((field) => field.getAttribute("aria-label") === name)
+	const [theirs, own] = [alike(served), alike(drawn)]
+	// By its place among those of its name. Where the pages differ in those, a name is still worth following.
+	const to = own.length === theirs.length ? own[theirs.indexOf(from)] : name === null ? undefined : own[0]
 	if (to === undefined) return
 	to.value = from.value
 	to.focus()

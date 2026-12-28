@@ -118,7 +118,7 @@ private struct BarButton: View {
         }
         .tint(isDestructive ? .red : .primary)
         .disabled(node.flag("disabled"))
-        .accessibilityLabel(Text(verbatim: node.string("label")))
+        .accessibilityLabelIfPresent(node.string("label"))
     }
 }
 

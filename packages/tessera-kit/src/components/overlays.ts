@@ -896,9 +896,13 @@ export const Select = kitComponent<
 		openChange: Schema.Struct({ open: Schema.Boolean }),
 		change: Schema.Struct({ value: Schema.String }),
 	},
-	// The system opens its own list, so `open` counts for nothing there. It has no placeholder and no disabled options.
+	// The system opens its own list, so `open` counts for nothing there. It has no placeholder, and options
+	// that are neither disabled nor described.
 	native: (h, p, on) =>
-		p.children === undefined && !p.invalid && p.options?.some((opt) => opt.value === p.value) && !p.options.some((opt) => opt.disabled)
+		p.children === undefined &&
+		!p.invalid &&
+		p.options?.some((opt) => opt.value === p.value) &&
+		!p.options.some((opt) => opt.disabled || opt.description !== undefined)
 			? h.picker
 					.label(p.label)
 					.disabled(Boolean(p.disabled))

@@ -341,11 +341,11 @@ export interface CheckboxGroupProps {
 
 const StringArray = Schema.Array(Schema.String)
 
-/** Whether the system's rows can show a group: they hold options alone, and have no look for an invalid one. */
-const isPlainGroup = <P extends { readonly options?: unknown; readonly invalid?: boolean | undefined; readonly children?: unknown }>(
+/** Whether the system's rows can show a group: they hold options alone, one below the other, and have no look for an invalid one. */
+const isPlainGroup = <P extends Pick<CheckboxGroupProps | RadioGroupProps, "options" | "orientation" | "invalid" | "children">>(
 	p: P,
 ): p is P & { readonly options: NonNullable<P["options"]> } =>
-	p.options !== undefined && p.children === undefined && !p.invalid
+	p.options !== undefined && p.children === undefined && !p.invalid && p.orientation !== "horizontal"
 
 export const CheckboxGroup = kitComponent<
 	CheckboxGroupProps,

@@ -1,7 +1,7 @@
 import { View } from "@effect/ui"
 import { Schema } from "effect"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { kit, kitComponent, RadioGroup, Select, Switch as KitSwitch } from "./index.ts"
+import { CheckboxGroup, kit, kitComponent, Label, RadioGroup, Select, Switch as KitSwitch } from "./index.ts"
 
 const events = { change: Schema.Struct({ checked: Schema.Boolean }) }
 const Switch = kitComponent<{ readonly label: string; readonly on: boolean }, typeof events>({
@@ -65,11 +65,36 @@ describe("the kit's controls in an app", () => {
 		expect(tagOf(RadioGroup({ value: "a", options }))).toMatchObject({
 			children: [{ tag: "ts:rows", children: [{ props: { selected: true } }, { props: { label: "Two" } }] }],
 		})
+		expect(tagOf(CheckboxGroup({ label: "Sizes", value: ["a"], options }))).toMatchObject({
+			children: [{}, { tag: "ts:rows", props: { label: "Sizes" }, children: [{ props: { selected: true } }, { props: { label: "Two" } }] }],
+		})
+	})
+
+	it("report every checked option of a group", () => {
+		const press = (value: ReadonlyArray<string>, at: number) => {
+			const said: Array<ReadonlyArray<string>> = []
+			const group = tagOf(CheckboxGroup({ value, options }, { change: ({ value }) => void said.push(value) }))
+			const [rows] = group?.children ?? []
+			const row = rows?._tag === "Element" ? rows.children[at] : undefined
+			if (row?._tag === "Element") Reflect.apply(row.handlers.press as () => void, undefined, [])
+			return said
+		}
+		expect(press(["a"], 1)).toEqual([["a", "b"]])
+		expect(press(["a", "b"], 0)).toEqual([["b"]])
 	})
 
 	it("are the kit's for what the system cannot show", () => {
 		expect(tagOf(KitSwitch({ ariaLabel: "Sound" }))).toMatchObject({ tag: "ts:pressable" })
 		expect(tagOf(Select({ placeholder: "Pick one", options }))).toMatchObject({ tag: "ts:box" })
-		expect(JSON.stringify(tagOf(RadioGroup({ value: "a", options, invalid: true })))).not.toContain("ts:rows")
+		const described = options.map((option) => ({ ...option, description: "More about it" }))
+		expect(tagOf(Select({ value: "a", options: described }))).toMatchObject({ tag: "ts:box" })
+		for (const group of [
+			RadioGroup({ value: "a", options, invalid: true }),
+			RadioGroup({ value: "a", options, orientation: "horizontal" }),
+			CheckboxGroup({ value: ["a"], options, invalid: true }),
+			CheckboxGroup({ value: ["a"], options, orientation: "horizontal" }),
+			CheckboxGroup({ value: ["a"], children: Label({ text: "Own" }) }),
+		])
+			expect(JSON.stringify(tagOf(group))).not.toContain("ts:rows")
 	})
 })
