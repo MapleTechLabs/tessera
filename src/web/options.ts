@@ -1,0 +1,79 @@
+/** `options` in a browser: a listbox whose field keeps the focus while a highlight moves through the rows. */
+import { definePrimitive, send } from "./primitives/define.ts"
+
+const ROWS = '[data-ts="pressable"]'
+
+let lists = 0
+
+/** Tells a screen reader which row is highlighted, and keeps that row in view. */
+export const options = definePrimitive("options", ({ outer, self }) => {
+	const node = outer("div")
+	node.setAttribute("role", "listbox")
+	// A browser stops at a list that scrolls, where there is nothing to do: the arrows work from the field.
+	node.tabIndex = -1
+	const id = `ts-options-${++lists}`
+	const rows = () => [...node.querySelectorAll<HTMLElement>(ROWS)]
+
+	let pointed: Element | null = null
+	let shown: Element | undefined
+	let field: Element | null | undefined
+	let beside = false
+	const sync = () => {
+		field = (beside ? node.parentElement : node.closest("dialog"))?.querySelector("input")
+		if (!field) return
+		node.id = id
+		const all = rows()
+		// Without a row there is a note in its place, which is only read out by itself.
+		node.setAttribute("role", all.length === 0 ? "status" : "listbox")
+		all.forEach((row, index) => {
+			row.id = `${id}-${index}`
+			row.tabIndex = -1
+			row.setAttribute("role", "option")
+			row.setAttribute("aria-selected", String(row.hasAttribute("data-selected")))
+		})
+		field.setAttribute("role", "combobox")
+		field.setAttribute("aria-autocomplete", "list")
+		field.setAttribute("aria-expanded", String(all.length > 0))
+		field.setAttribute("aria-controls", id)
+		const active = all.find((row) => row.hasAttribute("data-selected"))
+		if (active === undefined) field.removeAttribute("aria-activedescendant")
+		else field.setAttribute("aria-activedescendant", active.id)
+		// A row under the pointer is in view already, and moving it would put another one there.
+		if (active !== undefined && active !== shown && active !== pointed) {
+			// The first row brings its group's title along.
+			if (active === all[0]) node.scrollTop = 0
+			else active.scrollIntoView({ block: "nearest" })
+		}
+		shown = active
+	}
+	const changes = new MutationObserver(sync)
+	changes.observe(node, { childList: true, subtree: true, attributeFilter: ["data-selected"] })
+
+	const primitive = self(node, (key, value) => {
+		if (key === "label") {
+			if (typeof value === "string") node.setAttribute("aria-label", value)
+			else node.removeAttribute("aria-label")
+		}
+		if (key === "beside") beside = value === true
+	})
+	let at = { x: -1, y: -1 }
+	node.addEventListener("pointermove", ({ clientX: x, clientY: y, target }) => {
+		// Rows scrolling under a pointer at rest send this too, and must not take the highlight.
+		if (x === at.x && y === at.y) return
+		at = { x, y }
+		pointed = target instanceof Element ? target.closest(ROWS) : null
+		const index = rows().findIndex((row) => row === pointed)
+		if (index >= 0 && !pointed?.hasAttribute("data-selected")) send(primitive, "point", { index })
+	})
+	node.addEventListener("pointerleave", () => {
+		pointed = null
+	})
+	const dispose = () => {
+		changes.disconnect()
+		field?.setAttribute("aria-expanded", "false")
+		field?.removeAttribute("aria-controls")
+		field?.removeAttribute("aria-activedescendant")
+	}
+	// The same object: the host gives it the handlers `send` looks for.
+	return Object.assign(primitive, { dispose })
+})

@@ -139,6 +139,8 @@ export const primitives = {
 			step: count,
 			multiple: flag,
 			accept: text,
+			/** What may be filled in, in the words of the web: "email", "current-password", "one-time-code". */
+			autocomplete: text,
 		},
 		events: {
 			edit: InputChange,

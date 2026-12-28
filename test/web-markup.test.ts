@@ -1,0 +1,128 @@
+// @vitest-environment happy-dom
+import { Renderer, UiSchema } from "@effect/ui"
+import { extendPrimitives, type NoTextContent, screen } from "@mapletechlabs/tessera"
+import { kit, kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
+import { options } from "@mapletechlabs/tessera/options"
+import { WebHost } from "@mapletechlabs/tessera/web/host"
+import { renderMarkup, shortenClasses } from "@mapletechlabs/tessera/web/markup"
+import { options as optionsWeb } from "@mapletechlabs/tessera/web/options"
+import { extendWebPrimitives } from "@mapletechlabs/tessera/web/primitives"
+import { Effect, Layer, Schema } from "effect"
+import { describe, expect, it } from "vitest"
+
+const list = extendPrimitives({ options })
+const picture = "https://assets.example/a.png?b=1&c=2"
+
+/** Every prop of every element that a browser shows. */
+const Everything = screen({
+	name: "Everything",
+	model: Schema.Struct({}),
+	message: UiSchema.TaggedEnum({ Pressed: {} }),
+}).make({
+	init: () => ({}),
+	update: { Pressed: ($) => $.set({}) },
+	view: (h) =>
+		h.box.key("all").theme(kitThemes.dark).group("card").children(
+			h.box.style(kitStyles.card).label("Card").role("group").hint("A hint").choices(true),
+			h.box.axis("horizontal").gap(4).padding(8).width(100).height(50).grow(true).align("center").fill(true),
+			h.box.columns(3).scroll("vertical").children(h.text("One")),
+			h.box.scroll("horizontal").sort("ascending").role("columnheader"),
+			h.box.hidden(true).group(true),
+			h.box.modal(true).hidden(true).label("Dialog").children(h.text("Inside")),
+			h.box.disclosure("More <b>").axis("horizontal").gap(2).children(h.text("Folded")),
+			h.text.heading("2").style(kitStyles.text({ role: "title" })).children(`Farfetch'd & "Friends" <b>`),
+			h.text.strong(true).italic(true).strike(true).size(12).mono(true).truncate(true).children("Styled"),
+			h.pressable.label("Go").selected(true).expanded(false).children(h.text("Go")),
+			h.pressable.mixed(true).selected(false).disabled(true),
+			h.pressable.href("/a?b=1&c=2").selected(true).children(h.text("Link")),
+			h.pressable.href("/off").disabled(true),
+			h.image.src(picture).alt(`A "picture"`).width(20).height(30),
+			h.image.src(picture).template(true).alt("Icon").width(16),
+			h.image.template(true),
+			h.input.label("Mail").kind("email").autocomplete("email").placeholder("you@example.com").value(`a"b`),
+			h.input.state({ text: "Draft", rev: 1, edit: 0 }).hint("Short").invalid(true).mono(true).maxLength(9),
+			h.input.kind("number").min("1").max("9").step(2).required(true).readOnly(true).submitLabel("send"),
+			h.input.kind("dateTime").disabled(true),
+			h.input.kind("file").accept("image/*").multiple(true),
+			list.compose<never, NoTextContent<never>>((e) => e.options.label("Results").children(e.pressable.children(e.text("Row")))),
+		),
+})
+
+const words = (text: string, separator: string) =>
+	text
+		// happy-dom takes the shorthand apart where a script sets it.
+		.replace("flex: 1 1 0%", "flex-grow: 1; flex-shrink: 1; flex-basis: 0%")
+		.split(separator)
+		.map((part) => part.trim().replace(/\s*([:,()])\s*/g, "$1").replace(/\b0px\b/g, "0").toLowerCase())
+		.filter((part) => part !== "")
+		.sort()
+		.join(separator)
+
+const outline = (node: Element, depth = 0): string[] => {
+	// A browser keeps what is typed in the field, not in its attribute.
+	if (node instanceof HTMLInputElement && node.type !== "file" && node.value !== "") node.setAttribute("value", node.value)
+	const attributes = [...node.attributes].map(({ name, value }) =>
+		name === "style" ? `style=${words(value, ";")}` : name === "class" ? `class=${words(value, " ")}` : `${name}=${value}`,
+	)
+	const text = [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent).join("")
+	return [
+		`${depth} ${node.tagName.toLowerCase()} ${attributes.sort().join(" ")} ${text}`,
+		...[...node.children].flatMap((child) => outline(child, depth + 1)),
+	]
+}
+const outlineOf = (parent: Element) => [...parent.children].flatMap((child) => outline(child))
+const rulesIn = (css: string) => [...new Set([...css.matchAll(/^\.([\w-]+)/gm)].map((match) => match[1]))]
+
+describe("renderMarkup", () => {
+	it("writes what the web host draws, with the same rules in the same order", async () => {
+		const drawn = document.createElement("div")
+		document.body.append(drawn)
+		try {
+			await Effect.gen(function* () {
+				yield* Renderer.mount(Everything, {}, drawn)
+				const browserCss = [...document.querySelectorAll("style")].map((sheet) => sheet.textContent).join("\n")
+				const { nodes } = yield* Renderer.prerender(Everything, {}, { elements: "any" })
+				const { html, css } = renderMarkup(nodes)
+				const written = document.createElement("div")
+				written.innerHTML = html
+				expect(outlineOf(written)).toEqual(outlineOf(drawn))
+				expect(rulesIn(css)).toEqual(rulesIn(browserCss))
+				expect(rulesIn(css).length).toBeGreaterThan(5)
+			}).pipe(
+				Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+				Effect.scoped,
+				Effect.runPromise,
+			)
+		} finally {
+			drawn.remove()
+		}
+	})
+
+	it("escapes what a page quotes", () => {
+		expect(renderMarkup([{ _tag: "Text", text: `<script>"&'</script>` }]).html).toBe(
+			"&lt;script&gt;&quot;&amp;'&lt;/script&gt;",
+		)
+	})
+
+	it("writes an app's own element with the writer it gives, and as a box without one", () => {
+		const map = { _tag: "Element", tag: "ts:map", props: { at: "Home", key: "one" }, children: [] } as const
+		const nodes = [map] as unknown as Parameters<typeof renderMarkup>[0]
+		expect(renderMarkup(nodes).html).toBe('<div data-ts="map" data-ts-key="one"></div>')
+		expect(
+			renderMarkup(nodes, { elements: { map: ({ props, shared }) => `<i data-key="${shared().at(-1)?.[1]}">${props.at}</i>` } }).html,
+		).toBe('<i data-key="one">Home</i>')
+	})
+})
+
+describe("shortenClasses", () => {
+	it("gives each list of classes one name, and every rule to the names that had it", () => {
+		const short = shortenClasses({
+			html: '<a class="ts-1-a ts-1-b"><i class="ts-1-b" style="top: .5px;">class</i></a><a class="ts-1-a ts-1-b"></a>',
+			css: ".ts-1-a {\n  margin: .5px;\n}\n.ts-1-b:hover {\n  color: red;\n}\n:where([data-ts]) {\n  top: 0;\n}",
+		})
+		expect(short.html).toBe('<a class="s0"><i class="s1" style="top: .5px;">class</i></a><a class="s0"></a>')
+		expect(short.css).toBe(
+			":is(.s0) {\n  margin: .5px;\n}\n:is(.s0,.s1):hover {\n  color: red;\n}\n:where([data-ts]) {\n  top: 0;\n}",
+		)
+	})
+})

@@ -2,7 +2,9 @@
 
 These are the default shared components. The web host uses HTML controls and the Apple host uses SwiftUI. The matrix describes the implementation and its limits. It does not certify screen-reader compatibility. Test your own screens with keyboard navigation, VoiceOver and larger text sizes before shipping.
 
-For a platform-specific toggle, menu, date picker or sheet, provide the matching host service and register the Apple view as shown in the [quickstart](examples/Preferences.ts). The legacy renderer has its own behavior.
+An app of `TesseraScript` has the system's buttons, pickers, rows, switches, steppers, search field and alerts without any registration. See [The system's own controls](native-app.md#the-systems-own-controls). For another platform-specific view, such as a date picker, provide the matching host service and register the Apple view as shown in the [quickstart](examples/Preferences.ts). The legacy renderer has its own behavior.
+
+For pages from a server, focus and lists under a search field in a browser, see [A web app](web-app.md).
 
 ## Where the SwiftUI host differs
 
@@ -22,6 +24,7 @@ The Swift package lays boxes out by the web's flex and grid rules and paints the
 - **Inputs** of one line are about 20 letters wide where the style gives no width, like the web's.
 - **Links**: `host.onLink` gets the address of a pressed `href`, to hand the app's own pages to its router. The system opens what it does not take.
 - **Focus** in `focus`, `focusVisible` and `focusWithin` styles is the keyboard's. A style that comes with the focus cannot hide the element. A list of more than 8 children with an input in it makes all of them, since an input that is taken away loses the focus.
+- **Commands to a ref**: `focus` and `blur` work on an input, and `scrollTo` with `to` or `page` on what scrolls. `select`, `measure` and `scrollTo` with a `key` fail as "unsupported", as does any command to an element of your own.
 - **Tabs and pages**: `ts:tabs`, `ts:stack` and `ts:screen` are the system's own bars and stacks. See [An iPhone app](native-app.md#tabs-pages-and-back).
 - **Colour schemes**: a theme with a `colorScheme` overrides the device's for everything inside of it, system controls included.
 - **Not drawn**: `selectionBackground`, `selectionColor`, `scrollPadding`, `overflowWrap` and motion bindings. A debug build logs each one once, and also every element no view is registered for.

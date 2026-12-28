@@ -144,8 +144,9 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	return Object.assign(primitive, { content })
 })
 
-const text = definePrimitive("text", ({ outer, self }) => {
-	const node = outer("span")
+const text = definePrimitive("text", ({ outer, self, props = {} }) => {
+	// Search engines and screen readers look for the real tags.
+	const node = outer(typeof props.heading === "string" ? `h${props.heading}` : "span")
 	return self(node, (key, value) => {
 		if (key === "heading") {
 			attribute(node, "role", value ? "heading" : null)
@@ -272,7 +273,7 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 			controlled = typeof value === "string" ? value : undefined
 			if (node.value !== next) node.value = next
 		}
-		if (key === "placeholder" || key === "min" || key === "max" || key === "accept")
+		if (key === "placeholder" || key === "min" || key === "max" || key === "accept" || key === "autocomplete")
 			attribute(node, key, value)
 		if (key === "maxLength" || key === "step")
 			attribute(node, key, typeof value === "number" ? String(value) : null)
