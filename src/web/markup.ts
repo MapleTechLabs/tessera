@@ -303,7 +303,7 @@ export const renderMarkup = (
 
 const CLASS_LIST = / class="([^"]+)"/gu
 /** A class, or a quoted text or an address, where a dot means something else. */
-const CLASS_IN_RULE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^)"']*\)|\.([A-Za-z_-][\w-]*)/gsu
+const CLASS_IN_RULE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[uU][rR][lL]\([^)"']*\)|\.([A-Za-z_-][\w-]*)/gsu
 
 /**
  * The same page with one short class for each list of them, which is about half the bytes of a long page. `WebHost`

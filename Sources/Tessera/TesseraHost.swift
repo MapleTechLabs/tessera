@@ -18,7 +18,7 @@ public final class TesseraHost {
     /// The elements the app draws itself, also in place of a control of the system's.
     @ObservationIgnored private var registered: Set<String> = []
     @ObservationIgnored private var boxless: Set<String> = []
-    /// Those that were asked something, until the next batch.
+    /// Those that were asked something and may still have to answer.
     @ObservationIgnored var asked: [TesseraNode] = []
     @ObservationIgnored private let reveal = Reveal()
     @ObservationIgnored private let reader = TesseraBatchReader()
@@ -106,7 +106,7 @@ public final class TesseraHost {
         for node in staging.rehomed(nodes) { node.forgetOpenURL() }
         for node in staging.moved(nodes) { node.tellNearAgain() }
         for node in asked where nodes[node.id] !== node { node.refuse("removed") }
-        asked = []
+        asked.removeAll { $0.command == nil }
         for (command, id) in staging.commands {
             if let node = nodes[id] { ask(command, of: node) } else { answer(command, "removed") }
         }

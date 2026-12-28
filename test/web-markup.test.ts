@@ -157,7 +157,7 @@ describe("renderMarkup", () => {
 
 describe("shortenClasses", () => {
 	it("leaves addresses and quoted texts in the rules alone", () => {
-		const values = `background: url(/icon.svg), url("a b.svg"); content: '.svg \\'.svg'`
+		const values = `background: url(/icon.svg), URL(/icon.svg), url("a b.svg"); content: '.svg \\'.svg'`
 		const { css } = shortenClasses({ html: '<i class="svg"></i>', css: `.svg[data-a=".svg"] { ${values}; }` })
 		expect(css).toBe(`:is(.s0)[data-a=".svg"] { ${values}; }`)
 	})

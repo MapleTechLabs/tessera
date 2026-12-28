@@ -74,10 +74,13 @@ final class CommandTests: XCTestCase {
         let hidden = Self.field + #",["props",1,{"style":{"h":"x","e":[{"c":{},"d":{"hidden":true}}]}}],["command",1,1,"focus",null]"#
         let stage = try stage(hidden)
         XCTAssertEqual(stage.sent.filter { $0.contains("reply") }, [])
+        try stage.apply(#"["create",2,"ts:box"],["insert",0,2,null]"#)
+        XCTAssertEqual(stage.sent.filter { $0.contains("reply") }, [], "another change is no answer")
         try stage.apply(#"["remove",1]"#)
         XCTAssertEqual(stage.sent.filter { $0.contains("reply") }, [#"["reply",1,false,"removed"]"#])
 
         try stage.apply(hidden.replacing(#""command",1"#, with: #""command",2"#))
+        try stage.apply(#"["create",3,"ts:box"],["insert",0,3,null]"#)
         try stage.apply(#"["create",1,"ts:box"],["insert",0,1,null]"#, reset: true)
         XCTAssertEqual(stage.sent.last { $0.contains("reply") }, #"["reply",2,false,"removed"]"#)
     }

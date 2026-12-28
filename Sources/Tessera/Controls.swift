@@ -130,6 +130,7 @@ struct OptionPicker: View {
             Text(verbatim: node.string("label"))
         }
         .onChange(of: chosen) { pressed = nil }
+        .onChange(of: choices.map(\.id)) { _, ids in if let id = pressed, !ids.contains(id) { pressed = nil } }
         .task(id: pressed) {
             if pressed != nil, (try? await Task.sleep(for: Controls.patience)) != nil { pressed = nil }
         }

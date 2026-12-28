@@ -69,6 +69,20 @@ final class ControlTests: XCTestCase {
     }
 
     @MainActor
+    func testPickerForgetsAPressedChoiceThatWasGone() throws {
+        let stage = try stage(Self.picker + #",["create",4,"ts:choice"],["props",4,{"label":"Name"}],["insert",1,4,null]"#)
+        let control = { try XCTUnwrap(self.find(NSSegmentedControl.self, in: stage.window.contentView)) }
+        try control().selectedSegment = 1
+        try control().sendAction(control().action, to: control().target)
+        stage.draw()
+        XCTAssertEqual(try control().selectedSegment, 1)
+        try stage.apply(#"["remove",3]"#)
+        XCTAssertEqual(try control().selectedSegment, 0)
+        try stage.apply(#"["create",3,"ts:choice"],["props",3,{"label":"Price"}],["insert",1,3,4]"#)
+        XCTAssertEqual(try control().selectedSegment, 0)
+    }
+
+    @MainActor
     private func find<Kind: NSView>(_ kind: Kind.Type, in view: NSView?) -> Kind? {
         guard let view else { return nil }
         return view as? Kind ?? view.subviews.lazy.compactMap { self.find(kind, in: $0) }.first

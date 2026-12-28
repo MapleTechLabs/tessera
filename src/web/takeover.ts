@@ -4,16 +4,15 @@
  */
 import { Duration, Effect, Schedule } from "effect"
 
-const LOOK_EVERY = Schedule.spaced("16 millis")
-const until = (holds: () => boolean) =>
-	Effect.repeat(Effect.sync(holds), { until: (held: boolean) => held, schedule: LOOK_EVERY })
+const until = (holds: () => boolean, every: Duration.Input = "16 millis") =>
+	Effect.repeat(Effect.sync(holds), { until: (held: boolean) => held, schedule: Schedule.spaced(every) })
 
 export interface TakeoverOptions {
 	/** The served page's own `<style>`, which goes with it. */
 	readonly style?: HTMLElement | null | undefined
 	/** Whether the copy shows what the served page does. Left out, it does as soon as there is anything in it. */
 	readonly isDrawn?: ((container: HTMLElement) => boolean) | undefined
-	/** The served page can be read meanwhile, which beats blanks in its place. After this the blanks are shown. */
+	/** The served page can be read meanwhile, which beats blanks in its place. After this, blanks will do. */
 	readonly drawnWithin?: Duration.Input | undefined
 	/** Pictures in these are not waited for, such as those of a placeholder. */
 	readonly blank?: string | undefined
@@ -102,7 +101,7 @@ export const makeStage = (served: HTMLElement, options: TakeoverOptions = {}): S
 				Duration.fromInputUnsafe(drawnWithin),
 			)
 			// An app that failed or is still on its way has nothing to show, and must not take the page away.
-			yield* until(() => container.childElementCount > 0)
+			yield* until(() => container.childElementCount > 0, "100 millis")
 			yield* Effect.timeoutOption(decoded(container, blank), Duration.fromInputUnsafe(decodedWithin))
 			yield* before
 			container.removeAttribute("style")
