@@ -2,6 +2,12 @@
 
 `WebHost` draws a Tessera view in a live document. These parts are for an app around it, and each is optional.
 
+## Mounting and unmounting
+
+The screen stays for as long as its scope is open. `Layer.launch` keeps it open until the fiber is interrupted, as [`web.ts`](examples/web.ts) does. A scope around the mount alone closes as soon as the mount returns, and takes the screen with it.
+
+An element keeps the DOM node it was made with. Give it a new `key` when it changes between `input` and `textarea`, between `button` and link, or from one kind of container to another.
+
 ## Pages from a server
 
 `web/markup` writes the HTML and CSS that `WebHost` would draw, without a document, so it runs in a Worker too:
