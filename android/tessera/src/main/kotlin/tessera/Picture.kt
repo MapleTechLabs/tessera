@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
@@ -154,7 +155,8 @@ fun TesseraPicture(
                 .size(if (isSized && fit != ImageFit.None) SizeResolver { room.filterNotNull().first().coil } else SizeResolver.ORIGINAL)
                 .build()
         }
-        rememberAsyncImagePainter(request).also { loading ->
+        // It is given its size below, and must not find another shape in that.
+        rememberAsyncImagePainter(request, contentScale = ContentScale.FillBounds).also { loading ->
             val state by loading.state.collectAsState()
             isMissing = state is AsyncImagePainter.State.Error
         }

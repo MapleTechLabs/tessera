@@ -54,7 +54,7 @@ private class Locked(private val kept: SharedPreferences, private val alias: Str
             }
     }
 
-    override fun keys() = kept.all.keys.sorted()
+    override fun keys() = kept.all.keys.filter { read(it) != null }.sorted()
 
     /** One that cannot be unlocked any more counts as gone, as for a browser whose data was cleared. */
     override fun read(key: String): String? {

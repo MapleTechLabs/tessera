@@ -15,6 +15,8 @@ class MyApp : Application() {
 setContent { TesseraView((application as MyApp).script.host) }
 ```
 
+Name the application in the manifest as `android:name=".MyApp"`. The permission to use the internet comes with the library.
+
 Add it to an app with `includeBuild("path/to/tessera/android")` in `settings.gradle.kts` and `implementation("com.mapletechlabs:tessera")`. It needs Android 8, and Java 21 to build.
 
 ## What to know
@@ -25,7 +27,7 @@ Add it to an app with `includeBuild("path/to/tessera/android")` in `settings.gra
 - **Changes of size** are not animated. Colours, opacity and movement are.
 - **Cookies** are not kept, as they are on an iPhone. Pass `TesseraScript` a `client` with a `cookieJar` if your server needs them.
 - **Views of your own** that are built like a `LazyColumn` cannot say how large they are, so their style has to.
-- **Left out:** `folded` choices in a menu are listed like the others, and the `hint` of an input or box is not read out.
+- **Left out:** `folded` choices in a menu are listed like the others, the `titleSize` of a bar is always small, and the `hint` of an input or box is not read out.
 - **Versions.** The script and this library have to be of the same release of Tessera. If they are not, the log says so and nothing is drawn.
 
 ## Tests

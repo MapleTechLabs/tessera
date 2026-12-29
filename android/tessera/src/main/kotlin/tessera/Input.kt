@@ -79,9 +79,9 @@ internal fun InputView(node: TesseraNode) {
     if (element.style.isHidden == true) return
     val modifier = Modifier.stand(element).then(tracking)
     when (node.string("kind")) {
-        "range" -> Range(node, modifier.tesseraInset(element.style.arrangement.inset))
-        "date", "time", "dateTime" -> Moment(node, modifier.tesseraInset(element.style.arrangement.inset))
-        "file" -> Files(node, modifier.tesseraInset(element.style.arrangement.inset))
+        "range" -> Range(node, modifier.tesseraInset(element.style.arrangement.inset).untouched(element, isDragged = true))
+        "date", "time", "dateTime" -> Moment(node, modifier.tesseraInset(element.style.arrangement.inset).untouched(element))
+        "file" -> Files(node, modifier.tesseraInset(element.style.arrangement.inset).untouched(element))
         else -> Field(node, element, modifier)
     }
 }

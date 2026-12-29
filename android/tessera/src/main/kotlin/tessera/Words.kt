@@ -223,8 +223,9 @@ internal fun TextView(node: TesseraNode) {
         {
             if (element.style.isSelectable) SelectionContainer {
                 BasicText(
-                    words.words, Modifier.known(words), type.compose(node.host),
-                    maxLines = element.style.lineLimit ?: Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                    words.words, Modifier.known(words).semantics { if (isHeading) heading() }, type.compose(node.host),
+                    softWrap = type.staysOnOneLine != true, maxLines = element.style.lineLimit ?: Int.MAX_VALUE,
+                    overflow = if (element.style.lineLimit != null) TextOverflow.Ellipsis else TextOverflow.Clip,
                 )
             } else WordsView(words, type, isHeading = isHeading)
         },

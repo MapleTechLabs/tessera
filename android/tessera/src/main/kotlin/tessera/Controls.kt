@@ -106,12 +106,12 @@ internal object Controls {
     const val PATIENCE = 1000L
 
     val views: Map<String, TesseraRenderer> = mapOf(
-        "ts:button" to { element, modifier -> ButtonView(element, modifier.inset(element)) },
-        "ts:picker" to { element, modifier -> PickerView(element, modifier.inset(element)) },
+        "ts:button" to { element, modifier -> ButtonView(element, modifier.inset(element).untouched(element)) },
+        "ts:picker" to { element, modifier -> PickerView(element, modifier.inset(element).untouched(element)) },
         "ts:rows" to { element, modifier -> RowsView(element, modifier.inset(element)) },
-        "ts:row" to { element, modifier -> RowView(element, modifier.inset(element)) },
-        "ts:toggle" to { element, modifier -> ToggleView(element, modifier.inset(element)) },
-        "ts:stepper" to { element, modifier -> StepperView(element, modifier.inset(element)) },
+        "ts:row" to { element, modifier -> RowView(element, modifier.inset(element).untouched(element)) },
+        "ts:toggle" to { element, modifier -> ToggleView(element, modifier.inset(element).untouched(element)) },
+        "ts:stepper" to { element, modifier -> StepperView(element, modifier.inset(element).untouched(element)) },
         "ts:confirm" to { element, _ -> ConfirmView(element) },
     )
 

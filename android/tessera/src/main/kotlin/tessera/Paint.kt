@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Outline
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -210,11 +212,12 @@ private fun DrawScope.face(style: TesseraStyle, look: Look) {
     look.background?.let { if (it.a > 0) drawOutline(shape, it.color) }
     style.gradient?.let { gradient ->
         val angle = (gradient.angle - 90) * Math.PI.toFloat() / 180
-        val (x, y) = cos(angle) / 2 to sin(angle) / 2
+        // As long as CSS makes it: the corners it points to and from have the last and the first colour.
+        val reach = (abs(cos(angle)) * size.width + abs(sin(angle)) * size.height) / 2
+        val way = Offset(cos(angle), sin(angle)) * reach
         val brush = Brush.linearGradient(
             *gradient.stops.map { (at, color) -> at to color.color }.toTypedArray(),
-            start = Offset((0.5f - x) * size.width, (0.5f - y) * size.height),
-            end = Offset((0.5f + x) * size.width, (0.5f + y) * size.height),
+            start = size.center - way, end = size.center + way,
         )
         if (gradient.stops.size > 1) drawOutline(shape, brush) else drawOutline(shape, gradient.stops[0].second.color)
     }

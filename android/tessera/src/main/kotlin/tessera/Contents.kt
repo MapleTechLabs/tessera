@@ -80,7 +80,8 @@ internal fun Contents(element: TesseraElement, nodes: List<TesseraNode>, modifie
 private fun Arranged(style: TesseraStyle, arrangement: Arrangement, nodes: List<TesseraNode>, modifier: Modifier, inner: Inner? = null) {
     val parent = nodes.firstOrNull()?.parent
     val isLong = arrangement.direction != Arrangement.Direction.Row && nodes.size > MANY &&
-        (parent == null || remember(parent) { parent.mayBeLong() }) && nodes.none { it.mayBePinned }
+        nodes.none { it.mayBePinned || it.mayGrow } &&
+        (parent == null || remember(parent) { derivedStateOf { parent.mayBeLong() } }.value)
     if (isLong) return LongContents(style, arrangement, nodes, modifier, inner)
     if (parent != null && "near" in parent.events) LaunchedEffect(parent, nodes.size) { parent.tellNear(nodes.indices) }
     val policy = remember(arrangement) { BoxPolicy(arrangement) }
@@ -133,8 +134,7 @@ fun TesseraChildren(nodes: List<TesseraNode>, modifier: Modifier = Modifier) {
 internal const val MANY = 8
 
 /** A field that scrolls out of a long list would lose the focus, so a list with one is not long. */
-private fun TesseraNode.mayBeLong(): Boolean =
-    Snapshot.withoutReadObservation { first { it.tag == "ts:input" || it.tag == "ts:tabs" || it.tag == "ts:stack" } == null }
+private fun TesseraNode.mayBeLong(): Boolean = first { it.tag == "ts:input" || it.tag == "ts:tabs" || it.tag == "ts:stack" } == null
 
 // Long lists
 
@@ -193,9 +193,8 @@ internal class LongList(nodes: List<TesseraNode>, private val place: ScrollPlace
         top = -coordinates.positionInWindow().y / density
         val height = screen / density
         val (low, high) = top - height to top + 2 * height
-        var first = frames.binarySearchBy(low) { it?.let { frame -> frame.y + frame.height } ?: 0f }.let { if (it < 0) -it - 1 else it }
-        // The cells of a row may be of different heights, so the row begins before the first that is near.
-        while (first > 0 && first < frames.size && frames[first - 1]?.y == frames[first]?.y) first--
+        // One by one, since the cells of a row may end at different heights.
+        val first = frames.indexOfFirst { it != null && it.y + it.height >= low }.let { if (it < 0) frames.size else it }
         var last = first
         while (last < frames.size && (frames[last]?.y ?: 0f) <= high) last++
         // A list above or below the screen keeps some, for the size of the others.
@@ -204,15 +203,6 @@ internal class LongList(nodes: List<TesseraNode>, private val place: ScrollPlace
         // A few more or less are not worth it while someone scrolls.
         if (range.first >= shown.first && range.last <= shown.last && shown.count() <= range.count() + SLACK) return
         shown = range
-    }
-
-    private fun Array<Frame?>.binarySearchBy(key: Float, value: (Frame?) -> Float): Int {
-        var (low, high) = 0 to size - 1
-        while (low <= high) {
-            val middle = (low + high) / 2
-            if (value(this[middle]) < key) low = middle + 1 else high = middle - 1
-        }
-        return -low - 1
     }
 
     private companion object {

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -264,5 +265,127 @@ class BehaviourTest {
         compose.waitForIdle()
         val moved = compose.onNodeWithText("Card 0").fetchSemanticsNode().boundsInRoot.center.x
         assertTrue("$first to $moved", moved > first + 50)
+    }
+
+    @Test
+    fun aPageMayComeBetweenTwoOthers() {
+        fun page(id: Int, name: String) = element(id, 1, "screen", """"title":"$name"""")
+        apply(element(1, 0, "stack", events = """"popped""""), page(2, "First"), page(3, "Last"))
+        compose.setContent { TesseraView(host) }
+        apply(page(4, "Between").replace("""["insert",1,4,null]""", """["insert",1,4,3]"""))
+        compose.waitForIdle()
+        compose.onNodeWithText("Last").assertIsDisplayed()
+        compose.onNodeWithText("Between").assertIsNotDisplayed()
+        apply("""["remove",3]""")
+        compose.waitForIdle()
+        compose.onNodeWithText("Between").assertIsDisplayed()
+        apply("""["insert",1,4,2]""")
+        compose.waitForIdle()
+        compose.onNodeWithText("First").assertIsDisplayed()
+    }
+
+    private fun picture(points: Int, down: Int) = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+        .getPixel((points * compose.density.density).toInt(), (down * compose.density.density).toInt())
+
+    /** In a box of any shape, the line that runs through its middle across the angle has the middle colour. */
+    @Test
+    fun aGradientHasTheAngleOfTheWeb() {
+        val stops = """[{"at":0,"color":[1,0,0,1]},{"at":0.5,"color":[1,0,0,1]},{"at":0.5,"color":[0,0,1,1]},{"at":1,"color":[0,0,1,1]}]"""
+        apply(element(1, 0, "box", style = """"width":300,"height":100,"backgroundGradient":{"angle":135,"stops":$stops}"""))
+        compose.setContent { Box(Modifier.requiredSize(300.dp, 100.dp).testTag("all")) { TesseraView(host) } }
+        // At 135 degrees that line goes from (200, 0) to (100, 100), however wide the box is.
+        fun isRed(points: Int, down: Int) = android.graphics.Color.red(picture(points, down)) > 200
+        assertEquals(listOf(true, false, true, false), listOf(isRed(180, 10), isRed(200, 10), isRed(100, 90), isRed(120, 90)))
+    }
+
+    @Test
+    fun aLoadedPictureFillsItsBox() {
+        val file = java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "wide.png")
+        val wide = android.graphics.Bitmap.createBitmap(200, 20, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        file.outputStream().use { wide.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        apply(element(1, 0, "image", """"src":"file://${file.path}"""", """"width":100,"height":100"""))
+        compose.setContent { Box(Modifier.requiredSize(100.dp).testTag("all")) { TesseraView(host) } }
+        fun isRed(down: Int) = picture(50, down).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 }
+        compose.waitUntil(10_000) { isRed(50) }
+        assertTrue("above", isRed(5))
+        assertTrue("below", isRed(95))
+    }
+
+    @Test
+    fun whatIgnoresTouchesTakesNone() {
+        val style = """"pointerEvents":"none""""
+        apply(
+            element(1, 0, "button", """"words":"Send"""", style, """"press""""),
+            element(2, 0, "toggle", """"label":"Sound","checked":true""", style, """"change""""),
+            element(3, 0, "input", """"kind":"range","label":"Loudness","min":"0","max":"500","value":"10"""", style, """"change""""),
+            element(4, 0, "box", """"disclosure":"More"""", style) + "," + words(5, 4, "Inside"),
+        )
+        show()
+        compose.onNodeWithText("Send").performTouchInput { down(center); up() }
+        compose.onNodeWithText("Sound").performTouchInput { down(center); up() }
+        compose.onNodeWithContentDescription("Loudness").performTouchInput { down(center); up() }
+        compose.onNodeWithText("More", substring = true).performTouchInput { down(center); up() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), sent)
+        compose.onAllNodesWithText("Inside").assertCountEquals(0)
+    }
+
+    /** From something that takes no touches the page still scrolls. */
+    @Test
+    fun aPageScrollsFromWhatIgnoresTouches() {
+        val rows = list(20)
+        rows[1] = element(10, 1, "button", """"words":"Send","wide":true""", """"pointerEvents":"none","shrink":0""", """"press"""")
+        apply(*rows)
+        show()
+        val before = compose.onNodeWithText("Row 1").fetchSemanticsNode().positionInRoot.y
+        compose.onNodeWithTag("all").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, 20.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, -150.dp.toPx()), 600) }
+        compose.waitForIdle()
+        assertTrue(compose.onNodeWithText("Row 1").fetchSemanticsNode().positionInRoot.y < before - 50)
+        assertEquals(emptyList<String>(), sent.filter { "press" in it })
+    }
+
+    @Test
+    fun aListThatGainsAFieldKeepsIt() {
+        apply(*list(40))
+        show()
+        apply(element(500, 10, "input", """"value":"","label":"Name""""))
+        compose.onNode(hasSetTextAction()).performTextInput("Ana")
+        apply("""["command",7,1,"scrollTo",{"to":"end"}]""")
+        compose.waitForIdle()
+        compose.onNodeWithText("Row 39").assertIsDisplayed()
+        assertTrue(host.nodes[500]!!.holdsFocus)
+    }
+
+    @Test
+    fun rowsOfAFullListShareItsRoom() {
+        apply(element(1, 0, "box", style = """"height":600"""), *(0 until 12).map { element(10 + it, 1, "box", """"label":"Part $it"""", """"grow":1""") }.toTypedArray())
+        show()
+        assertEquals(50f, compose.onNodeWithContentDescription("Part 3").fetchSemanticsNode().size.height / compose.density.density, 1f)
+    }
+
+    /** The cells of one row end at different heights, and the highest is seen long after the others are gone. */
+    @Test
+    fun aHighCellStaysWhileItIsSeen() {
+        apply(
+            element(1, 0, "box", """"scroll":"vertical"""", """"height":600,"layout":"grid","columns":3,"align":"start""""),
+            *(0 until 60).map { element(10 + it, 1, "box", style = """"height":${if (it == 0) 3000 else 100}""") + "," + words(1000 + it, 10 + it, "Cell $it") }.toTypedArray(),
+        )
+        show()
+        repeat(6) {
+            compose.onNodeWithTag("all").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, 500.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, 100.dp.toPx()), 800) }
+            compose.waitForIdle()
+        }
+        assertTrue(compose.onAllNodesWithText("Cell 1").fetchSemanticsNodes().isEmpty() || compose.onAllNodesWithText("Cell 0").fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText("Cell 0").assertCountEquals(1)
+    }
+
+    @Test
+    fun wordsToSelectAreStillAHeadingOnOneLine() {
+        val text = "A heading that is far too long for the narrow box it stands in"
+        apply(element(1, 0, "box", style = """"width":100"""),
+            element(2, 1, "text", """"heading":1""", """"selectable":true,"whiteSpace":"nowrap","fontSize":16""") + """,["create",3,"#text"],["text",3,"$text"],["insert",2,3,null]""")
+        show()
+        val words = compose.onNodeWithText(text).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNode()
+        assertTrue("${words.size}", words.size.height / compose.density.density < 30)
     }
 }

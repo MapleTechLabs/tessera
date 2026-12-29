@@ -1,5 +1,7 @@
 package tessera
 
+import java.text.BreakIterator
+
 /** The host owns the draft until the model acknowledges its revision. Mirrors `src/native/revisions.ts`. */
 internal data class InputState(val text: String, val rev: Int, val edit: Int) {
     val payload get() = mapOf("value" to text, "rev" to rev, "edit" to edit)
@@ -34,7 +36,7 @@ internal class Editing(initial: InputState) {
         history.keys.removeAll { it < state.rev }
         var text = current.text
         val base = history[state.rev]
-        if (base != null && text.startsWith(base)) {
+        if (base != null && text.startsWith(base) && endsLetter(text, base.length)) {
             text = state.text + text.drop(base.length)
             // A second replacement at this revision must preserve only the local suffix.
             history[state.rev] = state.text
@@ -43,6 +45,10 @@ internal class Editing(initial: InputState) {
         history[current.rev] = text
         return true
     }
+
+    /** Whether a letter ends there. An accent that was typed after it belongs to it, and to no other. */
+    private fun endsLetter(text: String, at: Int) =
+        BreakIterator.getCharacterInstance().apply { setText(text) }.isBoundary(at)
 }
 
 /**

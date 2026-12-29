@@ -28,6 +28,10 @@ class TesseraBatchReader {
     /** The styles by the numbers the script gave them. */
     private val sheets = HashMap<Int, StyleSheet>()
 
+    /** Those of the batch that is being read. They count once all of it could be. */
+    private val fresh = HashMap<Int, StyleSheet>()
+    private var forgets = false
+
     fun read(json: String): TesseraBatch {
         val root = Value.parse(json)
         val version = root["v"]?.int ?: throw WireError("a batch without a version")
@@ -35,9 +39,12 @@ class TesseraBatchReader {
         if (version != VERSION) throw WireError("the script writes version $version, and this package reads $VERSION")
         val sequence = root["seq"]?.int ?: throw WireError("a batch without a number")
         val resets = root["reset"]?.boolean == true
+        fresh.clear()
+        forgets = resets
+        val operations = (root["ops"]?.list ?: throw WireError("a batch without operations")).mapNotNull(::operation)
         if (resets) sheets.clear()
-        val operations = root["ops"]?.list ?: throw WireError("a batch without operations")
-        return TesseraBatch(sequence, resets, operations.mapNotNull(::operation))
+        sheets += fresh
+        return TesseraBatch(sequence, resets, operations)
     }
 
     /** Null for a style, which is kept here and changes nothing by itself. */
@@ -58,7 +65,7 @@ class TesseraBatchReader {
                 val props = fields(2)
                 Operation.Props(id, props - "style", props["style"]?.let { arrayOf(sheet(it)) })
             }
-            "style" -> null.also { sheets[id] = StyleSheet.of(Value.Fields(fields(2))) }
+            "style" -> null.also { fresh[id] = StyleSheet.of(Value.Fields(fields(2))) }
             else -> refuse()
         }
     }
@@ -70,7 +77,8 @@ class TesseraBatchReader {
     private fun sheet(style: Value): StyleSheet? {
         if (style == Value.Null) return null
         if (style["e"] != null) return StyleSheet.of(style)
-        val known = sheets[style.int ?: style["s"]?.int] ?: refuse()
+        val number = style.int ?: style["s"]?.int
+        val known = fresh[number] ?: sheets[number].takeIf { !forgets } ?: refuse()
         return style["d"]?.fields?.let(known::setting) ?: known
     }
 

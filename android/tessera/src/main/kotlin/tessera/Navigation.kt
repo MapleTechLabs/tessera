@@ -273,6 +273,12 @@ internal fun StackView(node: TesseraNode, isShown: Boolean = true) {
                 pages.remove(page)
             }
         }
+        // The script may put a page between two others, or change their places. One that leaves goes from where it is.
+        val staying = wanted.mapNotNull { page -> pages.firstOrNull { it.node === page && !it.isLeaving } }.iterator()
+        for (index in pages.indices) if (!pages[index].isLeaving && staying.hasNext()) {
+            val page = staying.next()
+            if (pages[index] !== page) pages[index] = page
+        }
     }
     val depth = wanted.size
     PredictiveBackHandler(isShown && depth > 1) { gesture ->

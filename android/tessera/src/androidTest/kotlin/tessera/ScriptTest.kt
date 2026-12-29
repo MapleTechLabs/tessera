@@ -1,6 +1,7 @@
 package tessera
 
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.DataInputStream
 import java.net.ServerSocket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -171,9 +172,10 @@ class ScriptTest {
         val server = ServerSocket(0)
         thread {
             server.accept().use { socket ->
-                val head = StringBuilder()
-                while (!head.endsWith("\r\n\r\n")) head.append(socket.getInputStream().read().toChar())
-                val body = ByteArray(3).also { socket.getInputStream().read(it) }
+                val (head, asked) = StringBuilder() to DataInputStream(socket.getInputStream())
+                // Ends with an error, and not never, where the request does.
+                while (!head.endsWith("\r\n\r\n")) head.append(asked.readUnsignedByte().toChar())
+                val body = ByteArray(3).also(asked::readFully)
                 val answer = "${head.lines()[0]} ${head.contains("x-a: 1", ignoreCase = true)} ${body.toList()}"
                 socket.getOutputStream().write("HTTP/1.1 201 Made\r\nX-B: 2\r\nContent-Length: ${answer.length}\r\n\r\n$answer".toByteArray())
             }
@@ -186,6 +188,19 @@ class ScriptTest {
         val both = listOf(next(), next()).map { assertNotNull(it); it!! }.sorted()
         assertEquals(listOf("""["failed","string"]""", """[201,"2","POST /a HTTP/1.1 true [1, 2, 3]"]"""), both)
         server.close()
+    }
+
+    /** As after the app's data was moved to another device, which does not have the key. */
+    @Test
+    fun whatCannotBeUnlockedIsNotListed() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val kept = context.getSharedPreferences("locked", 0).apply { edit().clear().commit() }
+        val storage = TesseraStorage.locked(context, "locked")
+        storage.write("mine", "one")
+        kept.edit().putString("moved", kept.getString("mine", null)).commit()
+        assertEquals("one", storage.read("mine"))
+        assertEquals(null, storage.read("moved"))
+        assertEquals(listOf("mine"), storage.keys())
     }
 
     @Test

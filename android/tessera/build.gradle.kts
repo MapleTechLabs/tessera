@@ -63,7 +63,11 @@ abstract class FetchLanguages : DefaultTask() {
     @TaskAction
     fun fetch() {
         val address = "https://chromium.googlesource.com/chromium/deps/icu/+/${revision.get()}/android/icudtl.dat?format=TEXT"
-        val bytes = Base64.getMimeDecoder().decode(URI(address).toURL().readBytes())
+        val connection = URI(address).toURL().openConnection().apply {
+            connectTimeout = 30_000
+            readTimeout = 30_000
+        }
+        val bytes = Base64.getMimeDecoder().decode(connection.getInputStream().use { it.readBytes() })
         val found = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         check(found == sha256.get()) { "The language data is not what it was: $found" }
         folder.file("tessera/icudtl.dat").get().asFile.apply { parentFile.mkdirs() }.writeBytes(bytes)

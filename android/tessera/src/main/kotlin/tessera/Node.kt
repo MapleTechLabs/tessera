@@ -109,6 +109,9 @@ class TesseraNode internal constructor(
     /** Whether some state of its style pins it, which no cell of a long list could do. */
     internal val mayBePinned get() = sheet?.properties?.contains("pin") == true
 
+    /** Whether it may take a share of the room its siblings leave, which only a list that is all there can tell. */
+    internal val mayGrow get() = sheet?.properties?.contains("grow") == true
+
     /** Whether it is drawn in the bar of its page and not where it stands. */
     internal val isBar get() = tag == "ts:bar" && host?.renderer(tag) == null
     internal val isModal get() = tag == "ts:box" && flag("modal")

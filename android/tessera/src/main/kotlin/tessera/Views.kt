@@ -29,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -127,6 +130,16 @@ internal fun hovering(node: TesseraNode): Pair<Modifier, Int> {
     return Modifier.hoverable(source) to if (source.collectIsHoveredAsState().value) States.HOVER else 0
 }
 
+/** Lets no touch reach what is in it where the style says so, while a finger can still scroll the page from there. */
+internal fun Modifier.untouched(element: TesseraElement, isDragged: Boolean = false): Modifier =
+    if (!element.ignoresTouches) this else pointerInput(isDragged) {
+        awaitPointerEventScope {
+            while (true) for (touch in awaitPointerEvent(PointerEventPass.Initial).changes) {
+                if (isDragged || touch.changedToDown()) touch.consume()
+            }
+        }
+    }
+
 /** A box with its children, and every element that nothing else is known of. */
 @Composable
 private fun BoxView(node: TesseraNode) {
@@ -144,7 +157,7 @@ private fun BoxView(node: TesseraNode) {
         val type = element.textStyle
         WordsView(
             rememberWords(AnnotatedString((if (isOpen) "▾  " else "▸  ") + disclosure), type, node.host), type,
-            Modifier.clickable { isOpen = !isOpen }.padding(vertical = 8.dp),
+            Modifier.untouched(element).clickable { isOpen = !isOpen }.padding(vertical = 8.dp),
         )
         AnimatedVisibility(isOpen) { Contents(element, node.children, Modifier) }
     }

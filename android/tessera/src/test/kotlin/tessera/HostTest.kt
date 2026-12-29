@@ -133,6 +133,25 @@ class HostTest {
         assertEquals(InputState("Hello!", 2, 1), field.current)
         assertFalse(field.receive(InputState("stale", 2, 0)))
         assertEquals("Hello!", field.current.text)
+        // The accent belongs to the letter that was cleared, so all of it stays.
+        val accented = Editing(InputState("", 0, 0))
+        accented.change("e")
+        accented.change("e\u0301")
+        assertTrue(accented.receive(InputState("", 1, 1)))
+        assertEquals("e\u0301", accented.current.text)
+    }
+
+    @Test
+    fun aBatchThatCannotBeReadLeavesTheStyles() {
+        host.apply("""{"v":4,"seq":1,"ops":[["style",7,{"e":[{"c":{},"d":{"width":1}}]}]]}""")
+        for (start in listOf("", """"reset":true,""")) assertThrows(WireError::class.java) {
+            host.apply("""{"v":4,"seq":2,$start"ops":[["style",7,{"e":[{"c":{},"d":{"width":2}}]}],["none",1]]}""")
+        }
+        host.apply("""{"v":4,"seq":2,"ops":[["create",1,"ts:box"],["props",1,{"style":7}],["insert",0,1,null]]}""")
+        assertEquals(Length.Points(1f), resolve(host.nodes[1]!!, 0, TesseraInherited()).style.placement.width)
+        assertThrows(WireError::class.java) {
+            host.apply("""{"v":4,"seq":3,"reset":true,"ops":[["create",1,"ts:box"],["props",1,{"style":7}],["insert",0,1,null]]}""")
+        }
     }
 
     @Test
