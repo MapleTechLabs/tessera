@@ -1,6 +1,6 @@
 /** Runs the preferences screen for a host in another language: one JSON message a line, out and in. */
 import { createInterface } from "node:readline"
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { RemoteHost } from "@mapletechlabs/tessera/host"
 import { Effect, Stream } from "effect"
 import { Preferences } from "./Preferences.ts"

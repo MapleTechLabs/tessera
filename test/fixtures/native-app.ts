@@ -1,6 +1,6 @@
 /** A small app as one would bundle it for `TesseraScript`. */
 import "../../src/native/globals.ts"
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { screen } from "../../src/index.ts"

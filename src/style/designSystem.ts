@@ -80,7 +80,6 @@ import {
 	type CompiledBrandedStyleSheet,
 	type DesignSystemConfig,
 	type DesignSystem as DesignSystemOf,
-	type AnyDesignSystem,
 } from "./designSystemTypes.ts"
 
 export * from "./designSystemTypes.ts"
@@ -99,7 +98,6 @@ interface ScaleEntry {
 const scaleRegistry = new WeakMap<object, ScaleEntry>()
 const gradientSystemMap = new WeakMap<object, object>()
 const callableSystemMap = new WeakMap<object, object>()
-const dsTagMap = new WeakMap<object, object>()
 
 const getScaleEntry = (value: unknown): ScaleEntry | undefined =>
 	typeof value === "object" && value !== null ? scaleRegistry.get(value) : undefined
@@ -1033,7 +1031,6 @@ function make<
 		assertTheme,
 	})
 
-	dsTagMap.set(ds, systemTag)
 	return ds
 }
 

@@ -2,7 +2,6 @@
 import { ElementCommands, Viewport } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { play } from "@mapletechlabs/tessera/web/motion"
 import { Effect, Exit, Fiber, Layer, Result, Scope, Stream } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -23,31 +22,6 @@ describe("Effect-native core Tessera APIs", () => {
 		} finally {
 			addSpy.mockRestore()
 			removeSpy.mockRestore()
-		}
-	})
-
-	it("interrupts Motion.play fibers cleanly and removes data-motion", async () => {
-		const panel = document.createElement("div")
-		class FakeKeyframeEffect {
-			target = panel
-			getComputedTiming() {
-				return { endTime: 200 }
-			}
-		}
-		vi.stubGlobal("KeyframeEffect", FakeKeyframeEffect)
-		Object.defineProperty(panel, "getAnimations", {
-			value: () => [{ effect: new FakeKeyframeEffect(), finished: new Promise(() => {}) }],
-		})
-		try {
-			await Effect.gen(function* () {
-				const fiber = yield* Effect.forkChild(play(panel, "enter"))
-				yield* Effect.yieldNow
-				expect(panel.dataset.motion).toBe("enter")
-				yield* Fiber.interrupt(fiber)
-				expect(panel.dataset.motion).toBeUndefined()
-			}).pipe(Effect.runPromise)
-		} finally {
-			vi.unstubAllGlobals()
 		}
 	})
 

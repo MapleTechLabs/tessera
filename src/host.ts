@@ -4,7 +4,7 @@
  * `Host` is for one that runs in the same JavaScript: it gets the elements, with their final styles, each time
  * something changed. `RemoteHost` sends the same as JSON to one in any other language.
  */
-import type { Renderer } from "@effect/ui"
+import type { Renderer } from "effect/ui"
 import { Context, Effect, FiberSet, Layer, type Scope } from "effect"
 import { type Asked, type HostElement, type HostShape, receiptOf, type ScreenOptions, watchElements } from "./host/elements.ts"
 import type { Json } from "./native/wire.ts"

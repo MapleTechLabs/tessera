@@ -180,8 +180,8 @@ const catalog: readonly ComponentDoc[] = [
 		slug: "card",
 		name: "Card",
 		category: "Surfaces",
-		description: "A crisp elevated container with header, panel, footer, and CardFrame.",
-		exports: ["Card", "CardHeader", "CardTitle", "CardDescription", "CardAction", "CardPanel", "CardFooter", "CardFrame"],
+		description: "A crisp elevated container with header, panel, and footer.",
+		exports: ["Card", "CardHeader", "CardTitle", "CardDescription", "CardAction", "CardPanel", "CardFooter"],
 		primitives: "box + text",
 		code: `Card({
   children: [
@@ -451,8 +451,8 @@ const catalog: readonly ComponentDoc[] = [
 		slug: "group",
 		name: "Group",
 		category: "Surfaces",
-		description: "Joins buttons, inputs, and addons with shared borders (ButtonGroup).",
-		exports: ["Group", "GroupText", "GroupSeparator", "ButtonGroup"],
+		description: "Joins buttons, inputs, and addons with shared borders.",
+		exports: ["Group", "GroupText", "GroupSeparator"],
 		primitives: "box + text",
 		code: `Group({
   attached: true,
@@ -517,7 +517,7 @@ const catalog: readonly ComponentDoc[] = [
 		name: "Menu",
 		category: "Overlays",
 		description: "Floating frosted-material action menu with shortcuts & check items.",
-		exports: ["Menu", "MenuTrigger", "MenuPopup", "MenuGroup", "MenuGroupLabel", "MenuItem", "MenuCheckboxItem", "MenuRadioItem", "MenuSeparator", "MenuShortcut", "DropdownMenu"],
+		exports: ["Menu", "MenuTrigger", "MenuPopup", "MenuGroup", "MenuGroupLabel", "MenuItem", "MenuCheckboxItem", "MenuRadioItem", "MenuSeparator", "MenuShortcut"],
 		primitives: "box + pressable + text",
 		code: `Menu({
   open: m.open,
@@ -608,8 +608,8 @@ const catalog: readonly ComponentDoc[] = [
 		slug: "preview-card",
 		name: "Preview Card",
 		category: "Overlays",
-		description: "Rich preview card for linked entities on hover or tap (HoverCard).",
-		exports: ["PreviewCard", "PreviewCardTrigger", "PreviewCardPopup", "HoverCard"],
+		description: "Rich preview card for linked entities on hover or tap.",
+		exports: ["PreviewCard", "PreviewCardTrigger", "PreviewCardPopup"],
 		primitives: "box + pressable(hover) + text",
 		code: `PreviewCard({
   open: m.open,
@@ -633,7 +633,7 @@ const catalog: readonly ComponentDoc[] = [
 		name: "Radio Group",
 		category: "Forms",
 		description: "Mutually exclusive options presented as crisp radio buttons.",
-		exports: ["RadioGroup", "Radio", "RadioGroupItem"],
+		exports: ["RadioGroup", "Radio"],
 		primitives: "box + pressable + text",
 		native: "SwiftUI.Button, in a group of rows",
 		code: `RadioGroup(
@@ -793,7 +793,7 @@ const catalog: readonly ComponentDoc[] = [
 		name: "Tabs",
 		category: "Navigation",
 		description: "Segmented pill and underline tabs in horizontal or vertical orientation.",
-		exports: ["Tabs", "TabsList", "TabsTab", "TabsTrigger", "TabsPanel", "TabsContent"],
+		exports: ["Tabs", "TabsList", "TabsTab", "TabsPanel"],
 		primitives: "box + pressable + text",
 		code: `Tabs({
   children: [
@@ -1114,9 +1114,6 @@ const previewTemplates: Record<string, string> = {
 		<button type="button" data-ts="pressable" data-spawn-toast="" class="${cls(kitStyles.button({ variant: "default", size: "sm" }))}">Show Toast</button>
 	</div>`,
 }
-
-const esc = (s: string) =>
-	s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
 
 const colorTokens = Object.keys(data.color)
 const catalogJson = JSON.stringify(catalog).replaceAll("</script>", "<\\/script>")

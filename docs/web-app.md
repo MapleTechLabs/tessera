@@ -13,7 +13,7 @@ An element keeps the DOM node it was made with. Give it a new `key` when it chan
 `web/markup` writes the HTML and CSS that `WebHost` would draw, without a document, so it runs in a Worker too:
 
 ```ts
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { renderMarkup, shortenClasses } from "@mapletechlabs/tessera/web/markup"
 
 const { nodes } = yield* Renderer.prerender(App, props, { elements: "any" })
@@ -32,6 +32,18 @@ const stage = makeStage(document.getElementById("app")!, {
 	isDrawn: (container) => container.querySelector("h1") !== null,
 })
 // Mount into `stage.container`, and run `stage.reveal` beside it.
+```
+
+## Files
+
+The `files` event says how many files were picked, dropped or pasted, because a message is plain data. `takeFiles()` from `web/files` gives out the files themselves, once:
+
+```ts
+import { takeFiles } from "@mapletechlabs/tessera/web/files"
+
+h.input.kind("file").label("Photos").on("files", () => Message.Picked())
+// In the command that `Picked` starts:
+const files = takeFiles()
 ```
 
 ## Keyboard and focus

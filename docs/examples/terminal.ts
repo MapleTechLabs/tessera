@@ -3,7 +3,7 @@
  * `bun docs/examples/terminal.ts`. docs/your-own-host.md explains it.
  */
 import { createInterface } from "node:readline/promises"
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { Host, type HostElement } from "@mapletechlabs/tessera/host"
 import { Effect } from "effect"
 import { Preferences } from "./Preferences.ts"

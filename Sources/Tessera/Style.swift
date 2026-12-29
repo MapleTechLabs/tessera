@@ -275,8 +275,6 @@ public struct TesseraStyle: Equatable, Sendable {
     // MARK: Paint
 
     public var background: TesseraColor?
-    /// `fill`: a background in the colour of the text.
-    var isFilledWithText = false
     public var backgroundOverlay: TesseraColor?
     public var backgroundGradient: Gradient?
     var material: Material?
@@ -521,11 +519,7 @@ public struct TesseraStyle: Equatable, Sendable {
     mutating func read(_ node: TesseraNode) {
         switch node.tag {
         case "ts:box": readBox(node)
-        case "ts:image":
-            if let width = node.length("width") { placement.width = .points(width) }
-            if let height = node.length("height") { placement.height = .points(height) }
         case "ts:text":
-            if let size = node.length("size") { text.size = size }
             if node.flag("strong") { text.weight = 700 }
             if node.flag("italic") { text.isItalic = true }
             if node.flag("strike") { text.isStruck = true }
@@ -539,21 +533,10 @@ public struct TesseraStyle: Equatable, Sendable {
     @MainActor
     private mutating func readBox(_ node: TesseraNode) {
         if isHidden == nil, node.flag("hidden") { isHidden = true }
-        if let width = node.length("width") { placement.width = .points(width) }
-        if let height = node.length("height") { placement.height = .points(height) }
         if node.flag("grow") { (placement.grow, placement.shrink, placement.growsFromZero) = (1, 1, true) }
-        if let columns = node.length("columns") {
-            arrangement.columns = .count(Int(min(columns, 1024)))
-            if !hasLayout { (arrangement.direction, hasLayout) = (.grid, true) }
-        }
         if node.string("axis") == "horizontal", arrangement.direction != .grid {
             (arrangement.direction, hasLayout) = (.row, true)
         }
-        if let gap = node.length("gap") { (arrangement.columnGap, arrangement.rowGap) = (gap, gap) }
-        if let padding = node.length("padding") {
-            pad(EdgeInsets(top: padding, leading: padding, bottom: padding, trailing: padding))
-        }
-        if node.flag("fill") { isFilledWithText = true }
         if let align = node.props["align"]?.stringValue.flatMap(TesseraAlignment.init) { arrangement.align = align }
         switch node.string("scroll") {
         case "vertical": (overflow, placement.collapses) = (.scrollY, true)

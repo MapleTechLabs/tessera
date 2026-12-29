@@ -6,9 +6,9 @@
  * `WebExtensions` to `document`, reads `WebPrimitives` from `Context`, and implements the
  * unified `Tessera.ElementCommands` service with typed `HostCommandError`s.
  */
-import { Renderer, type View } from "@effect/ui"
-import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
-import { Context, Effect, Function as Fn, Layer, Result, Scheduler, type Scope } from "effect"
+import { Renderer, type View } from "effect/ui"
+import { BrowserHost, HtmlScheduler } from "effect/ui/html"
+import { Context, Effect, Function as Fn, Layer, Scheduler, type Scope } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
 import type { AnyDesignSystem } from "../style/designSystem.ts"
 import { StyleContractError } from "../style/errors.ts"
@@ -17,7 +17,6 @@ import { isTheme } from "../style/theme.ts"
 import { acquireDocumentStyleSheet, type WebStyleSheet } from "../style/web.ts"
 import { bindWebExtensions, WebExtensions } from "./extensions.ts"
 import { measureNode } from "./focus/measure.ts"
-import { afterRemoved } from "./motion.ts"
 import { watchNear } from "./near.ts"
 import type { Plain } from "./primitives/define.ts"
 import { type Primitive, type Registry, WebPrimitives } from "./primitives.ts"
@@ -61,15 +60,10 @@ const acquireClickTracker = (document: Document): Effect.Effect<ClickTracker, ne
 const INTERACTIVE =
 	'a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [role="checkbox"], [role="switch"]'
 
-/**
- * A click from an inner control: one the renderer marked `data-ts-inner` (a statTile's definition
- * label), or an interactive control the view placed in one of the primitive's slots (`item`'s actions).
- */
+/** A click from an interactive control that the view placed in one of the slots of a pressable element. */
 const fromInnerControl = (primitive: Primitive, tracker: ClickTracker) => {
 	const target = tracker.target
 	if (!(target instanceof Element)) return false
-	const inner = target.closest("[data-ts-inner]")
-	if (inner !== null && inner.parentElement?.closest("[data-ts]") === primitive.outer) return true
 	let slot = target.closest(INTERACTIVE)?.closest("[data-ts-slot]") ?? null
 	while (slot !== null) {
 		const owner = slot.parentElement?.closest('[data-ts]:not([data-ts="slot"])') ?? null
@@ -120,8 +114,7 @@ export interface WebHostOptions {
 	readonly document?: Document | undefined
 	/**
 	 * When set, strictly enforces that every rendered `ts:*` element's styles and themes belong to
-	 * this `DesignSystem`, and rejects raw numeric primitive props (`box.padding/gap/width/height`,
-	 * `text.size`, `image.width/height`). Catches `as any` bypasses at runtime in dev/test builds.
+	 * this `DesignSystem`. Catches `as any` bypasses at runtime in dev/test builds.
 	 */
 	readonly designSystem?: AnyDesignSystem | undefined
 	/** Optional observer invoked whenever a `designSystem` violation occurs before the host throws. */
@@ -246,12 +239,6 @@ const makeCommands = ({ primitiveOf }: Registry): Tessera.ElementCommands["Servi
 	}),
 })
 
-const STRICT_FORBIDDEN_PROPS: Readonly<Record<string, ReadonlySet<string>>> = {
-	"ts:box": new Set(["padding", "gap", "width", "height"]),
-	"ts:text": new Set(["size"]),
-	"ts:image": new Set(["width", "height"]),
-}
-
 const checkStrictProp = (
 	designSystem: AnyDesignSystem | undefined,
 	onViolation: ((error: StyleContractError) => void) | undefined,
@@ -281,13 +268,6 @@ const checkStrictProp = (
 			throw e
 		}
 		return
-	}
-	if (STRICT_FORBIDDEN_PROPS[tag]?.has(name)) {
-		fail(
-			new StyleContractError({
-				reason: `[${designSystem.name}] ${tag}.${name}: raw numeric primitive prop is forbidden under strict design system enforcement; use ${designSystem.name}.style() / ${designSystem.name}.layout() with tokens instead`,
-			}),
-		)
 	}
 }
 
@@ -347,7 +327,6 @@ const wrapRendererHost = (
 				else if (typeof value === "string") node.setAttribute("data-ts-group", value)
 				else node.removeAttribute("data-ts-group")
 			} else {
-				checkStrictProp(designSystem, onStyleViolation, primitive.tag, name, value)
 				primitive.set(name, value as Plain)
 			}
 		},
@@ -355,7 +334,6 @@ const wrapRendererHost = (
 		remove: (node) => {
 			release(node)
 			inner.remove(node)
-			afterRemoved(node)
 		},
 		parentOf: (node) => {
 			const parent = inner.parentOf(node)
@@ -373,7 +351,7 @@ const wrapRendererHost = (
 				})
 			const mapped: Record<string, View.Handler<unknown, any>> = {}
 			for (const [name, handler] of Object.entries(handlers)) {
-				const dom = primitive.handlesPress ? undefined : domEvent.get(name)
+				const dom = domEvent.get(name)
 				if (dom !== undefined) mapped[dom] = handler
 			}
 			const press: Record<string, View.EventOptions> =

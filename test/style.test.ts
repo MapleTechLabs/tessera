@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { screen } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
@@ -393,6 +393,16 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 		expect(sym.resolveColor("bg", { theme: darkTheme })).toMatchObject({
 			kind: "rgba",
 			hex: "#18181bff",
+		})
+	})
+
+	it("gives a host color its override, as numbers and as an expression", () => {
+		const tokens = Tokens.make({ hostColor: { accent: { light: "#ff0000", dark: "#ff0000" } } })
+		const overrides = { hostColor: { accent: "#0000ff" } }
+		expect(toHex(StyleEngine.make(tokens, { overrides }).resolveColor(tokens.hostColor.accent))).toBe("#0000ffff")
+		expect(StyleEngine.make(tokens, { colorMode: "symbolic", overrides }).resolveColor(tokens.hostColor.accent)).toMatchObject({
+			kind: "rgba",
+			hex: "#0000ffff",
 		})
 	})
 

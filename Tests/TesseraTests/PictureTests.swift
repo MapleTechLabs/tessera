@@ -164,7 +164,7 @@ final class PictureTests: XCTestCase {
         // Too long to be read while drawing.
         let long = Self.wide.replacing("40 20'>", with: "40 20'><path d='M0 0\(String(repeating: "h0", count: 20_000))'/>")
         try stage.host.apply(#"""
-        {"v":3,"seq":1,"reset":false,"ops":[["create",1,"ts:image"],
+        {"v":4,"seq":1,"reset":false,"ops":[["create",1,"ts:image"],
         ["props",1,{"src":"\#(long)","style":{"h":"i","e":[{"c":{},"d":{"width":40}}]}}],["insert",0,1,null]]}
         """#)
         let page = stage.window.contentView

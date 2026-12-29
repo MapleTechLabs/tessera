@@ -11,7 +11,7 @@ Take the npm package and the Swift package from the same commit. What passes bet
 ```ts
 // entry.ts
 import "@mapletechlabs/tessera/native/globals"
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { NativeHost } from "@mapletechlabs/tessera/native/host"
 import { connectScript, layerNativeHttp, layerScriptHost, nativeSetting, runScript } from "@mapletechlabs/tessera/native/script"
 import { Effect, Layer } from "effect"

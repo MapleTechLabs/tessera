@@ -2,7 +2,7 @@
  * Pages as HTML text, for a server. `WebHost` draws into a live document only, so this writes what it would draw: the
  * same tags, attributes, classes and rules. `test/web-markup.test.ts` holds the two together.
  */
-import type { Renderer } from "@effect/ui"
+import type { Renderer } from "effect/ui"
 import { getStyleTokenOwners, isStyle, type Style } from "../style/style.ts"
 import { getThemeData, isTheme, type ThemeData } from "../style/theme.ts"
 import type { TokenSystemData } from "../style/tokens.ts"
@@ -66,27 +66,18 @@ const number = (value: unknown): string | undefined => (typeof value === "number
 /** Declarations as the `style` attribute has them. */
 const inlineOf = (declarations: ReadonlyArray<readonly [name: string, value: string | false | undefined]>): string =>
 	declarations.map(([name, value]) => (value === false || value === undefined ? "" : `${name}: ${value};`)).join(" ")
-const pixels = (value: unknown) => (typeof value === "number" ? `${Math.max(0, value)}px` : undefined)
 
 const box: MarkupWriter = ({ props, content, shared }) => {
-	const columns = typeof props.columns === "number" && props.columns > 0 ? props.columns : undefined
 	// Only a script can open a dialog over the page. Written open it would stand among the rest of it.
 	const hidden = props.hidden === true || props.modal === true
 	const layout: Attributes = [
 		["data-axis", props.axis === "horizontal" ? "horizontal" : undefined],
-		["data-grid", columns !== undefined],
 		["data-hidden", hidden],
 	]
 	const inline = inlineOf([
 		["flex-direction", props.axis === "horizontal" && "row"],
-		["gap", pixels(props.gap)],
-		["padding", pixels(props.padding)],
-		["width", pixels(props.width)],
-		["height", pixels(props.height)],
-		["grid-template-columns", columns !== undefined && `repeat(${columns}, minmax(0, 1fr))`],
 		["align-items", said(props.align)],
 		["flex", props.grow === true && "1 1 0%"],
-		["background-color", props.fill === true && "currentcolor"],
 		["overflow-x", props.scroll === "horizontal" && "auto"],
 		["overflow-y", props.scroll === "vertical" && "auto"],
 	])
@@ -115,7 +106,6 @@ const text: MarkupWriter = ({ props, content, shared }) => {
 		["font-weight", props.strong === true && "bold"],
 		["font-style", props.italic === true && "italic"],
 		["text-decoration", props.strike === true && "line-through"],
-		["font-size", pixels(props.size)],
 		["font-family", props.mono === true && "monospace"],
 		["text-overflow", props.truncate === true && "ellipsis"],
 		["white-space", props.truncate === true && "nowrap"],
@@ -162,13 +152,9 @@ const pressable: MarkupWriter = ({ props, content, shared }) => {
 }
 
 const image: MarkupWriter = ({ props, shared }) => {
-	const size = [
-		["width", pixels(props.width)],
-		["height", pixels(props.height)],
-	] as const
 	if (props.template !== true)
 		return writeVoid("img", [
-			...shared(inlineOf(size)),
+			...shared(),
 			["alt", written(props.alt) ?? ""],
 			["src", said(props.src)],
 		])
@@ -178,7 +164,6 @@ const image: MarkupWriter = ({ props, shared }) => {
 		["mask-size", "contain"],
 		["mask-repeat", "no-repeat"],
 		["mask-image", src !== undefined && `url(${JSON.stringify(src)})`],
-		...size,
 	])
 	return writeElement("span", [...shared(mask), ["aria-label", written(props.alt)]])
 }

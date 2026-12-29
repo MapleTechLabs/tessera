@@ -1,5 +1,5 @@
 /** Type-level checks, run by `bun run typecheck`: `compose<Msg>()` infers what its view requires. */
-import { type View, UiSchema } from "@effect/ui"
+import { type View, UiSchema } from "effect/ui"
 import { compose, defineElement, extendPrimitives, type NoTextContent } from "@mapletechlabs/tessera"
 import { kit } from "@mapletechlabs/tessera/kit"
 import { Schema } from "effect"

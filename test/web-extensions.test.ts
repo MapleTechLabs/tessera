@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import {
 	bindWebExtensions,
 	makeWebExtensions,
@@ -7,7 +7,7 @@ import {
 	WebExtensions,
 } from "@mapletechlabs/tessera/web/extensions"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { primitivesWeb } from "@mapletechlabs/tessera/web/defaults"
+import { primitivesWeb } from "../src/web/defaults.ts"
 import { makeRegistry } from "@mapletechlabs/tessera/web/primitives"
 import { Effect, Exit, Layer, Schema } from "effect"
 import { expect, it } from "vitest"

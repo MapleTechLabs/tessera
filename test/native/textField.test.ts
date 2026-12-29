@@ -2,14 +2,14 @@
  * G5: the native side simulated with `revisions.ts` (what the Swift text field mirrors). Keystrokes and
  * echoes cross two in-order channels with random delays, so echoes arrive late and out of step.
  */
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { Effect, Layer } from "effect"
 import { describe, expect, it } from "vitest"
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
 import { nativeHostLayer } from "./app.ts"
 import { tagsUpper, TextFieldDemo } from "./TextFieldDemo.ts"
-import * as Revisions from "@mapletechlabs/tessera/native/revisions"
-import type { Batch, Json } from "@mapletechlabs/tessera/native/wire"
+import * as Revisions from "../../src/native/revisions.ts"
+import type { Batch } from "@mapletechlabs/tessera/native/wire"
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 

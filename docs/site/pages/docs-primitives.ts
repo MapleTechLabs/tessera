@@ -42,7 +42,6 @@ export const buildDocsPrimitives = (): string => {
 				[inlineCode(".hidden(flag?)"), "`boolean`", "Hides the subtree (or closes a `.modal()`)."],
 				[inlineCode(".grow(flag?)"), "`boolean`", "Expands to fill available main-axis space (`Spacer` when empty on SwiftUI)."],
 				[inlineCode(".label(text) / .hint(text)"), "`string`", "Accessible name and hint (`accessibilityLabel` / `accessibilityHint`)."],
-				[inlineCode(".gap / .padding / .width / .height / .columns / .fill"), "`number` / `boolean`", "Legacy layout props (stripped on strict `DesignSystem` builders in favor of `.style(...)`)."],
 				[inlineCode('.on("dismiss", fn)'), "`() => Msg`", "Fired when a non-persistent `.modal()` is dismissed via Escape, backdrop, or swipe."],
 				[inlineCode('.on("reachStart" | "reachEnd", fn)'), "`() => Msg`", "Fired when a vertical `.scroll(\"vertical\")` container reaches its top or bottom sentinel."],
 			],
@@ -123,14 +122,14 @@ export const buildDocsPrimitives = (): string => {
 				[inlineCode('.on("focus" | "blur", fn)'), "`() => Msg`", "Focus lifecycle notifications."],
 				[inlineCode('.on("cursor", fn)'), "`({ before: string }) => Msg`", "Text before caret (used by mention/command triggers like `@`, `#`, `/`)."],
 				[inlineCode('.on("key", fn)'), "`({ chord: string }) => Msg`", "Keyboard chord interception (e.g. `\"Escape\"`, `\"Enter\"`, `\"shift+Tab\"`, `\"ArrowUp\"`)."],
-				[inlineCode('.on("files", fn)'), "`({ count: number }) => Msg`", "Fired when files are selected (`kind(\"file\")`)."],
+				[inlineCode('.on("files", fn)'), "`({ count: number }) => Msg`", "Files were picked, dropped or pasted. `takeFiles()` from `web/files` gives them out, once."],
 			],
 		) +
 			codeTabs([
 				{
 					label: "Revision-Rebased Input (TS)",
 					lang: "ts",
-					code: `import { UiSchema } from "@effect/ui"
+					code: `import { UiSchema } from "effect/ui"
 import { InputChange, InputState, screen, TextField } from "@mapletechlabs/tessera"
 import { Schema } from "effect"
 
@@ -246,8 +245,8 @@ ActionChip(
 				[inlineCode("TesseraCommand.blur(ref, map)"), "`ref: Renderer.Ref`", "`FocusReceipt` (`{ focused: boolean }`)"],
 				[inlineCode("TesseraCommand.setFocus(ref, focused, map)"), "`ref`, `focused: boolean`", "`FocusReceipt`"],
 				[inlineCode("TesseraCommand.select(ref, { start, end }, map)"), "`ref`, `SelectionRange`", "`SelectionReceipt` (`{ start: number, end: number }`)"],
-				[inlineCode("TesseraCommand.revealRow(ref, target, map)"), "`ref`, `RowRequest` (`{ key, align? }`)", "`RowReceipt`"],
-				[inlineCode("TesseraCommand.scrollTo(ref, target, map)"), "`ref`, `ScrollTarget` (`\"start\" | \"end\" | { key } | { page }`)", "`void`"],
+				[inlineCode("TesseraCommand.revealRow(ref, target, map)"), "`ref`, `RowRequest` (`{ key, center?, selectText? }`)", "`RowReceipt`"],
+				[inlineCode("TesseraCommand.scrollTo(ref, target, map)"), "`ref`, `ScrollTarget` (`{ to: \"start\" | \"end\" } | { key, center? } | { page: \"up\" | \"down\" }`)", "`void`"],
 				[inlineCode("TesseraCommand.measure(ref, map)"), "`ref: Renderer.Ref`", "`Rect` (`{ x, y, width, height }`)"],
 			],
 		) +
@@ -255,7 +254,7 @@ ActionChip(
 				{
 					label: "Focusing & Measuring via Renderer.Ref",
 					lang: "ts",
-					code: `import { Renderer, UiSchema } from "@effect/ui"
+					code: `import { Renderer, UiSchema } from "effect/ui"
 import { screen, TesseraCommand } from "@mapletechlabs/tessera"
 import { Result, Schema } from "effect"
 

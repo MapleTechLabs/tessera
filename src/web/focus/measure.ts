@@ -5,7 +5,7 @@
  */
 import type { Rect } from "../../vocabulary/Tessera.ts"
 
-export const emptyRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
+const emptyRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
 
 const fromDom = (rect: DOMRect | DOMRectReadOnly): Rect => ({
 	x: rect.left,

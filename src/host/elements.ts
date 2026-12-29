@@ -1,5 +1,5 @@
 /** What `Host` and `RemoteHost` share: the elements of a screen, and one call for all that changed at once. */
-import { type Renderer } from "@effect/ui"
+import { type Renderer } from "effect/ui"
 import { Context, Effect, Layer } from "effect"
 import { NativeCapabilities, NativeHost, type NativeNode, NativeTransport } from "../native/host.ts"
 import type { Batch, CommandName, Json } from "../native/wire.ts"

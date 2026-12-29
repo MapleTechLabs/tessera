@@ -1,4 +1,4 @@
-import { View } from "@effect/ui"
+import { View } from "effect/ui"
 import { Schema } from "effect"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { CheckboxGroup, kit, kitComponent, Label, RadioGroup, Select, Switch as KitSwitch } from "@mapletechlabs/tessera/kit"

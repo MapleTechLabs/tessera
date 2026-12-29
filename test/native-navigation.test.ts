@@ -1,5 +1,5 @@
 /** The history behind native tabs, and an app whose shell draws it. */
-import { Head, Query, Renderer, Route, Router, Subscription, UiSchema } from "@effect/ui"
+import { Head, Query, Renderer, Route, Router, Subscription, UiSchema } from "effect/ui"
 import { defineElement, extendPrimitives, screen } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
 import { defineTabs, makeTabHistory, navigation, type TabHistory } from "@mapletechlabs/tessera/native/navigation"

@@ -28,7 +28,7 @@ import { compileCssResult, compileCss } from "@mapletechlabs/tessera/css"
 import { compileJsonResult, compileJson, readJson } from "@mapletechlabs/tessera/json"
 import { compileSwiftResult, compileSwift } from "@mapletechlabs/tessera/swift"
 import { screen } from "@mapletechlabs/tessera"
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { kit, kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 import { Effect, Schema } from "effect"
 
@@ -265,12 +265,8 @@ export const strictPanelNode = strictPanel({ key: "panel-1", title: "OK", style:
 // BrandedTheme.extend() preserves the "tessera-kit" brand for strict `.theme(...)`
 export const darkDenseTheme = kitThemes.dark.extend({ name: "dark-dense", space: { 2: 5 } })
 
-// Strict builders reject raw numeric primitive props & unbranded styles
+// Strict builders reject unbranded styles
 kit.compose((h) => {
-	// @ts-expect-error Strict box omits raw numeric .padding()
-	h.box.padding(12)
-	// @ts-expect-error Strict text omits raw numeric .size()
-	h.text.size(16)
 	// @ts-expect-error Strict builder .style() rejects unbranded style()
 	h.box.style(style({ background: "#123456" }))
 	return h.box.theme(darkDenseTheme).style(strictCard, strictPlacement)

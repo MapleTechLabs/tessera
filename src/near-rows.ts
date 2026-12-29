@@ -5,8 +5,8 @@
  * makes the rest while it has nothing else to do, which leaves its "Find" whole. On a server, where nothing says
  * what is near, every row is made.
  */
-import * as UiSchema from "@effect/ui/UiSchema"
-import type * as View from "@effect/ui/View"
+import * as UiSchema from "effect/ui/UiSchema"
+import type * as View from "effect/ui/View"
 import { Schema } from "effect"
 import { compose, NearRange, screen } from "./primitives.ts"
 import type { StyleInput } from "./style/style.ts"

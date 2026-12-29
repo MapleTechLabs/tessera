@@ -4,7 +4,7 @@
  * Add the elements to an app's vocabulary with `extendPrimitives({ ...navigation, ...own })`, and pass its
  * definitions to `layerScriptHost`.
  */
-import { Command, Router } from "@effect/ui"
+import { Command, Router } from "effect/ui"
 import { Context, Effect, Layer, Queue, Schema, Stream } from "effect"
 import { defineElement, flag, option, text, value } from "../vocabulary/spec.ts"
 

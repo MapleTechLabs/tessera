@@ -2,7 +2,7 @@
 
 **Write a screen once with Effect UI. Get a real web page and a real iPhone app.**
 
-[Effect UI](https://github.com/Effect-TS/ui) is a TypeScript library for building interfaces with [Effect](https://effect.website). Tessera gives it controls, styling and a way to draw the same screen on any platform. Web, iPhone and Mac come with it, and you can [add others](#any-other-platform).
+Effect UI is the part of [Effect](https://effect.website) for building interfaces in TypeScript. Tessera gives it controls, styling and a way to draw the same screen on any platform. Web, iPhone and Mac come with it, and you can [add others](#any-other-platform).
 
 ![The same settings screen in a browser and on an iPhone, where the switch and the list of plans are Apple's own](docs/images/web-and-iphone.png)
 
@@ -76,7 +76,7 @@ Tessera fits if you want one team and one codebase for a web app and an iPhone o
 It is not the right choice yet if you need:
 
 - **Android without extra work.** Nobody has written that host yet, so you would have to.
-- **A settled API.** Tessera is at 0.5, is installed from GitHub, and builds on a preview of Effect UI.
+- **A settled API.** Tessera is at 0.5 and is installed from GitHub.
 - **iOS 17 or older.** Apps need iOS 18 or macOS 15.
 
 ## Get started

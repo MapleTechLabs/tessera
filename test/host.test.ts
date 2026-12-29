@@ -1,5 +1,5 @@
 /** `Host` and `RemoteHost`: what they get to draw, and what they say back. */
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { CommandRefusedError, screen, TesseraCommand } from "@mapletechlabs/tessera"
 import { Host, type HostCommands, type HostElement, type HostShape, type RemoteBatch, RemoteHost } from "@mapletechlabs/tessera/host"
 import { NativeHost, type NativeNode } from "@mapletechlabs/tessera/native/host"
@@ -109,9 +109,9 @@ describe("the style of an element", () => {
 
 	it("follows the props that say how it looks", () =>
 		looking(
-			["box", { axis: "horizontal", gap: 6, padding: 3, style: page }, ["text", { strong: true, strike: true }, "a"], ["pressable", {}, "b"]],
+			["box", { axis: "horizontal", style: page }, ["text", { strong: true, strike: true }, "a"], ["pressable", {}, "b"]],
 			(box) => {
-				expect(box.style).toMatchObject({ layout: "row", columnGap: 6, paddingTop: 3 })
+				expect(box.style).toMatchObject({ layout: "row" })
 				expect(box.children[0]!.style).toMatchObject({ fontWeight: 700, strike: true })
 				expect(box.children[1]!.style.textAlign).toBe("center")
 			},

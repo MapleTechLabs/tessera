@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { count, defineElement, defineVocabulary, flag, text, type H } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTransport, NativeCapabilities } from "@mapletechlabs/tessera/native/host"
 import { WebHost } from "@mapletechlabs/tessera/web/host"

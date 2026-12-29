@@ -17,7 +17,7 @@ export const buildDocsHostsRuntime = (): string => {
 	const webHostSection = section(
 		"web-host",
 		"WebHost & WebPrimitives",
-		"<code class=\"ic\">@mapletechlabs/tessera/web/host</code> wraps <code class=\"ic\">@effect/ui</code>'s <code class=\"ic\">BrowserHost</code> with Tessera's primitive registry, shared per-<code class=\"ic\">Document</code> atomic <code class=\"ic\">WebStyleSheet</code>, ref commands, and optional strict <code class=\"ic\">DesignSystem</code> auditing.",
+		"<code class=\"ic\">@mapletechlabs/tessera/web/host</code> wraps <code class=\"ic\">effect/ui</code>'s <code class=\"ic\">BrowserHost</code> with Tessera's primitive registry, shared per-<code class=\"ic\">Document</code> atomic <code class=\"ic\">WebStyleSheet</code>, ref commands, and optional strict <code class=\"ic\">DesignSystem</code> auditing.",
 		apiTable(
 			["API", "Signature", "Behavior"],
 			[
@@ -32,7 +32,7 @@ export const buildDocsHostsRuntime = (): string => {
 				{
 					label: "WebHost.layer & Custom Primitive",
 					lang: "ts",
-					code: `import { Renderer } from "@effect/ui"
+					code: `import { Renderer } from "effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { definePrimitive, WebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
 import { kit } from "@mapletechlabs/tessera/kit/style"
@@ -95,7 +95,7 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 				{
 					label: "A host",
 					lang: "ts",
-					code: `import { Renderer } from "@effect/ui"
+					code: `import { Renderer } from "effect/ui"
 import { Host, type HostElement } from "@mapletechlabs/tessera/host"
 import { Effect } from "effect"
 
@@ -116,7 +116,7 @@ const main = Effect.gen(function* () {
 	const wireSection = section(
 		"wire",
 		"Wire Protocol Reference",
-		"Every flush from <code class=\"ic\">NativeHost</code> emits a <code class=\"ic\">Batch</code> (<code class=\"ic\">{ v: 3, seq, reset?, ops }</code>). Node <code class=\"ic\">0</code> is always the root container (carrying lazy <code class=\"ic\">$themes</code> registrations). Swift enforces strict sequential <code class=\"ic\">seq</code> ordering and requests a full <code class=\"ic\">reset: true</code> tree on any gap.",
+		"Every flush from <code class=\"ic\">NativeHost</code> emits a <code class=\"ic\">Batch</code> (<code class=\"ic\">{ v: 4, seq, reset?, ops }</code>). Node <code class=\"ic\">0</code> is always the root container (carrying lazy <code class=\"ic\">$themes</code> registrations). Swift enforces strict sequential <code class=\"ic\">seq</code> ordering and requests a full <code class=\"ic\">reset: true</code> tree on any gap.",
 		apiTable(
 			["Direction", "Tuple Shape", "Meaning"],
 			[
@@ -126,7 +126,7 @@ const main = Effect.gen(function* () {
 				["JS → Swift", "`[\"events\", id, names]`", "Replaces active event listener list on node `id`."],
 				["JS → Swift", "`[\"text\", id, text]`", "Updates a `#text` literal node's string."],
 				["JS → Swift", "`[\"insert\", parent, id, before]`", "Inserts or moves `id` into `parent` before sibling `before` (or appends when `null`)."],
-				["JS → Swift", "`[\"detach\", id]` / `[\"remove\", id]`", "`detach` keeps subtree alive off-tree; `remove` permanently frees the subtree."],
+				["JS → Swift", "`[\"remove\", id]`", "Frees `id` and everything in it."],
 				["JS → Swift", "`[\"command\", reqId, id, name, args]`", "Imperative ref command (`focus | blur | scrollTo | measure | select`)."],
 				["Swift → JS", "`[\"fire\", id, event, payload, seq]`", "Delivers a user event tagged with Swift's last applied `seq`."],
 				["Swift → JS", "`[\"reply\", reqId, ok, result]`", "Single response resolving pending command `reqId`."],
@@ -143,7 +143,7 @@ const main = Effect.gen(function* () {
 			{
 				label: "Vitest + NativeTestHarness",
 				lang: "ts",
-				code: `import { Renderer } from "@effect/ui"
+				code: `import { Renderer } from "effect/ui"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
 import { Effect } from "effect"
 import { expect, it } from "vitest"

@@ -186,20 +186,6 @@ const layer = (
 
 export const WebExtensions = Object.assign(Extensions, { layer })
 
-/** Check that all declared web extensions are registered in the current `WebExtensions` context. */
-export const validateWebExtensions = (
-	declared: ReadonlyArray<Tessera.AnyExtension>,
-): Effect.Effect<void, MissingWebExtensionsError> =>
-	Effect.gen(function* () {
-		const registry = yield* WebExtensions
-		const missing = registry.missing(declared)
-		if (missing.length > 0) {
-			return yield* Effect.fail(
-				new MissingWebExtensionsError({ missing: missing.map((d) => d.name) }),
-			)
-		}
-	})
-
 const byDocument = new WeakMap<Document, WebExtensionsRegistry>()
 
 /** Bind `registry` to `document` for the lifetime of the current `Scope`. */

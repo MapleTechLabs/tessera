@@ -1,4 +1,4 @@
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { kit, Table, TableBody, TableCell, TableRow } from "@mapletechlabs/tessera/kit"
 import { Schema } from "effect"
 

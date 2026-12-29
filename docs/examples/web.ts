@@ -1,4 +1,4 @@
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { kit } from "@mapletechlabs/tessera/kit"
 import { withWebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Fiber, Layer } from "effect"

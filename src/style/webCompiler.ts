@@ -226,9 +226,6 @@ export const BASE_RESET_CSS = `
 :where([data-ts="box"][data-axis="horizontal"], [data-ts="box"] > [data-ts-content][data-axis="horizontal"]) {
   flex-direction: row;
 }
-:where([data-ts="box"][data-grid], [data-ts="box"] > [data-ts-content][data-grid]) {
-  --ts-layout: grid;
-}
 :where([data-ts="box"][data-hidden], [data-ts="box"] > [data-ts-content][data-hidden]) {
   --ts-visibility: none;
 }

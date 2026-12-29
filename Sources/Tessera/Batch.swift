@@ -13,7 +13,6 @@ enum Operation: Sendable {
     case props(Int, [String: Value], style: StyleChange)
     case events(Int, Set<String>)
     case insert(parent: Int, child: Int, before: Int?)
-    case detach(Int)
     case remove(Int)
     case command(Command, Int)
 }
@@ -38,7 +37,7 @@ public struct TesseraBatch: Sendable {
 /// the changes themselves to the main one. Keep one reader for one host: it remembers the styles it was sent.
 public final class TesseraBatchReader {
     /// `WIRE_VERSION` in `src/native/wire.ts`.
-    private static let version = 3
+    private static let version = 4
     /// The styles by the numbers the script gave them.
     private var sheets: [Int: StyleSheet] = [:]
 
@@ -72,7 +71,6 @@ public final class TesseraBatchReader {
         case "insert":
             let isLast = parts.count < 4 || parts[3] is NSNull
             return .insert(parent: id, child: try part(2), before: isLast ? nil : try part(3, Int.self))
-        case "detach": return .detach(id)
         case "remove": return .remove(id)
         case "command":
             let arguments = parts.count > 4 ? Value(json: parts[4]) : .null

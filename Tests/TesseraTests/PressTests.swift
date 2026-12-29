@@ -76,7 +76,7 @@ final class PressTests: XCTestCase {
             ##"["create",4,"#text"],["text",4,"MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM MMMM"]"##,
             #"["create",4,"ts:text"],\#(text)"#,
             #"["create",4,"ts:text"],\#(text),["create",5,"ts:pressable"],["insert",4,5,null]"#,
-            #"["create",4,"ts:image"],["props",4,{"src":"data:image/svg+xml,%3Csvg viewBox='0 0 1 1'%3E%3Cpath d='M0 0h1v1H0z'/%3E%3C/svg%3E","width":100,"height":100}]"#,
+            #"["create",4,"ts:image"],["props",4,{"src":"data:image/svg+xml,%3Csvg viewBox='0 0 1 1'%3E%3Cpath d='M0 0h1v1H0z'/%3E%3C/svg%3E","style":{"h":"v","e":[{"c":{},"d":{"width":100,"height":100}}]}}]"#,
         ] {
             for events in ["none", "auto"] {
                 let cover = pinned("", ",\"pointerEvents\":\"\(events)\"")

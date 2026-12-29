@@ -341,7 +341,6 @@ struct Staging {
                 let moved = try draft(child)
                 moved.parent = parent
                 moved.isMoved = moved.node != nil
-            case .detach(let id): try detach(id)
             case .remove(let id):
                 guard !batch.resets else { throw WireError.invalidOperation }
                 try detach(id)

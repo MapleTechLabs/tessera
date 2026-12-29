@@ -33,6 +33,7 @@ import {
 	type ColorInput,
 	type ColorScheme,
 	type MaterialDef,
+	type MixSpace,
 	type ShadowLayer,
 	type TextTokenDef,
 	type ThemedShadow,
@@ -111,7 +112,7 @@ export type ThemeInput = AnyTheme | false | null | undefined
 export const isTheme = (value: unknown): value is AnyTheme =>
 	typeof value === "object" && value !== null && "$theme" in value && (value as AnyTheme).$theme === true
 
-/** Effect `Schema` for passing a scoped `Theme` through `@effect/ui` component props. */
+/** Effect `Schema` for passing a scoped `Theme` through `effect/ui` component props. */
 export const ThemeInput: Schema.declare<ThemeInput> = Schema.declare(
 	(u): u is ThemeInput => u === undefined || u === false || u === null || isTheme(u),
 )
@@ -396,58 +397,80 @@ export interface RuntimeColorOverrides {
 	readonly radiusScale?: number | undefined
 }
 
+/** What colors come out as: plain numbers, or an expression that still names its tokens. */
+export interface ColorTarget<A> {
+	readonly literal: (color: Rgba) => A
+	/** A color of the platform, which looks like `light` and `dark` where there is none. */
+	readonly host: (token: string, light: Rgba, dark: Rgba, scheme: ColorScheme | "both") => A
+	readonly themed: (light: A, dark: A) => A
+	readonly alpha: (of: A, alpha: number) => A
+	readonly mix: (a: A, b: A, t: number, space: MixSpace) => A
+}
+
+/** Follows `expr` through the tokens and overrides of a system. Every kind of color is resolved here. */
+export const foldColorExpr = <A>(
+	expr: ColorInput,
+	scheme: ColorScheme | "both",
+	data: TokenSystemData,
+	overrides: RuntimeColorOverrides | undefined,
+	to: ColorTarget<A>,
+	seen: ReadonlySet<string> = new Set(),
+): A => {
+	const literal = (css: string) => to.literal(parseColor(css))
+	const fold = (next: ColorInput, at = scheme, after = seen): A => foldColorExpr(next, at, data, overrides, to, after)
+	const each = (pick: (scheme: ColorScheme) => A): A =>
+		scheme === "both" ? to.themed(pick("light"), pick("dark")) : pick(scheme)
+
+	if (typeof expr === "string") return literal(expr)
+	if (isThemedColor(expr)) return each((at) => fold(expr[at], at))
+	if (isTokenRef(expr)) {
+		const { name } = expr
+		if (expr.$token === "palette") {
+			const raw = overrides?.palette?.[name] ?? data.palette[name]
+			if (raw === undefined) throw new Error(`Unknown palette token: ${name}`)
+			return literal(raw)
+		}
+		if (expr.$token === "hostColor") {
+			const override = overrides?.hostColor?.[name]
+			if (override !== undefined) return each((at) => literal(typeof override === "string" ? override : override[at]))
+			const def = data.hostColor[name]
+			if (def === undefined) throw new Error(`Unknown hostColor token: ${name}`)
+			return to.host(name, parseColor(def.light), parseColor(def.dark), scheme)
+		}
+		if (expr.$token === "color") {
+			return each((at) => {
+				const override = overrides?.[at]?.[name]
+				if (override !== undefined) return literal(override)
+				if (seen.has(name)) throw new Error(`Cyclic color token reference: ${name}`)
+				const def = data.color[name]
+				if (def === undefined) throw new Error(`Unknown color token: ${name}`)
+				return fold(def, at, new Set([...seen, name]))
+			})
+		}
+		return to.literal(transparent)
+	}
+	if (isColorOp(expr)) {
+		return expr.$op === "alpha"
+			? to.alpha(fold(expr.of), expr.alpha)
+			: to.mix(fold(expr.a), fold(expr.b), expr.t, expr.space)
+	}
+	return to.literal(transparent)
+}
+
+const rgbaTarget: ColorTarget<Rgba> = {
+	literal: (color) => color,
+	host: (_, light, dark, scheme) => (scheme === "dark" ? dark : light),
+	themed: (light) => light,
+	alpha: withAlpha,
+	mix: (a, b, t, space) => (space === "srgb" ? mixSrgbRgba : mixOklab)(a, (1 - t) * 100, b),
+}
+
 export const resolveColorExpr = (
 	expr: ColorInput,
 	scheme: ColorScheme,
 	data: TokenSystemData,
 	overrides?: RuntimeColorOverrides,
-	seen = new Set<string>(),
-): Rgba => {
-	if (typeof expr === "string") return parseColor(expr)
-	if (isThemedColor(expr)) {
-		return resolveColorExpr(scheme === "light" ? expr.light : expr.dark, scheme, data, overrides, seen)
-	}
-	if (isTokenRef(expr)) {
-		if (expr.$token === "palette") {
-			const override = overrides?.palette?.[expr.name]
-			if (override !== undefined) return parseColor(override)
-			const raw = data.palette[expr.name]
-			if (raw === undefined) throw new Error(`Unknown palette token: ${expr.name}`)
-			return parseColor(raw)
-		}
-		if (expr.$token === "hostColor") {
-			const override = overrides?.hostColor?.[expr.name]
-			if (override !== undefined) {
-				const raw = typeof override === "string" ? override : override[scheme]
-				return parseColor(raw)
-			}
-			const def = data.hostColor[expr.name]
-			if (def === undefined) throw new Error(`Unknown hostColor token: ${expr.name}`)
-			return parseColor(def[scheme])
-		}
-		if (expr.$token === "color") {
-			const directOverride = scheme === "light" ? overrides?.light?.[expr.name] : overrides?.dark?.[expr.name]
-			if (directOverride !== undefined) return parseColor(directOverride)
-			if (seen.has(expr.name)) throw new Error(`Cyclic color token reference: ${expr.name}`)
-			const def = data.color[expr.name]
-			if (def === undefined) throw new Error(`Unknown color token: ${expr.name}`)
-			const nextSeen = new Set(seen)
-			nextSeen.add(expr.name)
-			return resolveColorExpr(def, scheme, data, overrides, nextSeen)
-		}
-		return transparent
-	}
-	if (isColorOp(expr)) {
-		if (expr.$op === "alpha") {
-			return withAlpha(resolveColorExpr(expr.of, scheme, data, overrides, seen), expr.alpha)
-		}
-		const a = resolveColorExpr(expr.a, scheme, data, overrides, seen)
-		const b = resolveColorExpr(expr.b, scheme, data, overrides, seen)
-		const percentA = (1 - expr.t) * 100
-		return expr.space === "srgb" ? mixSrgbRgba(a, percentA, b) : mixOklab(a, percentA, b)
-	}
-	return transparent
-}
+): Rgba => foldColorExpr(expr, scheme, data, overrides, rgbaTarget)
 
 export type WireRgba = readonly [number, number, number, number]
 export type WireThemedRgba = { readonly light: WireRgba; readonly dark: WireRgba }

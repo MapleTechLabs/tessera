@@ -1,5 +1,5 @@
-import * as Component from "@effect/ui/Component"
-import * as View from "@effect/ui/View"
+import * as Component from "effect/ui/Component"
+import * as View from "effect/ui/View"
 import { Context, Duration, type Effect, Schema } from "effect"
 import { ANNOTATIONS_PROP, type Annotation } from "./annotations.ts"
 import { composeStyles, isStyle, type Style, type StyleInput } from "../style/style.ts"
@@ -21,7 +21,7 @@ export * from "./errors.ts"
 // `h.lazy` says its result may be text, which no container takes. A row function that returns an
 // element gives an element, so this overload says so. Merged overloads are tried first, and a
 // function that may return text falls through to Effect UI's own signature.
-declare module "@effect/ui/View" {
+declare module "effect/ui/View" {
 	interface HelperBase<Msg, Props> {
 		/**
 		 * The element `fn` builds from `args`, built again only when an argument changes (`===`).
@@ -85,7 +85,7 @@ type ChildInput<Msg, S extends TagSpec> = S["content"] extends "text"
 
 type Extra<Msg, R, K extends string, S extends TagSpec, StyleIn = StyleInput, ThemeIn = AnyTheme> = {
 	readonly [M in keyof S["methods"]]: S["methods"][M] extends BuilderMethod<infer A>
-		? (...args: (A & { Msg: Msg })["args"]) => Hz<Msg, R, K, S, StyleIn, ThemeIn>
+		? (...args: (A & { Msg: Msg })["args"]) => TesseraElement<Msg, R, K, S, StyleIn, ThemeIn>
 		: never
 }
 
@@ -97,23 +97,23 @@ type Chain<Msg, R, K extends string, S extends TagSpec, StyleIn = StyleInput, Th
 	StyleIn,
 	ThemeIn
 > & {
-	readonly [P in keyof S["props"]]: Setter<S["props"][P], Hz<Msg, R, K, S, StyleIn, ThemeIn>>
+	readonly [P in keyof S["props"]]: Setter<S["props"][P], TesseraElement<Msg, R, K, S, StyleIn, ThemeIn>>
 } & {
 	// A slot's content adds its own requirements to the element's, as `children` does.
 	readonly [Slot in S["slots"][number]]: <const C extends ReadonlyArray<NoTextInput<Msg, any>>>(
 		...content: C
-	) => Hz<Msg, R | View.Requirements<C[number]>, K, S, StyleIn, ThemeIn>
+	) => TesseraElement<Msg, R | View.Requirements<C[number]>, K, S, StyleIn, ThemeIn>
 }
 
 /** A `tessera` element of tag `K`: its chain methods are its props and slots from `spec.ts`. */
-export type Hz<
+export type TesseraElement<
 	Msg,
 	R,
 	K extends string,
 	S extends TagSpec,
 	StyleIn = StyleInput,
 	ThemeIn = AnyTheme,
-> = HzBuilder<Msg, R, K, S, StyleIn, ThemeIn> & Chain<Msg, R, K, S, StyleIn, ThemeIn>
+> = TesseraBuilder<Msg, R, K, S, StyleIn, ThemeIn> & Chain<Msg, R, K, S, StyleIn, ThemeIn>
 
 // ---------------------------------------------------------------------------
 // builders
@@ -167,9 +167,9 @@ const stored = (spec: PropSpec, value: unknown): unknown => {
 
 /**
  * Every `ts:*` builder. `children` is typed by the tag's `content`; its chain methods are added per
- * tag from `spec.ts` (`builders` below), and typed by `Hz`.
+ * tag from `spec.ts` (`builders` below), and typed by `TesseraElement`.
  */
-export class HzBuilder<
+export class TesseraBuilder<
 	Msg,
 	R,
 	K extends string,
@@ -184,7 +184,7 @@ export class HzBuilder<
 	`ts:${K}`
 > {
 	/** Phantom: keeps the tag's chain methods through `View.WithRequirements`. */
-	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K, S, StyleIn, ThemeIn>
+	declare readonly "~With"?: TesseraElement<Msg, R | this["~Add"], K, S, StyleIn, ThemeIn>
 	override attr(_name: never, _value: never): this {
 		throw banned("attributes")
 	}
@@ -228,7 +228,7 @@ export class HzBuilder<
 		return { name, content: "elements" }
 	}
 	children<
-		This extends HzBuilder<Msg, R, K, S, StyleIn, ThemeIn>,
+		This extends TesseraBuilder<Msg, R, K, S, StyleIn, ThemeIn>,
 		const C extends ReadonlyArray<ChildInput<Msg, S>>,
 	>(
 		this: This,
@@ -245,7 +245,7 @@ export class HzBuilder<
 
 const slot = (name: string, content: ReadonlyArray<View.Input<any, any>>, context: ContentRules) =>
 	View.withNoTextContent(
-		merge(new HzBuilder<any, never, "slot">(tagName("slot")), { name }),
+		merge(new TesseraBuilder<any, never, "slot">(tagName("slot")), { name }),
 		content,
 		context,
 	)
@@ -253,7 +253,7 @@ const slot = (name: string, content: ReadonlyArray<View.Input<any, any>>, contex
 /** One builder per tag, its prototype carrying the tag's setters and slots. */
 const builderFor = (key: string, definition: TagSpec, context: ContentRules, forward?: View.Forward) => {
 	const policy = { ...context, content: definition.content }
-	class Tag extends HzBuilder<any, never, string> {
+	class Tag extends TesseraBuilder<any, never, string> {
 		override get [rules]() {
 			return policy
 		}
@@ -268,7 +268,7 @@ const builderFor = (key: string, definition: TagSpec, context: ContentRules, for
 	}
 	for (const [name, spec] of Object.entries(props)) {
 		Object.defineProperty(Tag.prototype, name, {
-			value: function (this: HzBuilder<any, never, string>, value?: unknown) {
+			value: function (this: TesseraBuilder<any, never, string>, value?: unknown) {
 				return merge(this, {
 					[name]: stored(spec, spec.kind === "flag" && value === undefined ? true : value),
 				})
@@ -278,7 +278,7 @@ const builderFor = (key: string, definition: TagSpec, context: ContentRules, for
 	for (const name of slots) {
 		Object.defineProperty(Tag.prototype, name, {
 			value: function (
-				this: HzBuilder<any, never, string>,
+				this: TesseraBuilder<any, never, string>,
 				...content: ReadonlyArray<View.Input<any, any>>
 			) {
 				return View.withContent(this, [slot(name, content, context)])
@@ -342,14 +342,14 @@ export const extension = <
 })
 
 /** `h.extension(def, props)`: an `ts:ext` placeholder with the extension's events, optional element children (when `content: "elements"`), and a fallback slot. */
-export class HzExtension<
+export class ExtensionBuilder<
 	out Msg,
 	out R,
 	in out Ev,
 	out C extends ExtensionContent = "none",
 > extends View.ElementBuilder<Msg, R, Ev, unknown, "ts:ext"> {
 	/** Phantom: keeps `fallback` and `children` through `View.WithRequirements`. */
-	declare readonly "~With"?: HzExtension<Msg, R | this["~Add"], Ev, C>
+	declare readonly "~With"?: ExtensionBuilder<Msg, R | this["~Add"], Ev, C>
 	constructor(
 		tag: "ts:ext",
 		readonly context: ContentRules = { name },
@@ -385,7 +385,7 @@ export class HzExtension<
 		return merge(this, { [GROUP_PROP]: val })
 	}
 	children<
-		This extends HzExtension<Msg, R, Ev, C>,
+		This extends ExtensionBuilder<Msg, R, Ev, C>,
 		const Inputs extends ReadonlyArray<C extends "elements" ? NoTextInput<Msg, any> : never>,
 	>(this: This, ...inputs: Inputs): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
 		if (!this.allowsChildren)
@@ -398,7 +398,7 @@ export class HzExtension<
 	}
 	/** What a platform that does not implement it draws, as an `ts:slot` named `fallback`. */
 	fallback<
-		This extends HzExtension<Msg, R, Ev, C>,
+		This extends ExtensionBuilder<Msg, R, Ev, C>,
 		const Inputs extends ReadonlyArray<NoTextInput<Msg, any>>,
 	>(this: This, ...content: Inputs): View.WithRequirements<This, View.Requirements<Inputs[number]>> {
 		return View.withContent(this, [
@@ -407,7 +407,7 @@ export class HzExtension<
 	}
 }
 
-class HzContainerExtension extends HzExtension<any, any, any, "elements"> {
+class ContainerExtensionBuilder extends ExtensionBuilder<any, any, any, "elements"> {
 	protected override get allowsChildren(): boolean {
 		return true
 	}
@@ -416,8 +416,8 @@ class HzContainerExtension extends HzExtension<any, any, any, "elements"> {
 const extensionFor = (context: ContentRules) => (definition: AnyExtension, props: unknown) =>
 	merge(
 		definition.content === "elements"
-			? new HzContainerExtension(tagName("ext"), context)
-			: new HzExtension(tagName("ext"), context),
+			? new ContainerExtensionBuilder(tagName("ext"), context)
+			: new ExtensionBuilder(tagName("ext"), context),
 		{
 			ext: definition.name,
 			args: props,
@@ -557,8 +557,8 @@ export type PublicKey<T extends Definitions> = {
 
 type TagBuilder<Msg, K extends string, S extends TagSpec, StyleIn = StyleInput, ThemeIn = AnyTheme> =
 	S["content"] extends "none"
-		? Hz<Msg, never, K, S, StyleIn, ThemeIn>
-		: View.Shorthand<Hz<Msg, never, K, S, StyleIn, ThemeIn>>
+		? TesseraElement<Msg, never, K, S, StyleIn, ThemeIn>
+		: View.Shorthand<TesseraElement<Msg, never, K, S, StyleIn, ThemeIn>>
 
 export type TesseraTags<T extends Definitions, Msg, StyleIn = StyleInput, ThemeIn = AnyTheme> = {
 	readonly [K in PublicKey<T>]: TagBuilder<Msg, K, T[K], StyleIn, ThemeIn>
@@ -566,7 +566,7 @@ export type TesseraTags<T extends Definitions, Msg, StyleIn = StyleInput, ThemeI
 	readonly extension: <D extends AnyExtension>(
 		definition: D,
 		props: PropsOf<D>,
-	) => HzExtension<Msg, never, ExtensionEvents<D>, ExtensionContentOf<D>>
+	) => ExtensionBuilder<Msg, never, ExtensionEvents<D>, ExtensionContentOf<D>>
 	readonly custom: <P, Ev extends string>(
 		definition: Composite<T, string, P, Ev>,
 		props: NoInfer<P>,
@@ -602,7 +602,6 @@ const reserved = new Set([
 	"isRunning",
 	"id",
 	"lazy",
-	"keepAlive",
 	"elements",
 	"runningFn",
 	"at",

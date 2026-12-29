@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { extendPrimitives, type NoTextContent, screen } from "@mapletechlabs/tessera"
 import { Theme, Tokens, style } from "@mapletechlabs/tessera/style"
-import { kit, kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
+import { kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
 import { options } from "@mapletechlabs/tessera/options"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { renderMarkup, shortenClasses } from "@mapletechlabs/tessera/web/markup"
@@ -25,20 +25,20 @@ const Everything = screen({
 	view: (h) =>
 		h.box.key("all").theme(kitThemes.dark).group("card").children(
 			h.box.style(kitStyles.card).label("Card").role("group").hint("A hint").choices(true),
-			h.box.axis("horizontal").gap(4).padding(8).width(100).height(50).grow(true).align("center").fill(true),
-			h.box.columns(3).scroll("vertical").children(h.text("One")),
+			h.box.axis("horizontal").grow(true).align("center").style(style({ gap: 4, padding: 8, width: 100, height: 50 })),
+			h.box.style(style({ layout: "grid", columns: 3 })).scroll("vertical").children(h.text("One")),
 			h.box.scroll("horizontal").sort("ascending").role("columnheader"),
 			h.box.hidden(true).group(true),
 			h.box.modal(true).hidden(true).label("Dialog").children(h.text("Inside")),
-			h.box.disclosure("More <b>").axis("horizontal").gap(2).children(h.text("Folded")),
+			h.box.disclosure("More <b>").axis("horizontal").children(h.text("Folded")),
 			h.text.heading("2").style(kitStyles.text({ role: "title" })).children(`Farfetch'd & "Friends" <b>`),
-			h.text.strong(true).italic(true).strike(true).size(12).mono(true).truncate(true).children("Styled"),
+			h.text.strong(true).italic(true).strike(true).mono(true).truncate(true).children("Styled"),
 			h.pressable.label("Go").selected(true).expanded(false).children(h.text("Go")),
 			h.pressable.mixed(true).selected(false).disabled(true),
 			h.pressable.href("/a?b=1&c=2").selected(true).children(h.text("Link")),
 			h.pressable.href("/off").disabled(true),
-			h.image.src(picture).alt(`A "picture"`).width(20).height(30),
-			h.image.src(picture).template(true).alt("Icon").width(16),
+			h.image.src(picture).alt(`A "picture"`),
+			h.image.src(picture).template(true).alt("Icon"),
 			h.image.template(true),
 			h.input.label("Mail").kind("email").autocomplete("email").placeholder("you@example.com").value(`a"b`),
 			h.input.state({ text: "Draft", rev: 1, edit: 0 }).hint("Short").invalid(true).mono(true).maxLength(9),

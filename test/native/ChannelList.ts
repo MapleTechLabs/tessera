@@ -1,5 +1,5 @@
 /** A channel list with an extension for each platform, and rows that change as messages arrive. */
-import { Subscription, UiSchema } from "@effect/ui"
+import { Subscription, UiSchema } from "effect/ui"
 import { extension } from "@mapletechlabs/tessera"
 import { Duration, Schema, Stream } from "effect"
 import { App } from "./app.ts"

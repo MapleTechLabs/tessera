@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema, View } from "@effect/ui"
-import { primitives, screen } from "@mapletechlabs/tessera"
+import { Renderer, UiSchema, View } from "effect/ui"
+import { primitives } from "@mapletechlabs/tessera"
 import { compileCss } from "@mapletechlabs/tessera/css"
 import { compileJson, readJson } from "@mapletechlabs/tessera/json"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"

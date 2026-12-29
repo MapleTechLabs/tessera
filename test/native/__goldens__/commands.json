@@ -3,7 +3,7 @@
 	"steps": [
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 1,
 				"ops": [
 					[
@@ -41,12 +41,11 @@
 				"  ts:textField#1",
 				"  ts:list#2"
 			],
-			"count": 3,
-			"detached": []
+			"count": 3
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 2,
 				"ops": [
 					[
@@ -95,8 +94,7 @@
 				"  ts:textField#1",
 				"  ts:list#2"
 			],
-			"count": 3,
-			"detached": []
+			"count": 3
 		}
 	],
 	"inbound": [

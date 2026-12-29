@@ -11,10 +11,10 @@ Ready-made controls and their design system, at `@mapletechlabs/tessera/kit`. Wr
   - Layout-only style override slots (`kit.layout(...)`) enforced at both compile time and runtime (`WebHost.layer({ designSystem: kit })`).
 - **55 cross-platform components** expanding strictly to Tessera's 5 core primitives (`box`, `text`, `pressable`, `image`, `input`):
   - **Foundations**: `Button`, `Badge`, `Kbd`, `KbdGroup`, `Label`, `Separator`, `Skeleton`, `Spinner`, `Toggle`, `ToggleGroup`, `Toolbar`
-  - **Surfaces & Data**: `Card` (+ `CardFrame`), `Frame`, `Group` (`ButtonGroup`), `Alert`, `Empty`, `Avatar` (+ `AvatarGroup`), `Progress`, `Meter`, `ScrollArea`, `Table`
+  - **Surfaces & Data**: `Card`, `Frame`, `Group`, `Alert`, `Empty`, `Avatar` (+ `AvatarGroup`), `Progress`, `Meter`, `ScrollArea`, `Table`
   - **Forms & Inputs**: `Input`, `Textarea`, `InputGroup`, `Field`, `Fieldset`, `Form`, `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Switch`, `Slider`, `NumberField`, `OTPField`, `Calendar`, `DatePicker`
   - **Navigation**: `Tabs`, `Accordion`, `Collapsible`, `Breadcrumb`, `Pagination`, `Sidebar`
-  - **Overlays & Pickers**: `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `PreviewCard` (`HoverCard`), `Menu` (`DropdownMenu`), `ContextMenu`, `Select`, `Combobox`, `Autocomplete`, `Command`, `Toast`
+  - **Overlays & Pickers**: `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `PreviewCard`, `Menu`, `ContextMenu`, `Select`, `Combobox`, `Autocomplete`, `Command`, `Toast`
 - **The system's own controls in an app**: `Switch`, `Select`, `RadioGroup` and `CheckboxGroup` have a `native` view beside
   the portable one. An app of `TesseraScript` draws that, with nothing to register, and the screens stay the same. Give
   your own `kitComponent` one the same way.
@@ -22,7 +22,7 @@ Ready-made controls and their design system, at `@mapletechlabs/tessera/kit`. Wr
 ## Quick start
 
 ```ts
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import {
 	Badge,

@@ -139,7 +139,7 @@ final class RedrawTests: XCTestCase {
 
     /// A field that leaves loses the focus without a word, so those around it have to be told.
     @MainActor func testFocusLeavesWithItsField() throws {
-        for change in [#"["remove",12]"#, #"["detach",11]"#, #"["insert",20,11,null]"#, #"["remove",10]"#] {
+        for change in [#"["remove",12]"#, #"["insert",20,11,null]"#, #"["remove",10]"#] {
             let stage = stage()
             try stage.apply(screen)
             stage.host.nodes[12]?.setHoldsFocus(true)

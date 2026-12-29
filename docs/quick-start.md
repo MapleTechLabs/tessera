@@ -6,7 +6,7 @@ You need [Bun](https://bun.sh). Tessera is not on npm yet, so install it from Gi
 
 ```sh
 bun init -y
-bun add github:MapleTechLabs/tessera effect@4.2.1 https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82
+bun add github:MapleTechLabs/tessera effect
 bun add -d vite
 ```
 
@@ -20,7 +20,7 @@ In `tsconfig.json`, let TypeScript know about the browser:
 
 ```ts
 // Counter.ts
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Button, Card, CardPanel, CardTitle, kit } from "@mapletechlabs/tessera/kit"
 import { Schema } from "effect"
 
@@ -62,7 +62,7 @@ Every screen works like this: a press sends a **message**, `update` changes the 
 
 ```ts
 // main.ts
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { kit } from "@mapletechlabs/tessera/kit"
 import { withWebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Layer } from "effect"
@@ -91,7 +91,7 @@ Run `bunx vite` and open the address it prints.
 ```ts
 // native.ts
 import "@mapletechlabs/tessera/native/globals" // Keep this import first.
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { NativeHost } from "@mapletechlabs/tessera/native/host"
 import { connectScript, layerScriptHost, runScript } from "@mapletechlabs/tessera/native/script"
 import { Effect } from "effect"

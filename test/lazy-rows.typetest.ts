@@ -2,7 +2,7 @@
  * Type-level checks, run by `bun run typecheck`: `h.lazy` rows go where elements go, and each
  * `@ts-expect-error` must stay an error, so a row that may be text never gets there.
  */
-import { UiSchema, type View } from "@effect/ui"
+import { UiSchema, type View } from "effect/ui"
 import { screen, type Builders } from "@mapletechlabs/tessera"
 import { Schema } from "effect"
 import { kit, TableBody, TableCell, TableRow } from "@mapletechlabs/tessera/kit"

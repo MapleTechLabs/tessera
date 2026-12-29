@@ -1,5 +1,7 @@
-// The web's `scrollTo` and `revealRow` commands (`Tessera.ElementCommands`): a list scrolls its viewport,
-// any other node scrolls itself when it scrolls, or else into view (`item.scrollTo`).
+/**
+ * The web's `scrollTo` and `revealRow` commands (`Tessera.ElementCommands`). A row is the element with its key in the
+ * one the command names. Anything else scrolls itself when it scrolls, or else into view.
+ */
 import { Effect } from "effect"
 import {
 	CommandRefusedError,
@@ -9,25 +11,8 @@ import {
 	type ScrollTarget,
 } from "../vocabulary/Tessera.ts"
 
-export const rowId = (row: Element, index: number): string =>
-	row instanceof HTMLElement && row.dataset.tsKey !== undefined ? row.dataset.tsKey : String(index)
-
-/** What a scrolling primitive does for `scrollTo`; the list registers one per element. */
-export interface Scroller {
-	readonly toEdge: (edge: "start" | "end") => void
-	readonly rows: () => ReadonlyArray<HTMLElement>
-	/** The element that scrolls (a page moves it). */
-	readonly viewport: () => Element
-}
-
 /** How much of the viewport a page moves, so a line of context stays (the browser's own share). */
 const PAGE_SHARE = 0.875
-
-const scrollers = new WeakMap<Element, Scroller>()
-
-export const registerScroller = (node: Element, scroller: Scroller) => {
-	scrollers.set(node, scroller)
-}
 
 const scrolls = (node: Element) => {
 	const style = node.ownerDocument.defaultView?.getComputedStyle(node)
@@ -35,49 +20,43 @@ const scrolls = (node: Element) => {
 	return /auto|scroll/.test(overflow)
 }
 
-const reduced = (node: Element) =>
-	node.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+const behaviorFor = (node: Element): ScrollBehavior =>
+	node.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true ? "auto" : "smooth"
 
-/** Finds the row `key` names (see `rowId`), or undefined. */
-const rowFor = (rows: ReadonlyArray<HTMLElement>, key: string) =>
-	rows.find((row, index) => rowId(row, index) === key)
+/** The row `key` names: a child of `node`, or else the first one further in, as in the body of a table. */
+const rowFor = (node: Element, key: string): HTMLElement | undefined => {
+	const isRow = (each: Element): each is HTMLElement => each instanceof HTMLElement && each.dataset.tsKey === key
+	return Array.from(node.children).find(isRow) ?? Array.from(node.querySelectorAll("[data-ts-key]")).find(isRow)
+}
+
+/** What scrolls `row` up and down: a list, something around it, or the page. */
+const viewportOf = (row: Element): Element => {
+	const doc = row.ownerDocument
+	for (let at = row.parentElement; at; at = at.parentElement) {
+		const overflow = doc.defaultView?.getComputedStyle(at).overflowY
+		if (at.scrollHeight > at.clientHeight && (overflow === "auto" || overflow === "scroll")) return at
+	}
+	return doc.scrollingElement ?? doc.documentElement
+}
 
 export const scrollTo = (node: unknown, target: ScrollTarget): Effect.Effect<void, HostCommandError> =>
 	Effect.suspend(() => {
-		if (!(node instanceof Element) || !node.isConnected) {
-			return Effect.fail(new CommandRefusedError({ command: "scrollTo", reason: "unmounted" }))
+		const refuse = (reason: string) => Effect.fail(new CommandRefusedError({ command: "scrollTo", reason }))
+		if (!(node instanceof Element) || !node.isConnected) return refuse("unmounted")
+		const behavior = behaviorFor(node)
+		if ("page" in target) {
+			const by = Math.max(0, node.clientHeight * PAGE_SHARE)
+			node.scrollBy?.({ top: target.page === "up" ? -by : by, behavior })
+		} else if ("key" in target) {
+			const row = rowFor(node, target.key)
+			if (row === undefined) return refuse("missing")
+			row.scrollIntoView({ block: target.center === true ? "center" : "nearest", behavior })
+		} else if (scrolls(node)) {
+			node.scrollTo({ top: target.to === "start" ? 0 : node.scrollHeight, left: 0, behavior })
+		} else {
+			node.scrollIntoView({ block: target.to, behavior })
 		}
-		return Effect.sync(() => {
-			const scroller = scrollers.get(node)
-			if ("page" in target) {
-				const viewport = scroller?.viewport() ?? node
-				const by = Math.max(0, viewport.clientHeight * PAGE_SHARE)
-				viewport.scrollBy?.({
-					top: target.page === "up" ? -by : by,
-					behavior: reduced(node) ? "auto" : "smooth",
-				})
-				return
-			}
-			if (scroller !== undefined) {
-				if ("to" in target) return scroller.toEdge(target.to)
-				const row = rowFor(scroller.rows(), target.key)
-				row?.scrollIntoView({
-					block: target.center === true ? "center" : "nearest",
-					behavior: reduced(node) ? "auto" : "smooth",
-				})
-				return
-			}
-			if ("to" in target && scrolls(node)) {
-				node.scrollTo({
-					top: target.to === "start" ? 0 : node.scrollHeight,
-					left: 0,
-					behavior: reduced(node) ? "auto" : "smooth",
-				})
-				return
-			}
-			const block = "to" in target ? (target.to === "end" ? "end" : "start") : "nearest"
-			node.scrollIntoView({ block, behavior: reduced(node) ? "auto" : "smooth" })
-		})
+		return Effect.void
 	})
 
 /** Settle the keyed jump against the viewport that owns these rows, failing with typed `CommandRefusedError`. */
@@ -89,15 +68,14 @@ export const revealRow = (
 		if (!(node instanceof Element) || !node.isConnected) {
 			return yield* Effect.fail(new CommandRefusedError({ command: "revealRow", reason: "unmounted" }))
 		}
-		const scroller = scrollers.get(node)
-		const row = scroller && rowFor(scroller.rows(), target.key)
-		if (!scroller || !row) {
+		const row = rowFor(node, target.key)
+		if (row === undefined) {
 			return yield* Effect.fail(new CommandRefusedError({ command: "revealRow", reason: "missing" }))
 		}
-		const viewport = scroller.viewport()
+		const viewport = viewportOf(row)
 		row.scrollIntoView({ block: target.center ? "center" : "nearest", behavior: "instant" })
 		yield* Effect.promise(() => Promise.resolve())
-		if (!row.isConnected || rowFor(scroller.rows(), target.key) !== row) {
+		if (!row.isConnected || rowFor(node, target.key) !== row) {
 			return yield* Effect.fail(new CommandRefusedError({ command: "revealRow", reason: "stale" }))
 		}
 		const r = row.getBoundingClientRect()
@@ -124,13 +102,3 @@ export const revealRow = (
 			placement: !target.center ? "nearest" : Math.abs(delta) <= 2 ? "exact" : "clamped",
 		} satisfies RowReceipt
 	})
-
-/** Tables often own horizontal overflow while their parent or page scrolls vertically. */
-export const tableViewport = (node: Element): Element => {
-	const doc = node.ownerDocument
-	for (let at: Element | null = node; at; at = at.parentElement) {
-		const overflow = doc.defaultView?.getComputedStyle(at).overflowY
-		if (at.scrollHeight > at.clientHeight && (overflow === "auto" || overflow === "scroll")) return at
-	}
-	return doc.scrollingElement ?? doc.documentElement
-}

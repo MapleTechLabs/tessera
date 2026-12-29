@@ -3,8 +3,8 @@
  * C2 from the host's side: each golden's ops, played as the renderer's calls on the native host,
  * come out as that golden's batches; commands go through `ElementCommands` and resolve with typed receipts/errors.
  */
-import type { Renderer } from "@effect/ui"
-import { Tree } from "@mapletechlabs/tessera/native/tree"
+import type { Renderer } from "effect/ui"
+import { Tree } from "../../src/native/tree.ts"
 import type { Batch, Json, Op } from "@mapletechlabs/tessera/native/wire"
 import { Effect, Exit, Fiber, Result } from "effect"
 import { describe, expect, it } from "vitest"
@@ -54,16 +54,12 @@ const play = (native: NativeHostShape, byId: Map<number, NativeNode>, op: Op) =>
 		case "events":
 			host.setEvents(at(op[1]), handlers(op[2]), dispatch, {})
 			return
-		case "detach":
-			host.insertBefore(host.createContainer!(), at(op[1]), undefined)
-			return
 		case "command":
 			throw new Error("commands go through ElementCommands")
 	}
 }
 
 const replayable = [
-	"detach-reattach.json",
 	"host-session.json",
 	"structured-props.json",
 	"text-revision.json",

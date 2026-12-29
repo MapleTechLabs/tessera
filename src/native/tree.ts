@@ -18,7 +18,6 @@ interface Node {
 export class Tree {
 	private nodes = new Map<number, Node>([[0, this.make(0, "#root")]])
 	private styles = new Map<number, { readonly e: ReadonlyArray<Json> }>()
-	readonly detached = new Set<number>()
 	lastSeq = 0
 
 	private make(id: number, tag: string): Node {
@@ -48,7 +47,6 @@ export class Tree {
 		if (!batch.reset) {
 			for (const [id, n] of this.nodes)
 				staged.nodes.set(id, { ...n, props: { ...n.props }, children: [...n.children] })
-			for (const id of this.detached) staged.detached.add(id)
 			staged.styles = new Map(this.styles)
 		}
 		for (const op of batch.ops) {
@@ -66,8 +64,6 @@ export class Tree {
 		}
 		this.nodes = staged.nodes
 		this.styles = staged.styles
-		this.detached.clear()
-		for (const id of staged.detached) this.detached.add(id)
 		this.lastSeq = batch.seq
 		return Result.void
 	}
@@ -84,7 +80,6 @@ export class Tree {
 	}
 
 	private unlink(node: Node): void {
-		this.detached.delete(node.id)
 		if (node.parent === undefined) return
 		const parent = this.nodes.get(node.parent)
 		if (parent !== undefined) parent.children = parent.children.filter((child) => child !== node.id)
@@ -97,7 +92,6 @@ export class Tree {
 			if (found !== undefined) this.free(found)
 		}
 		this.nodes.delete(node.id)
-		this.detached.delete(node.id)
 	}
 
 	/** A style prop with the style it names in the number's place. One written out whole stays as it is. */
@@ -110,7 +104,7 @@ export class Tree {
 	}
 
 	private applyOp(op: Op): Result.Result<void, WireError> {
-		if ((op[0] === "remove" || op[0] === "detach") && op[1] === 0) {
+		if (op[0] === "remove" && op[1] === 0) {
 			return Result.fail(new WireError({ reason: "root" }))
 		}
 		switch (op[0]) {
@@ -161,7 +155,6 @@ export class Tree {
 					return Result.fail(new WireError({ reason: "invalid sibling" }))
 				}
 				this.unlink(child)
-				this.detached.delete(child.id)
 				const at = op[3] === null ? -1 : parent.children.indexOf(op[3])
 				parent.children.splice(at < 0 ? parent.children.length : at, 0, child.id)
 				child.parent = parent.id
@@ -178,13 +171,6 @@ export class Tree {
 				const node = this.lookup(op[1])
 				if (Result.isFailure(node)) return Result.fail(node.failure)
 				node.success.events = [...op[2]]
-				return Result.void
-			}
-			case "detach": {
-				const node = this.lookup(op[1])
-				if (Result.isFailure(node)) return Result.fail(node.failure)
-				this.unlink(node.success)
-				this.detached.add(node.success.id)
 				return Result.void
 			}
 			case "command": {

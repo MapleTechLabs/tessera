@@ -2,13 +2,12 @@ import { bindDisclosureKeys } from "./disclosure.ts"
 import { definePrimitive, type Plain, type Primitive } from "./primitives/define.ts"
 import type { primitives } from "../primitives.ts"
 import * as Revisions from "../native/revisions.ts"
-import { holdDropped } from "./dropped.ts"
+import { holdFiles } from "./files.ts"
 
 const attribute = (node: HTMLElement, name: string, value: Plain) => {
 	if (typeof value === "string") node.setAttribute(name, value)
 	else node.removeAttribute(name)
 }
-const pixels = (value: Plain) => (typeof value === "number" ? Math.max(0, value) + "px" : "")
 function send(primitive: Primitive, name: string, payload: Plain = {}) {
 	const events = primitive.events
 	const handler = events?.handlers[name]
@@ -27,7 +26,6 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 	}
 	const style = content.style
 	let persistent = props.persistent === true
-	let grid = false
 	const show = () => {
 		if (!dialog?.isConnected || dialog.hidden || dialog.open) return
 		dialog.showModal()
@@ -52,18 +50,6 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 					style.flexDirection = ""
 				}
 				break
-			case "gap":
-			case "padding":
-			case "width":
-			case "height":
-				style[key] = pixels(value)
-				break
-			case "columns":
-				grid = typeof value === "number" && value > 0
-				style.gridTemplateColumns = grid ? `repeat(${value}, minmax(0, 1fr))` : ""
-				if (grid) content.dataset.grid = ""
-				else delete content.dataset.grid
-				break
 			case "label":
 				attribute(node, "aria-label", value)
 				break
@@ -75,9 +61,6 @@ const box = definePrimitive("box", ({ document, outer, self, props = {} }) => {
 				break
 			case "grow":
 				style.flex = value ? "1 1 0%" : ""
-				break
-			case "fill":
-				style.backgroundColor = value ? "currentColor" : ""
 				break
 			case "scroll":
 				style.overflowX = value === "horizontal" ? "auto" : ""
@@ -156,7 +139,6 @@ const text = definePrimitive("text", ({ outer, self, props = {} }) => {
 		if (key === "strong") node.style.fontWeight = value === true ? "bold" : ""
 		if (key === "italic") node.style.fontStyle = value ? "italic" : ""
 		if (key === "strike") node.style.textDecoration = value ? "line-through" : ""
-		if (key === "size") node.style.fontSize = pixels(value)
 		if (key === "mono") node.style.fontFamily = value ? "monospace" : ""
 		if (key === "truncate") {
 			node.style.textOverflow = value ? "ellipsis" : ""
@@ -232,7 +214,6 @@ const image = definePrimitive("image", ({ outer, self, props = {} }) => {
 				node.style.maskImage = typeof value === "string" ? "url(" + JSON.stringify(value) + ")" : ""
 			if (key === "alt") attribute(node, "aria-label", value)
 		}
-		if (key === "width" || key === "height") node.style[key] = pixels(value)
 	})
 })
 
@@ -289,7 +270,7 @@ const input = definePrimitive("input", ({ outer, self, props = {} }) => {
 	})
 	const files = (list?: FileList | null) => {
 		if (!list?.length || node.disabled || node.readOnly || !primitive.events?.handlers.files) return false
-		holdDropped(list)
+		holdFiles(list)
 		return send(primitive, "files", { count: list.length })
 	}
 	node.onpaste = (e) => {

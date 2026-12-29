@@ -1,4 +1,4 @@
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
 import { Context, Effect, Layer } from "effect"
 import { Preferences } from "./Preferences.ts"

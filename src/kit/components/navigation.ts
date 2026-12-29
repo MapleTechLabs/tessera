@@ -1,8 +1,8 @@
 /**
  * Tessera Kit navigation, disclosure & app-shell components:
- * Tabs / TabsList / TabsTab / TabsTrigger / TabsPanel / TabsContent,
- * Accordion / AccordionItem / AccordionTrigger / AccordionPanel / AccordionContent,
- * Collapsible / CollapsibleTrigger / CollapsiblePanel / CollapsibleContent,
+ * Tabs / TabsList / TabsTab / TabsPanel,
+ * Accordion / AccordionItem / AccordionTrigger / AccordionPanel,
+ * Collapsible / CollapsibleTrigger / CollapsiblePanel,
  * Breadcrumb / BreadcrumbList / BreadcrumbItem / BreadcrumbLink / BreadcrumbPage / BreadcrumbSeparator / BreadcrumbEllipsis,
  * Pagination / PaginationContent / PaginationItem / PaginationLink / PaginationPrevious / PaginationNext / PaginationEllipsis,
  * SidebarLayout / Sidebar / SidebarHeader / SidebarContent / SidebarFooter / SidebarGroup / SidebarGroupLabel /
@@ -83,8 +83,6 @@ export const TabsTab = kitComponent<TabsTabProps, { readonly select: typeof Sche
 	},
 })
 
-export const TabsTrigger = TabsTab
-
 export interface TabsPanelProps {
 	readonly active?: boolean | undefined
 	readonly children?: KitNode<any> | undefined
@@ -98,8 +96,6 @@ export const TabsPanel = kitComponent<TabsPanelProps>({
 			.style(kitStyles.tabsPanel)
 			.children(p.active === false ? false : p.children),
 })
-
-export const TabsContent = TabsPanel
 
 // ---------------------------------------------------------------------------
 // Accordion
@@ -153,8 +149,6 @@ export const AccordionPanel = kitComponent<{ readonly open?: boolean | undefined
 			.children(p.open === false ? false : p.children),
 })
 
-export const AccordionContent = AccordionPanel
-
 // ---------------------------------------------------------------------------
 // Collapsible
 // ---------------------------------------------------------------------------
@@ -173,7 +167,6 @@ export const CollapsiblePanel = kitComponent<{ readonly open?: boolean | undefin
 			.style(kitStyles.stack({ gap: 2 }))
 			.children(p.open === false ? false : p.children),
 })
-export const CollapsibleContent = CollapsiblePanel
 
 // ---------------------------------------------------------------------------
 // Breadcrumb

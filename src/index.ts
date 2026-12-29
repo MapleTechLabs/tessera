@@ -16,7 +16,6 @@ export {
 	InputChange,
 	primitives,
 	screen,
-	strictPrimitives,
 	type BoundDesignSystemUI,
 	type Builders,
 	type ComponentEvents,

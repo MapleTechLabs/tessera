@@ -1,5 +1,5 @@
-import { Renderer } from "@effect/ui"
-import { Tree } from "@mapletechlabs/tessera/native/tree"
+import { Renderer } from "effect/ui"
+import { Tree } from "../../src/native/tree.ts"
 import { type Batch, WIRE_VERSION } from "@mapletechlabs/tessera/native/wire"
 import { Effect, Fiber } from "effect"
 import { readFileSync } from "node:fs"

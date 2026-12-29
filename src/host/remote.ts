@@ -1,5 +1,5 @@
 /** The same host for a platform in another language or process: it gets elements as JSON, ready to draw. */
-import type { Renderer } from "@effect/ui"
+import type { Renderer } from "effect/ui"
 import { Context, Effect, Layer, Result, Schema, type Scope } from "effect"
 import { type Json, parseJson, WireError } from "../native/wire.ts"
 import type * as Tessera from "../vocabulary/Tessera.ts"

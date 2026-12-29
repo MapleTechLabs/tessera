@@ -1,4 +1,5 @@
 import SwiftUI
+import Synchronization
 
 private struct OwnPlacement: LayoutValueKey {
     static let defaultValue: TesseraPlacement? = nil
@@ -56,15 +57,18 @@ public struct TesseraLayout: Layout {
     typealias Viewport = Offer
 
     /// The room of a scrolling box, noted while it is laid out.
-    final class Window {
-        fileprivate(set) var room: Viewport?
+    final class Window: Sendable {
+        private let noted = Mutex<Viewport?>(nil)
         private let axes: Axis.Set
+        var room: Viewport? { noted.withLock { $0 } }
+
         init(_ axes: Axis.Set) { self.axes = axes }
 
         func note(_ size: CGSize) {
-            room = Viewport(
+            let room = Viewport(
                 width: axes.contains(.horizontal) ? size.width : nil, height: axes.contains(.vertical) ? size.height : nil
             )
+            noted.withLock { $0 = room }
         }
     }
 

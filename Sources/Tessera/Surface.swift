@@ -13,7 +13,6 @@ extension TesseraElement {
 
     private var paints: Paints {
         var paints = node.sheet?.paints ?? []
-        if node.tag == "ts:box", node.flag("fill") { paints.insert(.behind) }
         if !inherited.restyles.isEmpty {
             paints.formUnion([.behind, .outline, .clip, .transform])
             // Without one of its own, it moves along with what is around it.
@@ -192,11 +191,9 @@ struct Background: View {
         }
     }
 
-    private var fill: Color? {
-        style.isFilledWithText ? current?.color ?? .primary : style.background?.color
-    }
+    private var fill: Color? { style.background?.color }
 
-    private var isOpaque: Bool { style.material == nil && !style.isFilledWithText && style.background?.a == 1 }
+    private var isOpaque: Bool { style.material == nil && style.background?.a == 1 }
 
     /// SwiftUI draws the shadow of a filled shape itself, which costs least.
     private func cast(_ color: Color, _ drops: [TesseraShadow]) -> AnyShapeStyle {

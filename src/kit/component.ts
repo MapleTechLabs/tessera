@@ -3,13 +3,13 @@
  *
  * Wraps `kit.compose(...)` with the exact same compile-time and runtime `DesignSystem<"tessera-kit">`
  * enforcement as `kit.component(...)` (`LayoutStyleInput<"tessera-kit">` layout-only overrides by default,
- * branded `BrandedTheme<"tessera-kit">` checks, zero raw primitive props), while supporting:
+ * branded `BrandedTheme<"tessera-kit">` checks), while supporting:
  * - Optional props argument when all props are optional (`Separator()`, `Spinner()`)
  * - Optional partial event handlers (`Input({ value }, { change: ... })` without dummy handlers)
  * - Composable `children` (element children or text/element children)
  * - A `native` view of the system's own controls, beside the one every host can draw
  */
-import type * as View from "@effect/ui/View"
+import type * as View from "effect/ui/View"
 import type {
 	ComponentEvents,
 	NoTextContent,
@@ -18,7 +18,7 @@ import type {
 	StrictComponentStyleProps,
 	StrictStyleSlot,
 } from "../index.ts"
-import { composeStyles, isStyle, StyleContractError } from "../style/index.ts"
+import { assertCallerProps, withCallerProps } from "../caller-props.ts"
 import { composeControls, type ControlBuilders } from "../native/controls.ts"
 import { drawsNatively } from "../platform.ts"
 import { kit, type KitTokenSchema } from "./style/index.ts"
@@ -60,25 +60,6 @@ export type KitStyleProps<Slot extends StrictStyleSlot = "layout"> = StrictCompo
 	KitTokenSchema,
 	Slot
 >
-
-function assertKitStyleInput(input: unknown, slot: StrictStyleSlot): void {
-	if (!input) return
-	if (Array.isArray(input)) {
-		for (const item of input) assertKitStyleInput(item, slot)
-		return
-	}
-	if (slot === "none") {
-		throw new StyleContractError({
-			reason: `[${kit.name}] component forbids caller style overrides (styleSlot: "none")`,
-		})
-	}
-	kit.assertStyle(input, "component.style")
-	if (slot === "layout" && !kit.isLayoutStyle(input)) {
-		throw new StyleContractError({
-			reason: `[${kit.name}] component accepts layout-only overrides; pass kit.layout(...) instead of a paint/typography style`,
-		})
-	}
-}
 
 type HasRequiredKeys<T> = {} extends T ? false : true
 
@@ -136,48 +117,14 @@ export function kitComponent<
 	> {
 		const values = (args[0] ?? {}) as P & KitStyleProps<Slot>
 		const handlers = (args[1] ?? {}) as KitPartialHandlers<E, any>
-		if (values.style !== undefined) assertKitStyleInput(values.style, slot)
-		if (values.theme) kit.assertTheme(values.theme, "component.theme")
+		assertCallerProps(kit, values, slot)
 		return kit.compose<any, any>((h) => {
 			const { native } = options
 			const own =
 				native !== undefined && drawsNatively()
 					? composeControls<any, unknown>((system) => native({ ...system, ...h }, values, handlers))
 					: undefined
-			let built = (own ?? options.view(h, values, handlers)) as any
-			const isEl = built && typeof built === "object" && built._tag === "Element"
-			if (values.key !== undefined) {
-				if (typeof built?.key === "function") built = built.key(values.key)
-				else if (isEl) {
-					built = { ...built, key: values.key, props: { ...built.props, key: values.key } }
-				}
-			}
-			if (values.style !== undefined) {
-				if (typeof built?.style === "function") built = built.style(values.style)
-				else if (isEl) {
-					const next = composeStyles(isStyle(built.props?.style) ? built.props.style : undefined, values.style)
-					built = {
-						...built,
-						props: { ...built.props, style: next.entries.length > 0 || next.dynamic ? next : undefined },
-					}
-				}
-			}
-			if (values.theme !== undefined) {
-				if (typeof built?.theme === "function") built = built.theme(values.theme)
-				else if (isEl) {
-					built = { ...built, props: { ...built.props, theme: values.theme || undefined } }
-				}
-			}
-			if (values.group !== undefined) {
-				if (typeof built?.group === "function") built = built.group(values.group)
-				else if (isEl) {
-					if (typeof values.group === "string" && !values.group.trim()) {
-						throw new Error("Group name must not be empty")
-					}
-					built = { ...built, props: { ...built.props, group: values.group || undefined } }
-				}
-			}
-			return built
+			return withCallerProps(own ?? options.view(h, values, handlers), values)
 		})
 	}
 

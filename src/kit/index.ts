@@ -1,5 +1,5 @@
 /**
- * `@mapletechlabs/tessera/kit` — Cross-platform Tessera Kit (https://tessera.dev/ui) built on Tessera.
+ * `@mapletechlabs/tessera/kit` — The kit: ready-made controls and their design system.
  *
  * - Strict token-closed `DesignSystem<"tessera-kit">` (`kit`, `kitTokens`, `kitThemes`, `kitStyles`, `kitLayouts`)
  * - Complete 55-component cross-platform catalog compiling to Tessera's 5 core primitives (Web + SwiftUI)

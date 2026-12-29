@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema, View } from "@effect/ui"
+import { Renderer, UiSchema, View } from "effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { BASE_RESET_CSS, compileStyleAtoms, getTokenData } from "../../src/style/internal.ts"

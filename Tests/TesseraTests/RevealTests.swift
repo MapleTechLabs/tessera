@@ -17,7 +17,7 @@ final class RevealTests: XCTestCase {
     }
 
     @MainActor private func apply(_ stage: Stage, _ ops: String) throws {
-        try stage.host.apply(##"{"v":3,"seq":\##(stage.host.sequence + 1),"ops":[\##(ops)]}"##)
+        try stage.host.apply(##"{"v":4,"seq":\##(stage.host.sequence + 1),"ops":[\##(ops)]}"##)
     }
 
     @MainActor func testDrawsWhatOneSeesFirstAndThenTheRest() throws {

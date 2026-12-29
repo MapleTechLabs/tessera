@@ -27,15 +27,32 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./style": "./src/style/index.ts",
-		"./rune": "./src/style/rune.ts",
 		"./css": "./scripts/css.ts",
-		"./swift": "./scripts/swift.ts",
+		"./host": "./src/host.ts",
 		"./json": "./scripts/json.ts",
 		"./kit": "./src/kit/index.ts",
-		"./kit/style": "./src/kit/style/index.ts",
 		"./kit/components": "./src/kit/components/index.ts",
-		"./*": "./src/*.ts"
+		"./kit/style": "./src/kit/style/index.ts",
+		"./native/globals": "./src/native/globals.ts",
+		"./native/host": "./src/native/host.ts",
+		"./native/navigation": "./src/native/navigation.ts",
+		"./native/script": "./src/native/script.ts",
+		"./native/testing": "./src/native/testing.ts",
+		"./native/wire": "./src/native/wire.ts",
+		"./options": "./src/options.ts",
+		"./platform": "./src/platform.ts",
+		"./rune": "./src/style/rune.ts",
+		"./style": "./src/style/index.ts",
+		"./style/web": "./src/style/web.ts",
+		"./swift": "./scripts/swift.ts",
+		"./web/extensions": "./src/web/extensions.ts",
+		"./web/files": "./src/web/files.ts",
+		"./web/host": "./src/web/host.ts",
+		"./web/keep-focus": "./src/web/keep-focus.ts",
+		"./web/markup": "./src/web/markup.ts",
+		"./web/options": "./src/web/options.ts",
+		"./web/primitives": "./src/web/primitives.ts",
+		"./web/takeover": "./src/web/takeover.ts"
 	},
 	"scripts": {
 		"docs": "bun docs/site/build.ts",
@@ -46,7 +63,6 @@
 		"check": "bun scripts/check.ts"
 	},
 	"devDependencies": {
-		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
 		"@types/node": "24.19.2",
 		"effect": "4.2.1",
 		"happy-dom": "^20.0.0",
@@ -55,13 +71,7 @@
 		"vitest": "5.1.1"
 	},
 	"peerDependencies": {
-		"@effect/ui": "*",
 		"effect": "^4.2.1"
-	},
-	"peerDependenciesMeta": {
-		"@effect/ui": {
-			"optional": true
-		}
 	},
 	"dependencies": {
 		"core-js": "3.52.0"

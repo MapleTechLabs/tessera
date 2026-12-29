@@ -3,7 +3,9 @@ import SwiftUI
 /// An element of a drawing: laid out as a view of its own would be, but drawn together with what is around it.
 ///
 /// SwiftUI needs as long for a view as this takes for a hundred elements, so all that only stands there is drawn.
-final class Flat {
+///
+/// Unchecked: only the layout and the canvas of one `FlatView` change it, and SwiftUI runs those one after another.
+final class Flat: @unchecked Sendable {
     enum Content {
         case box(TesseraLayout)
         case words(Lines)
@@ -194,13 +196,12 @@ extension Flat.Look {
     static func canDraw(_ style: TesseraStyle) -> Bool {
         guard style.material == nil, style.focusRing == nil else { return false }
         if style.shadows.isEmpty { return true }
-        return style.background?.a == 1 && !style.isFilledWithText
-            && style.shadows.allSatisfy { !$0.isInset && $0.spread == 0 }
+        return style.background?.a == 1 && style.shadows.allSatisfy { !$0.isInset && $0.spread == 0 }
     }
 
     fileprivate func drawBehind(_ context: GraphicsContext, _ frame: CGRect) {
         let path = style.corners.shape.path(in: frame)
-        if let fill = style.isFilledWithText ? current : style.background, fill.a > 0 {
+        if let fill = style.background, fill.a > 0 {
             for shadow in style.shadows.reversed() {
                 var cast = context
                 cast.addFilter(

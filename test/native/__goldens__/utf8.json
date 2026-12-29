@@ -3,7 +3,7 @@
 	"steps": [
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 1,
 				"ops": [
 					[
@@ -70,12 +70,11 @@
 				"    #text#2 \"Café 👩🏽‍💻 你好 é שלום\"",
 				"  ts:item#3 {badge=2,title=\"🧪 ünïcødé\"}"
 			],
-			"count": 4,
-			"detached": []
+			"count": 4
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 2,
 				"ops": [
 					[
@@ -94,8 +93,7 @@
 				"    #text#2 \"🇺🇦🏳️‍🌈\"",
 				"  ts:item#3 {badge=2,title=\"🧪 ünïcødé\"}"
 			],
-			"count": 4,
-			"detached": []
+			"count": 4
 		}
 	],
 	"inbound": [

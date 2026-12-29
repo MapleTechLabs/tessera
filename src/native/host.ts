@@ -5,7 +5,7 @@
  * Composed via `NativeTransport`, `NativeCapabilities`, and `CommandTimeout` services, with full
  * `Scope` lifecycle cleanup, typed `HostCommandError`s, Effect `Metric`s, and `Effect.fn` spans.
  */
-import { Renderer, type View } from "@effect/ui"
+import { Renderer, type View } from "effect/ui"
 import { Context, Duration, Effect, Layer, Metric, Queue, Result, Schema } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
 import { getStyleTokenOwners, isStyle, type Style } from "../style/style.ts"
@@ -74,7 +74,7 @@ export interface NativeNode extends Tessera.HostNode {
 	theme: AnyTheme | undefined
 	/** False once freed: its id is never reused, so a late event or command on it is dropped. */
 	live: boolean
-	/** Its parent in Swift's tree as last sent; undefined while detached or never inserted. */
+	/** Its parent in Swift's tree as last sent; undefined if never inserted. */
 	wireParent: NativeNode | undefined
 }
 
@@ -207,7 +207,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					)
 				}
 
-				const node = (tag: string, register = true): NativeNode => {
+				const node = (tag: string): NativeNode => {
 					const made: NativeNode = {
 						id: nextId++,
 						tag,
@@ -221,7 +221,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						live: true,
 						wireParent: undefined,
 					}
-					if (register) nodes.set(made.id, made)
+					nodes.set(made.id, made)
 					return made
 				}
 
@@ -527,7 +527,6 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						push(["text", made.id, text])
 						return made
 					},
-					createContainer: () => node("#container", false),
 					setText: (target, text) => {
 						if (target.text === text) return
 						target.text = text
@@ -542,13 +541,8 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						parent.children.splice(index < 0 ? parent.children.length : index, 0, child)
 						child.parent = parent
 						removed.delete(child)
-						if (parent.tag === "#container") {
-							child.wireParent = undefined
-							push(["detach", child.id])
-						} else {
-							child.wireParent = parent
-							push(["insert", parent.id, child.id, ref?.id ?? null])
-						}
+						child.wireParent = parent
+						push(["insert", parent.id, child.id, ref?.id ?? null])
 					},
 					remove: (gone) => {
 						unlink(gone)
@@ -699,7 +693,6 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						for (const child of at.children) {
 							if (child.wireParent === at) ops.push(["insert", at.id, child.id, null])
 						}
-						if (at.parent?.tag === "#container") ops.push(["detach", at.id])
 					}
 					const resent: Array<number> = []
 					for (const [request, op] of commandOps) {

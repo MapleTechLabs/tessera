@@ -3,7 +3,7 @@
 	"steps": [
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 1,
 				"ops": [
 					[
@@ -49,12 +49,11 @@
 				"#root#0",
 				"  ts:textField#1 {label=\"Name\",value={edit:0,rev:0,text:\"\"}} on[change,submit]"
 			],
-			"count": 2,
-			"detached": []
+			"count": 2
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 2,
 				"ops": [
 					[
@@ -77,12 +76,11 @@
 				"#root#0",
 				"  ts:textField#1 {label=\"Name\",value={edit:0,rev:3,text:\"hel\"}} on[change,submit]"
 			],
-			"count": 2,
-			"detached": []
+			"count": 2
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 3,
 				"ops": [
 					[
@@ -105,8 +103,7 @@
 				"#root#0",
 				"  ts:textField#1 {label=\"Name\",value={edit:1,rev:5,text:\"\"}} on[change,submit]"
 			],
-			"count": 2,
-			"detached": []
+			"count": 2
 		}
 	],
 	"inbound": [
