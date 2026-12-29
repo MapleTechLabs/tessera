@@ -1,5 +1,5 @@
-import { Renderer } from "@effect/ui"
-import { NativeScheduler } from "@mapletechlabs/tessera/native/scheduler"
+import { Renderer } from "effect/ui"
+import { NativeScheduler } from "../../src/native/scheduler.ts"
 import { Effect, Layer, Scheduler } from "effect"
 import { describe, expect, it } from "vitest"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"

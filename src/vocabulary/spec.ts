@@ -1,4 +1,4 @@
-import type * as View from "@effect/ui/View"
+import type * as View from "effect/ui/View"
 import { Schema } from "effect"
 import type { CommandName } from "../native/wire.ts"
 

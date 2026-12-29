@@ -2,7 +2,6 @@
 import type { NativeNode } from "../native/host.ts"
 import type { Json } from "../native/wire.ts"
 import type { ViewportState } from "../runtime.ts"
-import type { Rgba } from "../style/color.ts"
 import { StyleEngine, resolveLength, type ResolvedStyle } from "../style/engine.ts"
 import { getStyleTokenOwners, type GroupStateKey, type InteractionKey, type PrimitiveStateKey, type Style } from "../style/style.ts"
 import { type AnyTheme, getThemeData, layerThemes } from "../style/theme.ts"
@@ -106,38 +105,18 @@ const resolve = (
 }
 
 /** What an element's own props say about how it looks. They beat its style, as inline styles do on the web. */
-const readProps = (tag: string, prop: (name: string) => Json | undefined, out: Writable, color: Rgba | undefined) => {
-	const length = (name: string) => {
-		const value = prop(name)
-		return typeof value === "number" && value > 0 ? value : undefined
-	}
-	const [width, height] = [length("width"), length("height")]
-	if (tag === "ts:box" || tag === "ts:image") {
-		if (width !== undefined) out.width = width
-		if (height !== undefined) out.height = height
-	}
+const readProps = (tag: string, prop: (name: string) => Json | undefined, out: Writable) => {
 	if (tag === "ts:box") {
 		if (prop("hidden") === true) out.hidden ??= true
 		if (prop("grow") === true) out.grow = out.shrink = 1
-		const [columns, gap, padding, align, scroll] =
-			[length("columns"), length("gap"), length("padding"), prop("align"), prop("scroll")]
-		if (columns !== undefined) {
-			out.columns = columns
-			out.layout ??= "grid"
-		}
+		const [align, scroll] = [prop("align"), prop("scroll")]
 		if (prop("axis") === "horizontal" && out.layout !== "grid") out.layout = "row"
-		if (gap !== undefined) out.columnGap = out.rowGap = gap
-		if (padding !== undefined) out.paddingTop = out.paddingBottom = out.paddingStart = out.paddingEnd = padding
 		if (typeof align === "string") out.align = align as NonNullable<HostStyle["align"]>
 		if (scroll === "vertical") out.overflow = "scrollY"
 		if (scroll === "horizontal") out.overflow = "scrollX"
-		const fill = out.color ?? color
-		if (prop("fill") === true && fill) out.background = fill
 		out.layout ??= "column"
 	}
 	if (tag === "ts:text") {
-		const size = length("size")
-		if (size !== undefined) out.fontSize = size
 		if (prop("strong") === true) out.fontWeight = 700
 		if (prop("italic") === true) out.italic = true
 		if (prop("strike") === true) out.strike = true
@@ -159,7 +138,7 @@ export const styleOf = (
 	const themes = node.theme && around.themes.at(-1) !== node.theme ? [...around.themes, node.theme] : around.themes
 	const scheme = (node.theme && schemeOf(node.theme)) ?? around.scheme
 	const own = node.style ? resolve(node.style, { ...around, themes, scheme }, viewport, states) : {}
-	readProps(node.tag, prop, own, around.text.color)
+	readProps(node.tag, prop, own)
 
 	// A web button centres its words, whatever is around it. A link does not.
 	if (node.tag === "ts:pressable" && !prop("href")) own.textAlign ??= "center"

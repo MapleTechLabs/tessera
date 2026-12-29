@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { Tree } from "@mapletechlabs/tessera/native/tree"
+import { Tree } from "../../src/native/tree.ts"
 import {
 	decodeBatch,
 	decodeInbound,
@@ -21,7 +21,6 @@ interface Step {
 	readonly ops: ReadonlyArray<string>
 	readonly tree: ReadonlyArray<string>
 	readonly count: number
-	readonly detached: ReadonlyArray<number>
 }
 
 describe("wire goldens", () => {
@@ -41,7 +40,6 @@ describe("wire goldens", () => {
 			Effect.runSync(tree.apply(batch))
 			expect(tree.outline()).toEqual(step.tree)
 			expect(tree.count).toBe(step.count)
-			expect([...tree.detached].sort()).toEqual(step.detached)
 		}
 		for (const { message, decoded } of golden.inbound ?? [])
 			expect(describeInbound(Effect.runSync(decodeInbound(message)))).toBe(decoded)
@@ -57,7 +55,7 @@ describe("wire goldens", () => {
 	})
 
 	it("rejects a batch out of sequence", () => {
-		const exit = Effect.runSyncExit(new Tree().apply({ v: 3, seq: 2, ops: [] }))
+		const exit = Effect.runSyncExit(new Tree().apply({ v: 4, seq: 2, ops: [] }))
 		expect(Exit.isFailure(exit)).toBe(true)
 		if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain("out of order")
 	})

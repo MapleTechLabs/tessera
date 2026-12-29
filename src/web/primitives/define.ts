@@ -15,8 +15,6 @@ export interface Events {
 /** One `ts:*` element: its outer node, the node its children go in, and how it applies a prop. */
 export interface Primitive {
 	readonly tag: string
-	/** The renderer dispatches its own press payload instead of translating clicks. */
-	readonly handlesPress?: boolean
 	readonly outer: HTMLElement
 	readonly content: HTMLElement
 	readonly set: (name: string, value: Plain) => void
@@ -42,11 +40,9 @@ export interface Context {
 export interface WebPrimitive {
 	readonly key: string
 	readonly create: (context: Context) => Primitive
-	/** A placeholder its lane has not replaced yet: the runner reports it as not implemented. */
-	readonly stub?: true
 }
 
-/** Dispatch a typed primitive event from a custom Web primitive back into `@effect/ui`. */
+/** Dispatch a typed primitive event from a custom Web primitive back into `effect/ui`. */
 export const send = (primitive: Primitive, event: string, payload: Plain = {}): boolean => {
 	const handler = primitive.events?.handlers[event]
 	if (handler === undefined) return false

@@ -1,6 +1,6 @@
 {
   "initial": {
-    "v": 3,
+    "v": 4,
     "seq": 1,
     "ops": [
       [
@@ -1212,13 +1212,7 @@
         0,
         {
           "$themes": {
-            "kit-light-i1l1a4": {
-              "colorScheme": "light",
-              "id": "kit-light-i1l1a4",
-              "name": "kit-light",
-              "parentId": "uu3awt"
-            },
-            "uu3awt": {
+            "19ywrne": {
               "color": {
                 "accent": {
                   "dark": [
@@ -1995,7 +1989,7 @@
                   1
                 ]
               },
-              "id": "uu3awt",
+              "id": "19ywrne",
               "material": {
                 "popover": {
                   "fallback": {
@@ -2532,6 +2526,12 @@
                 "regular": 400,
                 "semibold": 600
               }
+            },
+            "kit-light-thhf1g": {
+              "colorScheme": "light",
+              "id": "kit-light-thhf1g",
+              "name": "kit-light",
+              "parentId": "19ywrne"
             }
           }
         }
@@ -3160,7 +3160,7 @@
         1,
         {
           "style": 23,
-          "theme": "kit-light-i1l1a4"
+          "theme": "kit-light-thhf1g"
         }
       ],
       [
@@ -3179,7 +3179,7 @@
     1
   ],
   "updated": {
-    "v": 3,
+    "v": 4,
     "seq": 2,
     "ops": [
       [
@@ -3339,19 +3339,7 @@
         0,
         {
           "$themes": {
-            "kit-dark-svr0bw": {
-              "colorScheme": "dark",
-              "id": "kit-dark-svr0bw",
-              "name": "kit-dark",
-              "parentId": "uu3awt"
-            },
-            "kit-light-i1l1a4": {
-              "colorScheme": "light",
-              "id": "kit-light-i1l1a4",
-              "name": "kit-light",
-              "parentId": "uu3awt"
-            },
-            "uu3awt": {
+            "19ywrne": {
               "color": {
                 "accent": {
                   "dark": [
@@ -4128,7 +4116,7 @@
                   1
                 ]
               },
-              "id": "uu3awt",
+              "id": "19ywrne",
               "material": {
                 "popover": {
                   "fallback": {
@@ -4665,6 +4653,18 @@
                 "regular": 400,
                 "semibold": 600
               }
+            },
+            "kit-dark-v12a9g": {
+              "colorScheme": "dark",
+              "id": "kit-dark-v12a9g",
+              "name": "kit-dark",
+              "parentId": "19ywrne"
+            },
+            "kit-light-thhf1g": {
+              "colorScheme": "light",
+              "id": "kit-light-thhf1g",
+              "name": "kit-light",
+              "parentId": "19ywrne"
             }
           }
         }
@@ -4729,7 +4729,7 @@
         "props",
         1,
         {
-          "theme": "kit-dark-svr0bw"
+          "theme": "kit-dark-v12a9g"
         }
       ]
     ]

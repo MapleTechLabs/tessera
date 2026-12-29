@@ -6,9 +6,8 @@
  * - Enforces automatic `disabled` inertness across all interaction & group states.
  * - Matches the exact canonical tier order used by Web atomic CSS and SwiftUI.
  */
-import { mixOklab, mixSrgbRgba, parseColor, sameRgba, toHex, transparent, withAlpha, type Rgba } from "./color.ts"
+import { mixOklab, mixSrgbRgba, sameRgba, toHex, transparent, withAlpha, type Rgba } from "./color.ts"
 import {
-	conditionKey,
 	type AlignValue,
 	type BorderStyleValue,
 	type CanonicalDeclarations,
@@ -25,17 +24,21 @@ import {
 	type OverflowWrapValue,
 	type PrimitiveStateKey,
 	type Style,
-	type StyleEntry,
 	type TextAlignValue,
 	type TextWrapValue,
 	type WhiteSpaceValue,
 } from "./style.ts"
-import { getThemeData, resolveColorExpr, type AnyTheme, type RuntimeColorOverrides } from "./theme.ts"
+import {
+	foldColorExpr,
+	getThemeData,
+	resolveColorExpr,
+	type AnyTheme,
+	type ColorTarget,
+	type RuntimeColorOverrides,
+} from "./theme.ts"
 import { getTokenData, type TokenSchema, type TokenSystem, type TokenSystemData } from "./tokens.ts"
 import {
-	isColorOp,
 	isSpringSpec,
-	isThemedColor,
 	isTokenRef,
 	springToCssLinear,
 	type ColorInput,
@@ -44,7 +47,6 @@ import {
 	type GridColumnsDef,
 	type HostDeclarations,
 	type Length,
-	type LinearGradient,
 	type MaxSizeLength,
 	type MixSpace,
 	type PinDef,
@@ -54,7 +56,6 @@ import {
 	type SpringSpec,
 	type StyleColor,
 	type TokenRef,
-	type TransitionSpec,
 } from "./values.ts"
 
 // ---------------------------------------------------------------------------
@@ -147,75 +148,20 @@ const simplifyMix = (a: SymbolicColor, b: SymbolicColor, t: number, space: MixSp
 	return { kind: "mix", a, b, t, space }
 }
 
+const symbolicTarget: ColorTarget<SymbolicColor> = {
+	literal: makeRgbaSymbolic,
+	host: (token, light, dark) => ({ kind: "host", token, fallback: { light, dark } }),
+	themed: (light, dark) => (sameSymbolic(light, dark) ? light : { kind: "themed", light, dark }),
+	alpha: simplifyAlpha,
+	mix: simplifyMix,
+}
+
 export const resolveSymbolicExpr = (
 	expr: ColorInput,
 	scheme: ColorScheme | "both",
 	data: TokenSystemData,
 	overrides?: RuntimeColorOverrides,
-	seen = new Set<string>(),
-): SymbolicColor => {
-	if (typeof expr === "string") return makeRgbaSymbolic(parseColor(expr))
-	if (isThemedColor(expr)) {
-		if (scheme === "both") {
-			const light = resolveSymbolicExpr(expr.light, "light", data, overrides, seen)
-			const dark = resolveSymbolicExpr(expr.dark, "dark", data, overrides, seen)
-			return sameSymbolic(light, dark) ? light : { kind: "themed", light, dark }
-		}
-		return resolveSymbolicExpr(scheme === "light" ? expr.light : expr.dark, scheme, data, overrides, seen)
-	}
-	if (isTokenRef(expr)) {
-		if (expr.$token === "palette") {
-			const raw = overrides?.palette?.[expr.name] ?? data.palette[expr.name]
-			if (raw === undefined) throw new Error(`Unknown palette token: ${expr.name}`)
-			return makeRgbaSymbolic(parseColor(raw))
-		}
-		if (expr.$token === "hostColor") {
-			const def = data.hostColor[expr.name]
-			if (def === undefined) throw new Error(`Unknown hostColor token: ${expr.name}`)
-			return {
-				kind: "host",
-				token: expr.name,
-				fallback: { light: parseColor(def.light), dark: parseColor(def.dark) },
-			}
-		}
-		if (expr.$token === "color") {
-			if (scheme !== "both") {
-				const direct = scheme === "light" ? overrides?.light?.[expr.name] : overrides?.dark?.[expr.name]
-				if (direct !== undefined) return makeRgbaSymbolic(parseColor(direct))
-			}
-			if (seen.has(expr.name)) throw new Error(`Cyclic color token reference: ${expr.name}`)
-			const def = data.color[expr.name]
-			if (def === undefined) throw new Error(`Unknown color token: ${expr.name}`)
-			const nextSeen = new Set(seen)
-			nextSeen.add(expr.name)
-			if (scheme === "both") {
-				const light =
-					overrides?.light?.[expr.name] !== undefined
-						? makeRgbaSymbolic(parseColor(overrides.light[expr.name]!))
-						: resolveSymbolicExpr(def, "light", data, overrides, nextSeen)
-				const dark =
-					overrides?.dark?.[expr.name] !== undefined
-						? makeRgbaSymbolic(parseColor(overrides.dark[expr.name]!))
-						: resolveSymbolicExpr(def, "dark", data, overrides, nextSeen)
-				return sameSymbolic(light, dark) ? light : { kind: "themed", light, dark }
-			}
-			return resolveSymbolicExpr(def, scheme, data, overrides, nextSeen)
-		}
-		return { kind: "transparent" }
-	}
-	if (isColorOp(expr)) {
-		if (expr.$op === "alpha") {
-			return simplifyAlpha(resolveSymbolicExpr(expr.of, scheme, data, overrides, seen), expr.alpha)
-		}
-		return simplifyMix(
-			resolveSymbolicExpr(expr.a, scheme, data, overrides, seen),
-			resolveSymbolicExpr(expr.b, scheme, data, overrides, seen),
-			expr.t,
-			expr.space,
-		)
-	}
-	return { kind: "transparent" }
-}
+): SymbolicColor => foldColorExpr(expr, scheme, data, overrides, symbolicTarget)
 
 // ---------------------------------------------------------------------------
 // Resolved Style Shape

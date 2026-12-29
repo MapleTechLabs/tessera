@@ -172,12 +172,6 @@ export interface BrandedTheme<Brand extends string = string, S extends TokenSche
 	) => BrandedTheme<Brand, S>
 }
 
-export type BrandedThemeInput<Brand extends string = string, S extends TokenSchema = TokenSchema> =
-	| BrandedTheme<Brand, S>
-	| false
-	| null
-	| undefined
-
 // ---------------------------------------------------------------------------
 // Strict Value & Declaration Types (Zero Raw Literals)
 // ---------------------------------------------------------------------------

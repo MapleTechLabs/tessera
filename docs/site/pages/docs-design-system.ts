@@ -1,6 +1,6 @@
 /**
  * Main Docs — Strict Design Systems (`design-system.html`).
- * Documents PR #16's `DesignSystem.make`, `bindDesignSystem`, named scales,
+ * Documents `DesignSystem.make`, `bindDesignSystem`, named scales,
  * layout-only overrides (`ds.layout`), and `WebHost.layer({ designSystem })` runtime auditing.
  */
 import { renderPage, type TocItem } from "../layout.ts"
@@ -144,7 +144,7 @@ export const styles = kit.createStyles({
 				[inlineCode("ds.makeTheme(overrides)"), "`BrandedTheme<Brand, S>`", "Creates a branded sparse delta theme."],
 				[inlineCode("ds.validateStyle / assertStyle"), "`Style => StyleIssue[]` / `void`", "Runtime audit returning issues or throwing `StyleContractError`."],
 				[inlineCode("ds.isStyle / isLayoutStyle / isTheme"), "Type guards", "Runtime brand membership checks."],
-				[inlineCode("ds.screen / ds.compose"), "Bound `strictPrimitives` builders", "Strips raw px props (`box.padding/gap/width/height`, `text.size`, `image.width/height`)."],
+				[inlineCode("ds.screen / ds.compose"), "Builders bound to the system", "`.style(...)` and `.theme(...)` take only its own styles and themes."],
 				[inlineCode("ds.component(opts)"), "`{ props, events?, styleSlot?: \"layout\"|\"full\"|\"none\", children?: \"elements\"|\"text\"|\"none\", view }`", "Defaults to `styleSlot: \"layout\"` so callers cannot repaint component internals."],
 				[inlineCode("ds.mount(screen, props, container)"), "Type-safe `Renderer.mount`", "Compile-time rejects screens not created with `ds.screen(...)`."],
 			],
@@ -227,7 +227,7 @@ PrimaryButton(
 			{
 				label: "WebHost Auditing",
 				lang: "ts",
-				code: `import { Renderer } from "@effect/ui"
+				code: `import { Renderer } from "effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { kit } from "@mapletechlabs/tessera/kit/style"
 import { Effect } from "effect"

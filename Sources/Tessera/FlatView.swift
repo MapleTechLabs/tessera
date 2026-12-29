@@ -243,7 +243,7 @@ private struct Maker {
               node.sheet?.states.isDisjoint(with: [.hover, .press, .focus, .focusWithin]) != false,
               // A restyle may move what its own style does not.
               node.sheet?.properties.isDisjoint(with: Maker.moving) != false, !style.isMoved,
-              Flat.Look.canDraw(style), !(style.isFilledWithText && element.textStyle.color == nil),
+              Flat.Look.canDraw(style),
               !(style.textBorder != nil && element.textStyle.color == nil)
         else { return false }
         switch node.tag {

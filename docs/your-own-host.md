@@ -13,7 +13,7 @@ You write one function that draws. Tessera runs the screen, keeps the elements u
 ## In the same JavaScript
 
 ```ts
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { Host, type HostElement } from "@mapletechlabs/tessera/host"
 import { Effect } from "effect"
 

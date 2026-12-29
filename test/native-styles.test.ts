@@ -62,7 +62,7 @@ describe("styles on the wire", () => {
 			Effect.gen(function* () {
 				const whole = { e: [{ c: {}, d: { width: 10 } }] }
 				yield* harness.tree.apply({
-					v: 3,
+					v: 4,
 					seq: 1,
 					ops: [
 						["create", 1, "ts:box"],

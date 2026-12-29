@@ -1,7 +1,7 @@
 /**
  * Tessera Kit overlay, menu, picker, command & toast components:
- * Dialog, AlertDialog, Sheet, Drawer, Popover, Tooltip, PreviewCard / HoverCard,
- * Menu / DropdownMenu, ContextMenu, Select, Combobox, Autocomplete, Command, Toast.
+ * Dialog, AlertDialog, Sheet, Drawer, Popover, Tooltip, PreviewCard,
+ * Menu, ContextMenu, Select, Combobox, Autocomplete, Command, Toast.
  *
  * Every component expands strictly to Tessera's 5 core primitives (`box`, `text`,
  * `pressable`, `image`, `input`) and runs identically on WebHost and SwiftUI TesseraHost.
@@ -108,8 +108,6 @@ export const DialogPopup = kitComponent<
 	},
 })
 
-export const DialogContent = DialogPopup
-
 export const Dialog = kitComponent<DialogProps, { readonly dismiss: typeof Schema.Void }>({
 	name: "Dialog",
 	events: { dismiss: Schema.Void },
@@ -196,8 +194,6 @@ export const AlertDialogPopup = kitComponent<
 	view: (_, p, on) => DialogPopup({ open: p.open, title: p.title, persistent: true, children: p.children }, on),
 })
 
-export const AlertDialogContent = AlertDialogPopup
-
 export interface AlertDialogProps {
 	readonly open: boolean
 	readonly title: string
@@ -264,8 +260,6 @@ export const SheetPopup = kitComponent<
 		return modal.children(p.open && p.children)
 	},
 })
-
-export const SheetContent = SheetPopup
 
 export interface SheetProps {
 	readonly open: boolean
@@ -358,8 +352,6 @@ export const DrawerPopup = kitComponent<
 		return modal.children(p.open && p.showBar !== false && DrawerBar(), p.open && p.children)
 	},
 })
-
-export const DrawerContent = DrawerPopup
 
 export interface DrawerProps {
 	readonly open: boolean
@@ -456,8 +448,6 @@ export const PopoverPopup = kitComponent<
 	},
 })
 
-export const PopoverContent = PopoverPopup
-
 export interface PopoverProps {
 	readonly open: boolean
 	readonly title?: string | undefined
@@ -505,7 +495,7 @@ export const Popover = kitComponent<PopoverProps, { readonly dismiss: typeof Sch
 })
 
 // ---------------------------------------------------------------------------
-// Tooltip & PreviewCard / HoverCard
+// Tooltip & PreviewCard
 // ---------------------------------------------------------------------------
 
 export const TooltipTrigger = kitComponent<ContainerProps>({
@@ -517,8 +507,6 @@ export const TooltipPopup = kitComponent<{ readonly label: string }>({
 	name: "TooltipPopup",
 	view: (h, p) => h.box.style(kitStyles.tooltipPopup).children(h.text(p.label)),
 })
-
-export const TooltipContent = TooltipPopup
 
 export interface TooltipProps {
 	readonly label: string
@@ -557,7 +545,6 @@ export const PreviewCardTrigger = kitComponent<
 })
 
 export const PreviewCardPopup = PopoverPopup
-export const PreviewCardContent = PopoverPopup
 
 export interface PreviewCardProps {
 	readonly open: boolean
@@ -573,12 +560,8 @@ export const PreviewCard = kitComponent<PreviewCardProps>({
 			.children(p.trigger, p.open && PreviewCardPopup({ open: p.open, children: p.children })),
 })
 
-export const HoverCard = PreviewCard
-export const HoverCardTrigger = PreviewCardTrigger
-export const HoverCardContent = PreviewCardPopup
-
 // ---------------------------------------------------------------------------
-// Menu / DropdownMenu & ContextMenu
+// Menu & ContextMenu
 // ---------------------------------------------------------------------------
 
 export const MenuTrigger = kitComponent<
@@ -604,8 +587,6 @@ export const MenuPopup = kitComponent<ContainerProps>({
 	view: (h, p) => h.box.style(kitStyles.menuPopup).children(p.children),
 })
 
-export const MenuContent = MenuPopup
-
 export const MenuGroup = kitComponent<ContainerProps>({
 	name: "MenuGroup",
 	view: (h, p) => h.box.style(kitStyles.stack({ gap: 0 })).children(p.children),
@@ -615,8 +596,6 @@ export const MenuGroupLabel = kitComponent<{ readonly text: string }>({
 	name: "MenuGroupLabel",
 	view: (h, p) => h.text.style(kitStyles.menuGroupLabel).children(p.text),
 })
-
-export const MenuLabel = MenuGroupLabel
 
 export const MenuShortcut = kitComponent<{ readonly keys: string }>({
 	name: "MenuShortcut",
@@ -729,17 +708,6 @@ export const Menu = kitComponent<MenuProps, { readonly dismiss: typeof Schema.Vo
 	},
 })
 
-export const DropdownMenu = Menu
-export const DropdownMenuTrigger = MenuTrigger
-export const DropdownMenuContent = MenuPopup
-export const DropdownMenuGroup = MenuGroup
-export const DropdownMenuLabel = MenuGroupLabel
-export const DropdownMenuItem = MenuItem
-export const DropdownMenuCheckboxItem = MenuCheckboxItem
-export const DropdownMenuRadioItem = MenuRadioItem
-export const DropdownMenuSeparator = MenuSeparator
-export const DropdownMenuShortcut = MenuShortcut
-
 // ContextMenu (right-click on Web + long-press on SwiftUI via `pressable.on("longPress")`)
 export const ContextMenuTrigger = kitComponent<
 	{ readonly label?: string | undefined; readonly children?: KitNode<any> | undefined },
@@ -755,7 +723,6 @@ export const ContextMenuTrigger = kitComponent<
 })
 
 export const ContextMenuPopup = MenuPopup
-export const ContextMenuContent = MenuPopup
 export const ContextMenuGroup = MenuGroup
 export const ContextMenuGroupLabel = MenuGroupLabel
 export const ContextMenuItem = MenuItem
@@ -836,7 +803,6 @@ export const SelectTrigger = kitComponent<
 })
 
 export const SelectPopup = MenuPopup
-export const SelectContent = MenuPopup
 export const SelectGroup = MenuGroup
 export const SelectGroupLabel = MenuGroupLabel
 export const SelectSeparator = MenuSeparator

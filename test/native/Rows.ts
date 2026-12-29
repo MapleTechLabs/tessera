@@ -1,5 +1,5 @@
 /** Keyed rows to select, reorder and remove, for the wire goldens. */
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { App } from "./app.ts"
 

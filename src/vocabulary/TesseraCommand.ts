@@ -5,7 +5,7 @@
  * Each command runs after the render commit and returns `Result.Result<Receipt, HostCommandError>`
  * so screens handle both verified receipts and typed failures uniformly.
  */
-import { Command, Renderer } from "@effect/ui"
+import { Command, Renderer } from "effect/ui"
 import { Effect, Option, type Result, Schema } from "effect"
 import {
 	type FocusReceipt,
@@ -21,7 +21,7 @@ import {
 	type SelectionReceipt,
 } from "./Tessera.ts"
 
-declare module "@effect/ui/Command" {
+declare module "effect/ui/Command" {
 	interface FrameworkServices {
 		readonly TesseraHost: ElementCommands
 	}
@@ -33,7 +33,7 @@ export type CommandResult<A> = Result.Result<A, HostCommandError>
  * Effect UI runs a Command marked so after the render commits (its `HtmlCommand`s are). The mark is a
  * registered symbol, not yet public API: a host's own commands need it as much as the DOM's do.
  */
-const onCommit = Symbol.for("@effect/ui/Command/onCommit")
+const onCommit = Symbol.for("effect/ui/Command/onCommit")
 export const afterCommit = <const In extends Command.ArgsInput>(args: In): { readonly args: In } =>
 	// SAFETY: the options object `Command.make` reads, with the runtime's on-commit mark beside `args`.
 	({ args, [onCommit]: true }) as { readonly args: In }

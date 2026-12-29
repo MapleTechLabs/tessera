@@ -2,7 +2,7 @@
 import {
 	annotation,
 	ANNOTATIONS_PROP,
-	HzBuilder,
+	TesseraBuilder,
 	InvalidAnnotationNameError,
 	InvalidAnnotationTargetError,
 	InvalidAnnotationValueError,
@@ -34,7 +34,7 @@ it("refuses a bad name, and values JSON would change", () => {
 })
 
 it("adds to a copy of the element and checks the value and the element", () => {
-	const base = new HzBuilder<never, never, "screen">("ts:screen")
+	const base = new TesseraBuilder<never, never, "screen">("ts:screen")
 	const first = base.annotate(title, "large")
 	expect(base.elementProps).toEqual({})
 	expect(first.elementProps.annotations).toEqual({ "probe.title": "large" })

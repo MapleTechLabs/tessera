@@ -4,7 +4,7 @@
  */
 import { Effect, Result, Schema } from "effect"
 
-export const WIRE_VERSION = 3 as const
+export const WIRE_VERSION = 4 as const
 
 export type Json = null | boolean | number | string | ReadonlyArray<Json> | { readonly [key: string]: Json }
 
@@ -28,7 +28,6 @@ const InsertOp = Schema.Tuple([
 ])
 const RemoveOp = Schema.Tuple([Schema.Literal("remove"), NonNegativeInt])
 const EventsOp = Schema.Tuple([Schema.Literal("events"), NonNegativeInt, Schema.Array(Schema.String)])
-const DetachOp = Schema.Tuple([Schema.Literal("detach"), NonNegativeInt])
 const CommandOp = Schema.Tuple([
 	Schema.Literal("command"),
 	NonNegativeInt,
@@ -50,16 +49,14 @@ export const RawOp = Schema.Union([
 	InsertOp,
 	RemoveOp,
 	EventsOp,
-	DetachOp,
 	CommandOp,
 	StyleOp,
 ])
 
 /**
- * Ids are the host's; 0 is the root container. A text node is `create` with tag `#text`, a kept-alive
- * container `#container`. `props` carries only changed keys and `null` deletes one; a `controlled` prop
- * (`value {text, rev, edit}`) never goes back in revision. `remove` frees the whole subtree; `insert` of
- * an existing or detached id moves it; `detach` takes a subtree out of the tree and keeps it alive.
+ * Ids are the host's; 0 is the root container. A text node is `create` with tag `#text`. `props` carries
+ * only changed keys and `null` deletes one; a `controlled` prop (`value {text, rev, edit}`) never goes back in
+ * revision. `remove` frees the whole subtree, and `insert` of an existing id moves it.
  *
  * `style` gives a style a number of its own, once and before the first element with it: most elements of a
  * page share theirs. A `style` prop is that number, or `{s, d}` with the values set while rendering in `d`.
@@ -71,7 +68,6 @@ export type Op =
 	| readonly ["insert", parent: number, id: number, before: number | null]
 	| readonly ["remove", id: number]
 	| readonly ["events", id: number, names: ReadonlyArray<string>]
-	| readonly ["detach", id: number]
 	/** `patience` is in milliseconds, where the caller waits for another time than `CommandTimeout` says. */
 	| readonly ["command", request: number, id: number, name: CommandName, args: Json, patience?: number]
 	| readonly ["style", style: number, declared: { readonly e: ReadonlyArray<Json> }]
@@ -240,8 +236,6 @@ export const describeOp = (op: Op): string => {
 			return `remove ${op[1]}`
 		case "events":
 			return `events ${op[1]} [${op[2].join(",")}]`
-		case "detach":
-			return `detach ${op[1]}`
 		case "command":
 			return `command ${op[1]} ${op[2]} ${op[3]} ${describe(op[4])}`
 		case "style":

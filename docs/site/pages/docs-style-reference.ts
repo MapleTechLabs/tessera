@@ -4,7 +4,7 @@
  * state/environment/group nesting, color/length/motion expressions, `StyleEngine`, and error classes.
  */
 import { renderPage, type TocItem } from "../layout.ts"
-import { apiTable, callout, codeTabs, inlineCode, section } from "../ui.ts"
+import { apiTable, codeTabs, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
 	{ id: "layout-sizing", label: "Layout & Sizing" },
@@ -116,7 +116,7 @@ export const buildDocsStyleReference = (): string => {
 				[inlineCode("objectFit / objectPosition"), "`\"cover\" | \"contain\" | \"fill\" | \"none\"`, `string`", "Media scaling inside `h.image`."],
 				[inlineCode("cursor"), "`\"auto\" | \"default\" | \"pointer\" | \"text\" | \"not-allowed\" | \"grab\" | \"grabbing\" | \"ew-resize\" | \"ns-resize\" | \"col-resize\" | \"row-resize\"`", "Web pointer cursor."],
 				[inlineCode("transition"), "`TokenRef<\"duration\"> | SpringSpec | { property?, duration, easing? } | null`", "`property`: `\"colors\" | \"opacity\" | \"transform\" | \"shadow\" | \"layout\" | \"all\"` (or array). Springs compile to CSS `linear(...)` + SwiftUI `.spring(...)`."],
-				[inlineCode("motion"), "`{ enter?, exit?, loop?, pop?, countUp?, countDown? }`", "Binds `TokenRef<\"motion\">` keyframe presets to lifecycle triggers (`null` clears)."],
+				[inlineCode("motion"), "`{ enter?, loop? }`", "Binds `TokenRef<\"motion\">` keyframe presets to lifecycle triggers (`null` clears)."],
 				[inlineCode("host"), "`{ web?: Record<string, string | number>, swift?: Record<string, unknown> }`", "Typed escape hatch for host-only properties (forbidden in a strict `DesignSystem`)."],
 			],
 		),
@@ -182,7 +182,7 @@ const heroPill = style({
 				[inlineCode("engine.resolveColor / resolvePair"), "Resolves a single token ref to `Rgba` / `SymbolicColor` or `{ light, dark }` sRGB pair."],
 				[inlineCode("engine.withOverrides(overrides)"), "Returns a derived engine with runtime color/palette overrides."],
 				[inlineCode("validateTokens / validateTokensResult"), "Validates token definitions (cycle detection, contrast/color syntax, broken refs) returning `Effect` or `Result`."],
-				[inlineCode("stylePropsFields"), "`{ style: optional(StyleInput), theme: optional(ThemeInput), group: optional(GroupInput) }` for `@effect/ui` `Schema.Struct`."],
+				[inlineCode("stylePropsFields"), "`{ style: optional(StyleInput), theme: optional(ThemeInput), group: optional(GroupInput) }` for `effect/ui` `Schema.Struct`."],
 				[inlineCode("StyleValidationError / StyleContractError / ArtifactDecodeError"), "Tagged Effect errors (`formatStyleIssue(issue)` formats human-readable diagnostics)."],
 			],
 		) +

@@ -1,11 +1,11 @@
-import * as R from "@mapletechlabs/tessera/native/revisions"
-import { Tree } from "@mapletechlabs/tessera/native/tree"
+import * as R from "../../src/native/revisions.ts"
+import { Tree } from "../../src/native/tree.ts"
 import { WIRE_VERSION as v, type Batch } from "@mapletechlabs/tessera/native/wire"
 import { Duration, Effect, Exit, Fiber, Layer, Result, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { expect, it, vi } from "vitest"
 import { type AnyExtension, CommandTimeout, extension, ElementCommands } from "@mapletechlabs/tessera"
-import { linkExtensions } from "@mapletechlabs/tessera/native/capabilities"
+import { linkExtensions } from "../../src/native/capabilities.ts"
 import { NativeHost, NativeTestHarness, NativeTransport } from "@mapletechlabs/tessera/native/host"
 import { nativeHostLayer, nativeHostTestLayer } from "./app.ts"
 
@@ -204,7 +204,7 @@ it.each([
 	}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 })
 
-it("never reparents the root into a detached tree", () => {
+it("never puts the root into another node", () => {
 	const tree = new Tree()
 	expect(
 		Exit.isFailure(

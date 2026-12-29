@@ -3,7 +3,7 @@
 	"steps": [
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 1,
 				"ops": [
 					[
@@ -130,12 +130,11 @@
 				"    ts:richText#2 {blocks=[[0,[\"Ship it \",[1,\"@Grace\",\"u2\"],\", see \",[2,\"the doc\",\"https://example.com/d\"]]],[1,\"bun run test\",\"sh\"]]} on[pressLink,pressMention]",
 				"    ts:menu#3 {entries=[{entries:[{icon:\"volume-mute\",id:\"mute\",label:\"Mute\"}]}]}"
 			],
-			"count": 4,
-			"detached": []
+			"count": 4
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 2,
 				"ops": [
 					[
@@ -163,12 +162,11 @@
 				"    ts:richText#2 {blocks=[[0,[\"Updated\"]]]} on[pressLink,pressMention]",
 				"    ts:menu#3 {entries=[{entries:[{icon:\"volume-mute\",id:\"mute\",label:\"Mute\"}]}]}"
 			],
-			"count": 4,
-			"detached": []
+			"count": 4
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 3,
 				"ops": [
 					[
@@ -189,8 +187,7 @@
 				"    ts:richText#2 {blocks=[[0,[\"Updated\"]]]} on[pressLink,pressMention]",
 				"    ts:menu#3"
 			],
-			"count": 4,
-			"detached": []
+			"count": 4
 		}
 	]
 }

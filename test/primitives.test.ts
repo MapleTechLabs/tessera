@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { component, compose, extendPrimitives, screen } from "@mapletechlabs/tessera"
+import { style } from "@mapletechlabs/tessera/style"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { expect, it } from "vitest"
@@ -50,10 +51,9 @@ const Form = screen({
 	view: (h, model) =>
 		h.box
 			.axis("horizontal")
-			.gap(6)
-			.padding(10)
+			.style(style({ gap: 6 }))
 			.children(
-				h.image.src("https://example.invalid/person.png").alt("Portrait").width(44).height(44),
+				h.image.src("https://example.invalid/person.png").alt("Portrait").style(style({ width: 44, height: 44 })),
 				Editor(
 					{ value: model.value },
 					{
@@ -73,9 +73,8 @@ it("composes typed views and forwards edits and submissions on the default host"
 			yield* Renderer.mount(Form, {}, root)
 			yield* Effect.sleep("30 millis")
 			const box = root.querySelector<HTMLElement>("[data-ts=box]")!
-			expect(box.style.flexDirection).toBe("row")
-			expect(box.style.gap).toBe("6px")
-			expect(box.style.padding).toBe("10px")
+			expect(getComputedStyle(box).flexDirection).toBe("row")
+			expect(getComputedStyle(box).rowGap).toBe("6px")
 			expect(box.querySelector("img")?.alt).toBe("Portrait")
 			const input = box.querySelector("input")!
 			expect(input.value).toBe("Ada")

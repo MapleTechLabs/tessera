@@ -1,9 +1,8 @@
 /**
- * The native host under a real mount: kept-alive children cross as `detach`, removed subtrees leave
- * the host, inbound messages coalesce into one batch, and extensions cross with typed props.
+ * The native host under a real mount: removed subtrees leave the host, inbound messages coalesce into one batch, and extensions cross with typed props.
  */
-import { Renderer, UiSchema } from "@effect/ui"
-import type { Tree } from "@mapletechlabs/tessera/native/tree"
+import { Renderer, UiSchema } from "effect/ui"
+import type { Tree } from "../../src/native/tree.ts"
 import type { Batch, Op } from "@mapletechlabs/tessera/native/wire"
 import { Effect, Schema, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
@@ -56,65 +55,7 @@ const find = (native: NativeHostShape, tag: string, title?: string): NativeNode 
 			(title === undefined || node.sent.get("title")?.json === JSON.stringify(title)),
 	)!
 
-const Panel = App.component({
-	name: "Panel",
-	props: Schema.Struct({ label: Schema.String }),
-	model: Schema.Struct({}),
-	message: Schema.Never,
-}).make({
-	init: () => ({}),
-	update: {},
-	view: (h) => h.section.title(h.props.label).children(h.item.title(`${h.props.label} row`)),
-})
-
-const TabsMessage = UiSchema.TaggedEnum({ Switched: { tab: Schema.String } })
-const Tabs = App.component({
-	name: "Tabs",
-	props: Schema.Struct({}),
-	model: Schema.Struct({ tab: Schema.String }),
-	message: TabsMessage,
-}).make({
-	init: () => ({ tab: "a" }),
-	update: { Switched: ($, { tab }) => $.evolve({ tab }) },
-	view: (h, model) =>
-		h.screen
-			.title("Tabs")
-			.children(
-				model.tab === "a"
-					? h.keepAlive((s) => Panel(s, { key: "a", props: { label: "A" } }))
-					: h.keepAlive((s) => Panel(s, { key: "b", props: { label: "B" } })),
-			),
-})
-
 describe("native host under a mount", () => {
-	it("detaches a kept-alive child and moves it back without creating it again", async () => {
-		await session(
-			(native) => Renderer.mount(Tabs, {}, native.container),
-			async ({ native, tree, root, batches }) => {
-				const send = root.send
-				batches()
-				const a = find(native, "ts:section", "A")
-				send(TabsMessage.Switched({ tab: "b" }))
-				await settle()
-				const away = ops(batches())
-				expect(away).toContainEqual(["detach", a.id])
-				expect(tree.detached.has(a.id)).toBe(true)
-				expect(away.some((op) => op[0] === "create" && op[2] === "#container")).toBe(false)
-
-				send(TabsMessage.Switched({ tab: "a" }))
-				await settle()
-				const back = ops(batches())
-				const b = find(native, "ts:section", "B")
-				expect(back).toEqual([
-					["insert", find(native, "ts:screen").id, a.id, b.id],
-					["detach", b.id],
-				])
-				expect(tree.detached.has(a.id)).toBe(false)
-				expect(tree.outline().some((line) => line.includes('"A row"'))).toBe(true)
-			},
-		)
-	})
-
 	it("frees a removed row's subtree in the host and in the tree", async () => {
 		await session(
 			(native) => Renderer.mount(Rows, {}, native.container),

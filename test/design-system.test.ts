@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Renderer, UiSchema } from "@effect/ui"
+import { Renderer, UiSchema } from "effect/ui"
 import { bindDesignSystem, screen } from "@mapletechlabs/tessera"
 import {
 	alpha,
@@ -182,13 +182,10 @@ describe("DesignSystem.make strict token enforcement", () => {
 			expect(() => host.createElement("ts:box", { style: style({ background: "#ff00ff" }) })).toThrow(
 				StyleContractError,
 			)
-			expect(() => host.createElement("ts:box", { padding: 13 })).toThrow(StyleContractError)
-			expect(() => host.createElement("ts:text", { size: 15 })).toThrow(StyleContractError)
 			expect(() => host.createElement("ts:box", { theme: foreignTheme })).toThrow(StyleContractError)
 
 			const valid = host.createElement("ts:box", { style: kitStyles.card })
 			expect(() => host.setProp(valid, "style", style({ background: "#123456" }))).toThrow(StyleContractError)
-			expect(() => host.setProp(valid, "padding", 9)).toThrow(StyleContractError)
 		}).pipe(Effect.provide(WebHost.layer({ designSystem: kit })), Effect.scoped, Effect.runPromise)
 
 		// WebHost.layer({ designSystem: kit, onStyleViolation }) catches an agent bypassing types in a full screen mount
@@ -203,7 +200,7 @@ describe("DesignSystem.make strict token enforcement", () => {
 			view: (h) => h.box.style(style({ background: "#ff00ff" })).children(h.text("rogue")),
 		})
 
-		const violations1: StyleContractError[] = []
+		const violations: StyleContractError[] = []
 		const root = document.createElement("div")
 		document.body.append(root)
 		try {
@@ -211,46 +208,15 @@ describe("DesignSystem.make strict token enforcement", () => {
 				yield* Renderer.mount(RogueScreen, {}, root)
 				yield* Effect.sleep("20 millis")
 			}).pipe(
-				Effect.provide(WebHost.layer({ designSystem: kit, onStyleViolation: (e) => violations1.push(e) })),
+				Effect.provide(WebHost.layer({ designSystem: kit, onStyleViolation: (e) => violations.push(e) })),
 				Effect.scoped,
 				Effect.runPromise,
 			)
-			expect(violations1.length).toBeGreaterThan(0)
-			expect(violations1[0]!.message).toContain("tessera-kit")
+			expect(violations.length).toBeGreaterThan(0)
+			expect(violations[0]!.message).toContain("tessera-kit")
 			expect(root.textContent).toBe("")
 		} finally {
 			root.remove()
-		}
-
-		// WebHost.layer({ designSystem: kit }) also catches raw numeric primitive props like h.box.padding(13)
-		const RawPaddingScreen = screen({
-			name: "RawPaddingScreen",
-			props: Schema.Struct({}),
-			model: Schema.Struct({}),
-			message: UiSchema.TaggedEnum({}),
-		}).make({
-			init: () => ({}),
-			update: {},
-			view: (h) => h.box.padding(13).children(h.text("raw")),
-		})
-
-		const violations2: StyleContractError[] = []
-		const root2 = document.createElement("div")
-		document.body.append(root2)
-		try {
-			await Effect.gen(function* () {
-				yield* Renderer.mount(RawPaddingScreen, {}, root2)
-				yield* Effect.sleep("20 millis")
-			}).pipe(
-				Effect.provide(WebHost.layer({ designSystem: kit, onStyleViolation: (e) => violations2.push(e) })),
-				Effect.scoped,
-				Effect.runPromise,
-			)
-			expect(violations2.length).toBeGreaterThan(0)
-			expect(violations2[0]!.message).toContain("raw numeric primitive prop")
-			expect(root2.textContent).toBe("")
-		} finally {
-			root2.remove()
 		}
 
 		// A valid kit.screen mounts cleanly under WebHost.layer({ designSystem: kit })

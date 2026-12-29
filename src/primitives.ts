@@ -1,6 +1,7 @@
-import * as Component from "@effect/ui/Component"
-import * as Renderer from "@effect/ui/Renderer"
-import type * as View from "@effect/ui/View"
+import { assertCallerProps, withCallerProps } from "./caller-props.ts"
+import * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import type * as View from "effect/ui/View"
 import { Schema } from "effect"
 import type {
 	BrandedStyleInput,
@@ -9,8 +10,7 @@ import type {
 	LayoutStyleInput,
 	ScaleSchema,
 } from "./style/designSystem.ts"
-import { StyleContractError } from "./style/errors.ts"
-import { composeStyles, isStyle, type StyleInput } from "./style/style.ts"
+import type { StyleInput } from "./style/style.ts"
 import type { AnyTheme } from "./style/theme.ts"
 import type { TokenSchema } from "./style/tokens.ts"
 import { defineElement, count, flag, option, text, controlled, value, type Definitions } from "./vocabulary/spec.ts"
@@ -67,15 +67,9 @@ export const primitives = {
 		props: {
 			...boxSemantics,
 			axis: option(Schema.Literals(["vertical", "horizontal"]), "vertical"),
-			gap: count,
-			padding: count,
-			columns: count,
-			fill: flag,
 			grow: flag,
 			hidden: flag,
 			label: text,
-			width: count,
-			height: count,
 			persistent: flag,
 			modal: flag,
 			hint: text,
@@ -87,7 +81,7 @@ export const primitives = {
 	}),
 	text: defineElement({
 		content: "text",
-		props: { heading, strong: flag, size: count, mono: flag, truncate: flag, italic: flag, strike: flag },
+		props: { heading, strong: flag, mono: flag, truncate: flag, italic: flag, strike: flag },
 	}),
 	pressable: defineElement({
 		content: "elements",
@@ -102,7 +96,7 @@ export const primitives = {
 		},
 		events: { press: empty, longPress: empty, hover: Schema.Struct({ active: Schema.Boolean }) },
 	}),
-	image: defineElement({ props: { src: text, alt: text, width: count, height: count, template: flag } }),
+	image: defineElement({ props: { src: text, alt: text, template: flag } }),
 	input: defineElement({
 		props: {
 			state: controlled(InputState),
@@ -237,40 +231,7 @@ export function component<const P extends Schema.Struct.Fields, const E extends 
 	): NoTextContent<ReturnType<H[keyof E]>> {
 		type Msg = ReturnType<H[keyof E]>
 		return compose<Msg, NoTextContent<Msg>>((h) => {
-			let built = options.view(h, values, (args[0] ?? {}) as ComponentHandlers<E, Msg>) as any
-			const isEl = built && typeof built === "object" && built._tag === "Element"
-			if (values.key !== undefined) {
-				if (typeof built?.key === "function") built = built.key(values.key)
-				else if (isEl) {
-					built = { ...built, key: values.key, props: { ...built.props, key: values.key } }
-				}
-			}
-			if (values.style !== undefined) {
-				if (typeof built?.style === "function") built = built.style(values.style)
-				else if (isEl) {
-					const next = composeStyles(isStyle(built.props?.style) ? built.props.style : undefined, values.style)
-					built = {
-						...built,
-						props: { ...built.props, style: next.entries.length > 0 || next.dynamic ? next : undefined },
-					}
-				}
-			}
-			if (values.theme !== undefined) {
-				if (typeof built?.theme === "function") built = built.theme(values.theme)
-				else if (isEl) {
-					built = { ...built, props: { ...built.props, theme: values.theme || undefined } }
-				}
-			}
-			if (values.group !== undefined) {
-				if (typeof built?.group === "function") built = built.group(values.group)
-				else if (isEl) {
-					if (typeof values.group === "string" && !values.group.trim()) {
-						throw new Error("Group name must not be empty")
-					}
-					built = { ...built, props: { ...built.props, group: values.group || undefined } }
-				}
-			}
-			return built
+			return withCallerProps(options.view(h, values, (args[0] ?? {}) as ComponentHandlers<E, Msg>), values)
 		})
 	}
 	return Object.assign(render, { props, events: options.events }) as StatelessComponent<P, E>
@@ -280,49 +241,15 @@ export function component<const P extends Schema.Struct.Fields, const E extends 
 // Strict Design-System-Bound Primitives, Screen, and Component Builders
 // ---------------------------------------------------------------------------
 
-/**
- * Shared primitives with raw pixel styling props (`box.padding/gap/width/height`, `text.size`,
- * `image.width/height`) removed so all visual styling flows through `DesignSystem` tokens & scales.
- */
-export const strictPrimitives = {
-	box: defineElement({
-		content: "elements",
-		props: {
-			...boxSemantics,
-			axis: option(Schema.Literals(["vertical", "horizontal"]), "vertical"),
-			fill: flag,
-			grow: flag,
-			hidden: flag,
-			label: text,
-			persistent: flag,
-			modal: flag,
-			hint: text,
-			disclosure: text,
-			align: option(Schema.Literals(["start", "center", "end", "stretch"]), "stretch"),
-			scroll: option(Schema.Literals(["vertical", "horizontal", "none"]), "none"),
-		},
-		events: { dismiss: empty, reachStart: empty, reachEnd: empty, near: NearRange },
-	}),
-	text: defineElement({
-		content: "text",
-		props: { heading, strong: flag, mono: flag, truncate: flag, italic: flag, strike: flag },
-	}),
-	pressable: primitives.pressable,
-	image: defineElement({ props: { src: text, alt: text, template: flag } }),
-	input: primitives.input,
-}
-
-const strictBase = defineVocabulary(strictPrimitives)
-
 export type StrictBuilders<Brand extends string, S extends TokenSchema, Msg> = Pick<
-	TesseraTags<typeof strictPrimitives, Msg, BrandedStyleInput<Brand>, BrandedTheme<Brand, S>>,
-	keyof typeof strictPrimitives
+	TesseraTags<typeof primitives, Msg, BrandedStyleInput<Brand>, BrandedTheme<Brand, S>>,
+	keyof typeof primitives
 >
 
 export interface StrictElements<Brand extends string, S extends TokenSchema>
 	extends Elements<
-		typeof strictPrimitives,
-		keyof typeof strictPrimitives,
+		typeof primitives,
+		keyof typeof primitives,
 		BrandedStyleInput<Brand>,
 		BrandedTheme<Brand, S>
 	> {
@@ -423,7 +350,7 @@ export interface BoundDesignSystemUI<Brand extends string, S extends TokenSchema
 
 /**
  * Bind a strict `DesignSystem` to Tessera's primitive builders, producing:
- * - `screen`: Effect UI screen factory with branded `StrictBuilders` (no raw pixel props, no unbranded styles).
+ * - `screen`: Effect UI screen factory with branded `StrictBuilders` (no unbranded styles).
  * - `component`: Stateless component factory whose callers can only pass `LayoutStyle<Brand>` by default
  *   (`styleSlot: "layout"`), preventing callers from repainting component internals.
  * - `compose`: Helper for building branded view fragments.
@@ -431,73 +358,18 @@ export interface BoundDesignSystemUI<Brand extends string, S extends TokenSchema
 export function bindDesignSystem<Brand extends string, S extends TokenSchema, Sc extends ScaleSchema>(
 	ds: DesignSystem<Brand, S, Sc>,
 ): BoundDesignSystemUI<Brand, S> {
-	const strictVocab = strictBase.vocabulary as unknown as View.Vocabulary<StrictElements<Brand, S>>
+	const strictVocab = base.vocabulary as unknown as View.Vocabulary<StrictElements<Brand, S>>
 	const boundScreen = Component.withElements<StrictElements<Brand, S>>(strictVocab)
 
 	const boundCompose = ((view?: (h: any) => unknown) =>
-		composed(strictBase.vocabulary.tags, view)) as BoundDesignSystemUI<Brand, S>["compose"]
-
-	const assertStyleInput = (input: unknown, slot: StrictStyleSlot): void => {
-		if (!input) return
-		if (Array.isArray(input)) {
-			for (const item of input) assertStyleInput(item, slot)
-			return
-		}
-		if (slot === "none") {
-			throw new StyleContractError({
-				reason: `[${ds.name}] component forbids caller style overrides (styleSlot: "none")`,
-			})
-		}
-		ds.assertStyle(input, "component.style")
-		if (slot === "layout" && !ds.isLayoutStyle(input)) {
-			throw new StyleContractError({
-				reason: `[${ds.name}] component accepts layout-only overrides; pass ${ds.name}.layout(...) instead of a paint/typography style`,
-			})
-		}
-	}
+		composed(base.vocabulary.tags, view)) as BoundDesignSystemUI<Brand, S>["compose"]
 
 	const boundComponent: BoundDesignSystemUI<Brand, S>["component"] = (options) => {
 		const props = Schema.Struct(options.props)
 		const slot = (options.styleSlot ?? "layout") as StrictStyleSlot
 		function render(values: any, ...args: any[]): any {
-			if (values.style !== undefined) assertStyleInput(values.style, slot)
-			if (values.theme) ds.assertTheme(values.theme, "component.theme")
-			return boundCompose((h) => {
-				let built = options.view(h, values, (args[0] ?? {}) as any) as any
-				const isEl = built && typeof built === "object" && built._tag === "Element"
-				if (values.key !== undefined) {
-					if (typeof built?.key === "function") built = built.key(values.key)
-					else if (isEl) {
-						built = { ...built, key: values.key, props: { ...built.props, key: values.key } }
-					}
-				}
-				if (values.style !== undefined) {
-					if (typeof built?.style === "function") built = built.style(values.style)
-					else if (isEl) {
-						const next = composeStyles(isStyle(built.props?.style) ? built.props.style : undefined, values.style)
-						built = {
-							...built,
-							props: { ...built.props, style: next.entries.length > 0 || next.dynamic ? next : undefined },
-						}
-					}
-				}
-				if (values.theme !== undefined) {
-					if (typeof built?.theme === "function") built = built.theme(values.theme)
-					else if (isEl) {
-						built = { ...built, props: { ...built.props, theme: values.theme || undefined } }
-					}
-				}
-				if (values.group !== undefined) {
-					if (typeof built?.group === "function") built = built.group(values.group)
-					else if (isEl) {
-						if (typeof values.group === "string" && !values.group.trim()) {
-							throw new Error("Group name must not be empty")
-						}
-						built = { ...built, props: { ...built.props, group: values.group || undefined } }
-					}
-				}
-				return built
-			})
+			assertCallerProps(ds, values, slot)
+			return boundCompose((h) => withCallerProps(options.view(h, values, (args[0] ?? {}) as any), values))
 		}
 		return Object.assign(render, { props, events: options.events, styleSlot: slot }) as any
 	}

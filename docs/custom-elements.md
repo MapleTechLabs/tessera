@@ -50,7 +50,7 @@ This part draws your elements on the web and in SwiftUI. To bring Tessera to ano
 On the web, implement each element once. The registry handles slots and platform extensions. A renderer receives prop changes and owns the DOM for its element.
 
 ```ts
-import { Renderer } from "@effect/ui"
+import { Renderer } from "effect/ui"
 import { Effect, Layer } from "effect"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { definePrimitive, WebPrimitives } from "@mapletechlabs/tessera/web/primitives"

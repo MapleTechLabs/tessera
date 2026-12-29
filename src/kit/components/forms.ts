@@ -4,7 +4,7 @@
  * InputGroup / InputGroupAddon / InputGroupText / InputGroupInput / InputGroupTextarea,
  * Field / FieldLabel / FieldDescription / FieldError / FieldControl / FieldItem,
  * Fieldset / FieldsetLegend, Form,
- * Checkbox, CheckboxGroup, RadioGroup / Radio / RadioGroupItem,
+ * Checkbox, CheckboxGroup, RadioGroup / Radio,
  * Switch, Slider / SliderValue,
  * NumberField / NumberFieldGroup / NumberFieldDecrement / NumberFieldIncrement / NumberFieldInput,
  * OTPField / OTPFieldSeparator,
@@ -455,8 +455,6 @@ export const Radio = kitComponent<RadioProps, { readonly select: typeof Schema.V
 		)
 	},
 })
-
-export const RadioGroupItem = Radio
 
 export interface RadioGroupOption {
 	readonly value: string

@@ -1,9 +1,9 @@
 /**
  * Reactive runtime services shared across web and native screens: `Viewport` (size class,
- * color scheme, reduced motion) backed by Effect `SubscriptionRef` and bridged to `@effect/ui`
+ * color scheme, reduced motion) backed by Effect `SubscriptionRef` and bridged to `effect/ui`
  * `Subscription`.
  */
-import { Subscription } from "@effect/ui"
+import { Subscription } from "effect/ui"
 import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from "effect"
 import { sizeClasses } from "./style/values.ts"
 
@@ -95,7 +95,7 @@ export class Viewport extends Context.Service<Viewport, ViewportShape>()("@maple
 			}),
 		)
 
-	/** `@effect/ui` Subscription helper emitting messages whenever `Viewport` state changes. */
+	/** `effect/ui` Subscription helper emitting messages whenever `Viewport` state changes. */
 	static subscription = <Msg>(
 		key: string,
 		map: (state: ViewportState) => Msg,

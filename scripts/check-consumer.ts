@@ -11,7 +11,7 @@ const run = (cwd: string, ...args: string[]) => execFileSync("bun", args, { cwd,
 try {
 	const { name, version, devDependencies } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
 	const dependencies = Object.fromEntries(
-		["@effect/ui", "effect", "vitest", "typescript", "happy-dom", "@types/node"].map((key) => [key, devDependencies[key]]),
+		["effect", "vitest", "typescript", "happy-dom", "@types/node"].map((key) => [key, devDependencies[key]]),
 	)
 	run(root, "pm", "pack", "--quiet", "--destination", dir)
 	dependencies[name] = "./" + name.slice(1).replace("/", "-") + "-" + version + ".tgz"

@@ -5,7 +5,7 @@
  * - `WebHost.layer({ designSystem: kit })` (runtime token-closed verification!)
  * - `NativeHost` -> SwiftUI `TesseraHost` (iOS 18+ & macOS 15+)
  */
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import {
 	Accordion,
@@ -413,7 +413,7 @@ export const KitShowcaseScreen = kit
 																	Button({ variant: "ghost", label: "Ghost" }),
 																	Button({ variant: "destructive", label: "Destructive" }),
 																	Button({ variant: "destructive-outline", label: "Delete" }),
-																	Button({ variant: "link", label: "Learn more", href: "https://tessera.dev/ui" }),
+																	Button({ variant: "link", label: "Learn more", href: "https://github.com/MapleTechLabs/tessera" }),
 																	Button({ label: "Loading", loading: true }),
 																),
 															h.box

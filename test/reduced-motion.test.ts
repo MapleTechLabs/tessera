@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { compileCssResult } from "@mapletechlabs/tessera/css"
 import { Theme, Tokens, type AnyTheme } from "@mapletechlabs/tessera/style"
-import { getTokenData } from "@mapletechlabs/tessera/style/internal"
+import { getTokenData } from "../src/style/internal.ts"
 import { createWebStyleSheet } from "@mapletechlabs/tessera/style/web"
 import { Result } from "effect"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"

@@ -17,7 +17,7 @@ const sh = (
 })
 
 /**
- * Tessera Kit design tokens for Tessera — faithful to https://tessera.dev/ui across Web and SwiftUI.
+ * Tessera Kit design tokens, the same on the web and in SwiftUI.
  *
  * Signature visual traits:
  * - High-contrast neutral monochrome primary (`neutral-800` light / `neutral-100` dark)
@@ -146,7 +146,6 @@ export const kitTokens = Tokens.make({
 	},
 	keyframes: {
 		fade: [{ at: 0, opacity: 0 }, { at: 1, opacity: 1 }],
-		fadeOut: [{ at: 0, opacity: 1 }, { at: 1, opacity: 0 }],
 		scaleIn: [{ at: 0, opacity: 0, scale: 0.96 }, { at: 1, opacity: 1, scale: 1 }],
 		slideUp: [{ at: 0, opacity: 0, y: 8 }, { at: 1, opacity: 1, y: 0 }],
 		pulse: [{ at: 0, opacity: 0.45 }, { at: 0.5, opacity: 0.9 }, { at: 1, opacity: 0.45 }],
@@ -272,7 +271,6 @@ export const kitTokens = Tokens.make({
 		},
 		motion: {
 			fadeIn: { keyframes: t.keyframes.fade, duration: t.duration.fast, easing: t.easing.out },
-			fadeOut: { keyframes: t.keyframes.fadeOut, duration: t.duration.fast, easing: t.easing.in },
 			scaleIn: { keyframes: t.keyframes.scaleIn, duration: t.duration.normal, easing: t.easing.out },
 			slideUp: { keyframes: t.keyframes.slideUp, duration: t.duration.normal, easing: t.easing.out },
 			skeleton: { keyframes: t.keyframes.pulse, duration: t.duration.slow, easing: t.easing.inOut },

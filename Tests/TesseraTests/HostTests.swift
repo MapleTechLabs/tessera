@@ -23,9 +23,9 @@ final class HostTests: XCTestCase {
         var sent = [String]()
         let host = TesseraHost { sent.append($0) }
         try host.apply(#"""
-        {"v":3,"seq":1,"ops":[
-          ["create",1,"ts:box"],["props",1,{"axis":"horizontal","padding":5}],
-          ["create",2,"ts:image"],["props",2,{"alt":"Portrait","width":40,"height":40}],
+        {"v":4,"seq":1,"ops":[
+          ["create",1,"ts:box"],["props",1,{"axis":"horizontal","style":{"h":"b","e":[{"c":{},"d":{"paddingTop":5,"paddingBottom":5,"paddingStart":5,"paddingEnd":5}}]}}],
+          ["create",2,"ts:image"],["props",2,{"alt":"Portrait","style":{"h":"i","e":[{"c":{},"d":{"width":40,"height":40}}]}}],
           ["create",3,"ts:input"],["props",3,{"label":"Name","value":"Ada"}],
           ["events",3,["change","submit"]],["insert",1,3,null],["insert",1,2,3],["insert",0,1,null]
         ]}
@@ -40,15 +40,15 @@ final class HostTests: XCTestCase {
         #endif
         host.nodes[3]?.emit("change", ["value": "Ana"])
         XCTAssertTrue(sent.first?.contains("Ana") == true)
-        XCTAssertThrowsError(try host.apply(#"{"v":3,"seq":2,"ops":[["remove",2],["insert",1,1,null]]}"#))
+        XCTAssertThrowsError(try host.apply(#"{"v":4,"seq":2,"ops":[["remove",2],["insert",1,1,null]]}"#))
         XCTAssertEqual(host.sequence, 1)
         XCTAssertEqual(host.nodes[1]?.children.map(\.id), [2,3])
-        try host.apply(#"{"v":3,"seq":2,"ops":[["detach",1]]}"#)
+        try host.apply(#"{"v":4,"seq":2,"ops":[["remove",1]]}"#)
         host.nodes[3]?.emit("submit", ["value": "Ana"])
         XCTAssertEqual(sent.count, 1)
-        try host.apply(#"{"v":3,"seq":4,"ops":[]}"#)
+        try host.apply(#"{"v":4,"seq":4,"ops":[]}"#)
         XCTAssertEqual(sent.last, #"["resync",2]"#)
-        try host.apply(#"{"v":3,"seq":5,"reset":true,"ops":[]}"#)
+        try host.apply(#"{"v":4,"seq":5,"reset":true,"ops":[]}"#)
         XCTAssertEqual(host.nodes.count, 1)
     }
 }
@@ -70,7 +70,7 @@ extension HostTests {
         var sent = [String]()
         let host = TesseraHost { sent.append($0) }
         try host.apply(#"""
-        {"v":3,"seq":1,"ops":[
+        {"v":4,"seq":1,"ops":[
           ["props",0,{"$themes":{
             "root":{"id":"root","space":{"2":8},"radius":{"lg":8,"full":9999},"color":{"primary":{"light":[0.411765,0.219608,0.937255,1],"dark":[0.478431,0.352941,0.972549,1]},"secondary":{"light":[0.96,0.96,0.96,1],"dark":[0.2,0.2,0.2,1]}}},
             "dense":{"id":"dense","parentId":"root","space":{"2":5}}
@@ -146,7 +146,7 @@ extension HostTests {
         // 2. Dynamic `d` beats base tier 0, disabled (tier 8) beats dynamic `d`, and `colorScheme: "dark"` forces `.dark`!
         let host = TesseraHost { _ in }
         try host.apply(#"""
-        {"v":3,"seq":1,"ops":[
+        {"v":4,"seq":1,"ops":[
           ["props",0,{"$themes":{
             "root":{"id":"root"},
             "dark":{"id":"dark","parentId":"root","colorScheme":"dark"}
@@ -170,7 +170,7 @@ extension HostTests {
         // 3. Nested `.theme(dark)` inside `.theme(dense)` inherits outer `dense` space BEFORE falling back to root!
         let nestedHost = TesseraHost { _ in }
         try nestedHost.apply(#"""
-        {"v":3,"seq":1,"ops":[
+        {"v":4,"seq":1,"ops":[
           ["props",0,{"$themes":{
             "root":{"id":"root","space":{"2":8}},
             "dense":{"id":"dense","parentId":"root","space":{"2":5}},
@@ -214,7 +214,7 @@ extension HostTests {
             }
 
         try host.apply(#"""
-        {"v":3,"seq":1,"ops":[
+        {"v":4,"seq":1,"ops":[
           ["props",0,{"$themes":{
             "root":{"id":"root","space":{"2":8},"color":{"primary":{"light":[0.41,0.22,0.94,1],"dark":[0.48,0.35,0.97,1]}}}
           }}],
@@ -311,7 +311,7 @@ extension HostTests {
     func testStylesAreSentOnce() throws {
         let host = TesseraHost { _ in }
         try host.apply(#"""
-        {"v":3,"seq":1,"ops":[
+        {"v":4,"seq":1,"ops":[
           ["style",1,{"e":[{"c":{},"d":{"width":10,"opacity":0.5}},{"c":{"state":"selected"},"d":{"width":30}}]}],
           ["create",1,"ts:box"],["props",1,{"style":1}],["create",2,"ts:box"],["props",2,{"style":1}],
           ["create",3,"ts:box"],["props",3,{"style":{"s":1,"d":{"width":20}}}],
@@ -327,12 +327,12 @@ extension HostTests {
         XCTAssertEqual(width(3, .selected), .points(30))
         XCTAssertEqual(sheet(3)?.resolve(StyleContext()).opacity, 0.5)
         XCTAssertThrowsError(try host.apply(#"{"v":2,"seq":2,"ops":[]}"#)) {
-            XCTAssertEqual(String(describing: $0), "otherVersion(script: 2, package: 3)")
+            XCTAssertEqual(String(describing: $0), "otherVersion(script: 2, package: 4)")
         }
         // Later batches know the styles of earlier ones, until a reset.
-        try host.apply(#"{"v":3,"seq":2,"ops":[["props",3,{"style":1}]]}"#)
+        try host.apply(#"{"v":4,"seq":2,"ops":[["props",3,{"style":1}]]}"#)
         XCTAssertTrue(sheet(1) === sheet(3))
-        XCTAssertThrowsError(try host.apply(#"{"v":3,"seq":3,"ops":[["props",3,{"style":2}]]}"#))
-        XCTAssertThrowsError(try host.apply(#"{"v":3,"seq":3,"reset":true,"ops":[["create",1,"ts:box"],["props",1,{"style":1}]]}"#))
+        XCTAssertThrowsError(try host.apply(#"{"v":4,"seq":3,"ops":[["props",3,{"style":2}]]}"#))
+        XCTAssertThrowsError(try host.apply(#"{"v":4,"seq":3,"reset":true,"ops":[["create",1,"ts:box"],["props",1,{"style":1}]]}"#))
     }
 }

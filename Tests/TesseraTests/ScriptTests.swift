@@ -88,7 +88,7 @@ final class ScriptTests: XCTestCase {
     func testTellsTheScriptHowLongADrawTook() async throws {
         let script = run("""
         __tessera.connect({ receive() {}, open() {}, drew: (took, changes) => note("drew", `${took > 0} ${changes}`) })
-        for (const seq of [1, 2]) __tessera.post(JSON.stringify({ v: 3, seq, ops: [["create", seq, "ts:box"], ["insert", 0, seq, null]] }))
+        for (const seq of [1, 2]) __tessera.post(JSON.stringify({ v: 4, seq, ops: [["create", seq, "ts:box"], ["insert", 0, seq, null]] }))
         """)
         let drew = await wait(for: "drew", script)
         XCTAssertTrue(["true 4", "true 2"].contains(drew), drew ?? "nothing")
@@ -97,7 +97,7 @@ final class ScriptTests: XCTestCase {
     func testDrawsBatchesAndSendsEventsBack() async throws {
         let script = run("""
         __tessera.connect({ receive: (message) => note("message", message), open: (href) => note("link", href) })
-        __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [
+        __tessera.post(JSON.stringify({ v: 4, seq: 1, ops: [
           ["create", 1, "ts:pressable"], ["events", 1, ["press"]], ["insert", 0, 1, null]] }))
         """)
         for _ in 0..<200 where script.host.root.children.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
@@ -128,7 +128,7 @@ final class ScriptTests: XCTestCase {
           receiveMany: (messages) => log.push(JSON.parse(messages).map((message) => message[1]).join("+")),
           open: (href) => { log.push(href); if (href === "/last") note("log", log) },
         })
-        __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [1, 2, 3, 4].flatMap((id) => [
+        __tessera.post(JSON.stringify({ v: 4, seq: 1, ops: [1, 2, 3, 4].flatMap((id) => [
           ["create", id, "ts:pressable"], ["events", id, ["press"]], ["insert", 0, id, null]]) }))
         """)
         // The script heard of the draw before it is pressed.
@@ -160,7 +160,7 @@ final class ScriptTests: XCTestCase {
     func testMessagesWaitForTheScript() async throws {
         let script = TesseraScript(storage: notes.storage)
         let press = #"["create",1,"ts:pressable"],["events",1,["press"]],["insert",0,1,null]"#
-        try script.host.apply(TesseraBatchReader().read(#"{"v":3,"seq":1,"ops":[\#(press)]}"#))
+        try script.host.apply(TesseraBatchReader().read(#"{"v":4,"seq":1,"ops":[\#(press)]}"#))
         try XCTUnwrap(script.host.root.children.first).emit("press")
         script.open("/one")
         _ = run("""
@@ -176,7 +176,7 @@ final class ScriptTests: XCTestCase {
     func testAsksForEverythingAfterARefusedBatch() async {
         let script = run("""
         __tessera.connect({ receive: (message) => note("message", message), open() {} })
-        __tessera.post(JSON.stringify({ v: 3, seq: 1, ops: [["text", 99, "nobody"]] }))
+        __tessera.post(JSON.stringify({ v: 4, seq: 1, ops: [["text", 99, "nobody"]] }))
         """)
         let message = await wait(for: "message", script)
         XCTAssertEqual(message, #"["resync",0]"#)
@@ -285,7 +285,7 @@ final class ScriptTests: XCTestCase {
                 var name = [CChar](repeating: 0, count: 64)
                 guard let thread = pthread_from_mach_thread_np(list[index]) else { return false }
                 pthread_getname_np(thread, &name, name.count)
-                return String(cString: name) == "Tessera script"
+                return name.starts(with: Array("Tessera script".utf8CString))
             }.count
         }
         var script: TesseraScript? = TesseraScript(storage: notes.storage)

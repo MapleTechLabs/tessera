@@ -1,4 +1,4 @@
-import { View } from "@effect/ui"
+import { View } from "effect/ui"
 import { describe, expect, it } from "vitest"
 import { AccordionTrigger, Button, CardTitle, DatePicker, DialogTitle, EmptyTitle, FrameTitle, MenuCheckboxItem, MenuItem, MenuTrigger, PopoverTrigger, Select, SidebarTrigger, Table, TableCell, TableHead, TableHeader, TableRow, Toast } from "@mapletechlabs/tessera/kit"
 

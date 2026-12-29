@@ -689,7 +689,7 @@ export const kitStyles = kit.createStyles({
 	},
 
 	// -------------------------------------------------------------------------
-	// Surfaces: Card, CardFrame, Frame, Group, Alert, Empty, Avatar, Progress, Meter, Table
+	// Surfaces: Card, Frame, Group, Alert, Empty, Avatar, Progress, Meter, Table
 	// -------------------------------------------------------------------------
 	card: {
 		layout: "column",

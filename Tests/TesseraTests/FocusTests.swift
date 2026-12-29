@@ -36,7 +36,7 @@ extension FocusTests {
             var receive: (String) -> Void = { _ in }
             let host = TesseraHost { receive($0) }
             setup(host)
-            try host.apply(#"{"v":3,"seq":1,"ops":["# + ops + "]}")
+            try host.apply(#"{"v":4,"seq":1,"ops":["# + ops + "]}")
             view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200))
             window = HiddenWindow(CGSize(width: 200, height: 400))
             window.contentView = view
@@ -119,7 +119,7 @@ extension FocusTests {
     @MainActor
     func testFocusInAnotherScreenInsideIsOnlyFocusInside() throws {
         let inner = TesseraHost { _ in }
-        try inner.apply(#"{"v":3,"seq":1,"ops":[["create",1,"ts:input"],["props",1,{"label":"Inner"}],["insert",0,1,null]]}"#)
+        try inner.apply(#"{"v":4,"seq":1,"ops":[["create",1,"ts:input"],["props",1,{"label":"Inner"}],["insert",0,1,null]]}"#)
         let screen = try screen(#"""
         ["create",1,"ts:input"],["props",1,{"style":{"h":"o","e":[
           {"c":{"interaction":"focus"},"d":{"paddingTop":1000}},{"c":{"interaction":"focusWithin"},"d":{"paddingBottom":100}}]}}],

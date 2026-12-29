@@ -31,8 +31,6 @@ export interface Registry {
 	) => Primitive | undefined
 	readonly primitiveOf: (node: Node) => Primitive | undefined
 	readonly release: (node: Node) => void
-	readonly implemented: () => ReadonlyArray<string>
-	readonly isImplemented: (key: string) => boolean
 }
 
 export const makeRegistryResult = (
@@ -51,14 +49,6 @@ export const makeRegistryResult = (
 	}
 
 	for (const internal of [slot, ext]) if (!registry.has(internal.key)) registry.set(internal.key, internal)
-
-	const implemented = (): ReadonlyArray<string> =>
-		[...registry.values()].filter((found) => found.stub !== true).map((found) => found.key)
-
-	const isImplemented = (key: string): boolean => {
-		const found = registry.get(key)
-		return found !== undefined && found.stub !== true
-	}
 
 	const create = (
 		document: Document,
@@ -96,7 +86,7 @@ export const makeRegistryResult = (
 		}
 	}
 
-	return Result.succeed({ create, primitiveOf, release, implemented, isImplemented })
+	return Result.succeed({ create, primitiveOf, release })
 }
 
 export const makeRegistry = (

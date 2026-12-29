@@ -3,7 +3,7 @@
 	"steps": [
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 1,
 				"ops": [
 					[
@@ -263,12 +263,11 @@
 				"      ts:slot#9 {name=\"leading\"}",
 				"        ts:icon#10 {name=\"hashtag\"}"
 			],
-			"count": 11,
-			"detached": []
+			"count": 11
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 2,
 				"ops": [
 					[
@@ -297,12 +296,11 @@
 				"      ts:slot#9 {name=\"leading\"}",
 				"        ts:icon#10 {name=\"hashtag\"}"
 			],
-			"count": 11,
-			"detached": []
+			"count": 11
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 3,
 				"ops": [
 					[
@@ -336,12 +334,11 @@
 				"      ts:slot#3 {name=\"leading\"}",
 				"        ts:icon#4 {name=\"hashtag\"}"
 			],
-			"count": 11,
-			"detached": []
+			"count": 11
 		},
 		{
 			"batch": {
-				"v": 3,
+				"v": 4,
 				"seq": 4,
 				"ops": [
 					[
@@ -363,8 +360,7 @@
 				"      ts:slot#6 {name=\"leading\"}",
 				"        ts:icon#7 {name=\"hashtag\"}"
 			],
-			"count": 8,
-			"detached": []
+			"count": 8
 		}
 	]
 }

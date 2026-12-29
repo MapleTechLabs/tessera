@@ -2,7 +2,7 @@
  * The text field demo: a text field bound to Model. Typing uppercases `#tags`, submit trims trailing
  * spaces, keeps the line and clears the field; an empty submit shows an error.
  */
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { TextField } from "@mapletechlabs/tessera"
 import { App } from "./app.ts"

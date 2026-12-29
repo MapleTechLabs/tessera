@@ -1,9 +1,8 @@
 /**
  * Tessera Kit surfaces & data display components:
- * Card / CardHeader / CardTitle / CardDescription / CardAction / CardPanel / CardContent / CardFooter
- * CardFrame / CardFrameHeader / CardFrameTitle / CardFrameDescription / CardFrameAction / CardFrameFooter
+ * Card / CardHeader / CardTitle / CardDescription / CardAction / CardPanel / CardFooter
  * Frame / FramePanel / FrameHeader / FrameTitle / FrameDescription / FrameFooter
- * Group / GroupText / GroupSeparator (and ButtonGroup* aliases)
+ * Group / GroupText / GroupSeparator
  * Alert / AlertTitle / AlertDescription / AlertAction
  * Empty / EmptyHeader / EmptyMedia / EmptyTitle / EmptyDescription / EmptyContent
  * Avatar / AvatarImage / AvatarFallback / AvatarGroup / AvatarGroupCount
@@ -18,7 +17,7 @@ import { kitLayouts, kitStyles } from "../style/index.ts"
 import { Separator } from "./primitives.ts"
 
 // ---------------------------------------------------------------------------
-// Card & CardFrame
+// Card
 // ---------------------------------------------------------------------------
 
 export interface ContainerProps {
@@ -72,8 +71,6 @@ export const CardPanel = kitComponent<ContainerProps>({
 	view: (h, p) => h.box.style(kitStyles.cardPanel).children(p.children),
 })
 
-export const CardContent = CardPanel
-
 export interface CardFooterProps {
 	readonly bordered?: boolean | undefined
 	readonly children?: KitNode<any> | undefined
@@ -88,7 +85,7 @@ export const CardFooter = kitComponent<CardFooterProps>({
 })
 
 // ---------------------------------------------------------------------------
-// Frame & CardFrame (Tessera Kit recessed outer container + elevated inner panels)
+// Frame (Tessera Kit recessed outer container + elevated inner panels)
 // ---------------------------------------------------------------------------
 
 export const Frame = kitComponent<ContainerProps>({
@@ -138,15 +135,8 @@ export const FrameFooter = kitComponent<ContainerProps>({
 	view: (h, p) => h.box.style(kitStyles.frameFooter).children(p.children),
 })
 
-export const CardFrame = Frame
-export const CardFrameHeader = FrameHeader
-export const CardFrameTitle = FrameTitle
-export const CardFrameDescription = FrameDescription
-export const CardFrameAction = CardAction
-export const CardFrameFooter = FrameFooter
-
 // ---------------------------------------------------------------------------
-// Group / ButtonGroup
+// Group
 // ---------------------------------------------------------------------------
 
 export interface GroupProps {
@@ -177,10 +167,6 @@ export const GroupSeparator = kitComponent<{ readonly orientation?: "horizontal"
 	name: "GroupSeparator",
 	view: (_, p) => Separator({ orientation: p.orientation ?? "vertical" }),
 })
-
-export const ButtonGroup = Group
-export const ButtonGroupText = GroupText
-export const ButtonGroupSeparator = GroupSeparator
 
 // ---------------------------------------------------------------------------
 // Alert

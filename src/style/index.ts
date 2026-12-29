@@ -13,7 +13,7 @@ import { Schema } from "effect"
 import { GroupInput, StyleInput } from "./style.ts"
 import { ThemeInput } from "./theme.ts"
 
-/** Reusable `Schema.Struct` fields for universal `style`, `theme`, and `group` props on any `@effect/ui` component. */
+/** Reusable `Schema.Struct` fields for universal `style`, `theme`, and `group` props on any `effect/ui` component. */
 export const stylePropsFields = {
 	style: Schema.optional(StyleInput),
 	theme: Schema.optional(ThemeInput),
@@ -203,7 +203,6 @@ export {
 	type BrandedStyle,
 	type BrandedStyleInput,
 	type BrandedTheme,
-	type BrandedThemeInput,
 	type BrandedTokenRef,
 	type BrandedTokenSystem,
 	type BrandedVariantStyle,

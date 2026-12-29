@@ -70,7 +70,7 @@ final class Stage {
 
     /// Applies `ops` without drawing them.
     func change(_ ops: String, reset: Bool = false) throws {
-        try host.apply(#"{"v":3,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
+        try host.apply(#"{"v":4,"seq":\#(host.sequence + 1),"reset":\#(reset),"ops":[\#(ops)]}"#)
     }
 
     /// The size, in points, of the part of the window whose colours match.

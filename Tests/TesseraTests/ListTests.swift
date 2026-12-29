@@ -41,11 +41,6 @@ private final class Screen {
         host.register("probe") { ctx in
             Probe(id: ctx.id, size: CGSize(width: ctx.cgFloat("w") ?? 50, height: ctx.cgFloat("h") ?? 40)) { seen($0, $1) }
         }
-        var given: (TesseraElement) -> Void = { _ in }
-        host.register("context") { ctx in
-            let _ = given(ctx)
-            Color.clear.frame(width: 80, height: 40)
-        }
         host.register("holder") { ctx in VStack { ctx.children } }
         view = NSHostingView(rootView: TesseraView(host: host).frame(width: 200, height: 300))
         window = HiddenWindow(CGSize(width: 200, height: 300))
@@ -53,7 +48,10 @@ private final class Screen {
         window.orderBack(nil)
         seen = { [unowned self] in built[$0, default: []].insert($1) }
         post = { [unowned self] in sent.append($0) }
-        given = { [unowned self] in context = $0 }
+        host.register("context") { [unowned self] ctx in
+            let _ = { context = ctx }()
+            Color.clear.frame(width: 80, height: 40)
+        }
     }
 
     func close() {
@@ -70,7 +68,7 @@ private final class Screen {
 
     func apply(_ ops: String...) throws {
         sequence += 1
-        try host.apply(#"{"v":3,"seq":\#(sequence),"ops":[\#(ops.filter { !$0.isEmpty }.joined(separator: ","))]}"#)
+        try host.apply(#"{"v":4,"seq":\#(sequence),"ops":[\#(ops.filter { !$0.isEmpty }.joined(separator: ","))]}"#)
         draw()
     }
 
@@ -212,9 +210,9 @@ final class ListTests: XCTestCase {
 
     @MainActor func testHiddenRowsLeaveNoGap() throws {
         let hidden = #"{"h":"x","e":[{"c":{},"d":{"hidden":true}}]}"#
-        let shown = #"{"h":"y","e":[{"c":{},"d":{"hidden":false}}]}"#
+        let shown = #"{"h":"y","e":[{"c":{},"d":{"hidden":false,"height":20}}]}"#
         let stage = stage()
-        try stage.list(100..<104, props: #","gap":12"#)
+        try stage.list(100..<104, props: #","style":{"h":"g","e":[{"c":{},"d":{"rowGap":12}}]}"#)
         XCTAssertEqual(stage.frame(100)?.minY, 0)
         XCTAssertEqual(stage.frame(101)?.minY, 52)
         // Rows 10 and 11 are boxes, hidden by a prop and by a style.
@@ -222,7 +220,7 @@ final class ListTests: XCTestCase {
                         #"["insert",1,10,100],["insert",1,11,100],["props",101,{"style":\#(hidden)}]"#)
         XCTAssertEqual(stage.frame(100)?.minY, 0)
         XCTAssertEqual(stage.frame(102)?.minY, 52)
-        try stage.apply(#"["props",10,{"style":\#(shown),"height":20}]"#)
+        try stage.apply(#"["props",10,{"style":\#(shown)}]"#)
         XCTAssertEqual(stage.frame(100)?.minY, 32)
     }
 
@@ -235,7 +233,7 @@ final class ListTests: XCTestCase {
         for (row, condition) in cases {
             let stage = stage()
             try stage.apply(#"["props",0,{"$themes":{"root":{"id":"root","colorScheme":"light"},"dark":{"id":"dark","parentId":"root","colorScheme":"dark"}}}]"#)
-            try stage.list(100..<102, props: #","gap":12"#)
+            try stage.list(100..<102, props: #","style":{"h":"g","e":[{"c":{},"d":{"rowGap":12}}]}"#)
             let style = #"{"h":"x","e":[{"c":{},"d":{"hidden":true}},{"c":\#(condition),"d":{"hidden":false}}]}"#
             try stage.apply(#"["create",10,"ts:none"],["props",10,{\#(row)}],["insert",1,10,100]"#,
                             Screen.row(11, in: 10), #"["props",11,{"style":\#(style)}]"#)
@@ -341,7 +339,7 @@ final class ListTests: XCTestCase {
             let stage = stage()
             try stage.apply(#"["create",1,"ts:box"],["props",1,{"scroll":"vertical"}],["insert",0,1,null]"#,
                             Screen.row(100),
-                            #"["create",2,"ts:box"],["props",2,{\#(props)"scroll":"vertical","gap":4}],["insert",1,2,null]"#,
+                            #"["create",2,"ts:box"],["props",2,{"scroll":"vertical","style":{"h":"n","e":[{"c":{},"d":{\#(props)"rowGap":4}}]}}],["insert",1,2,null]"#,
                             (200..<230).map { Screen.row($0, in: 2) + #",["props",\#($0),{"h":\#(10 + $0 % 7 * 9)}]"# }.joined(separator: ","), Screen.filler(in: 2),
                             (101..<140).map { Screen.row($0) }.joined(separator: ","), Screen.filler())
             XCTAssertEqual(stage.visible.prefix(3), [100, 200, 201])
