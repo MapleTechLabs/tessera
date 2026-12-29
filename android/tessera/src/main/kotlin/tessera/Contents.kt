@@ -4,13 +4,17 @@ import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -19,14 +23,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
@@ -38,13 +45,21 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.horizontalScrollAxisRange
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 /** The children of an element, arranged as its style says. `modifier` goes on the box itself. */
 @Composable
@@ -85,10 +100,15 @@ private fun Arranged(style: TesseraStyle, arrangement: Arrangement, nodes: List<
 @Composable
 private fun Line(style: TesseraStyle, line: TesseraLine, modifier: Modifier) = Layout(
     modifier.drawBehind {
-        val (start, end) = style.dividerStart.dp.toPx() to style.dividerEnd.dp.toPx()
-        drawRect(line.color.color, Offset(start, 0f), Size(maxOf(size.width - start - end, 0f), size.height))
+        divide(style, line, size.height)
     },
 ) { _, constraints -> layout(constraints.minWidth, constraints.minHeight) {} }
+
+private fun DrawScope.divide(style: TesseraStyle, line: TesseraLine, height: Float) {
+    val (start, end) = style.dividerStart.dp.toPx() to style.dividerEnd.dp.toPx()
+    val left = if (layoutDirection == LayoutDirection.Rtl) end else start
+    drawRect(line.color.color, Offset(left, 0f), Size(maxOf(size.width - start - end, 0f), height))
+}
 
 /** Draws nodes inside of a Tessera layout, which places them by their styles. */
 @Composable
@@ -120,24 +140,57 @@ private fun TesseraNode.mayBeLong(): Boolean =
 
 /** What is known of a list that is not all there. */
 @Stable
-internal class LongList(nodes: List<TesseraNode>) {
+internal class LongList(nodes: List<TesseraNode>, private val place: ScrollPlace?) {
     var nodes by mutableStateOf(nodes)
     var shown by mutableStateOf(0 until minOf(nodes.size, FIRST))
-    var frames: Frames? = null
-    private val heights = HashMap<Int, Float>()
+
+    /** What the box that scrolls shows of it at once. */
+    var window: Offer? = null
+    private var frames: Frames? = null
+    private var framed: List<TesseraNode>? = null
+
+    /** How far its beginning is above the screen. */
+    private var top = 0f
+
+    // The nodes keep their heights, so that a list that is made anew is as high as it was.
     private var total = 0f
+    private var count = 0
 
-    fun height(id: Int) = heights[id] ?: if (heights.isEmpty()) 100f else total / heights.size
+    init {
+        for (node in nodes) node.shownHeight?.let { add(it) }
+    }
 
-    fun note(id: Int, height: Float) {
-        total += height - (heights.put(id, height) ?: 0f)
+    private fun add(height: Float) {
+        total += height
+        count++
+    }
+
+    fun height(node: TesseraNode) = node.shownHeight ?: if (count == 0) 100f else total / count
+
+    fun note(node: TesseraNode, height: Float) {
+        node.shownHeight?.let { total += height - it } ?: add(height)
+        node.shownHeight = height
+    }
+
+    /** Rows above the screen may turn out higher than they were thought to be. What one looks at stays where it is. */
+    fun settle(next: Frames, density: Float) {
+        val (before, isSame) = frames to (framed === nodes)
+        frames = next
+        framed = nodes
+        if (before == null || place == null || !isSame || top <= 0) return
+        val at = before.frames.indexOfFirst { it != null && it.y + it.height > top }
+        val moved = (next.frames.getOrNull(at)?.y ?: return) - before.frames[at]!!.y
+        val pixels = (moved * density).roundToInt()
+        if (pixels == 0) return
+        top += moved
+        place.shift(pixels)
     }
 
     /** Makes what is less than a screen away. */
     fun look(coordinates: LayoutCoordinates, density: Float, screen: Int) {
         val frames = frames?.frames ?: return
         if (!coordinates.isAttached || frames.size != nodes.size) return
-        val top = -coordinates.positionInWindow().y / density
+        top = -coordinates.positionInWindow().y / density
         val height = screen / density
         val (low, high) = top - height to top + 2 * height
         var first = frames.binarySearchBy(low) { it?.let { frame -> frame.y + frame.height } ?: 0f }.let { if (it < 0) -it - 1 else it }
@@ -178,7 +231,9 @@ private fun LongContents(
         val mayHide = node.flag("hidden") || node.sheet?.properties?.contains("hidden") == true
         !mayHide || resolve(node, 0, inherited).style.isHidden != true
     }
-    val list = remember { LongList(standing) }
+    val place = LocalScrollPlace.current
+    val list = remember(place) { LongList(standing, place) }
+    val kept = rememberSaveableStateHolder()
     if (list.nodes != standing) {
         list.nodes = standing
         list.shown = list.shown.first.coerceIn(0, maxOf(standing.size - 1, 0))..minOf(maxOf(list.shown.last, 15), standing.size - 1)
@@ -191,21 +246,16 @@ private fun LongContents(
     val shown = list.shown.first.coerceAtLeast(0)..minOf(list.shown.last, standing.size - 1)
     val parent = standing.firstOrNull()?.parent
     if (parent != null && "near" in parent.events) LaunchedEffect(shown, standing.size) { parent.tellNear(near(shown, standing.size)) }
-    val cell = remember(arrangement) {
-        BoxPolicy(Arrangement(if (arrangement.direction == Arrangement.Direction.Grid) arrangement.direction else Arrangement.Direction.Column, arrangement.align))
-    }
     Layout(
         {
             for (index in shown) key(standing[index].id) {
                 val hasLine = line != null && index > 0
-                val inside = remember(cell, hasLine) {
-                    if (hasLine) BoxPolicy(Arrangement(align = arrangement.align, inset = Edges(top = 1f))) else BoxPolicy(Arrangement(cellDirection(arrangement), arrangement.align))
+                val inside = remember(arrangement, list, hasLine) {
+                    CellPolicy(Arrangement(cellDirection(arrangement), arrangement.align, inset = if (hasLine) Edges(top = 1f) else Edges()), list)
                 }
-                val lined = if (!hasLine) Modifier else Modifier.drawBehind {
-                    val (start, end) = style.dividerStart.dp.toPx() to style.dividerEnd.dp.toPx()
-                    drawRect(line!!.color.color, Offset(start, 0f), Size(maxOf(size.width - start - end, 0f), 1.dp.toPx()))
-                }
-                Layout({ ElementView(standing[index]) }, CellAt(index).then(lined), inside)
+                val lined = if (!hasLine) Modifier else Modifier.drawBehind { divide(style, line, 1.dp.toPx()) }
+                // A strip in it stays where it was, though the row is made anew each time it comes back.
+                Layout({ kept.SaveableStateProvider(standing[index].id) { ElementView(standing[index]) } }, CellAt(index).then(lined), inside)
             }
         },
         modifier.onGloballyPositioned { list.look(it, density, screen) }, policy,
@@ -225,6 +275,9 @@ private fun near(shown: IntRange, count: Int): IntRange {
 
 /** Lets the box that scrolls tell its content what is shown of it. */
 internal class Inner { var policy: BoxPolicy? = null }
+
+/** The nearest box around that scrolls down. */
+private val LocalScrollPlace = compositionLocalOf<ScrollPlace?> { null }
 
 /** Where a box is scrolled to, in pixels. */
 @Stable
@@ -256,8 +309,12 @@ class ScrollPlace internal constructor(x: Int, y: Int) {
         }
     }
 
+    /** Moves with content that moved, so that nobody sees it. */
+    internal fun shift(pixels: Int) = Snapshot.withoutReadObservation { y = maxOf(y + pixels, 0) }
+
     /** Moves as the script asks: to one of its ends, or on by about what is in view. */
     internal suspend fun move(target: Value, isAcross: Boolean) {
+        snapshotFlow { isReady }.first { it }
         val (way, now, most) = if (isAcross) Triple(across, x, mostX) else Triple(down, y, mostY)
         val room = if (isAcross) roomX else roomY
         // As much as a browser moves on, which leaves a line or two in view.
@@ -268,6 +325,11 @@ class ScrollPlace internal constructor(x: Int, y: Int) {
             else -> (now + if (target["page"]?.string == "up") -page else page).coerceIn(0f, most.toFloat())
         }
         way.animateScrollBy(wanted - now)
+        // The rows of a long list may be higher than was known before one came to them.
+        if (target["to"]?.string == "end") repeat(4) {
+            withFrameNanos {}
+            way.scrollBy((if (isAcross) mostX - x else mostY - y).toFloat())
+        }
     }
 
     internal companion object {
@@ -312,15 +374,20 @@ private fun Scrolling(element: TesseraElement, nodes: List<TesseraNode>, modifie
     val command = node.command
     LaunchedEffect(command) {
         if (command?.name != "scrollTo") return@LaunchedEffect
-        node.finish()
-        place.move(command.arguments, isAcross && !isDown)
+        try {
+            place.move(command.arguments, isAcross && !isDown)
+        } finally {
+            // Only then, since the answer ends this effect. Someone who touches the page meanwhile stops it, which is fine.
+            if (node.command == command) node.finish()
+        }
     }
     if ("reachStart" in node.events || "reachEnd" in node.events) {
         LaunchedEffect(node, place) {
-            snapshotFlow { place.y <= 0 }.drop(1).collect { if (it) node.emit("reachStart") }
+            snapshotFlow { if (place.isReady) place.y <= 0 else null }.filterNotNull().drop(1).collect { if (it) node.emit("reachStart") }
         }
         LaunchedEffect(node, place) {
-            snapshotFlow { place.isReady && place.y >= place.mostY - 1 }.collect { if (it) node.emit("reachEnd") }
+            // Only on the way there, and not where the page begins at its end.
+            snapshotFlow { if (place.isReady) place.y >= place.mostY - 1 else null }.filterNotNull().drop(1).collect { if (it) node.emit("reachEnd") }
         }
     }
     var gestures: Modifier = Modifier
@@ -330,9 +397,16 @@ private fun Scrolling(element: TesseraElement, nodes: List<TesseraNode>, modifie
         val effect = rememberOverscrollEffect()
         gestures = gestures.overscroll(effect)
             .scrollable(place.down, Orientation.Vertical, effect, enabled = place.mostY > 0, reverseDirection = true)
+            .semantics { verticalScrollAxisRange = ScrollAxisRange({ place.y.toFloat() }, { place.mostY.toFloat() }) }
     }
-    if (isAcross) gestures = gestures.scrollable(place.across, Orientation.Horizontal, enabled = place.mostX > 0, reverseDirection = true)
-    Layout({ Arranged(style, arrangement, nodes, Modifier, inner) }, modifier.then(gestures).known(policy), policy)
+    if (isAcross) {
+        val isReversed = ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Horizontal, reverseScrolling = false)
+        gestures = gestures.scrollable(place.across, Orientation.Horizontal, enabled = place.mostX > 0, reverseDirection = isReversed)
+            .semantics { horizontalScrollAxisRange = ScrollAxisRange({ place.x.toFloat() }, { place.mostX.toFloat() }) }
+    }
+    CompositionLocalProvider(LocalScrollPlace provides if (isDown) place else LocalScrollPlace.current) {
+        Layout({ Arranged(style, arrangement, nodes, Modifier, inner) }, modifier.then(gestures).known(policy), policy)
+    }
 }
 
 private class ScrollPolicy(

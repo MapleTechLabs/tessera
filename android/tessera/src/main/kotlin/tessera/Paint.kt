@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
@@ -24,10 +25,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -124,7 +128,11 @@ internal fun Modifier.paint(element: TesseraElement): Modifier {
         clip = false
     }
     val shape = if (style.shadows.isEmpty() && !clips) null else CornersShape(style.corners)
-    for (shadow in style.shadows) if (!shadow.isInset) painted = painted.dropShadow(shape!!, shadow.compose)
+    // On the web a shadow is only around its element, which shows where one can see through that.
+    val isOpaque = style.gradient == null && !moves && style.background?.a == 1f
+    for (shadow in style.shadows) if (!shadow.isInset) {
+        painted = if (isOpaque) painted.dropShadow(shape!!, shadow.compose) else painted.shadowAround(shape!!, shadow.compose)
+    }
     if (hasFace || hasEdge) painted = painted.drawWithContent {
         val now = look()
         if (hasFace) face(style, now)
@@ -139,6 +147,16 @@ internal fun Modifier.paint(element: TesseraElement): Modifier {
         awaitEachGesture { awaitPointerEvent() }
     }
     return painted
+}
+
+@Composable
+private fun Modifier.shadowAround(shape: Shape, shadow: Shadow): Modifier {
+    val shadows = LocalGraphicsContext.current.shadowContext
+    val painter = remember(shape, shadow, shadows) { shadows.createDropShadowPainter(shape, shadow) }
+    return drawBehind {
+        val inside = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+        clipPath(inside, ClipOp.Difference) { with(painter) { draw(size) } }
+    }
 }
 
 /** The look on its way to the next, from wherever it is now. */

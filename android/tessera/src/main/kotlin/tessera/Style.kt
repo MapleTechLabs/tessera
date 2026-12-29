@@ -258,6 +258,11 @@ internal class StyleSheet private constructor(private val base: Map<String, Valu
 
     /** Every property it sets, under any condition. */
     val properties = rules.fold(base.keys) { all, rule -> all + rule.declarations.keys }
+
+    /** Whether it scrolls in some state, either way. */
+    val mayScroll by lazy {
+        (rules.map { it.declarations } + base).any { it["overflow"]?.string in setOf("scrollX", "scrollY", "scroll") }
+    }
     private val resolved = HashMap<StyleContext, TesseraStyle>()
 
     /** `this` with values set while rendering, which beat the plain ones and lose to those with a condition. */

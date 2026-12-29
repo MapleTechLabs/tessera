@@ -77,6 +77,51 @@ class HostTest {
     }
 
     @Test
+    fun theFocusGoesWithWhatHadIt() {
+        host.apply("""{"v":4,"seq":1,"ops":[["create",1,"ts:box"],["create",2,"ts:input"],["create",3,"ts:input"],
+            ["insert",1,2,null],["insert",1,3,null],["insert",0,1,null]]}""")
+        val (group, field, other) = listOf(1, 2, 3).map { host.nodes[it]!! }
+        field.setFocus(true)
+        assertTrue(group.holdsFocus && host.root.holdsFocus)
+        other.setFocus(true)
+        field.setFocus(false)
+        assertTrue(group.holdsFocus)
+        host.apply("""{"v":4,"seq":2,"ops":[["remove",3]]}""")
+        assertFalse(group.holdsFocus || host.root.holdsFocus || other.holdsFocus)
+    }
+
+    /** The script drops an event with a number from before it moved the list. */
+    @Test
+    fun rowsAreToldAgainAfterAMove() {
+        host.apply("""{"v":4,"seq":1,"ops":[["create",1,"ts:box"],["create",2,"ts:box"],["create",3,"ts:box"],["events",3,["near"]],
+            ["insert",1,3,null],["insert",0,1,null],["insert",0,2,null]]}""")
+        val list = host.nodes[3]!!
+        list.tellNear(0..3)
+        list.tellNear(20..21)
+        list.tellNear(1..2)
+        assertEquals(2, sent.size)
+        host.apply("""{"v":4,"seq":2,"ops":[["insert",2,3,null]]}""")
+        assertEquals(listOf("""["fire",3,"near",{"first":0,"last":3},2]""", """["fire",3,"near",{"first":20,"last":21},2]"""), sent.drop(2))
+    }
+
+    @Test
+    fun onlyWhatScrollsIsAskedTo() {
+        host.apply("""{"v":4,"seq":1,"ops":[["create",1,"ts:box"],["props",1,{"style":{"e":[{"c":{},"d":{"overflow":"clip"}}]}}],
+            ["insert",0,1,null],["command",9,1,"scrollTo",{"to":"end"}]]}""")
+        assertEquals(listOf("""["reply",9,false,"unsupported"]"""), sent)
+    }
+
+    @Test
+    fun aRangeStaysOnItsSteps() {
+        assertEquals("127", spell(onStep(127.39, 0.0, 255.0, 1.0)))
+        // As in a browser, the last step may be before the end.
+        assertEquals("9", spell(onStep(10.0, 0.0, 10.0, 3.0)))
+        assertEquals("0.3", spell(onStep(0.31, 0.0, 1.0, 0.1)))
+        assertEquals("-5", spell(onStep(-5.2, -10.0, 10.0, 5.0)))
+        assertEquals("100", spell(onStep(100.0, 0.0, 100.0, 1.0)))
+    }
+
+    @Test
     fun draftsAreRebased() {
         val field = Editing(InputState("hello", 0, 0))
         field.change("hello!")

@@ -1,8 +1,10 @@
 package tessera
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,10 +45,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TesseraView(host: TesseraHost, modifier: Modifier = Modifier, text: TesseraTextStyle = TesseraTextStyle()) {
     val (context, view) = LocalContext.current to LocalView.current
-    if (host.openUrl == null) host.openUrl = { address ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    DisposableEffect(host, view) {
+        host.view = view
+        onDispose { if (host.view === view) host.view = null }
     }
-    if (host.feedback == null) host.feedback = { it.play(view) }
     val isStill = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     val top = host.root.children.firstOrNull { it.isNavigation }
     val isDark = when (host.root.first({ it.tag == "ts:stack" }) { it.tag == "ts:tabs" }?.string("scheme")) {
@@ -64,6 +67,13 @@ fun TesseraView(host: TesseraHost, modifier: Modifier = Modifier, text: TesseraT
             else Contents(root, host.root.children, modifier)
         }
     }
+}
+
+/** Has the system open an address, if anything there can. */
+internal fun Context.openAddress(address: String) {
+    // Also what may not be shared, or is somebody else's: the address may come from anywhere.
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { Log.w("Tessera", "Nothing opens this address", it) }
 }
 
 /** Draws one element: by the view registered for its tag, or as Tessera does. */
@@ -109,16 +119,18 @@ fun TesseraElement.composeTextStyle() = textStyle.compose(node.host)
 
 private fun TesseraNode.tracksHover() = props["group"] != null || (sheet?.states ?: 0) and States.HOVER != 0
 
+/** Notices a mouse over an element whose style shows that. */
+@Composable
+internal fun hovering(node: TesseraNode): Pair<Modifier, Int> {
+    if (!node.tracksHover()) return Modifier to 0
+    val source = remember { MutableInteractionSource() }
+    return Modifier.hoverable(source) to if (source.collectIsHoveredAsState().value) States.HOVER else 0
+}
+
 /** A box with its children, and every element that nothing else is known of. */
 @Composable
 private fun BoxView(node: TesseraNode) {
-    var tracking: Modifier = Modifier
-    var states = 0
-    if (node.tracksHover()) {
-        val source = remember { MutableInteractionSource() }
-        if (source.collectIsHoveredAsState().value) states = States.HOVER
-        tracking = Modifier.hoverable(source)
-    }
+    val (tracking, states) = hovering(node)
     val element = resolve(node, states)
     if (element.style.isHidden == true) return
     if (element.style.isContents) return Passing(element.passedDown) { Nodes(node.children) }
@@ -148,7 +160,16 @@ private fun PressableView(node: TesseraNode) {
     var states = if (isPressed) States.PRESS else 0
     if (isHovered) states = states or States.HOVER
     if (isFocused) states = states or States.FOCUS
-    if ("hover" in node.events) LaunchedEffect(isHovered) { node.emit("hover", mapOf("active" to isHovered)) }
+    var wasHovered by remember { mutableStateOf(false) }
+    LaunchedEffect(isHovered) {
+        if (isHovered == wasHovered) return@LaunchedEffect
+        wasHovered = isHovered
+        node.emit("hover", mapOf("active" to isHovered))
+    }
+    DisposableEffect(isFocused) {
+        node.setFocus(isFocused)
+        onDispose { node.setFocus(false) }
+    }
     val element = resolve(node, states).arrangedInline()
     if (element.style.isHidden == true) return
     // A style that shows the press itself has no use for the system's.
@@ -160,7 +181,7 @@ private fun PressableView(node: TesseraNode) {
         source, if (showsPress) null else ripple(), enabled = !element.isDisabled && !element.ignoresTouches,
         role = if (node.string("href").isEmpty()) Role.Button else null, hapticFeedbackEnabled = false,
         onLongClick = if ("longPress" !in node.events) null else ({
-            if (node.string("feedback") != "none") node.host?.feedback?.invoke(TesseraFeedback.Medium)
+            if (node.string("feedback") != "none") node.host?.play(TesseraFeedback.Medium)
             node.emit("longPress")
         }),
         onClick = node::pressFelt,

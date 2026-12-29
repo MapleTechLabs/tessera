@@ -16,6 +16,7 @@ android {
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
     }
     // The same fixtures as the Swift and TypeScript tests.
     sourceSets["androidTest"].assets.srcDir("../../Tests/TesseraTests/Fixtures")
@@ -31,18 +32,18 @@ dependencies {
     api(libs.compose.foundation)
     api(libs.compose.material3)
     api(libs.compose.ui)
+    api(libs.okhttp)
     implementation(libs.activity.compose)
     implementation(libs.androidsvg)
     implementation(libs.coil)
     implementation(libs.coil.okhttp)
     implementation(libs.coil.svg)
     implementation(libs.javet)
-    implementation(libs.okhttp)
     testImplementation(libs.junit)
     androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.compose.ui.test.manifest)
     androidTestImplementation(libs.test.junit)
     androidTestImplementation(libs.test.runner)
-    debugImplementation(libs.compose.ui.test.manifest)
 }
 
 tasks.withType<Test>().configureEach {

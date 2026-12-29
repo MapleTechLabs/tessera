@@ -3,6 +3,7 @@ package tessera
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +47,24 @@ class TesseraHost(private val send: (String) -> Unit) {
     /** Gets the address of a link that was pressed. True if it dealt with it. The system opens the others. */
     var onLink: ((String) -> Boolean)? = null
 
-    /** Opens an address outside of the app. [TesseraView] sets it if nobody did. */
+    /** Opens an address outside of the app. Null leaves it to the [TesseraView] that draws this. */
     var openUrl: ((String) -> Unit)? = null
 
-    /** Plays what someone feels as they press something. [TesseraView] sets it if nobody did. */
+    /** Plays what someone feels as they press something. Null leaves it to the [TesseraView] that draws this. */
     var feedback: ((TesseraFeedback) -> Unit)? = null
+
+    /** The view that draws this now. It goes with its activity, which a host may outlive. */
+    internal var view: View? = null
+
+    internal fun play(feedback: TesseraFeedback) {
+        this.feedback?.let { return it(feedback) }
+        view?.let(feedback::play)
+    }
+
+    internal fun leaveFor(address: String) {
+        openUrl?.let { return it(address) }
+        view?.context?.openAddress(address)
+    }
 
     /** Reads a page again as someone pulls it down. Without it, pages cannot be pulled. */
     var onRefresh: (suspend () -> Unit)? = null
@@ -96,6 +110,8 @@ class TesseraHost(private val send: (String) -> Unit) {
             if (changesThemes || batch.resets) themes = ThemeTables(root.props["\$themes"])
             Pages.note(nodes.values)
         }
+        // The script takes no event from before it moved something.
+        for (node in staging.moved) if (nodes[node.id] === node) node.tellNearAgain()
         asked.forEach { if (nodes[it.id] !== it) it.refuse("removed") }
         asked = asked.filter { it.command != null }
         for (ask in staging.commands) nodes[ask.id]?.let { ask(ask.command, it) } ?: answer(ask.command, "removed")

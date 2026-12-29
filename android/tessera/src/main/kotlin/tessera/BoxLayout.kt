@@ -96,11 +96,28 @@ private class Measured(private val view: IntrinsicMeasurable, private val densit
         return data.known?.exact?.takeIf { abs(it * density - pixels) <= 1 } ?: (pixels / density)
     }
 
-    override fun widest(height: Float?) =
-        points(view.maxIntrinsicWidth(height?.let { (it * density).roundToInt() } ?: Constraints.Infinity))
-    override fun narrowest() = points(view.minIntrinsicWidth(Constraints.Infinity))
-    override fun heightAt(width: Float) = points(view.minIntrinsicHeight((width * density).roundToInt()))
-    override fun baseline(width: Float, height: Float) = data.known?.baseline(width, height) ?: height
+    private fun pixels(points: Float) = (points * density).roundToInt().coerceIn(0, LONGEST)
+
+    /** A lazy list, and all that is built like one, cannot say how large it is. Its style has to. */
+    private inline fun asked(size: () -> Int): Float = points(
+        try {
+            size()
+        } catch (error: IllegalStateException) {
+            if ("intrinsic measurements" !in error.message.orEmpty()) throw error
+            0
+        },
+    )
+
+    override fun widest(height: Float?) = asked { view.maxIntrinsicWidth(height?.let(::pixels) ?: Constraints.Infinity) }
+    override fun narrowest() = asked { view.minIntrinsicWidth(Constraints.Infinity) }
+    override fun heightAt(width: Float) = asked { view.minIntrinsicHeight(pixels(width)) }
+    override fun baseline(width: Float, height: Float): Float {
+        val known = data.known ?: return height
+        known.baseline(width, height)?.let { return it }
+        // One whose size is fixed was not asked for it yet, and so has not looked at its words.
+        heightAt(width)
+        return known.baseline(width, height) ?: height
+    }
 }
 
 /** A child of a long list that is not made yet, or not any more. */
@@ -132,15 +149,19 @@ internal open class BoxPolicy(
     /** The width that is shown of a strip, which its height may depend on. */
     var strip: Float? = null
 
+    /** What percentages are of, where that is not the box itself: see [CellPolicy]. */
+    protected open val shown: Offer? get() = null
+    protected open val fills get() = true
+
     protected open fun pieces(views: List<IntrinsicMeasurable>, density: Float): List<Piece> = views.map { Measured(it, density) }
 
-    protected fun flex(views: List<IntrinsicMeasurable>, density: Float, window: Offer? = null): Flex {
+    protected fun flex(views: List<IntrinsicMeasurable>, density: Float, window: Offer? = shown): Flex {
         if (pass != Pass.number) {
             pass = Pass.number
             flexes.clear()
             pieces = pieces(views, density)
         }
-        return flexes.getOrPut(window) { Flex(arrangement, pieces, window, precision = 1.01f / density) }
+        return flexes.getOrPut(window) { Flex(arrangement, pieces, window, fills, precision = 1.01f / density) }
     }
 
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = Pass.run {
@@ -152,8 +173,8 @@ internal open class BoxPolicy(
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = Pass.run {
-        val shown = strip
-        val frames = if (shown != null) flex(measurables, density, Offer(shown, null)).frames(Offer(null, null))
+        val strip = strip
+        val frames = if (strip != null) flex(measurables, density, Offer(strip, null)).frames(Offer(null, null))
         else flex(measurables, density).frames(Offer(points(width), null))
         exact = frames.height
         (frames.height * density).roundToInt()
@@ -165,23 +186,29 @@ internal open class BoxPolicy(
     private fun Density.points(pixels: Int) = if (pixels == Constraints.Infinity) null else pixels / density
     private fun Density.up(points: Float) = ceil(points * density - 0.01f).toInt()
 
-    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult = Pass.run {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints) = measureBox(measurables, constraints)
+
+    protected fun MeasureScope.measureBox(measurables: List<Measurable>, constraints: Constraints): MeasureResult = Pass.run {
         val window = Offer(
             (constraints.minWidth / density).takeIf { !constraints.hasBoundedWidth && it > 0 },
             (constraints.minHeight / density).takeIf { !constraints.hasBoundedHeight && it > 0 },
-        ).takeIf { it.width != null || it.height != null }
+        ).takeIf { it.width != null || it.height != null } ?: shown
         val flex = flex(measurables, density, window)
-        var room = points(constraints.maxWidth)
-        if (hugs && !constraints.hasFixedWidth) {
-            val widest = maxOf(flex.frames(Offer(null, null)).width, constraints.minWidth / density)
-            room = minOf(room ?: widest, widest)
-        }
+        val room = points(constraints.maxWidth)
         var frames = flex.frames(Offer(room, if (constraints.hasFixedHeight) points(constraints.maxHeight) else null))
         val height = constraints.constrainHeight((frames.height * density).roundToInt())
         if (constraints.hasBoundedHeight && (frames.height * density).roundToInt() != height) {
             frames = flex.frames(Offer(room, height / density))
         }
-        val width = if (constraints.hasBoundedWidth && !hugs) constraints.maxWidth else constraints.constrainWidth(up(frames.width))
+        val width = when {
+            room == null -> constraints.constrainWidth(up(frames.width))
+            // Laid out in all of the room, so that a share of it is one, and then as wide as that made it.
+            hugs -> constraints.constrainWidth(up(measurables.indices.maxOfOrNull { index ->
+                val margin = (measurables[index].parentData as? ElementData)?.placement?.margin?.end ?: 0f
+                frames.frames[index]?.let { it.x + it.width + margin } ?: 0f
+            } ?: 0f))
+            else -> constraints.maxWidth
+        }
         place(measurables, frames, width, height)
     }
 
@@ -196,7 +223,7 @@ internal open class BoxPolicy(
     }
 
     override fun baseline(width: Float, height: Float): Float? =
-        if (pass != Pass.number) null else flexes[null]?.baseline(width, height)
+        if (pass != Pass.number) null else flexes[shown]?.baseline(width, height)
 }
 
 /** Edge to edge with its neighbours: both sides are rounded, and not the size. */
@@ -206,25 +233,37 @@ private fun Frame.constraints(density: Float) = Constraints.fixed(
 )
 
 /** The most that fits in the constraints of Compose next to a width of some thousand. */
-private const val LONGEST = 262_000
+internal const val LONGEST = 262_000
+
+/** Holds one child of a long list. Its percentages are of what the list's window shows, as in a short list. */
+internal class CellPolicy(private val arrangement: Arrangement, private val list: LongList) : BoxPolicy(arrangement) {
+    override val shown get() = list.window?.let { it.copy(height = it.height?.plus(arrangement.inset.down)) }
+    override val fills get() = false
+}
 
 /** A list of which only the children near the screen are made. The others have the height they had, or a likely one. */
-internal class LongPolicy(arrangement: Arrangement, private val list: LongList) : BoxPolicy(arrangement) {
+internal class LongPolicy(private val arrangement: Arrangement, private val list: LongList) : BoxPolicy(arrangement) {
     override fun pieces(views: List<IntrinsicMeasurable>, density: Float): List<Piece> {
         val made = views.associateBy { (it.parentData as? ElementData)?.cell }
         return list.nodes.mapIndexed { index, node ->
-            made[index]?.let { Measured(it, density) } ?: Missing(list.height(node.id))
+            made[index]?.let { Measured(it, density) } ?: Missing(list.height(node))
         }
+    }
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val height = constraints.minHeight / density - arrangement.inset.down
+        list.window = if (constraints.hasBoundedHeight || height <= 0) null else Offer(null, height)
+        return measureBox(measurables, constraints)
     }
 
     override fun MeasureScope.place(views: List<Measurable>, frames: Frames, width: Int, height: Int): MeasureResult {
         val placed = views.mapNotNull { view ->
             val index = (view.parentData as? ElementData)?.cell ?: return@mapNotNull null
             val frame = frames.frames.getOrNull(index) ?: return@mapNotNull null
-            list.nodes.getOrNull(index)?.let { list.note(it.id, frame.height) }
+            list.nodes.getOrNull(index)?.let { list.note(it, frame.height) }
             frame to view.measure(frame.constraints(density))
         }
-        list.frames = frames
+        list.settle(frames, density)
         return layout(width, height) {
             for ((frame, view) in placed) view.placeRelative((frame.x * density).roundToInt(), (frame.y * density).roundToInt())
         }

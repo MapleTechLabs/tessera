@@ -1,12 +1,16 @@
 package tessera
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
-import com.caoccao.javet.exceptions.JavetExecutionException
+import com.caoccao.javet.enums.JavetPromiseRejectEvent
+import com.caoccao.javet.exceptions.BaseJavetScriptingException
 import com.caoccao.javet.interop.V8Host
 import com.caoccao.javet.interop.V8Runtime
 import com.caoccao.javet.interop.callback.IJavetDirectCallable
@@ -16,12 +20,15 @@ import com.caoccao.javet.interop.options.V8RuntimeOptions
 import com.caoccao.javet.values.V8Value
 import com.caoccao.javet.values.primitive.V8ValuePrimitive
 import com.caoccao.javet.values.reference.V8ValueArrayBuffer
+import com.caoccao.javet.values.reference.V8ValueError
 import com.caoccao.javet.values.reference.V8ValueFunction
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,7 +57,7 @@ import okhttp3.Response
  */
 class TesseraScript(
     context: Context, private val settings: Map<String, Any?> = emptyMap(),
-    storage: TesseraStorage = TesseraStorage.preferences(context), client: OkHttpClient = OkHttpClient(),
+    storage: TesseraStorage = TesseraStorage.preferences(context), client: OkHttpClient = patient(),
 ) {
     /** Something of the app that the script may call. Each runs on the main thread. */
     sealed interface Function {
@@ -64,6 +71,7 @@ class TesseraScript(
         class Events(val open: () -> Flow<Any?>) : Function
     }
 
+    private val app = context.applicationContext as? Application
     private val main = Handler(Looper.getMainLooper())
     private val runner = Runner(context.applicationContext, storage, client, ::draw)
 
@@ -75,6 +83,20 @@ class TesseraScript(
         get() = runner.onError
         set(value) { runner.onError = value }
 
+    /** Has the script finish what it is at as the last activity goes out of view. */
+    private val background = object : Application.ActivityLifecycleCallbacks {
+        private var shown = 0
+        override fun onActivityStarted(activity: Activity) { shown++ }
+        override fun onActivityStopped(activity: Activity) {
+            shown = maxOf(shown - 1, 0)
+            if (shown == 0 && !activity.isChangingConfigurations) leave()
+        }
+        override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
+    }
     private val exposed = HashMap<String, Map<String, Function>>()
 
     init {
@@ -84,6 +106,7 @@ class TesseraScript(
             if (isPage) open(address)
             isPage
         }
+        app?.registerActivityLifecycleCallbacks(background)
     }
 
     /** Lets the script call into the app, by `nativeObject(name)`. Call it before `start`. */
@@ -96,12 +119,17 @@ class TesseraScript(
     }
 
     /** Has the script follow a link, such as one the system opened the app with. One that comes early is kept for it. */
-    fun open(address: String) = runner.perform { runner.dispatch("open", address) }
+    fun open(address: String) {
+        runner.perform { runner.dispatch("open", address) }
+    }
 
-    /** Call it as the app goes to the background, so that the script can finish what it is at. */
+    /** Has the script finish what it is at. The app going to the background does this too. */
     fun leave(done: () -> Unit = {}) = runner.leave { main.post(done) }
 
-    fun stop() = runner.stop()
+    fun stop() {
+        app?.unregisterActivityLifecycleCallbacks(background)
+        runner.stop()
+    }
 
     private var drawing: Pair<Long, Int>? = null
 
@@ -136,6 +164,10 @@ class TesseraScript(
 
 private const val TAG = "Tessera"
 
+/** As long as a request may take on an iPhone. OkHttp gives up after ten seconds. */
+private fun patient() = OkHttpClient.Builder().connectTimeout(1, TimeUnit.MINUTES).readTimeout(1, TimeUnit.MINUTES)
+    .writeTimeout(1, TimeUnit.MINUTES).build()
+
 /** The script's context, and what a browser would give it. All but `perform`, `tell` and `stop` runs on its thread. */
 private class Runner(
     private val context: Context, private val storage: TesseraStorage, private val client: OkHttpClient,
@@ -154,6 +186,9 @@ private class Runner(
     private val requests = ConcurrentHashMap<Int, Call>()
     private val leaving = HashMap<Int, () -> Unit>()
     private var isWaitingForIdle = false
+
+    /** What was rejected in this turn with nobody listening, by the promise. Someone may still come before it ends. */
+    private val rejected = LinkedHashMap<Int, Pair<String, String>>()
     private val streams = HashMap<Int, Job>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -175,11 +210,12 @@ private class Runner(
     private var burst: ArrayList<String>? = null
     private val lock = Any()
 
-    fun perform(work: () -> Unit) {
+    /** False once it was stopped. */
+    fun perform(work: () -> Unit): Boolean {
         // Sent under the lock, or a message could still join a burst that this comes after.
         synchronized(lock) {
             burst = null
-            loop.post(work)
+            return loop.post(work)
         }
     }
 
@@ -196,12 +232,15 @@ private class Runner(
         }
     }
 
-    fun leave(done: () -> Unit) = perform {
-        // One that never started has nothing to finish.
-        if (entry == null) return@perform done()
-        val id = (leaving.keys.maxOrNull() ?: 0) + 1
-        leaving[id] = done
-        dispatch("leave", id)
+    fun leave(done: () -> Unit) {
+        val isRunning = perform {
+            // One that never started has nothing to finish.
+            if (entry == null) return@perform done()
+            val id = (leaving.keys.maxOrNull() ?: 0) + 1
+            leaving[id] = done
+            dispatch("leave", id)
+        }
+        if (!isRunning) done()
     }
 
     fun stop() {
@@ -212,16 +251,37 @@ private class Runner(
             runtime?.close()
             entry = null
             runtime = null
+            // Nobody is to wait for a script that will not answer any more.
+            leaving.values.forEach { it() }
+            leaving.clear()
             loop.looper.quit()
         }
     }
 
     fun start(source: String, name: String, settings: Map<String, Any?>, exposed: Map<String, Map<String, TesseraScript.Function>>) {
         if (runtime != null) return
-        prepareEngine(context)
+        try {
+            prepareEngine(context)
+            run(source, name, settings, exposed)
+        } catch (error: Exception) {
+            report("The script could not be started: $error", error.stackTraceToString())
+        } catch (error: LinkageError) {
+            report("The engine could not be loaded: $error", error.stackTraceToString())
+        }
+    }
+
+    private fun run(source: String, name: String, settings: Map<String, Any?>, exposed: Map<String, Map<String, TesseraScript.Function>>) {
         val runtime = V8Host.getV8I18nInstance().createV8Runtime<V8Runtime>()
         this.runtime = runtime
-        runtime.setPromiseRejectCallback { _, _, value -> report("Unhandled rejection: $value", "") }
+        runtime.setPromiseRejectCallback { event, promise, value ->
+            when (event) {
+                JavetPromiseRejectEvent.PromiseRejectWithNoHandler ->
+                    rejected[promise.identityHash] = "Unhandled rejection: $value" to (value as? V8ValueError)?.stack.orEmpty()
+                JavetPromiseRejectEvent.PromiseHandlerAddedAfterReject -> rejected -= promise.identityHash
+                // It was settled before, which changes nothing.
+                else -> {}
+            }
+        }
         val prelude = context.assets.open("tessera/bridge.js").use { it.reader().readText() }
         val kinds = exposed.mapValues { (_, functions) ->
             functions.mapValues { (_, function) ->
@@ -257,7 +317,7 @@ private class Runner(
         }
         val began = SystemClock.uptimeMillis()
         guarded { runtime.getExecutor(source).setResourceName(name).executeVoid() }
-        runtime.await()
+        settle()
         Log.i(TAG, "The script ran for ${SystemClock.uptimeMillis() - began} ms at its start")
         early.forEach { it() }
         early.clear()
@@ -267,13 +327,22 @@ private class Runner(
     fun dispatch(what: String, vararg given: Any?) {
         val entry = entry ?: return early.add { dispatch(what, *given) }.let {}
         guarded { entry.callVoid(null, what, *given) }
+        settle()
+    }
+
+    /** Runs what the script promised itself, and says what nobody caught of it. */
+    private fun settle() {
         runtime?.await()
+        if (rejected.isEmpty()) return
+        val left = rejected.values.toList()
+        rejected.clear()
+        for ((error, stack) in left) report(error, stack)
     }
 
     private inline fun guarded(run: () -> Unit) {
         try {
             run()
-        } catch (error: JavetExecutionException) {
+        } catch (error: BaseJavetScriptingException) {
             report(error.scriptingError?.detailedMessage ?: error.message.orEmpty(), error.scriptingError?.stack.orEmpty())
         }
     }
@@ -323,7 +392,7 @@ private class Runner(
         },
         "openUrl" to { given ->
             val address = text(given[0])
-            null.also { scope.launch { open(address) } }
+            null.also { scope.launch { context.openAddress(address) } }
         },
         "request" to { given ->
             send(int(given[0]), text(given[1]), text(given[2]), text(given[3]), (given[4] as? V8ValueArrayBuffer)?.toBytes())
@@ -350,28 +419,28 @@ private class Runner(
         "end" to { given -> null.also { streams.remove(int(given[0]))?.cancel() } },
     )
 
-    private fun open(address: String) = try {
-        context.startActivity(
-            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(address))
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    } catch (error: android.content.ActivityNotFoundException) {
-        Log.w(TAG, "Nothing opens this address", error)
-    }
-
     private fun call(function: TesseraScript.Function, id: Int, given: List<Value>) {
         when (function) {
             is TesseraScript.Function.Action -> scope.launch(Dispatchers.Main) { function.run(given) }
             is TesseraScript.Function.Answer -> scope.launch(Dispatchers.Main) {
-                val answer = runCatching { json(function.run(given)) }
+                // One that gives nothing back gives `Unit`, which the script has no word for.
+                val answer = runCatching { json(function.run(given).takeIf { it != Unit }) }
                 perform {
                     answer.onSuccess { dispatch("resolved", id, it) }
                         .onFailure { dispatch("rejected", id, it.message ?: it.toString()) }
                 }
             }
             is TesseraScript.Function.Events -> streams[id] = scope.launch(Dispatchers.Main) {
-                // One that was ended may still have values on their way, which the script then drops.
-                function.open().collect { value -> perform { dispatch("event", id, json(value)) } }
+                try {
+                    // One that was ended may still have values on their way, which the script then drops.
+                    function.open().collect { value -> json(value).let { perform { dispatch("event", id, it) } } }
+                } catch (stopped: CancellationException) {
+                    throw stopped
+                } catch (error: Exception) {
+                    perform { report("The app's events ended: $error", error.stackTraceToString()) }
+                } finally {
+                    perform { streams -= id }
+                }
             }
         }
     }
@@ -381,7 +450,7 @@ private class Runner(
 
     private fun send(id: Int, method: String, address: String, headers: String, body: ByteArray?) {
         // Later, as every other answer: the caller does not know the id yet.
-        fun fail(why: String) = perform { if (requests.remove(id) != null) dispatch("failed", id, why) }
+        fun fail(why: String) { perform { if (requests.remove(id) != null) dispatch("failed", id, why) } }
         val request = try {
             Request.Builder().url(address).apply {
                 for ((name, value) in Value.parse(headers).fields.orEmpty()) header(name, value.string.orEmpty())
@@ -389,7 +458,8 @@ private class Runner(
                 method(method, body?.toRequestBody() ?: if (method in setOf("POST", "PUT", "PATCH")) ByteArray(0).toRequestBody() else null)
             }.build()
         } catch (error: IllegalArgumentException) {
-            return perform { dispatch("failed", id, "Not a request that can be sent: ${error.message}") }
+            perform { dispatch("failed", id, "Not a request that can be sent: ${error.message}") }
+            return
         }
         val call = client.newCall(request)
         requests[id] = call
@@ -416,9 +486,9 @@ private class Runner(
         const val STACK = 8L shl 20
 
         /** V8 has to be told of the larger stack too, and where the languages are, once and before the first script. */
-        fun prepareEngine(context: Context) {
+        fun prepareEngine(context: Context) = synchronized(this) {
             val flags = V8RuntimeOptions.V8_FLAGS
-            if (flags.isSealed) return
+            if (flags.isSealed) return@synchronized
             flags.setCustomFlags("--stack-size=${(STACK shr 10) * 3 / 4}")
             flags.setIcuDataFile(languages(context).path)
         }
@@ -431,7 +501,13 @@ private class Runner(
             file.parentFile!!.deleteRecursively()
             file.parentFile!!.mkdirs()
             val part = File(file.path + ".part")
-            context.assets.open("tessera/icudtl.dat").use { from -> part.outputStream().use(from::copyTo) }
+            context.assets.open("tessera/icudtl.dat").use { from ->
+                part.outputStream().use {
+                    from.copyTo(it)
+                    // On the disk before it has its name, or a phone that dies now would have half of it for good.
+                    it.fd.sync()
+                }
+            }
             check(part.renameTo(file)) { "The language data could not be written" }
             return file
         }

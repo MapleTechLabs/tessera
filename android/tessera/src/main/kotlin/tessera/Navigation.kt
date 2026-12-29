@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,9 +26,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -45,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -79,6 +85,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -164,6 +171,13 @@ internal fun TabsView(node: TesseraNode) {
         bars.isAppearanceLightNavigationBars = !element.isDark
     }
     val active = node.string("active")
+    val manager = LocalFocusManager.current
+    // Or the keyboard would stay for a field on a page that does not show any more.
+    var before by remember { mutableStateOf(active) }
+    LaunchedEffect(active) {
+        if (active != before) manager.clearFocus()
+        before = active
+    }
     val items = node.props["items"]?.list.orEmpty()
     // As everywhere on Android, going back leads to the first tab before it leaves the app. A stack with pages comes first.
     val first = items.firstOrNull()?.get("name")?.string
@@ -172,13 +186,14 @@ internal fun TabsView(node: TesseraNode) {
         Passing(element.passedDown) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+                    val hasBar = !WindowInsets.isImeVisible && items.isNotEmpty()
+                    Box(Modifier.weight(1f).then(if (hasBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
                         for (stack in node.children) if (stack.tag == "ts:stack") key(stack.id) {
                             val isShown = stack.string("name") == active
                             Box(Modifier.fillMaxSize().shownIf(isShown)) { StackView(stack, isShown) }
                         }
                     }
-                    if (!WindowInsets.isImeVisible && items.isNotEmpty()) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    if (hasBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                         for (item in items) {
                             val name = item["name"]?.string.orEmpty()
                             val isActive = name == active
@@ -186,7 +201,7 @@ internal fun TabsView(node: TesseraNode) {
                             NavigationBarItem(
                                 isActive,
                                 {
-                                    if (!isActive) node.host?.feedback?.invoke(TesseraFeedback.Selection)
+                                    if (!isActive) node.host?.play(TesseraFeedback.Selection)
                                     node.emit("select", mapOf("tab" to name))
                                 },
                                 {
@@ -238,12 +253,14 @@ internal fun StackView(node: TesseraNode, isShown: Boolean = true) {
     val scope = rememberCoroutineScope()
     val wanted = node.content
     val isStill = LocalTesseraInherited.current.isStill
+    val manager = LocalFocusManager.current
     val move = tween<Float>(if (isStill) 0 else 300, easing = FastOutSlowInEasing)
     if (pages.isEmpty()) wanted.forEach { pages += Shown(it, 1f) }
     LaunchedEffect(wanted, isShown) {
         for (page in wanted) if (pages.none { it.node === page && !it.isLeaving }) {
             // Whatever is not on top is there at once.
             val added = Shown(page, if (page === wanted.last() && isShown && wanted.size > 1) 0f else 1f)
+            if (added.place.value == 0f) manager.clearFocus()
             pages.add(pages.indexOfLast { !it.isLeaving } + 1, added)
             scope.launch { added.place.animateTo(1f, move) }
         }
@@ -321,8 +338,9 @@ internal fun ScreenView(node: TesseraNode, depth: Int, isShown: Boolean, back: (
     val place = rememberScrollPlace()
     val passed = element.passedDown
     // The page is a box without a place of its own, and its style paints all of the screen.
-    Column(Modifier.fillMaxSize().paint(element).imePadding()) {
-        CompositionLocalProvider(dock provides docked) {
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    Column(Modifier.fillMaxSize().paint(element).windowInsetsPadding(sides).imePadding()) {
+        CompositionLocalProvider(dock provides docked, LocalPageShown provides isShown) {
             Passing(passed) {
                 PageBar(node, passed, place, depth, back)
                 Box(Modifier.weight(1f).fillMaxWidth()) { Page(node, element, place) }
@@ -381,7 +399,7 @@ private fun PageBar(node: TesseraNode, inherited: TesseraInherited, place: Scrol
             val isScrolled by remember(place) { derivedStateOf { place.y > with(density) { HEADING.toPx() } } }
             AnimatedVisibility(named.isNotEmpty() || isScrolled, enter = fadeIn(), exit = fadeOut()) {
                 Text(
-                    title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = inherited.text.compose(node.host).fontFamily, fontWeight = FontWeight.SemiBold,
                     ),
@@ -462,8 +480,9 @@ private fun BarButton(node: TesseraNode, label: String, words: String, isPromine
     val isDestructive = node.string("role") == "destructive"
     val tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     val named = Modifier.semantics { contentDescription = label.ifEmpty { words } }
-    val isOn = !node.flag("disabled") && !node.flag("busy")
+    val isOn = !node.flag("disabled")
     when {
+        node.flag("busy") -> IconButton(press, named, enabled = isOn) { CircularProgressIndicator(Modifier.size(20.dp), tint, strokeWidth = 2.dp) }
         painter == null -> TextButton(press, enabled = isOn) {
             Text(words.ifEmpty { label }, color = if (isProminent) MaterialTheme.colorScheme.primary else tint, maxLines = 1)
         }
@@ -504,7 +523,7 @@ private fun BarMenu(nodes: List<TesseraNode>) {
                         }
                         "ts:picker" -> {
                             val chosen = rememberChosen(part)
-                            for (choice in part.choices) ChoiceItem(choice, choice === chosen.shown) { chosen.choose(choice) }
+                            for (choice in part.choices) ChoiceItem(choice, choice === chosen.shown, !part.flag("disabled")) { chosen.choose(choice) }
                         }
                         "ts:choices" -> for (option in part.props["options"]?.list.orEmpty()) {
                             val value = option["value"]?.string.orEmpty()
@@ -594,11 +613,11 @@ internal fun Modal(node: TesseraNode) {
             isShown = false
         }
     }
-    if (!isShown) return
+    if (!isShown || !LocalPageShown.current) return
     val scope = rememberCoroutineScope()
     ModalBottomSheet(
         {
-            if (isOpen) node.emit("dismiss")
+            if (isOpen && !isPersistent) node.emit("dismiss")
             // The script may keep it open, and then it comes back.
             scope.launch {
                 delay(500)
@@ -606,6 +625,7 @@ internal fun Modal(node: TesseraNode) {
             }
         },
         sheetState = state, containerColor = element.style.background?.color ?: MaterialTheme.colorScheme.surfaceContainerLow,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isPersistent),
         dragHandle = if (isPersistent) null else ({ androidx.compose.material3.BottomSheetDefaults.DragHandle() }),
     ) { Contents(element, said, Modifier.fillMaxWidth(), rememberScrollPlace()) }
 }

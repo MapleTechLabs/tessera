@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -93,6 +95,9 @@ private fun TesseraElement.type(size: Float, weight: Int = 500, color: Color? = 
     TesseraTextStyle(size = size, weight = weight, font = textStyle.font).compose(node.host).copy(color = color ?: Color.Unspecified)
 
 private val inRows = compositionLocalOf { false }
+
+/** Whether the page around is the one that shows. A sheet is a window of its own, and would stay on top of the next page. */
+internal val LocalPageShown = compositionLocalOf { true }
 private val corner = RoundedCornerShape(24.dp)
 
 /** The system's own controls, for the elements of `src/native/controls.ts`. An app may register its own view for any. */
@@ -130,7 +135,8 @@ private fun ButtonView(element: TesseraElement, modifier: Modifier) {
         TesseraSymbol(trailing, node.host)
     }
     val colors = MaterialTheme.colorScheme
-    val placed = modifier.named(element.string("label")).alpha(if (element.isBlank) 0.4f else 1f)
+    val wide = if (element.flag("wide")) Modifier.tesseraPlacement(element.style.placement.copy(width = Length.Fraction(1f))) else Modifier
+    val placed = modifier.then(wide).named(element.string("label")).alpha(if (element.isBlank) 0.4f else 1f)
     if (words.isEmpty()) return when (element.string("look")) {
         "plain" -> IconButton(node::pressFelt, placed, enabled = !element.isOff) { content() }
         else -> FilledTonalIconButton(node::pressFelt, placed, enabled = !element.isOff) { content() }
@@ -192,7 +198,7 @@ private fun PickerView(element: TesseraElement, modifier: Modifier) {
     val chosen = rememberChosen(node)
     // About what fits side by side on the narrowest phone.
     val isShort = choices.size <= 5 && (choices.maxOfOrNull { it.string("label").length } ?: 0) * choices.size <= 36
-    if (isShort) return SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().alpha(if (element.isBlank) 0.4f else 1f)) {
+    if (isShort) return SingleChoiceSegmentedButtonRow(modifier.named(element.string("label")).fillMaxWidth().alpha(if (element.isBlank) 0.4f else 1f)) {
         choices.forEachIndexed { index, choice ->
             SegmentedButton(
                 choice === chosen.shown,
@@ -227,8 +233,8 @@ private fun PickerView(element: TesseraElement, modifier: Modifier) {
 }
 
 @Composable
-internal fun ChoiceItem(choice: TesseraNode, isChosen: Boolean, choose: () -> Unit) =
-    MenuItem(choice.string("label"), choice.string("symbol"), choice.host, isChosen, onClick = choose)
+internal fun ChoiceItem(choice: TesseraNode, isChosen: Boolean, isEnabled: Boolean = true, choose: () -> Unit) =
+    MenuItem(choice.string("label"), choice.string("symbol"), choice.host, isChosen, isEnabled = isEnabled, onClick = choose)
 
 @Composable
 internal fun MenuItem(
@@ -311,11 +317,12 @@ private fun ToggleView(element: TesseraElement, modifier: Modifier) {
     }
     val ground = if (inRows.current) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
     Row(
-        modifier.fillMaxWidth().clip(corner).background(ground).clickable(!element.isOff) { turn(!shown) }.padding(16.dp, 8.dp),
+        modifier.fillMaxWidth().clip(corner).background(ground)
+            .toggleable(shown, enabled = !element.isOff, role = Role.Switch, onValueChange = turn).padding(16.dp, 8.dp),
         Lines.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         RowWords(element, Modifier.weight(1f))
-        Switch(shown, turn, enabled = !element.isOff)
+        Switch(shown, null, enabled = !element.isOff)
     }
 }
 
@@ -334,9 +341,9 @@ private fun StepperView(element: TesseraElement, modifier: Modifier) {
             element.play(TesseraFeedback.Selection)
             element.emit(event)
         }
-        FilledTonalIconButton({ step("remove") }, enabled = !element.isOff && count > 0) { TesseraSymbol("minus", element.node.host) }
+        FilledTonalIconButton({ step("remove") }, Modifier.named("Decrease"), enabled = !element.isOff && count > 0) { TesseraSymbol("minus", element.node.host) }
         Text("$count", Modifier.padding(horizontal = 8.dp), style = element.type(18f, 600))
-        FilledTonalIconButton({ step("add") }, enabled = !element.isOff && count < most) { TesseraSymbol("plus", element.node.host) }
+        FilledTonalIconButton({ step("add") }, Modifier.named("Increase"), enabled = !element.isOff && count < most) { TesseraSymbol("plus", element.node.host) }
     }
 }
 
@@ -345,7 +352,7 @@ private fun StepperView(element: TesseraElement, modifier: Modifier) {
 private fun ConfirmView(element: TesseraElement) {
     val isOpen = element.flag("open")
     var isAnswered by remember(isOpen) { mutableStateOf(false) }
-    if (!isOpen || isAnswered) return
+    if (!isOpen || isAnswered || !LocalPageShown.current) return
     val answer = { event: String ->
         isAnswered = true
         element.emit(event)

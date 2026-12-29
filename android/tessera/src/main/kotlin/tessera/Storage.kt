@@ -58,8 +58,9 @@ private class Locked(private val kept: SharedPreferences, private val alias: Str
 
     /** One that cannot be unlocked any more counts as gone, as for a browser whose data was cleared. */
     override fun read(key: String): String? {
-        val bytes = Base64.decode(kept.getString(key, null) ?: return null, Base64.NO_WRAP)
+        val stored = kept.getString(key, null) ?: return null
         return runCatching {
+            val bytes = Base64.decode(stored, Base64.NO_WRAP)
             val cipher = Cipher.getInstance(CIPHER)
             cipher.init(Cipher.DECRYPT_MODE, this.key, GCMParameterSpec(128, bytes, 0, IV))
             // The name belongs to the value, so nobody can put one in the place of another.

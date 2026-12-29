@@ -23,13 +23,16 @@ Add it to an app with `includeBuild("path/to/tessera/android")` in `settings.gra
 - **Symbols.** Scripts name symbols as Apple does. `Symbols.kt` has Android pictures for the common ones, and `host.symbol` adds yours.
 - **Materials** are drawn as their fallback colour. There is no blur or glass.
 - **Changes of size** are not animated. Colours, opacity and movement are.
-- **Wire.** It reads version 4, and version 3 of Tessera 0.5.0 except for `detach`.
+- **Cookies** are not kept, as they are on an iPhone. Pass `TesseraScript` a `client` with a `cookieJar` if your server needs them.
+- **Views of your own** that are built like a `LazyColumn` cannot say how large they are, so their style has to.
+- **Left out:** `folded` choices in a menu are listed like the others, and the `hint` of an input or box is not read out.
+- **Versions.** The script and this library have to be of the same release of Tessera. If they are not, the log says so and nothing is drawn.
 
 ## Tests
 
 ```bash
 ./gradlew :tessera:testDebugUnitTest            # layout and wire, against the fixtures the Swift tests use
-./gradlew :tessera:connectedDebugAndroidTest    # the same layouts in Compose, and the script engine; needs a device
+./gradlew :tessera:connectedDebugAndroidTest    # the same layouts in Compose, what someone does, and the script engine; needs a device
 ```
 
-Of 250 layouts measured in a browser, 247 are the same in Compose. Two of the others differ in Swift too, and the third is 1.23 points off where 1.2 is allowed.
+Of 250 layouts measured in a browser, 248 are the same in Compose, to 1.2 points and in one case 1.3. The other two differ in Swift as well.

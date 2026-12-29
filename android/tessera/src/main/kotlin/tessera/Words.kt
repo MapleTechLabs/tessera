@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -36,15 +37,16 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
 import kotlin.math.ceil
 
 /** The type of the words here in the terms of Compose. A point is one `sp`, so it follows the size someone set. */
@@ -85,8 +87,12 @@ internal fun TesseraTextStyle.compose(host: TesseraHost?): TextStyle {
 internal class Words(
     val words: AnnotatedString, private val type: TesseraTextStyle, private val lineLimit: Int?, style: TextStyle,
     private val density: Density, resolver: FontFamily.Resolver,
+    private val isMirrored: Boolean = false,
 ) : MeasurePolicy, Known {
-    private val intrinsics = MultiParagraphIntrinsics(words, style, emptyList(), density, resolver)
+    private val intrinsics = MultiParagraphIntrinsics(
+        // As on the web, the page says which way it reads, and not the first letter.
+        words, style.copy(textDirection = if (isMirrored) TextDirection.Rtl else TextDirection.Ltr), emptyList(), density, resolver,
+    )
 
     /** Text that stays on one line, however long. */
     private val isRigid = type.staysOnOneLine == true && lineLimit == null
@@ -99,7 +105,7 @@ internal class Words(
     fun lines(width: Int): MultiParagraph {
         val room = if (isRigid) maxOf(width, widest) else width
         laid[room]?.let { return it }
-        laid.entries.firstOrNull { abs(it.key - room) == 1 && it.key != widest }?.let { return it.value }
+        (laid[room - 1] ?: laid[room + 1]?.takeIf { room + 1 != widest })?.let { return it }
         if (laid.size > 6) laid.clear()
         val made = lay(if (type.isBalanced == true && !isRigid) balanced(room) else room)
         laid[room] = made
@@ -107,7 +113,7 @@ internal class Words(
     }
 
     private fun lay(width: Int) = MultiParagraph(
-        intrinsics, Constraints(maxWidth = maxOf(width, 1)), limit, if (lineLimit != null) TextOverflow.Ellipsis else TextOverflow.Clip,
+        intrinsics, Constraints(maxWidth = width.coerceIn(1, LONGEST)), limit, if (lineLimit != null) TextOverflow.Ellipsis else TextOverflow.Clip,
     )
 
     /** The least width at which the words take no more lines. */
@@ -142,17 +148,18 @@ internal class Words(
         val lines = lines(size.width.toInt())
         // Balanced lines are laid out in less than the whole width.
         val spare = size.width - lines.width
-        val left = when (type.alignment) {
-            Side.Center -> spare / 2
-            Side.End -> spare
+        val left = when {
+            !isRigid && type.isBalanced != true -> 0f
+            type.alignment == Side.Center -> spare / 2
+            (type.alignment == Side.End) != isMirrored -> spare
             else -> 0f
         }
         val bars = type.bars
-        if (bars == null) return translate(if (isRigid || type.isBalanced == true) left else 0f) { drawIntoCanvas { lines.paint(it, color) } }
+        if (bars == null) return translate(left) { drawIntoCanvas { lines.paint(it, color) } }
         for (line in 0 until lines.lineCount) {
             val (top, height) = lines.getLineTop(line) to lines.getLineHeight(line)
             drawRoundRect(
-                bars.color, Offset(lines.getLineLeft(line), top + height * 0.18f),
+                bars.color, Offset(left + lines.getLineLeft(line), top + height * 0.18f),
                 Size(lines.getLineWidth(line), height * 0.64f), CornerRadius(4.dp.toPx()),
             )
         }
@@ -163,7 +170,10 @@ internal class Words(
 internal fun rememberWords(words: AnnotatedString, type: TesseraTextStyle, host: TesseraHost?, lineLimit: Int? = null): Words {
     val (density, resolver) = LocalDensity.current to LocalFontFamilyResolver.current
     // A colour changes nothing about where the words go, but spans have theirs built in.
-    return remember(words, type, density, resolver, lineLimit) { Words(words, type, lineLimit, type.compose(host), density, resolver) }
+    val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return remember(words, type, density, resolver, lineLimit, isMirrored) {
+        Words(words, type, lineLimit, type.compose(host), density, resolver, isMirrored)
+    }
 }
 
 @Composable
@@ -191,11 +201,12 @@ internal fun BareText(node: TesseraNode) {
 /** `ts:text`, with the texts inside of it. */
 @Composable
 internal fun TextView(node: TesseraNode) {
-    val element = resolve(node)
+    val (tracking, states) = hovering(node)
+    val element = resolve(node, states)
     if (element.style.isHidden == true) return
     val type = element.textStyle
     val run = AnnotatedString.Builder()
-    val modifier = Modifier.stand(element)
+    val modifier = Modifier.stand(element).then(tracking)
     val inset = element.style.arrangement.inset
     if (!gather(element, run)) {
         // Something that is no text stands between the words, which then flow around it one by one.

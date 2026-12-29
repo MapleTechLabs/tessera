@@ -49,6 +49,7 @@ import coil3.size.SizeResolver
 import com.caverock.androidsvg.SVG
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
 /** A drawing, made of as many pixels as it takes where it stands. */
@@ -76,20 +77,31 @@ internal class Drawing(private val svg: SVG) : Painter() {
     }
 
     override fun DrawScope.onDraw() {
-        val (width, height) = size.width.roundToInt() to size.height.roundToInt()
-        if (width <= 0 || height <= 0) return
+        if (size.width < 0.5f || size.height < 0.5f) return
+        // One that covers a box of quite another shape is far larger than what is seen of it.
+        val share = minOf(1f, LARGEST / maxOf(size.width, size.height))
+        val (width, height) = maxOf((size.width * share).roundToInt(), 1) to maxOf((size.height * share).roundToInt(), 1)
         val bitmap = made?.takeIf { it.width == width && it.height == height } ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
             svg.renderToCanvas(Canvas(it), RectF(0f, 0f, width.toFloat(), height.toFloat()))
             made = it
         }
-        drawImage(bitmap.asImageBitmap(), colorFilter = filter)
+        drawImage(bitmap.asImageBitmap(), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), colorFilter = filter)
     }
+
+    private companion object { const val LARGEST = 4096f }
 }
 
 /** Pictures written into their address, which are there from the start and never flash. */
 internal object InlinePictures {
-    /** The parsed drawing or the bitmap. False for one that cannot be read. */
-    private val known = LruCache<String, Any>(300)
+    /** The text of a drawing or the bitmap. False for one that cannot be read. */
+    private val known = object : LruCache<String, Any>(ROOM) {
+        override fun sizeOf(key: String, value: Any) =
+            key.length * 2 + if (value is Bitmap) value.allocationByteCount else (value as? String)?.length ?: 0
+    }
+    private const val ROOM = 64 shl 20
+
+    /** About what a screen can show, and more than one bitmap should be. */
+    private const val PIXELS = 16_000_000L
 
     fun painter(address: String): Painter? {
         val found = known[address] ?: (read(address) ?: false).also { known.put(address, it) }
@@ -109,7 +121,13 @@ internal object InlinePictures {
         return runCatching {
             val data = if (isBase64) Base64.decode(plain, Base64.DEFAULT) else plain.toByteArray()
             if ("svg" in address.substring(0, comma)) String(data).also { SVG.getFromString(it) }
-            else BitmapFactory.decodeByteArray(data, 0, data.size)
+            else {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(data, 0, data.size, options)
+                var part = 1
+                while (options.outWidth.toLong() * options.outHeight / part / part > PIXELS) part *= 2
+                BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = part })
+            }
         }.getOrNull()
     }
 }
@@ -125,7 +143,7 @@ fun TesseraPicture(
     address: String, modifier: Modifier = Modifier, fit: ImageFit = ImageFit.Contain, position: Pair<Float, Float> = 0.5f to 0.5f,
     tint: Color? = null, isSized: Boolean = true, missing: @Composable () -> Unit = {},
 ) {
-    val room = remember(address) { MutableStateFlow(IntSize.Zero) }
+    val room = remember(address) { MutableStateFlow<IntSize?>(null) }
     val inline = remember(address) { if (address.startsWith("data:")) InlinePictures.painter(address) else null }
     var isMissing = inline == null && (address.isEmpty() || address.startsWith("data:"))
     val painter: Painter? = inline ?: if (isMissing) null else {
@@ -133,7 +151,7 @@ fun TesseraPicture(
         val request = remember(address, fit, isSized) {
             ImageRequest.Builder(context).data(address).crossfade(200).precision(Precision.INEXACT)
                 .scale(if (fit == ImageFit.Contain) Scale.FIT else Scale.FILL)
-                .size(if (isSized && fit != ImageFit.None) SizeResolver { room.first { it.width > 0 || it.height > 0 }.coil } else SizeResolver.ORIGINAL)
+                .size(if (isSized && fit != ImageFit.None) SizeResolver { room.filterNotNull().first().coil } else SizeResolver.ORIGINAL)
                 .build()
         }
         rememberAsyncImagePainter(request).also { loading ->
@@ -163,13 +181,14 @@ fun TesseraPicture(
     )
 }
 
+/** One without any room yet may be waiting for the picture itself to say how large it is. */
 private val IntSize.coil: coil3.size.Size
-    get() = coil3.size.Size(
+    get() = if (width <= 0 && height <= 0) coil3.size.Size.ORIGINAL else coil3.size.Size(
         if (width > 0) Dimension(width) else Dimension.Undefined, if (height > 0) Dimension(height) else Dimension.Undefined,
     )
 
 /** The size of a picture: what it is offered, and what its shape makes of the rest. A pixel of it is a point. */
-private class PicturePolicy(private val own: Size?, private val room: MutableStateFlow<IntSize>) : MeasurePolicy {
+private class PicturePolicy(private val own: Size?, private val room: MutableStateFlow<IntSize?>) : MeasurePolicy {
     private fun IntrinsicMeasureScope.width(height: Int) = when {
         own == null -> 0
         height == Constraints.Infinity -> (own.width * density).roundToInt()
@@ -195,14 +214,15 @@ private class PicturePolicy(private val own: Size?, private val room: MutableSta
 /** `ts:image`. */
 @Composable
 internal fun PictureView(node: TesseraNode) {
-    val element = resolve(node)
+    val (tracking, states) = hovering(node)
+    val element = resolve(node, states)
     val style = element.style
     if (style.isHidden == true) return
     val isTemplate = node.flag("template")
     val name = node.string("alt")
     val inset = style.arrangement.inset
     val place = style.placement
-    var modifier = Modifier.stand(element)
+    var modifier = Modifier.stand(element).then(tracking)
     // A picture is cut to the corners of its element, as content of its own is on the web.
     if (!style.corners.areSquare) modifier = modifier.clip(CornersShape(style.corners))
     if (name.isNotEmpty()) modifier = modifier.semantics {

@@ -1,6 +1,7 @@
 package tessera
 
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,13 +23,16 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -41,6 +46,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -52,12 +58,15 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 /** Padding that the layout of Tessera sees through: the view inside is asked for its size without it. */
 internal fun Modifier.tesseraInset(inset: Edges) = padding(inset.start.dp, inset.top.dp, inset.end.dp, inset.bottom.dp)
@@ -65,9 +74,10 @@ internal fun Modifier.tesseraInset(inset: Edges) = padding(inset.start.dp, inset
 /** `ts:input`, painted by its style. */
 @Composable
 internal fun InputView(node: TesseraNode) {
-    val element = resolve(node)
+    val (tracking, states) = hovering(node)
+    val element = resolve(node, states)
     if (element.style.isHidden == true) return
-    val modifier = Modifier.stand(element)
+    val modifier = Modifier.stand(element).then(tracking)
     when (node.string("kind")) {
         "range" -> Range(node, modifier.tesseraInset(element.style.arrangement.inset))
         "date", "time", "dateTime" -> Moment(node, modifier.tesseraInset(element.style.arrangement.inset))
@@ -79,28 +89,40 @@ internal fun InputView(node: TesseraNode) {
 @Composable
 private fun Field(node: TesseraNode, element: TesseraElement, modifier: Modifier) {
     val state = InputState.of(node)
-    var editing by remember { mutableStateOf(state?.let(::Editing)) }
-    var draft by remember { mutableStateOf(TextFieldValue(state?.text ?: node.string("value")).atEnd()) }
+    val value = node.string("value")
+    // The node keeps what was typed, for when the field is made anew: as the phone turns, or after it was hidden.
+    var draft by remember {
+        if (node.typed == null) node.valueBefore = value
+        if (state != null && node.editing == null) node.editing = Editing(state)
+        mutableStateOf(node.typed ?: TextFieldValue(state?.text ?: value).atEnd())
+    }
+    val told = remember { Told<String>() }
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
     val kind = node.string("kind")
 
+    fun keep(next: TextFieldValue) {
+        draft = next
+        node.typed = next
+    }
+
     fun show(text: String) {
-        if (text != draft.text) draft = TextFieldValue(text).atEnd()
+        if (text != draft.text) keep(TextFieldValue(text).atEnd())
     }
 
     fun type(value: TextFieldValue) {
         val limit = node.number("maxLength")?.toInt()?.takeIf { it > 0 }
         val next = if (limit != null && value.text.length > limit) value.copy(value.text.take(limit)) else value
         val isNew = next.text != draft.text
-        draft = next
+        keep(next)
         if (!isNew) return
-        val field = editing
+        val field = node.editing
         if (field != null) {
             field.change(next.text)
             node.emit("edit", field.current.payload)
         } else {
+            if ("change" in node.events) told.add(next.text)
             node.emit("change", mapOf("value" to next.text))
         }
         if (kind != "password") node.emit("cursor", mapOf("before" to next.text.take(next.selection.end)))
@@ -108,16 +130,28 @@ private fun Field(node: TesseraNode, element: TesseraElement, modifier: Modifier
 
     LaunchedEffect(state) {
         if (state == null) {
-            editing = null
-            return@LaunchedEffect show(node.string("value"))
+            node.editing = null
+            return@LaunchedEffect
         }
-        val field = editing ?: Editing(state).also { editing = it }
+        val field = node.editing ?: Editing(state).also { node.editing = it }
         val isRebased = field.receive(state)
         show(field.current.text)
         if (isRebased) node.emit("edit", field.current.payload)
     }
-    val value = node.string("value")
-    LaunchedEffect(value) { if (state == null) show(value) }
+    LaunchedEffect(value) {
+        if (state != null || value == node.valueBefore) return@LaunchedEffect
+        node.valueBefore = value
+        // A late answer must not undo what was typed since.
+        if (told.takesBack(value)) return@LaunchedEffect
+        told.clear()
+        show(value)
+    }
+    // The script may take several in one turn and repeat only the last, or repeat none.
+    LaunchedEffect(draft.text) {
+        delay(Controls.PATIENCE)
+        told.clear()
+    }
+    DisposableEffect(Unit) { onDispose { node.setFocus(false) } }
     LaunchedEffect(Unit) {
         if (!node.flag("autofocus") || node.wasFocused) return@LaunchedEffect
         node.wasFocused = true
@@ -146,11 +180,14 @@ private fun Field(node: TesseraNode, element: TesseraElement, modifier: Modifier
                 Modifier.focusRequester(focus).onFocusChanged {
                     if (it.isFocused == isFocused) return@onFocusChanged
                     isFocused = it.isFocused
-                    if (!isFocused && editing == null && kind == "number" && "change" in node.events) show(node.string("value"))
+                    if (!isFocused && node.editing == null && kind == "number" && "change" in node.events) show(node.string("value"))
                     node.setFocus(isFocused)
                     node.emit(if (isFocused) "focus" else "blur")
                     if (node.command?.name == (if (isFocused) "focus" else "blur")) node.finish(mapOf("focused" to isFocused))
-                }.semantics { if (label.isNotEmpty()) contentDescription = label },
+                }.semantics {
+                    if (label.isNotEmpty()) contentDescription = label
+                    fills[node.string("autocomplete")]?.let { contentType = it }
+                },
                 enabled = !node.flag("disabled") && !element.ignoresTouches, readOnly = node.flag("readOnly"), textStyle = style,
                 singleLine = !isMultiline,
                 keyboardOptions = KeyboardOptions(
@@ -173,7 +210,7 @@ private fun Field(node: TesseraNode, element: TesseraElement, modifier: Modifier
                     },
                 ),
                 keyboardActions = KeyboardActions {
-                    editing?.let { node.emit("commit", it.current.payload) } ?: node.emit("submit", mapOf("value" to draft.text))
+                    node.editing?.let { node.emit("commit", it.current.payload) } ?: node.emit("submit", mapOf("value" to draft.text))
                     if (node.string("submitLabel") != "next") manager.clearFocus() else defaultKeyboardAction(ImeAction.Next)
                 },
                 visualTransformation = if (kind == "password") PasswordVisualTransformation() else VisualTransformation.None,
@@ -194,6 +231,12 @@ private fun Field(node: TesseraNode, element: TesseraElement, modifier: Modifier
         modifier.known(policy), policy,
     )
 }
+
+/** What the system may fill in, from the web's word for it. */
+private val fills = mapOf(
+    "username" to ContentType.Username, "email" to ContentType.EmailAddress, "current-password" to ContentType.Password,
+    "new-password" to ContentType.NewPassword, "one-time-code" to ContentType.SmsOtpCode,
+)
 
 private fun TextFieldValue.atEnd() = copy(selection = TextRange(text.length))
 
@@ -224,58 +267,114 @@ private class FieldPolicy(private val sample: Words, private val inset: Edges) :
 
 @Composable
 private fun Range(node: TesseraNode, modifier: Modifier) {
-    val low = node.string("min").toFloatOrNull() ?: 0f
-    val high = maxOf(low, node.string("max").toFloatOrNull() ?: 100f)
-    val step = node.number("step") ?: 1f
-    var draft by remember(node.string("value")) { mutableStateOf(node.string("value").toFloatOrNull() ?: low) }
-    val steps = if (step > 0) ((high - low) / step).toInt() - 1 else 0
+    val low = node.string("min").toDoubleOrNull() ?: 0.0
+    val high = maxOf(low, node.string("max").toDoubleOrNull() ?: 100.0)
+    val step = node.props["step"]?.double ?: 1.0
+    val label = node.string("label")
+    var draft by remember(node.string("value")) { mutableStateOf(node.string("value").toDoubleOrNull() ?: low) }
+    val steps = if (step > 0) (high - low) / step else 0.0
     Slider(
-        draft.coerceIn(low, high),
+        draft.coerceIn(low, high).toFloat(),
         {
-            draft = it
-            node.emit("change", mapOf("value" to if (it == Math.rint(it.toDouble()).toFloat()) it.toInt().toString() else it.toString()))
+            val next = onStep(it.toDouble(), low, high, step)
+            if (next == draft) return@Slider
+            draft = next
+            node.emit("change", mapOf("value" to spell(next)))
         },
-        modifier, enabled = !node.isLocked, valueRange = low..high, steps = if (steps in 1..100) steps else 0,
+        modifier.semantics { if (label.isNotEmpty()) contentDescription = label }, enabled = !node.isLocked,
+        valueRange = low.toFloat()..high.toFloat(),
+        // Marks, where all steps are alike and there are few enough to see. The others are kept to above.
+        steps = if (steps in 2.0..100.0 && steps == Math.rint(steps)) steps.toInt() - 1 else 0,
     )
 }
+
+/** The step of a range that is nearest to a value. They are counted from its low end, and the last may be before the high one. */
+internal fun onStep(value: Double, low: Double, high: Double, step: Double): Double {
+    if (step <= 0) return value.coerceIn(low, high)
+    val last = Math.floor((high - low) / step + 1e-9)
+    return low + Math.rint((value - low) / step).coerceIn(0.0, last) * step
+}
+
+/** Without what adding up fractions leaves behind: 0.3, and not 0.30000000000000004. */
+internal fun spell(value: Double): String =
+    BigDecimal(value).setScale(6, RoundingMode.HALF_EVEN).let { if (it.signum() == 0) BigDecimal.ZERO else it.stripTrailingZeros() }.toPlainString()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Moment(node: TesseraNode, modifier: Modifier) {
     val kind = node.string("kind")
     val value = node.string("value")
-    val now = remember(value) {
-        runCatching {
-            when (kind) {
-                "date" -> LocalDate.parse(value).atStartOfDay()
-                "time" -> LocalDate.now().atTime(LocalTime.parse(value))
-                else -> LocalDateTime.parse(value)
-            }
-        }.getOrElse { LocalDateTime.now() }
+    fun read(text: String) = runCatching {
+        when (kind) {
+            "date" -> LocalDate.parse(text).atStartOfDay()
+            "time" -> LocalDate.now().atTime(LocalTime.parse(text))
+            else -> LocalDateTime.parse(text)
+        }
+    }.getOrNull()
+    var isOpen by remember { mutableStateOf(false) }
+    val (label, shown) = node.string("label") to value.replace('T', ' ')
+    OutlinedButton(
+        { isOpen = true },
+        modifier.semantics { if (label.isNotEmpty()) contentDescription = if (shown.isEmpty()) label else "$label, $shown" },
+        enabled = !node.isLocked,
+    ) { Text(shown.ifEmpty { node.string("placeholder").ifEmpty { label } }) }
+    // Made as it opens, so that it begins at the value there is then.
+    if (isOpen) key(value) {
+        MomentDialog(kind, read(value) ?: LocalDateTime.now(), read(node.string("min")), read(node.string("max")), { isOpen = false }) {
+            node.emit("change", mapOf("value" to it))
+        }
     }
-    var picking by remember { mutableStateOf("") }
-    val day = rememberDatePickerState(now.toLocalDate().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MomentDialog(
+    kind: String, start: LocalDateTime, least: LocalDateTime?, most: LocalDateTime?, close: () -> Unit, tell: (String) -> Unit,
+) {
+    fun within(moment: LocalDateTime) = when {
+        least != null && moment < least -> least
+        most != null && moment > most -> most
+        else -> moment
+    }
+    val now = within(start)
+    var isDate by remember { mutableStateOf(kind != "time") }
+    val (first, last) = least?.toLocalDate() to most?.toLocalDate()
+    val day = rememberDatePickerState(
+        now.toLocalDate().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        yearRange = (first?.year ?: minOf(1900, now.year))..(last?.year ?: maxOf(2100, now.year)),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) =
+                utcTimeMillis.date.let { (first == null || it >= first) && (last == null || it <= last) }
+        },
+    )
     val time = rememberTimePickerState(now.hour, now.minute)
-    fun tell() {
-        val date = day.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() } ?: now.toLocalDate()
-        val at = LocalTime.of(time.hour, time.minute)
-        val format = DateTimeFormatter.ofPattern("HH:mm")
-        node.emit("change", mapOf("value" to when (kind) {
-            "date" -> "$date"
-            "time" -> at.format(format)
-            else -> "${date}T${at.format(format)}"
-        }))
+    fun answer() {
+        val date = day.selectedDateMillis?.date ?: now.toLocalDate()
+        val chosen = within(date.atTime(if (kind == "date") LocalTime.MIDNIGHT else LocalTime.of(time.hour, time.minute)))
+        val at = chosen.format(DateTimeFormatter.ofPattern("HH:mm"))
+        tell(when (kind) {
+            "date" -> "${chosen.toLocalDate()}"
+            "time" -> at
+            else -> "${chosen.toLocalDate()}T$at"
+        })
+        close()
     }
-    OutlinedButton({ picking = if (kind == "time") "time" else "date" }, modifier, enabled = !node.isLocked) {
-        Text(value.replace('T', ' ').ifEmpty { node.string("placeholder").ifEmpty { node.string("label") } })
-    }
-    if (picking.isEmpty()) return
-    val isDate = picking == "date"
-    DatePickerDialog({ picking = "" }, {
+    DatePickerDialog(close, {
         TextButton({
-            picking = if (isDate && kind == "dateTime") "time" else "".also { tell() }
+            if (isDate && kind == "dateTime") isDate = false else answer()
         }) { Text(androidx.compose.ui.res.stringResource(android.R.string.ok)) }
     }) { if (isDate) DatePicker(day) else TimePicker(time, Modifier.padding(24.dp).align(Alignment.CenterHorizontally)) }
+}
+
+/** Days are counted in UTC there. */
+private val Long.date: LocalDate get() = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
+
+/** The types of an `accept`, which may also name them by the end of a file's name. One nobody knows leaves the choice open. */
+private fun types(accept: String): Array<String> {
+    val types = accept.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map {
+        if ("/" in it) it else MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.removePrefix(".").lowercase()) ?: "*/*"
+    }
+    return if (types.isEmpty() || "*/*" in types) arrayOf("*/*") else types.toTypedArray()
 }
 
 @Composable
@@ -288,8 +387,7 @@ private fun Files(node: TesseraNode, modifier: Modifier) {
     val one = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen(listOfNotNull(it)) }
     val many = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen(it) }
     Button({
-        // An extension is no type that Android knows, so those leave the choice open.
-        val types = node.string("accept").split(",").map { it.trim() }.filter { "/" in it }.ifEmpty { listOf("*/*") }.toTypedArray()
+        val types = types(node.string("accept"))
         if (node.flag("multiple")) many.launch(types) else one.launch(types)
     }, modifier, enabled = !node.isLocked) { Text(node.string("label").ifEmpty { "Choose files" }) }
 }

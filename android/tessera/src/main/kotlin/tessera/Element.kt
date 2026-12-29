@@ -70,7 +70,7 @@ class TesseraElement internal constructor(
     fun radius(name: String): Float? = theme.radius(name)
 
     /** Has someone feel something, for a view of your own. It goes through the host's `feedback`, as Tessera's do. */
-    fun play(feedback: TesseraFeedback) = node.host?.feedback?.invoke(feedback)
+    fun play(feedback: TesseraFeedback) = node.host?.play(feedback)
 
     /** The type its own words are set in. */
     val textStyle: TesseraTextStyle get() = style.text.over(inherited.text)
@@ -133,12 +133,10 @@ class TesseraElement internal constructor(
         Passing(passedDown) { for (node in nodes) androidx.compose.runtime.key(node.id) { Alone(node, modifier) } }
 }
 
-/** Hands on what is inherited, where it is something else than around it. */
+/** Hands on what is inherited. Also where nothing changes: what is inside would lose its state if this came and went. */
 @Composable
-internal fun Passing(inherited: TesseraInherited, content: @Composable () -> Unit) {
-    if (LocalTesseraInherited.current == inherited) content()
-    else CompositionLocalProvider(LocalTesseraInherited provides inherited, content = content)
-}
+internal fun Passing(inherited: TesseraInherited, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalTesseraInherited provides inherited, content = content)
 
 /** Resolves an element where a view stands. `states` are those only the view knows of: hover, press and its own focus. */
 @Composable

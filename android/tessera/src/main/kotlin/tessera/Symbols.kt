@@ -48,13 +48,14 @@ internal object Symbols {
         "xmark" to "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z",
     )
     private val others = mapOf("chevron.forward" to "chevron.right", "chevron.backward" to "chevron.left", "gear" to "gearshape")
+    private val mirrored = setOf("arrow.left", "arrow.right", "chevron.left", "chevron.right", "rectangle.portrait.and.arrow.right")
     private val made = HashMap<String, ImageVector>()
 
     fun find(name: String): ImageVector? {
-        val known = others[name] ?: name.removeSuffix(".fill")
+        val known = name.removeSuffix(".fill").let { others[it] ?: it }
         val path = paths[known] ?: return null
         return made.getOrPut(known) {
-            ImageVector.Builder(known, 24.dp, 24.dp, 24f, 24f, autoMirror = known.startsWith("chevron") || known == "arrow.left")
+            ImageVector.Builder(known, 24.dp, 24.dp, 24f, 24f, autoMirror = known in mirrored)
                 .addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
         }
     }

@@ -6,6 +6,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -30,6 +31,8 @@ class ScriptTest {
                     given[0].double?.times(2) ?: throw IllegalArgumentException("no number")
                 },
                 "watch" to TesseraScript.Function.Events { values },
+                "forget" to TesseraScript.Function.Answer { },
+                "fail" to TesseraScript.Function.Events { flow { emit(1); throw IllegalStateException("no events") } },
             ))
             script.onError = { error, _ -> told += "error: $error" }
         }
@@ -114,6 +117,46 @@ class ScriptTest {
         run("""setTimeout(() => { throw new Error("late") }, 0); Promise.reject(new Error("dropped"))""")
         val both = listOf(next(), next())
         assertTrue("$both", both.any { it.orEmpty().contains("late") } && both.any { it.orEmpty().contains("dropped") })
+    }
+
+    /** An `await` listens only after the promise was rejected. */
+    @Test
+    fun reportsNothingThatWasCaught() {
+        run("""
+            async function fails() { throw new Error("caught") }
+            async function tries() { try { await fails() } catch (error) { tell(error.message) } }
+            tries(); Promise.race([Promise.resolve(1), Promise.reject(new Error("late"))]).then((it) => tell(it))
+        """)
+        assertEquals("""["caught"]""", next())
+        assertEquals("[1]", next())
+        assertEquals(null, told.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun reportsAScriptThatCannotBeRead() {
+        run("this is no script")
+        assertTrue(next().orEmpty().startsWith("error: SyntaxError"))
+        // It still runs on, and does not keep anybody waiting.
+        script.leave { told += "left" }
+        assertEquals("left", next())
+    }
+
+    @Test
+    fun theAppMayGiveNothingAndFail() {
+        run("""app.test.forget().then((it) => tell("forgot", it ?? null)); app.test.fail((it) => tell("event", it))""")
+        val all = listOf(next(), next(), next())
+        assertTrue("$all", """["forgot",null]""" in all && """["event",1]""" in all && all.any { "no events" in it.orEmpty() })
+    }
+
+    @Test
+    fun nobodyWaitsForAScriptThatStopped() {
+        run("""tessera.connect({ receive: () => {}, open: () => {}, leave: () => tell("leaving") })""")
+        script.leave { told += "stopped" }
+        assertEquals("""["leaving"]""", next())
+        script.stop()
+        assertEquals("stopped", next())
+        script.leave { told += "after" }
+        assertEquals("after", next())
     }
 
     /** Views may be nested deeply. The usual stack of V8 ends after about ten thousand calls. */

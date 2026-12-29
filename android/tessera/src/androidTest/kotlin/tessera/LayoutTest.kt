@@ -82,8 +82,8 @@ class LayoutTest {
     fun boxesStandWhereABrowserPutsThem() {
         val json = InstrumentationRegistry.getInstrumentation().context.assets.open("layouts.json").reader().readText()
         val cases = Value.parse(json).list!!
-        // Two differ in Swift as well. In the third the pixels of five levels add up to a hair more than is allowed below.
-        val known = mapOf(50 to listOf(4, 5, 6, 7), 119 to listOf(11, 12), 230 to listOf(12))
+        // These differ in Swift as well.
+        val known = mapOf(50 to listOf(4, 5, 6, 7), 230 to listOf(12))
         val wrong = ArrayList<String>()
         cases.forEachIndexed { index, case ->
             val expected = LinkedHashMap<Int, List<Float>>()
@@ -96,8 +96,9 @@ class LayoutTest {
             }
             add(case["root"]!!, 0)
             val frames = draw(case["width"]!!.float!!, case["height"]?.float, batch(*operations.toTypedArray()))
-            // Pixels are a third of a point, and are rounded on every level.
-            val off = expected.keys.filter { id -> frames[id]?.zip(expected[id]!!)?.any { (a, b) -> abs(a - b) > 1.2 } ?: true }
+            // Pixels are a third of a point, and are rounded on every level. One case has five of them.
+            val limit = if (index == 119) 1.3 else 1.2
+            val off = expected.keys.filter { id -> frames[id]?.zip(expected[id]!!)?.any { (a, b) -> abs(a - b) > limit } ?: true }
             if (off != known[index].orEmpty()) wrong += "layout $index: " + off.joinToString { "box $it at ${frames[it]}, in a browser ${expected[it]}" }
         }
         assertEquals("${wrong.size} of ${cases.size} layouts", "", wrong.joinToString("\n"))
@@ -144,6 +145,31 @@ class LayoutTest {
             assertFrame(listOf(0, 110, 300, 90), frames[3])
             assertFrame(listOf(7, 3, 10, 10), frames[99])
         }
+    }
+
+    @Test
+    fun percentagesInALongListAreOfTheWindow() {
+        val rows = (2 until 42).map { element(it, 1, """"height":"50%","shrink":0""") }
+        val frames = draw(300f, null, batch(element(1, 0, """"overflow":"scrollY","height":200,"paddingTop":20"""), *rows.toTypedArray()))
+        assertTrue("${frames.size} made", frames.size < 40)
+        assertFrame(listOf(0, 20, 300, 90), frames[2])
+        assertFrame(listOf(0, 110, 300, 90), frames[3])
+    }
+
+    /** It is wider than Compose can lay out at all, before it is given its room. */
+    @Test
+    fun aVeryLongTextWraps() {
+        val frames = draw(300f, null, batch(element(1, 0, """"layout":"row""""), element(2, 1, ""), words(3, 2, "many words ".repeat(4000))))
+        assertEquals(300f, frames[2]!![2], 1f)
+        assertTrue(frames[2]!![3] > 5000)
+    }
+
+    @Test
+    fun wordsInABoxOfFixedSizeStandOnTheLine() {
+        val sized = element(2, 1, """"width":80,"height":40""")
+        val frames = draw(300f, null, batch(element(1, 0, """"layout":"row","align":"baseline""""), sized, words(3, 2, "One"), element(5, 1, ""), words(6, 5, "Two")))
+        assertFrame(listOf(0, 0, 80, 40), frames[2])
+        assertEquals(0f, frames[5]!![1], 0.6f)
     }
 
     @Test

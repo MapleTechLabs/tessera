@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.TextFieldValue
 
 /**
  * One element of the script's view. Composables read only what they draw, so a change redraws only those that show it.
@@ -48,6 +49,17 @@ class TesseraNode internal constructor(
     /** Whether `autofocus` was done. A row that comes back into view must not take the focus again. */
     internal var wasFocused = false
 
+    /** Whether it has the focus itself. */
+    private var isFocused = false
+
+    /** What was typed into a field, for when it is drawn anew, and the `value` that was there before. */
+    internal var typed: TextFieldValue? = null
+    internal var editing: Editing? = null
+    internal var valueBefore: String? = null
+
+    /** How high it was the last time it was drawn in a long list. */
+    internal var shownHeight: Float? = null
+
     /** The rows it told the script someone is near. */
     private val toldNear = HashSet<Int>()
 
@@ -74,12 +86,12 @@ class TesseraNode internal constructor(
     fun press() {
         if ("press" in events) return emit("press")
         val address = string("href")
-        if (address.isNotEmpty() && host?.onLink?.invoke(address) != true) host?.openUrl?.invoke(address)
+        if (address.isNotEmpty() && host?.onLink?.invoke(address) != true) host?.leaveFor(address)
     }
 
     /** Has a press felt, then does what it does. */
     internal fun pressFelt() {
-        pressFeedback?.let { host?.feedback?.invoke(it) }
+        pressFeedback?.let { host?.play(it) }
         press()
     }
 
@@ -108,13 +120,31 @@ class TesseraNode internal constructor(
     internal fun slot(name: String) =
         children.filter { it.tag == "ts:slot" && it.string("name") == name }.flatMap { it.children }
 
-    /** Marks this node and those around it, but leaves alone what still holds it elsewhere. */
     internal fun setFocus(focused: Boolean) {
+        if (focused == isFocused) return
+        isFocused = focused
+        noteFocus()
+    }
+
+    /** Marks this node and those around it, but leaves alone what still holds the focus elsewhere. */
+    private fun noteFocus() {
         var node: TesseraNode? = this
         while (node != null) {
-            node.holdsFocus = focused || node.children.any { it.holdsFocus }
+            node.holdsFocus = node.isFocused || node.children.any { it.holdsFocus }
             node = node.parent
         }
+    }
+
+    /** The focus is lost with what was taken out of `parent`. */
+    internal fun dropFocus(parent: TesseraNode?) {
+        fun forget(node: TesseraNode) {
+            if (!node.holdsFocus) return
+            node.isFocused = false
+            node.holdsFocus = false
+            node.children.forEach(::forget)
+        }
+        forget(this)
+        parent?.noteFocus()
     }
 
     /** Tells it once of each row, so that a scroll does not send a message for every row it passes. */
@@ -125,7 +155,13 @@ class TesseraNode internal constructor(
 
     /** The script takes no event from before it moved the list, so it may not have heard of these rows. */
     internal fun tellNearAgain() {
-        if (toldNear.isNotEmpty()) emit("near", mapOf("first" to toldNear.min(), "last" to toldNear.max()))
+        var first: Int? = null
+        for (row in toldNear.sorted()) {
+            if (first == null) first = row
+            if (row + 1 in toldNear) continue
+            emit("near", mapOf("first" to first, "last" to row))
+            first = null
+        }
         children.forEach { it.tellNearAgain() }
     }
 
@@ -159,7 +195,7 @@ class TesseraNode internal constructor(
     private val scrolls
         get() = when (tag) {
             "ts:screen" -> !flag("fixed")
-            "ts:box" -> string("scroll") in setOf("vertical", "horizontal") || sheet?.properties?.contains("overflow") == true
+            "ts:box" -> string("scroll") in setOf("vertical", "horizontal") || sheet?.mayScroll == true
             else -> false
         }
 }
@@ -265,6 +301,9 @@ internal class Staging(private val known: Map<Int, TesseraNode>, private val res
 
     /** Writes the drafts to the nodes, each property once and only where it changed. */
     fun commit(host: TesseraHost?): Map<Int, TesseraNode> {
+        val unfocused = drafts.values.mapNotNull { draft ->
+            draft.node?.takeIf { it.holdsFocus && it.parent?.id != draft.parent }?.let { it to it.parent }
+        }
         val nodes = HashMap(known)
         // A node made and removed in one batch was never seen by anyone.
         nodes.keys -= removed
@@ -286,7 +325,10 @@ internal class Staging(private val known: Map<Int, TesseraNode>, private val res
             }
             node.parent = draft.parent?.let(nodes::get)
         }
-        drafts.values.forEach { if (it.isMoved) it.node?.takeIf { node -> nodes[node.id] === node }?.tellNearAgain() }
+        for ((node, parent) in unfocused) node.dropFocus(parent)
         return nodes
     }
+
+    /** What stands somewhere else now, for once the host has the number of this batch. */
+    val moved get() = drafts.values.filter { it.isMoved }.mapNotNull { it.node }
 }
