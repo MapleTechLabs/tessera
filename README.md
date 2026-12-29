@@ -75,7 +75,7 @@ Tessera fits if you want one team and one codebase for a web app and an iPhone o
 
 It is not the right choice yet if you need:
 
-- **Android without extra work.** Nobody has written that host yet, so you would have to.
+- **A finished Android.** Its [host](android/README.md) is new: it runs a real app, but has been on one emulator only.
 - **A settled API.** Tessera is at 0.5 and is installed from GitHub.
 - **iOS 17 or older.** Apps need iOS 18 or macOS 15.
 
