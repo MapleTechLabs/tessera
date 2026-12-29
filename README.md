@@ -52,7 +52,7 @@ There is no `if (iPhone)` in it. The browser gets HTML and CSS. The iPhone gets 
 Your screens don't know what draws them. That is the job of a **host**, and Tessera brings two: one for the web and one for SwiftUI. For anything else, write your own. It is one function that draws:
 
 ```ts
-const host = yield* makeHost({ draw: (root) => paint(root) })
+const host = yield* Host.make({ draw: (root) => paint(root) })
 ```
 
 Tessera calls it when something changed. Each element comes with its final style, so themes, dark mode and hover are already worked out into plain numbers and colors.

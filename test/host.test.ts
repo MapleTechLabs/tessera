@@ -1,7 +1,7 @@
-/** Hosts of `makeHost` and `makeRemoteHost`: what they get to draw, and what they say back. */
+/** `Host` and `RemoteHost`: what they get to draw, and what they say back. */
 import { Renderer, UiSchema } from "@effect/ui"
-import { screen, TesseraCommand } from "@mapletechlabs/tessera"
-import { type HostCommands, type HostElement, makeHost, makeRemoteHost, type RemoteBatch } from "@mapletechlabs/tessera/host"
+import { CommandRefusedError, screen, TesseraCommand } from "@mapletechlabs/tessera"
+import { Host, type HostCommands, type HostElement, type HostShape, type RemoteBatch, RemoteHost } from "@mapletechlabs/tessera/host"
 import { NativeHost, type NativeNode } from "@mapletechlabs/tessera/native/host"
 import { createTheme, defineTokens, style } from "@mapletechlabs/tessera/style"
 import { Context, Effect, Result, Schema, type Scope } from "effect"
@@ -49,11 +49,11 @@ const build = (services: Context.Context<NativeHost>, tree: Tree): NativeNode =>
 const scoped = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) => effect.pipe(Effect.scoped, Effect.runPromise)
 
 /** The first element of `tree`, and how to change it. */
-const looking = (tree: Tree, check: (first: HostElement, host: Effect.Success<ReturnType<typeof makeHost>>) => void) =>
+const looking = (tree: Tree, check: (first: HostElement, host: HostShape) => void) =>
 	scoped(
 		Effect.gen(function* () {
-			const host = yield* makeHost({ draw: () => {} })
-			build(host.services, tree)
+			const host = yield* Host.make({ draw: () => {} })
+			build(host.context, tree)
 			yield* drawn(() => host.root.children.length, 1)
 			check(host.root.children[0]!, host)
 		}),
@@ -157,7 +157,7 @@ const Counter = screen({
 		),
 })
 
-describe("makeHost", () => {
+describe("Host", () => {
 	const counting = (
 		commands: HostCommands | undefined,
 		drive: (root: HostElement, draw: ReturnType<typeof vi.fn>) => Effect.Effect<void>,
@@ -165,15 +165,15 @@ describe("makeHost", () => {
 		scoped(
 			Effect.gen(function* () {
 				const draw = vi.fn()
-				const host = yield* makeHost({ draw, ...(commands && { commands }) })
-				yield* Renderer.mount(Counter, {}, host.container).pipe(Effect.provide(host.services))
+				const host = yield* Host.make({ draw, ...(commands && { commands }) })
+				yield* Renderer.mount(Counter, {}, host.container).pipe(Effect.provide(host.context))
 				yield* drawn(() => host.root.text, "0 none")
 				yield* drive(host.root, draw)
 			}),
 		)
 
 	it("draws once for all that changed at the same time", () =>
-		counting({ focus: () => {} }, (root, draw) =>
+		counting({ focus: () => Effect.void }, (root, draw) =>
 			Effect.gen(function* () {
 				draw.mockClear()
 				const box = root.children[0]!
@@ -185,7 +185,7 @@ describe("makeHost", () => {
 		))
 
 	it("tells the screen what someone did, unless the element is disabled, deaf or gone", () =>
-		counting({ focus: () => {} }, (root) =>
+		counting({ focus: () => Effect.void }, (root) =>
 			Effect.gen(function* () {
 				const [button, input] = root.children[0]!.children as [HostElement, HostElement]
 				expect(button).toMatchObject({ kind: "pressable", events: ["press"], props: { label: "Add" } })
@@ -202,7 +202,7 @@ describe("makeHost", () => {
 
 	it("does commands after it has drawn, with the element they are for", () => {
 		const order: Array<string> = []
-		return counting({ focus: ({ kind, props }) => void order.push(`${kind} ${String(props.label)}`) }, (root, draw) =>
+		return counting({ focus: ({ kind, props }) => Effect.sync(() => void order.push(`${kind} ${String(props.label)}`)) }, (root, draw) =>
 			Effect.gen(function* () {
 				draw.mockImplementation((at: HostElement) => order.push(at.text))
 				root.children[0]!.children[0]!.fire("press")
@@ -214,7 +214,8 @@ describe("makeHost", () => {
 
 	it.each([
 		["one it does not have", undefined, "unsupported"],
-		["what one throws", { focus: () => { throw new Error("no keyboard") } }, "no keyboard"],
+		["why one was refused", { focus: () => Effect.fail(new CommandRefusedError({ command: "focus", reason: "no keyboard" })) }, "no keyboard"],
+		["a bug in one", { focus: () => Effect.die("no such field") }, "no such field"],
 	])("has the screen hear of %s", (_, commands, reason) =>
 		counting(commands, (root) =>
 			Effect.gen(function* () {
@@ -224,9 +225,18 @@ describe("makeHost", () => {
 			}),
 		))
 
+	it("comes as a layer, with all a screen needs", () =>
+		scoped(
+			Effect.gen(function* () {
+				const host = yield* Host
+				yield* Renderer.mount(Counter, {}, host.container)
+				yield* drawn(() => host.root.text, "0 none")
+			}).pipe(Effect.provide(Host.layer({ draw: () => {} }))),
+		))
+
 	it("draws no more once its scope is closed", async () => {
 		const draw = vi.fn()
-		const host = await scoped(makeHost({ draw }))
+		const host = await scoped(Host.make({ draw }))
 		draw.mockClear()
 		host.setViewport({ colorScheme: "dark" })
 		await Promise.resolve()
@@ -234,15 +244,15 @@ describe("makeHost", () => {
 	})
 })
 
-describe("makeRemoteHost", () => {
+describe("RemoteHost", () => {
 	it("sends what changed, and takes what someone did", () =>
 		scoped(
 			Effect.gen(function* () {
 				const batches: Array<RemoteBatch> = []
-				const host = yield* makeRemoteHost({ send: (json) => void batches.push(JSON.parse(json)) })
+				const host = yield* RemoteHost.make({ send: (json) => void batches.push(JSON.parse(json)) })
 				const say = (...message: ReadonlyArray<unknown>) => host.receive(JSON.stringify(message))
 				const last = () => batches.at(-1)!
-				yield* Renderer.mount(Counter, {}, host.container).pipe(Effect.provide(host.services))
+				yield* Renderer.mount(Counter, {}, host.container).pipe(Effect.provide(host.context))
 				yield* drawn(() => last()?.elements.map(({ kind }) => kind), ["root", "box", "pressable", "text", "input"])
 				const [root, box, button, text, input] = last().elements.map(({ id }) => id) as [number, number, number, number, number]
 				expect(root).toBe(0)
@@ -281,8 +291,8 @@ describe("makeRemoteHost", () => {
 		scoped(
 			Effect.gen(function* () {
 				const batches: Array<RemoteBatch> = []
-				const host = yield* makeRemoteHost({ send: (json) => void batches.push(JSON.parse(json)) })
-				const { id } = build(host.services, ["box", { style: style({ color: t.color.fg, hover: { opacity: 0.5 } }) }])
+				const host = yield* RemoteHost.make({ send: (json) => void batches.push(JSON.parse(json)) })
+				const { id } = build(host.context, ["box", { style: style({ color: t.color.fg, hover: { opacity: 0.5 } }) }])
 				const now = () => batches.at(-1)?.elements.find((element) => element.id === id)?.style
 				yield* drawn(() => now()?.color, black)
 				yield* host.receive(JSON.stringify(["viewport", { colorScheme: "dark" }]))
@@ -295,7 +305,7 @@ describe("makeRemoteHost", () => {
 	it.each(["{", "[]", '["fire", 1]', '["state", 1, "asleep", true]'])("says so when it cannot read %s", (message) =>
 		scoped(
 			Effect.gen(function* () {
-				const host = yield* makeRemoteHost({ send: () => {} })
+				const host = yield* RemoteHost.make({ send: () => {} })
 				expect(yield* Effect.flip(host.receive(message))).toMatchObject({ _tag: "WireError" })
 			}),
 		))

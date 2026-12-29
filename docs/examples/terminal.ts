@@ -4,7 +4,7 @@
  */
 import { createInterface } from "node:readline/promises"
 import { Renderer } from "@effect/ui"
-import { type HostElement, makeHost } from "@mapletechlabs/tessera/host"
+import { Host, type HostElement } from "@mapletechlabs/tessera/host"
 import { Effect } from "effect"
 import { Preferences } from "./Preferences.ts"
 
@@ -31,14 +31,14 @@ export const draw = (root: HostElement) => {
 export const mountTerminal = (print: (text: string) => void) =>
 	Effect.gen(function* () {
 		let controls: HostElement[] = []
-		const host = yield* makeHost({
+		const host = yield* Host.make({
 			draw: (root) => {
 				const drawn = draw(root)
 				controls = drawn.controls
 				print(drawn.text)
 			},
 		})
-		yield* Renderer.mount(Preferences, {}, host.container).pipe(Effect.provide(host.services))
+		yield* Renderer.mount(Preferences, {}, host.container).pipe(Effect.provide(host.context))
 		return { press: (number: number) => controls[number - 1]?.fire("press") }
 	})
 

@@ -71,7 +71,7 @@ export interface NativeNode extends Tessera.HostNode {
 	/** Each prop as last sent: its JSON value, and that value's canonical JSON for dedupe. */
 	readonly sent: Map<string, { readonly json: string; readonly value: Json }>
 	events: { readonly handlers: Handlers; readonly dispatch: Renderer.Dispatch } | undefined
-	/** Its style and theme as the screen gave them, for `makeHost`, which resolves them itself. */
+	/** Its style and theme as the screen gave them, for `Host.make`, which resolves them itself. */
 	style: Style | undefined
 	theme: AnyTheme | undefined
 	/** False once freed: its id is never reused, so a late event or command on it is dropped. */

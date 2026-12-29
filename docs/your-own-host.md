@@ -6,15 +6,15 @@ You write one function that draws. Tessera runs the screen, keeps the elements u
 
 | Your platform | Use |
 | --- | --- |
-| Runs in the same JavaScript | [`makeHost`](#in-the-same-javascript) |
-| Is written in another language, or runs elsewhere | [`makeRemoteHost`](#in-another-language) |
+| Runs in the same JavaScript | [`Host`](#in-the-same-javascript) |
+| Is written in another language, or runs elsewhere | [`RemoteHost`](#in-another-language) |
 | Has a DOM | `WebHost`, as in [a web app](web-app.md) |
 
 ## In the same JavaScript
 
 ```ts
 import { Renderer } from "@effect/ui"
-import { type HostElement, makeHost } from "@mapletechlabs/tessera/host"
+import { Host, type HostElement } from "@mapletechlabs/tessera/host"
 import { Effect } from "effect"
 
 const draw = (element: HostElement) => {
@@ -23,12 +23,14 @@ const draw = (element: HostElement) => {
 }
 
 const main = Effect.gen(function* () {
-	const host = yield* makeHost({ draw })
-	yield* Renderer.mount(Preferences, {}, host.container).pipe(Effect.provide(host.services))
+	const host = yield* Host
+	yield* Renderer.mount(Preferences, {}, host.container)
 	yield* Effect.never
-})
+}).pipe(Effect.provide(Host.layer({ draw })))
 Effect.runFork(Effect.scoped(main))
 ```
+
+`Host.make({ draw })` gives you the host itself, for when a layer does not fit. Provide its `host.context` to `Renderer.mount`.
 
 `draw` gets the outermost element after every change, once for all that changed at the same time. An element has:
 
@@ -51,10 +53,10 @@ Workspace Preferences
 
 ## In another language
 
-`makeRemoteHost` sends the same elements as JSON, over whatever connection you have. [`stdio.ts`](examples/stdio.ts) uses standard output, one message a line:
+`RemoteHost` sends the same elements as JSON, over whatever connection you have. [`stdio.ts`](examples/stdio.ts) uses standard output, one message a line:
 
 ```ts
-const host = yield* makeRemoteHost({ send: (batch) => process.stdout.write(`${batch}\n`) })
+const layer = RemoteHost.layer({ send: (batch) => process.stdout.write(`${batch}\n`) })
 ```
 
 There is one kind of message to read. It has every element that changed, whole:
@@ -109,7 +111,7 @@ An input that has a `state` instead of a `value` uses `edit` and `commit`. The [
 Tell Tessera about the screen with `viewport`, and call `host.setViewport` when it changes:
 
 ```ts
-const host = yield* makeHost({ draw, viewport: { sizeClass: "compact", colorScheme: "dark" } })
+const layer = Host.layer({ draw, viewport: { sizeClass: "compact", colorScheme: "dark" } })
 ```
 
 A size class is `compact` for a phone and `regular` for anything larger.
@@ -121,18 +123,18 @@ What is left for you is to place the elements and paint them. Tessera lays out b
 A screen can ask for the focus, to select text, to scroll or for the size of an element. Add the ones your platform can do:
 
 ```ts
-const host = yield* makeHost({
+const layer = Host.layer({
 	draw,
-	commands: { focus: (element) => fields.get(element.id)?.focus() },
+	commands: { focus: (element) => Effect.sync(() => fields.get(element.id)?.focus()) },
 })
 ```
 
-They run after drawing. The screen hears that any other one is unsupported, and gets the message of what a function throws as the reason.
+Each returns an Effect, and runs after drawing. To refuse one, fail with a `CommandRefusedError` and its reason. The screen hears that any you leave out is unsupported.
 
 A remote host finds them in the batch as `{ request, id, name, args }`. For one it cannot do, it replies `["reply", request, false, "unsupported"]`.
 
 ## Good to know
 
 - Batches have a version, `v`, which is 1 now. It may change between releases, so take the TypeScript and your host from the same commit, and refuse a `v` you do not know.
-- To draw a control as the platform's own, add it as [an element of your own](custom-elements.md) and pass its `definitions` to `makeHost` or `makeRemoteHost`.
+- To draw a control as the platform's own, add it as [an element of your own](custom-elements.md) and pass its `definitions` to `Host` or `RemoteHost`.
 - The SwiftUI host works one level lower, with `NativeHost`. It gets smaller messages and styles as tokens, and works them out itself, so hover and transitions need no JavaScript. [`wire.ts`](../src/native/wire.ts) defines those messages, if you ever need the same.
