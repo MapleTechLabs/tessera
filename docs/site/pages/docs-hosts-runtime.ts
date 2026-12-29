@@ -21,10 +21,10 @@ export const buildDocsHostsRuntime = (): string => {
 		apiTable(
 			["API", "Signature", "Behavior"],
 			[
-				[inlineCode("WebHost.layer(options?)"), "`{ document?, designSystem?, onStyleViolation? }`", "Scoped `Layer` providing `WebHost`, `Renderer.Renderer`, `Tessera.Host`, and `HtmlScheduler`. Shares one ref-counted `WebStyleSheet` per `Document`."],
+				[inlineCode("WebHost.layer(options?)"), "`{ document?, designSystem?, onStyleViolation? }`", "Scoped `Layer` providing `WebHost`, `Renderer.Renderer`, `Tessera.ElementCommands`, and `HtmlScheduler`. Shares one ref-counted `WebStyleSheet` per `Document`."],
 				[inlineCode("withWebHost(mounting, options?)"), "Dual data-first / pipeable helper", "Turns an `Effect` mount into a `Layer` with `WebHost.layer(options)` already provided."],
-				[inlineCode("extendWebPrimitives(extra)"), "`readonly WebPrimitive[] => Layer`", "Extends or overrides the 5 built-in Web renderers without process-wide globals. Duplicate keys fail with `DuplicatePrimitiveError`."],
-				[inlineCode("webPrimitivesLayer(list)"), "`readonly WebPrimitive[] => Layer`", "Replaces the entire `WebPrimitives` registry for a custom vocabulary."],
+				[inlineCode("WebPrimitives.layerExtend(extra)"), "`readonly WebPrimitive[] => Layer`", "Extends or overrides the 5 built-in Web renderers without process-wide globals. Duplicate keys fail with `DuplicatePrimitiveError`."],
+				[inlineCode("WebPrimitives.layer(list)"), "`readonly WebPrimitive[] => Layer`", "Replaces the entire `WebPrimitives` registry for a custom vocabulary."],
 				[inlineCode("definePrimitive(key, create)"), "`(ctx: { document, tag, props, outer, self }) => Primitive`", "Implements a `ts:<key>` Web renderer. Use `send(prim, event, payload)` to emit custom events back to Effect UI."],
 			],
 		) +
@@ -34,7 +34,7 @@ export const buildDocsHostsRuntime = (): string => {
 					lang: "ts",
 					code: `import { Renderer } from "@effect/ui"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { definePrimitive, extendWebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
+import { definePrimitive, WebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
 import { kit } from "@mapletechlabs/tessera/kit/style"
 import { Effect, Layer } from "effect"
 
@@ -50,7 +50,7 @@ const badgeTimer = definePrimitive("countdown", ({ outer, self }) => {
 const webLayer = WebHost.layer({
   designSystem: kit,
   onStyleViolation: (err) => console.error(err.message),
-}).pipe(Layer.provide(extendWebPrimitives([badgeTimer])))
+}).pipe(Layer.provide(WebPrimitives.layerExtend([badgeTimer])))
 
 const run = Renderer.mount(MyApp, {}, document.body).pipe(
   Effect.provide(webLayer),
@@ -70,8 +70,8 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 			["Service / Export", "Members / Signature", "Notes"],
 			[
 				[inlineCode("NativeHost"), "`host`, `container`, `nodes`, `fire(id, event, payload?)`, `receive(json)`, `receiveMany(json)`, `flush`, `pendingCommands`", "Effect service acquired via `NativeHost.layer`."],
-				[inlineCode("NativeTransport"), "`NativeTransport.make(send)` / `NativeTransport.fromQueue(queue)`", "Outbound sink receiving each `Batch`."],
-				[inlineCode("nativeCapabilitiesLayer"), "`nativeCapabilitiesLayer({ definitions })`", "Registers schema validation for custom/extended tags (e.g. `MyElements.definitions`)."],
+				[inlineCode("NativeTransport"), "`NativeTransport.layer(send)` / `NativeTransport.layerQueue(queue)`", "Outbound sink receiving each `Batch`."],
+				[inlineCode("NativeCapabilities.layer"), "`NativeCapabilities.layer({ definitions })`", "Registers schema validation for custom/extended tags (e.g. `MyElements.definitions`)."],
 				[inlineCode("Observability Metrics"), "`nativeBatchesTotal`, `nativeResyncsTotal`, `nativeInvalidEventsTotal`", "Built-in Effect `Metric.counter` instruments."],
 				[inlineCode("WireError"), "Tagged Effect error (`{ reason: string }`)", "Returned by `native.receive(...)` on malformed inbound JSON."],
 			],
@@ -138,7 +138,7 @@ const main = Effect.gen(function* () {
 	const testingSection = section(
 		"testing",
 		"NativeTestHarness & Effect Testing",
-		"Test cross-platform screens and what they send to SwiftUI synchronously in Vitest with <code class=\"ic\">NativeHost.testLayer(...)</code> and <code class=\"ic\">NativeTestHarness</code> — zero simulator required.",
+		"Test cross-platform screens and what they send to SwiftUI synchronously in Vitest with <code class=\"ic\">NativeHost.layerTest(...)</code> and <code class=\"ic\">NativeTestHarness</code> — zero simulator required.",
 		codeTabs([
 			{
 				label: "Vitest + NativeTestHarness",
@@ -166,7 +166,7 @@ it("switches sync off from the phone", async () => {
     yield* Effect.sleep("25 millis")
     expect((yield* harness.peekBatches).length).toBeGreaterThan(1)
   }).pipe(
-    Effect.provide(NativeHost.testLayer()),
+    Effect.provide(NativeHost.layerTest()),
     Effect.scoped,
     Effect.runPromise,
   )
@@ -178,7 +178,7 @@ it("switches sync off from the phone", async () => {
 	const styleSheetSection = section(
 		"web-stylesheet",
 		"Shared WebStyleSheet & Scoped Themes",
-		"Multiple independent Effect UI roots mounted into the same <code class=\"ic\">Document</code> automatically share one reference-counted <code class=\"ic\">WebStyleSheet</code> (12 ordered <code class=\"ic\">&lt;style data-ts-bucket=\"0..11\"&gt;</code> tags). Scoped themes created with <code class=\"ic\">kit.createTheme(...)</code> inject lazily and clean up automatically when the final mount's <code class=\"ic\">Scope</code> closes.",
+		"Multiple independent Effect UI roots mounted into the same <code class=\"ic\">Document</code> automatically share one reference-counted <code class=\"ic\">WebStyleSheet</code> (12 ordered <code class=\"ic\">&lt;style data-ts-bucket=\"0..11\"&gt;</code> tags). Scoped themes created with <code class=\"ic\">kit.makeTheme(...)</code> inject lazily and clean up automatically when the final mount's <code class=\"ic\">Scope</code> closes.",
 		codeTabs([
 			{
 				label: "Dynamic Scoped Theme Updates (TS)",
@@ -187,7 +187,7 @@ it("switches sync off from the phone", async () => {
 import { kit, kitStyles } from "@mapletechlabs/tessera/kit/style"
 
 // Create a brand delta theme once and pass it to any subtree via .theme(...)
-const rose = kit.createTheme({
+const rose = kit.makeTheme({
   name: "rose",
   color: {
     primary: "#E11D48",

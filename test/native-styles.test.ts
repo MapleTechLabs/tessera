@@ -11,7 +11,7 @@ const width = dynamic((points: number) => ({ width: points }))
 const run = (drive: (native: NativeHost["Service"], harness: NativeTestHarness["Service"]) => Effect.Effect<void, unknown>) =>
 	Effect.gen(function* () {
 		yield* drive(yield* NativeHost, yield* NativeTestHarness)
-	}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(NativeHost.layerTest()), Effect.scoped, Effect.runPromise)
 
 const stylesIn = (ops: ReadonlyArray<Op>) => ops.filter((op) => op[0] === "style")
 const wornIn = (ops: ReadonlyArray<Op>) => ops.flatMap((op) => (op[0] === "props" && "style" in op[2] ? [op[2]["style"]] : []))

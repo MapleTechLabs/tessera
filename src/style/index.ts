@@ -2,39 +2,22 @@
  * `@mapletechlabs/tessera/style` — Unified Tamagui + StyleX cross-platform styling engine.
  *
  * Public authoring surface (zero leaked compiler/wire internals):
- * - `defineTokens(defs)` + `.extend((t, p) => ...)` — typed `TokenRef`s
- * - `createTheme(base, overrides)`                  — sparse delta scoped themes
+ * - `Tokens.make(defs)` + `.extend((t, p) => ...)` — typed `TokenRef`s
+ * - `Theme.make(base, overrides)`                  — sparse delta scoped themes
  * - `style(def)` / `variants(def)` / `dynamic(fn)` / `createStyles(map)` / `composeStyles(...)`
  * - `alpha`, `mix`, `offset`, `neg`, `linearGradient`, `spring`
- * - `createEngine(tokens, options?)` & `validateTokens` / `validateTokensResult`
+ * - `StyleEngine.make(tokens, options?)` & `validateTokens` / `validateTokensResult`
  */
 
 import { Schema } from "effect"
-import { isStyle, isStyleInput, type Style, type StyleInput } from "./style.ts"
-import { isTheme, type AnyTheme } from "./theme.ts"
-
-/** Effect `Schema` for passing a composable `StyleInput` through `@effect/ui` component props. */
-export const StyleInputSchema: Schema.declare<StyleInput> = Schema.declare(isStyleInput)
-
-/** Effect `Schema` for passing a strict compiled `Style` through `@effect/ui` component props. */
-export const StyleSchema: Schema.declare<Style> = Schema.declare(isStyle)
-
-/** Effect `Schema` for passing a scoped `Theme` (`AnyTheme | false | null | undefined`) through `@effect/ui` props. */
-export const ThemeInputSchema: Schema.declare<AnyTheme | false | null | undefined> = Schema.declare(
-	(u): u is AnyTheme | false | null | undefined => u === undefined || u === false || u === null || isTheme(u),
-)
-
-/** Effect `Schema` for passing an interaction group (`string | boolean | null | undefined`) through `@effect/ui` props. */
-export const GroupInputSchema: Schema.declare<string | boolean | null | undefined> = Schema.declare(
-	(u): u is string | boolean | null | undefined =>
-		u === undefined || u === null || typeof u === "boolean" || typeof u === "string",
-)
+import { GroupInput, StyleInput } from "./style.ts"
+import { ThemeInput } from "./theme.ts"
 
 /** Reusable `Schema.Struct` fields for universal `style`, `theme`, and `group` props on any `@effect/ui` component. */
 export const stylePropsFields = {
-	style: Schema.optional(StyleInputSchema),
-	theme: Schema.optional(ThemeInputSchema),
-	group: Schema.optional(GroupInputSchema),
+	style: Schema.optional(StyleInput),
+	theme: Schema.optional(ThemeInput),
+	group: Schema.optional(GroupInput),
 } as const
 
 // Color utilities
@@ -104,7 +87,7 @@ export {
 
 // Tokens
 export {
-	defineTokens,
+	Tokens,
 	validateTokens,
 	validateTokensResult,
 	type FontInput,
@@ -116,11 +99,11 @@ export {
 
 // Themes
 export {
-	createTheme,
 	isTheme,
+	Theme,
+	ThemeInput,
 	type AnyTheme,
 	type RuntimeColorOverrides,
-	type Theme,
 	type ThemeColorScheme,
 	type ThemeOverrides,
 	type ThemeOverridesInput,
@@ -132,11 +115,14 @@ export {
 	createStyles,
 	dynamic,
 	EMPTY_STYLE,
+	GroupInput,
 	isDynamicStyle,
 	isStyle,
 	isStyleInput,
 	isVariantStyle,
+	Style,
 	style,
+	StyleInput,
 	variants,
 	type AlignValue,
 	type BorderStyleValue,
@@ -167,11 +153,9 @@ export {
 	type SchemeBlock,
 	type SelectedBlock,
 	type SizeClassBlock,
-	type Style,
 	type StyleDeclarations,
 	type StyleDef,
 	type StyleEntryInput,
-	type StyleInput,
 	type StyleSheetEntry,
 	type StyleSheetInput,
 	type TextAlignValue,
@@ -186,9 +170,9 @@ export {
 
 // Runtime Engine & Inspector
 export {
-	createEngine,
+	StyleEngine,
 	type ColorMode,
-	type CreateEngineOptions,
+	type StyleEngineOptions,
 	type InspectionEntry,
 	type ResolveContext,
 	type ResolvedBorderEdge,
@@ -202,7 +186,6 @@ export {
 	type ResolvedSize,
 	type ResolvedStyle,
 	type ResolvedTransition,
-	type StyleEngine,
 	type StyleInspection,
 	type StylePatch,
 	type SymbolicColor,
@@ -210,7 +193,7 @@ export {
 
 // Strict Token-Closed Design Systems
 export {
-	createDesignSystem,
+	DesignSystem,
 	MeasuredLength,
 	type AnyDesignSystem,
 	type BrandedDynamicStyle,
@@ -225,7 +208,6 @@ export {
 	type BrandedTokenSystem,
 	type BrandedVariantStyle,
 	type CompiledBrandedStyleSheet,
-	type DesignSystem,
 	type DesignSystemConfig,
 	type DesignSystemScalesInput,
 	type ExtractScaleSchema,

@@ -1,6 +1,6 @@
 /**
  * Commands for what a tag's `commands` list names (`spec.ts`): focus, blur, select, revealRow,
- * scrollTo and measure the element a `Renderer.Ref` names, through `Tessera.Host`.
+ * scrollTo and measure the element a `Renderer.Ref` names, through `Tessera.ElementCommands`.
  *
  * Each command runs after the render commit and returns `Result.Result<Receipt, HostCommandError>`
  * so screens handle both verified receipts and typed failures uniformly.
@@ -9,23 +9,21 @@ import { Command, Renderer } from "@effect/ui"
 import { Effect, Option, type Result, Schema } from "effect"
 import {
 	type FocusReceipt,
-	Host,
+	ElementCommands,
 	type HostCommandError,
 	type HostNode,
 	MissingRefError,
 	type Rect,
 	type RowReceipt,
-	type RowRequest,
-	RowRequestSchema,
-	type ScrollTarget,
-	ScrollTargetSchema,
+	RowRequest,
+	ScrollTarget,
 	type SelectionRange,
 	type SelectionReceipt,
 } from "./Tessera.ts"
 
 declare module "@effect/ui/Command" {
 	interface FrameworkServices {
-		readonly TesseraHost: Host
+		readonly TesseraHost: ElementCommands
 	}
 }
 
@@ -42,8 +40,8 @@ export const afterCommit = <const In extends Command.ArgsInput>(args: In): { rea
 
 const withNode = <A>(
 	ref: Renderer.Ref<any>,
-	f: (host: Host["Service"], node: HostNode) => Effect.Effect<A, HostCommandError>,
-): Effect.Effect<CommandResult<A>, never, Renderer.Refs | Host> =>
+	f: (host: ElementCommands["Service"], node: HostNode) => Effect.Effect<A, HostCommandError>,
+): Effect.Effect<CommandResult<A>, never, Renderer.Refs | ElementCommands> =>
 	Effect.result(
 		Effect.gen(function* () {
 			const refs = yield* Renderer.Refs
@@ -51,8 +49,8 @@ const withNode = <A>(
 			if (Option.isNone(node)) {
 				return yield* Effect.fail(new MissingRefError({ ref: String(ref) }))
 			}
-			const host = yield* Host
-			// SAFETY: `Renderer.Refs` holds the host's own nodes, which its `Tessera.Host` takes.
+			const host = yield* ElementCommands
+			// SAFETY: `Renderer.Refs` holds the host's own nodes, which its `Tessera.ElementCommands` takes.
 			return yield* f(host, node.value as HostNode)
 		}),
 	)
@@ -80,7 +78,7 @@ export const RevealRow: Command.Factory<
 	CommandResult<RowReceipt>
 > = Command.make(
 	"TesseraCommand.revealRow",
-	afterCommit({ ref: Renderer.Ref, target: RowRequestSchema }),
+	afterCommit({ ref: Renderer.Ref, target: RowRequest }),
 	({ ref, target }) => withNode(ref, (host, node) => host.revealRow(node, target)),
 )
 
@@ -89,7 +87,7 @@ export const ScrollTo: Command.Factory<
 	CommandResult<void>
 > = Command.make(
 	"TesseraCommand.scrollTo",
-	afterCommit({ ref: Renderer.Ref, target: ScrollTargetSchema }),
+	afterCommit({ ref: Renderer.Ref, target: ScrollTarget }),
 	({ ref, target }) => withNode(ref, (host, node) => host.scrollTo(node, target)),
 )
 

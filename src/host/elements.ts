@@ -1,7 +1,7 @@
 /** What `Host` and `RemoteHost` share: the elements of a screen, and one call for all that changed at once. */
 import { type Renderer } from "@effect/ui"
 import { Context, Effect, Layer } from "effect"
-import { nativeCapabilitiesLayer, NativeHost, type NativeNode, NativeTransport } from "../native/host.ts"
+import { NativeCapabilities, NativeHost, type NativeNode, NativeTransport } from "../native/host.ts"
 import type { Batch, CommandName, Json } from "../native/wire.ts"
 import { DEFAULT_VIEWPORT, type ViewportState } from "../runtime.ts"
 import type { InteractionKey } from "../style/style.ts"
@@ -44,7 +44,7 @@ export interface HostShape {
 	/** What `Renderer.mount` takes as its container. */
 	readonly container: unknown
 	/** What `Renderer.mount` needs. `layer` has it already, so it is for a host of `make`. */
-	readonly context: Context.Context<NativeHost | Renderer.Renderer | Tessera.Host>
+	readonly context: Context.Context<NativeHost | Renderer.Renderer | Tessera.ElementCommands>
 	/** Changes the size class, the colour scheme or whether to move less, and draws again. */
 	readonly setViewport: (viewport: Partial<ViewportState>) => void
 }
@@ -89,7 +89,7 @@ export const watchElements = (
 			})
 		}
 
-		const transport = NativeTransport.make((batch: Batch) => {
+		const transport = NativeTransport.layer((batch: Batch) => {
 			seq = batch.seq
 			for (const op of batch.ops) {
 				if (op[0] === "command") asked.push({ request: op[1], id: op[2], name: op[3], args: op[4] })
@@ -99,7 +99,7 @@ export const watchElements = (
 		const context = yield* Layer.build(
 			NativeHost.layer.pipe(
 				Layer.provide(transport),
-				Layer.provide(nativeCapabilitiesLayer(definitions ? { definitions } : {})),
+				Layer.provide(NativeCapabilities.layer(definitions ? { definitions } : {})),
 				Layer.orDie,
 			),
 		)

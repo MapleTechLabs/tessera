@@ -82,7 +82,7 @@ const run = (
 			if (next.change !== undefined) toJs.send(["change", next.change])
 		}
 	})
-	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.make((batch) => toNative.send(batch))))
+	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.layer((batch) => toNative.send(batch))))
 	return Effect.gen(function* () {
 		const native = yield* NativeHost
 		fireToJs = (event, payload) => {

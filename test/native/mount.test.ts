@@ -7,7 +7,7 @@ import type { Tree } from "@mapletechlabs/tessera/native/tree"
 import type { Batch, Op } from "@mapletechlabs/tessera/native/wire"
 import { Effect, Schema, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
-import { extension, type Host } from "@mapletechlabs/tessera"
+import { extension, type ElementCommands } from "@mapletechlabs/tessera"
 import {
 	NativeHost,
 	type NativeHostShape,
@@ -29,7 +29,7 @@ interface Session {
 const session = <A>(
 	mount: (
 		native: NativeHostShape,
-	) => Effect.Effect<A, never, Renderer.Renderer | Host | Scope.Scope>,
+	) => Effect.Effect<A, never, Renderer.Renderer | ElementCommands | Scope.Scope>,
 	act: (s: Session & { readonly root: A }) => Promise<void>,
 	options?: Parameters<typeof nativeHostTestLayer>[0],
 ) =>

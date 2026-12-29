@@ -17,7 +17,7 @@ import {
 } from "../src/style/theme.ts"
 import { getTokenData, validateTokenData, type TokenSystem } from "../src/style/tokens.ts"
 
-export interface GenerateSwiftOptions {
+export interface CompileSwiftOptions {
 	readonly tokens: TokenSystem<any>
 	readonly themes?: readonly AnyTheme[] | undefined
 	readonly namespace?: string | undefined
@@ -97,7 +97,7 @@ const emitWireThemeSwift = (t: WireTheme): string => {
 
 /** Pure synchronous Swift 6 codegen returning `Result<string, StyleValidationError>`. */
 export const compileSwiftResult = (
-	options: GenerateSwiftOptions,
+	options: CompileSwiftOptions,
 ): Result.Result<string, StyleValidationError> => {
 	const data = getTokenData(options.tokens)
 	const issues: StyleIssue[] = [...validateTokenData(data)]
@@ -299,6 +299,6 @@ ${emitKeyEnum(Object.keys(data.duration))}
 }
 
 /** Effect-wrapped Swift 6 code generator. */
-export const generateSwift = (
-	options: GenerateSwiftOptions,
+export const compileSwift = (
+	options: CompileSwiftOptions,
 ): Effect.Effect<string, StyleValidationError> => Effect.fromResult(compileSwiftResult(options))

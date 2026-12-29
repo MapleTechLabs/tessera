@@ -99,7 +99,7 @@ export interface NativeCapabilitiesConfig {
 	readonly extensions: ReadonlyArray<AnyExtension>
 }
 
-export const NativeCapabilities = Context.Reference<NativeCapabilitiesConfig>(
+const Capabilities = Context.Reference<NativeCapabilitiesConfig>(
 	"@mapletechlabs/tessera/NativeCapabilities",
 	{
 		defaultValue: () => ({
@@ -121,11 +121,11 @@ export interface NativeCapabilitiesOptions {
 	}
 }
 
-export const nativeCapabilitiesLayer = (
+const layer = (
 	options: NativeCapabilitiesOptions = {},
 ): Layer.Layer<never, ExtensionLinkError> =>
 	Layer.effect(
-		NativeCapabilities,
+		Capabilities,
 		Effect.gen(function* () {
 			const extensions = options.extensions ?? []
 			if (options.installedExtensions) {
@@ -145,3 +145,5 @@ export const nativeCapabilitiesLayer = (
 			}
 		}),
 	)
+
+export const NativeCapabilities = Object.assign(Capabilities, { layer })

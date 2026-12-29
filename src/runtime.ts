@@ -7,12 +7,12 @@ import { Subscription } from "@effect/ui"
 import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from "effect"
 import { sizeClasses } from "./style/values.ts"
 
-export const ViewportStateSchema = Schema.Struct({
+export const ViewportState = Schema.Struct({
 	sizeClass: Schema.Literals(sizeClasses),
 	colorScheme: Schema.Literals(["light", "dark"]),
 	reducedMotion: Schema.Boolean,
 })
-export type ViewportState = typeof ViewportStateSchema.Type
+export type ViewportState = typeof ViewportState.Type
 
 export const DEFAULT_VIEWPORT: ViewportState = {
 	sizeClass: "regular",
@@ -48,7 +48,7 @@ export class Viewport extends Context.Service<Viewport, ViewportShape>()("@maple
 	 * Scoped browser layer syncing `sizeClass`, `colorScheme`, and `reducedMotion` from `matchMedia`.
 	 * Automatically removes all media-query listeners when the Scope closes.
 	 */
-	static browserLayer = (options?: {
+	static layerBrowser = (options?: {
 		readonly window?: Window | undefined
 		readonly regularBreakpoint?: number | undefined
 	}): Layer.Layer<Viewport> =>

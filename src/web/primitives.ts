@@ -106,24 +106,26 @@ export const makeRegistry = (
 
 const defaultRegistry = Result.getOrThrow(makeRegistryResult(primitivesWeb))
 
-/** Configurable web primitive registry. Defaults to the 5 core Tessera primitives. */
-export const WebPrimitives = Context.Reference<Registry>("@mapletechlabs/tessera/WebPrimitives", {
+const Primitives = Context.Reference<Registry>("@mapletechlabs/tessera/WebPrimitives", {
 	defaultValue: () => defaultRegistry,
 })
 
-export const webPrimitivesLayer = (
+const layer = (
 	implementations: readonly WebPrimitive[],
-): Layer.Layer<never, DuplicatePrimitiveError> => Layer.effect(WebPrimitives, makeRegistry(implementations))
+): Layer.Layer<never, DuplicatePrimitiveError> => Layer.effect(Primitives, makeRegistry(implementations))
 
 /**
  * Extend (or override) the 5 built-in Web primitives with custom renderers.
  * Duplicate keys inside `extra` still fail with `DuplicatePrimitiveError`; a key matching
  * a built-in primitive cleanly overrides that built-in renderer.
  */
-export const extendWebPrimitives = (
+const layerExtend = (
 	extra: readonly WebPrimitive[],
 ): Layer.Layer<never, DuplicatePrimitiveError> => {
 	const overrides = new Set(extra.map((p) => p.key))
 	const base = primitivesWeb.filter((p) => !overrides.has(p.key))
-	return webPrimitivesLayer([...base, ...extra])
+	return layer([...base, ...extra])
 }
+
+/** Configurable web primitive registry. Defaults to the 5 core Tessera primitives. */
+export const WebPrimitives = Object.assign(Primitives, { layer, layerExtend })

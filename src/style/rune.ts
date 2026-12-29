@@ -311,7 +311,7 @@ export function bindRune<S extends TokenSchema>(
 	capabilities?: RuneCapabilities,
 ): RuneBinding {
 	if (engine.colorMode !== "symbolic") {
-		throw new TypeError('bindRune() requires a symbolic StyleEngine: pass `{ colorMode: "symbolic" }` to createEngine()')
+		throw new TypeError('bindRune() requires a symbolic StyleEngine: pass `{ colorMode: "symbolic" }` to StyleEngine.make()')
 	}
 	const palette = createDerivedRunePalette()
 	return {

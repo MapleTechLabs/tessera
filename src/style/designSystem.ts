@@ -1,5 +1,5 @@
 /**
- * `createDesignSystem(tokens, config)` — Strict, token-closed design system enforcement.
+ * `DesignSystem.make(tokens, config)` — Strict, token-closed design system enforcement.
  *
  * Unlike the unrestricted `style()` / `createStyles()` primitives, a `DesignSystem` binds every
  * style, variant, layout override, and theme to one specific `TokenSystem` + nominal `Brand`:
@@ -33,10 +33,9 @@ import {
 	type StyleDef,
 } from "./style.ts"
 import {
-	createTheme as rawCreateTheme,
 	getThemeData,
 	isTheme,
-	type Theme,
+	Theme,
 	type ThemeOverridesInput,
 } from "./theme.ts"
 import { getTokenData, getTokenRefOwner, type TokenSchema, type TokenSystem } from "./tokens.ts"
@@ -56,6 +55,7 @@ import {
 	type ScaleCategory,
 	type ScaleRef,
 	type ScaleRefMap,
+	type ScaleSchema,
 	type FocusRingScaleDef,
 	type DesignSystemScalesInput,
 	type ExtractScaleSchema,
@@ -79,7 +79,7 @@ import {
 	type StrictStyleSheetInput,
 	type CompiledBrandedStyleSheet,
 	type DesignSystemConfig,
-	type DesignSystem,
+	type DesignSystem as DesignSystemOf,
 	type AnyDesignSystem,
 } from "./designSystemTypes.ts"
 
@@ -228,7 +228,7 @@ const GROUP_SHORTCUT_BLOCKS = new Set(["groupHover", "groupPress", "groupFocusWi
  * Every style, variant, layout override, and theme created through the returned handle enforces
  * token-only styling at both compile time and runtime.
  */
-export function createDesignSystem<
+function make<
 	const Brand extends string,
 	S extends TokenSchema,
 	const ScIn extends DesignSystemScalesInput<S> | undefined = undefined,
@@ -895,10 +895,10 @@ export function createDesignSystem<
 		return composed as LayoutStyle<Brand>
 	}
 
-	const createBrandedTheme = <const Name extends string = string>(
+	const makeBrandedTheme = <const Name extends string = string>(
 		overrides: ThemeOverridesInput<S, Name>,
 	): BrandedTheme<Brand, S> => {
-		const theme = rawCreateTheme(tokens, overrides)
+		const theme = Theme.make(tokens, overrides)
 		return theme as unknown as BrandedTheme<Brand, S>
 	}
 
@@ -1020,7 +1020,7 @@ export function createDesignSystem<
 		createStyles: compileStrictStyles,
 		composeStyles: composeBranded,
 		composeLayout: composeLayoutOnly,
-		createTheme: createBrandedTheme,
+		makeTheme: makeBrandedTheme,
 		extendTheme: extendBrandedTheme,
 
 		isStyle: (u: unknown): u is BrandedStyle<Brand> => isStyle(u) && getStyleSystem(u) === systemTag,
@@ -1036,3 +1036,11 @@ export function createDesignSystem<
 	dsTagMap.set(ds, systemTag)
 	return ds
 }
+
+/** `DesignSystem.make(tokens, config)`: styles and themes that take nothing but the system's tokens. */
+export const DesignSystem = { make } as const
+export type DesignSystem<
+	Brand extends string = string,
+	S extends TokenSchema = TokenSchema,
+	Sc extends ScaleSchema = ScaleSchema,
+> = DesignSystemOf<Brand, S, Sc>

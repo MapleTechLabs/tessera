@@ -74,7 +74,7 @@ describe("nearRows on a phone", () => {
 					),
 				setCount: (to) => Effect.andThen(Effect.sync(() => app.send(Message.SetCount({ count: to }))), settle),
 			})
-		}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(NativeHost.layerTest()), Effect.scoped, Effect.runPromise)
 	interface Phone {
 		readonly rows: () => string[]
 		readonly near: (first: number, last: number) => Effect.Effect<void>

@@ -3,9 +3,9 @@
  * every preview and every excerpt on the site is real.
  */
 import { Effect } from "effect"
-import { generateCss } from "../../scripts/css.ts"
-import { generateJson } from "../../scripts/json.ts"
-import { generateSwift } from "../../scripts/swift.ts"
+import { compileCss } from "../../scripts/css.ts"
+import { compileJson } from "../../scripts/json.ts"
+import { compileSwift } from "../../scripts/swift.ts"
 import { kit, kitStyles, kitThemes, kitTokens } from "../../src/kit/style/index.ts"
 import { compileDynamicInline, compileStyleAtoms, getTokenData } from "../../src/style/internal.ts"
 
@@ -57,7 +57,7 @@ export const allThemes = [
 ]
 
 export const siteCss = Effect.runSync(
-	generateCss({
+	compileCss({
 		tokens: kitTokens,
 		themes: allThemes,
 		styles: [kitStyles, docStyles],
@@ -85,7 +85,7 @@ export const dynAttrs = (s: Parameters<typeof compileStyleAtoms>[0]): string => 
 /** Real build-time excerpts from `@mapletechlabs/tessera/css`, `/swift`, and `/json` compilers. */
 export const compilerExcerpts = (() => {
 	const sampleCss = Effect.runSync(
-		generateCss({
+		compileCss({
 			tokens: kitTokens,
 			themes: [kitThemes.compact],
 			styles: [kitStyles.button({ variant: "default" }), kitStyles.progressIndicator],
@@ -110,7 +110,7 @@ export const compilerExcerpts = (() => {
 	].join("\n")
 
 	const sampleSwift = Effect.runSync(
-		generateSwift({
+		compileSwift({
 			tokens: kitTokens,
 			themes: [kitThemes.compact, kitThemes.dark],
 			namespace: "TesseraKitTokens",
@@ -129,7 +129,7 @@ export const compilerExcerpts = (() => {
 	].join("\n")
 
 	const sampleJson = Effect.runSync(
-		generateJson({
+		compileJson({
 			tokens: kitTokens,
 			themes: [kitThemes.compact],
 			styles: {

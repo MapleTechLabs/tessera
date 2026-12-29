@@ -6,8 +6,8 @@ import { cls, docStyles, dynAttrs, kitStyles, kitThemes } from "../theme-data.ts
 import { apiTable, callout, codeTabs, demoCard, inlineCode, section } from "../ui.ts"
 
 const toc: TocItem[] = [
-	{ id: "tokens", label: "defineTokens + .extend()" },
-	{ id: "themes", label: "createTheme & Scoped Sub-Themes" },
+	{ id: "tokens", label: "Tokens.make + .extend()" },
+	{ id: "themes", label: "Theme.make & Scoped Sub-Themes" },
 	{ id: "authoring", label: "style, variants, dynamic & createStyles" },
 	{ id: "attaching", label: "Attaching .style(), .theme() & .group()" },
 	{ id: "cascade", label: "12-Bucket Deterministic Precedence" },
@@ -17,15 +17,15 @@ const toc: TocItem[] = [
 export const buildDocsStyling = (): string => {
 	const tokensSection = section(
 		"tokens",
-		"defineTokens + .extend()",
-		"Define raw scales once in <code class=\"ic\">defineTokens(...)</code>, then derive light/dark semantic colors, Oklab mixes, alpha washes, shadows, and glass materials via chained <code class=\"ic\">.extend((t, p) => ...)</code>. Palette keys stay private to <code class=\"ic\">.extend()</code>; views only reference semantic <code class=\"ic\">TokenRef</code>s.",
+		"Tokens.make + .extend()",
+		"Define raw scales once in <code class=\"ic\">Tokens.make(...)</code>, then derive light/dark semantic colors, Oklab mixes, alpha washes, shadows, and glass materials via chained <code class=\"ic\">.extend((t, p) => ...)</code>. Palette keys stay private to <code class=\"ic\">.extend()</code>; views only reference semantic <code class=\"ic\">TokenRef</code>s.",
 		codeTabs([
 			{
 				label: "tokens.ts",
 				lang: "ts",
-				code: `import { alpha, defineTokens, mix } from "@mapletechlabs/tessera/style"
+				code: `import { alpha, Tokens, mix } from "@mapletechlabs/tessera/style"
 
-export const tokens = defineTokens({
+export const tokens = Tokens.make({
   palette: {
     white: "#ffffff",
     zinc950: "oklch(14.1% 0.005 285.823)",
@@ -98,8 +98,8 @@ export const tokens = defineTokens({
 
 	const themesSection = section(
 		"themes",
-		"createTheme & Scoped Sub-Themes",
-		"<code class=\"ic\">createTheme(base, overrides)</code> creates sparse delta themes that can be nested freely on any subtree via <code class=\"ic\">.theme(...)</code>. Derived tokens (such as <code class=\"ic\">primary-subtle</code> or glass <code class=\"ic\">material</code> fallbacks) recompute transitively with zero boilerplate.",
+		"Theme.make & Scoped Sub-Themes",
+		"<code class=\"ic\">Theme.make(base, overrides)</code> creates sparse delta themes that can be nested freely on any subtree via <code class=\"ic\">.theme(...)</code>. Derived tokens (such as <code class=\"ic\">primary-subtle</code> or glass <code class=\"ic\">material</code> fallbacks) recompute transitively with zero boilerplate.",
 		demoCard({
 			title: "Scoped Sub-Theme Isolation",
 			subtitle: "Pinning kitThemes.light and kitThemes.dark side-by-side; flip the global Dark/Light button above to see them hold steady",
@@ -109,18 +109,18 @@ export const tokens = defineTokens({
 				{
 					label: "TypeScript",
 					lang: "ts",
-					code: `import { alpha, createTheme } from "@mapletechlabs/tessera/style"
+					code: `import { alpha, Theme } from "@mapletechlabs/tessera/style"
 import { kit, kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 
 // Sparse delta theme: only overridden keys emit CSS vars or WireTheme entries
-const dense = createTheme(kitTokens, {
+const dense = Theme.make(kitTokens, {
   name: "dense",
   space: { 1: 3, 2: 5, 3: 8, 4: 12 },
   duration: { fast: 75, normal: 120 },
 })
 
 // Brand delta theme created through the strict DesignSystem handle
-const rose = kit.createTheme({
+const rose = kit.makeTheme({
   name: "rose",
   color: {
     primary: "#E11D48",
@@ -353,7 +353,7 @@ h.pressable
 				{
 					label: "TypeScript",
 					lang: "ts",
-					code: `import { createStyles, createTheme } from "@mapletechlabs/tessera/style"
+					code: `import { createStyles, Theme } from "@mapletechlabs/tessera/style"
 import { kitTokens as t } from "@mapletechlabs/tessera/kit/style"
 
 const overlays = createStyles({
@@ -371,7 +371,7 @@ const overlays = createStyles({
   solidPanel: { material: null, background: t.color.popover },
 })
 
-const clearGlass = createTheme(t, {
+const clearGlass = Theme.make(t, {
   name: "clearGlass",
   material: {
     floating: { kind: "glass", variant: "clear", fallback: t.color.card },

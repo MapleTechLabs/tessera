@@ -23,7 +23,6 @@ import type { TokenSystemData } from "../style/tokens.ts"
 import {
 	NativeCapabilities,
 	type NativeCapabilitiesOptions,
-	nativeCapabilitiesLayer,
 } from "./capabilities.ts"
 import * as Revisions from "./revisions.ts"
 import { Tree } from "./tree.ts"
@@ -47,7 +46,6 @@ export {
 	NativeCapabilities,
 	type NativeCapabilitiesConfig,
 	type NativeCapabilitiesOptions,
-	nativeCapabilitiesLayer,
 } from "./capabilities.ts"
 
 export const nativeBatchesTotal = Metric.counter("tessera_native_batches_total", {
@@ -92,7 +90,7 @@ export class NativeTransport extends Context.Service<
 		readonly later?: ((run: () => void) => void) | undefined
 	}
 >()("@mapletechlabs/tessera/NativeTransport") {
-	static make = (
+	static layer = (
 		send: (batch: Batch) => void | Effect.Effect<void>,
 		{ later }: { readonly later?: ((run: () => void) => void) | undefined } = {},
 	): Layer.Layer<NativeTransport> =>
@@ -104,7 +102,7 @@ export class NativeTransport extends Context.Service<
 			},
 		})
 
-	static fromQueue = (queue: Queue.Queue<Batch>): Layer.Layer<NativeTransport> =>
+	static layerQueue = (queue: Queue.Queue<Batch>): Layer.Layer<NativeTransport> =>
 		Layer.succeed(NativeTransport, {
 			send: (batch) => Queue.offer(queue, batch).pipe(Effect.asVoid),
 		})
@@ -163,10 +161,10 @@ const toJson = (value: unknown): Json => {
 	)
 }
 
-const decodeRectResult = Schema.decodeUnknownResult(Tessera.RectSchema)
-const decodeFocusReceiptResult = Schema.decodeUnknownResult(Tessera.FocusReceiptSchema)
-const decodeSelectionReceiptResult = Schema.decodeUnknownResult(Tessera.SelectionReceiptSchema)
-const decodeRowReceiptResult = Schema.decodeUnknownResult(Tessera.RowReceiptSchema)
+const decodeRectResult = Schema.decodeUnknownResult(Tessera.Rect)
+const decodeFocusReceiptResult = Schema.decodeUnknownResult(Tessera.FocusReceipt)
+const decodeSelectionReceiptResult = Schema.decodeUnknownResult(Tessera.SelectionReceipt)
+const decodeRowReceiptResult = Schema.decodeUnknownResult(Tessera.RowReceipt)
 
 interface PendingCommand {
 	readonly name: CommandName
@@ -177,11 +175,11 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 	"@mapletechlabs/tessera/NativeHost",
 ) {
 	/**
-	 * Scoped layer providing `NativeHost`, `Renderer.Renderer`, and `Tessera.Host`.
+	 * Scoped layer providing `NativeHost`, `Renderer.Renderer`, and `Tessera.ElementCommands`.
 	 * Reads `NativeTransport` (required), `NativeCapabilities` (optional reference),
 	 * and `CommandTimeout` (optional reference).
 	 */
-	static layer: Layer.Layer<NativeHost | Renderer.Renderer | Tessera.Host, never, NativeTransport> =
+	static layer: Layer.Layer<NativeHost | Renderer.Renderer | Tessera.ElementCommands, never, NativeTransport> =
 		Layer.effectContext(
 			Effect.gen(function* () {
 				const transport = yield* NativeTransport
@@ -607,7 +605,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 							Effect.gen(function* () {
 								yield* Metric.update(nativeInvalidEventsTotal, 1)
 								yield* Effect.logWarning(
-									"[native] unregistered element event dropped (pass extended vocabulary definitions to nativeCapabilitiesLayer)",
+									"[native] unregistered element event dropped (pass extended vocabulary definitions to NativeCapabilities.layer)",
 									{ tag: at.tag, event },
 								)
 							}),
@@ -826,7 +824,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						return timed.value
 					})
 
-				const commands: Tessera.Host["Service"] = {
+				const commands: Tessera.ElementCommands["Service"] = {
 					setFocus: Effect.fn("tessera.native.setFocus")(function* (node, focused) {
 						const commandName: CommandName = focused ? "focus" : "blur"
 						const raw = yield* sendCommand(node, commandName, null)
@@ -944,16 +942,16 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 				return Context.empty().pipe(
 					Context.add(NativeHost, nativeHost),
 					Context.add(Renderer.Renderer, { host }),
-					Context.add(Tessera.Host, commands),
+					Context.add(Tessera.ElementCommands, commands),
 				)
 			}),
 		)
 
 	/**
 	 * Deterministic test layer providing `NativeHost`, `NativeTestHarness`, `Renderer.Renderer`,
-	 * and `Tessera.Host`. Every emitted batch is validated through the reference `Tree`.
+	 * and `Tessera.ElementCommands`. Every emitted batch is validated through the reference `Tree`.
 	 */
-	static testLayer = (
+	static layerTest = (
 		options: NativeCapabilitiesOptions & {
 			readonly applyToTree?: boolean
 			readonly onBatch?: (batch: Batch) => void
@@ -964,7 +962,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 			Effect.gen(function* () {
 				const tree = new Tree()
 				const sent: Array<Batch> = []
-				const transportLayer = NativeTransport.make((batch) => {
+				const transportLayer = NativeTransport.layer((batch) => {
 					sent.push(batch)
 					if (applyToTree) {
 						const applied = tree.applyResult(batch)
@@ -972,7 +970,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 					}
 					onBatch?.(batch)
 				})
-				const capsLayer = nativeCapabilitiesLayer(capOptions)
+				const capsLayer = NativeCapabilities.layer(capOptions)
 				const built = yield* Layer.build(
 					NativeHost.layer.pipe(Layer.provide(transportLayer), Layer.provide(capsLayer)),
 				)

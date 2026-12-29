@@ -5,7 +5,7 @@ import { Effect, Fiber } from "effect"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { Host } from "@mapletechlabs/tessera"
+import { ElementCommands } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
 import { nativeHostTestLayer } from "./app.ts"
 import { ActivityChart, ChannelList, MeshBackground } from "./ChannelList.ts"
@@ -67,7 +67,7 @@ describe("native host wire", () => {
 		const { before, reset, measured } = await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const host = yield* Host
+			const host = yield* ElementCommands
 			const root = yield* Renderer.mount(Rows, {}, native.container)
 			yield* Effect.promise(settle)
 			root.send(RowsMessage.PressedRow({ id: "b" }))

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { composeStyles, createTheme, defineTokens, dynamic, style, type Style } from "@mapletechlabs/tessera/style"
+import { composeStyles, Theme, Tokens, dynamic, style, type Style } from "@mapletechlabs/tessera/style"
 import { getThemeData } from "../src/style/theme.ts"
 import {
 	acquireDocumentStyleSheet,
@@ -149,8 +149,8 @@ describe("createWebStyleSheet", () => {
 	})
 
 	it("uses the breakpoint of the last token system for styles that are new", () => {
-		const narrow = defineTokens({ space: { 1: 4 }, breakpoint: { regular: 500 } })
-		const wide = defineTokens({ space: { 1: 4 }, breakpoint: { regular: 900 } })
+		const narrow = Tokens.make({ space: { 1: 4 }, breakpoint: { regular: 500 } })
+		const wide = Tokens.make({ space: { 1: 4 }, breakpoint: { regular: 900 } })
 		const first = style({ regular: { width: 1 } })
 		mount(style({ paddingTop: narrow.space[1] }))
 		const node = mount(first)
@@ -164,7 +164,7 @@ describe("createWebStyleSheet", () => {
 	})
 
 	it("emits the tokens of a style whose rules are all in the sheet already", () => {
-		const tokens = defineTokens({ color: { accent: "#123456" } })
+		const tokens = Tokens.make({ color: { accent: "#123456" } })
 		const plain = style({ paddingTop: 4 })
 		mount(plain)
 		expect(headText()).not.toContain("#123456")
@@ -173,9 +173,9 @@ describe("createWebStyleSheet", () => {
 	})
 
 	describe("a theme change", () => {
-		const tokens = defineTokens({ color: { accent: "#123456" } })
-		const light = createTheme(tokens, { name: "light", color: { accent: "#ffffff" } })
-		const dark = createTheme(tokens, { name: "dark", color: { accent: "#000000" } })
+		const tokens = Tokens.make({ color: { accent: "#123456" } })
+		const light = Theme.make(tokens, { name: "light", color: { accent: "#ffffff" } })
+		const dark = Theme.make(tokens, { name: "dark", color: { accent: "#000000" } })
 		const SWITCHING = "data-ts-theme-switching"
 
 		/** What the browser is made to apply, in order: the theme then, and whether fades are off. */

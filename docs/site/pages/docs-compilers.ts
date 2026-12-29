@@ -24,22 +24,22 @@ export const buildDocsCompilers = (): string => {
 			[
 				[
 					inlineCode("@mapletechlabs/tessera/css"),
-					inlineCode("generateCss / compileCssResult"),
+					inlineCode("compileCss / compileCssResult"),
 					"12-bucket atomic CSS with deterministic FNV-1a32 class names, byte-identical to `WebHost.layer()`.",
 				],
 				[
 					inlineCode("@mapletechlabs/tessera/swift"),
-					inlineCode("generateSwift / compileSwiftResult"),
+					inlineCode("compileSwift / compileSwiftResult"),
 					"Self-contained Swift 6 `ShapeStyle`, `Color.Resolved`, `ThemeID`, `MaterialSpec`, and `TextRole` (macOS 14+ / iOS 17+).",
 				],
 				[
 					inlineCode("@mapletechlabs/tessera/json"),
-					inlineCode("generateJson / readJson"),
+					inlineCode("compileJson / readJson"),
 					"Host-neutral JSON v4 (`kind: \"tessera.style\", version: 4`) with strict `effect/Schema` decoding.",
 				],
 				[
 					inlineCode("@mapletechlabs/tessera/rune"),
-					inlineCode("createEngine(..., { colorMode: \"symbolic\" }) + bindRune"),
+					inlineCode("StyleEngine.make(..., { colorMode: \"symbolic\" }) + bindRune"),
 					"GPU renderer attributes with persistent `DerivedRunePalette` for O(1) live theme dragging.",
 				],
 				[
@@ -69,12 +69,12 @@ export const buildDocsCompilers = (): string => {
 				{
 					label: "Compiler Usage",
 					lang: "ts",
-					code: `import { generateCss } from "@mapletechlabs/tessera/css"
+					code: `import { compileCss } from "@mapletechlabs/tessera/css"
 import { kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 import { Effect } from "effect"
 
 const css = Effect.runSync(
-  generateCss({
+  compileCss({
     tokens: kitTokens,
     themes: [kitThemes.compact, kitThemes.dark, kitThemes.light],
     styles: [kitStyles],
@@ -99,12 +99,12 @@ const css = Effect.runSync(
 			{
 				label: "Compiler Usage (TS)",
 				lang: "ts",
-				code: `import { generateSwift } from "@mapletechlabs/tessera/swift"
+				code: `import { compileSwift } from "@mapletechlabs/tessera/swift"
 import { kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 import { Effect } from "effect"
 
 const swiftSource = Effect.runSync(
-  generateSwift({
+  compileSwift({
     tokens: kitTokens,
     themes: [kitThemes.compact, kitThemes.dark],
     namespace: "TesseraUiTokens",
@@ -127,12 +127,12 @@ const swiftSource = Effect.runSync(
 			{
 				label: "Generate & Decode (TS)",
 				lang: "ts",
-				code: `import { generateJson, readJson } from "@mapletechlabs/tessera/json"
+				code: `import { compileJson, readJson } from "@mapletechlabs/tessera/json"
 import { kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 import { Effect } from "effect"
 
 const json = Effect.runSync(
-  generateJson({
+  compileJson({
     tokens: kitTokens,
     themes: [kitThemes.compact],
     styles: { primaryButton: kitStyles.button({ variant: "default" }) },
@@ -160,11 +160,11 @@ const artifact = Effect.runSync(readJson(json))`,
 				label: "Rune Adapter (TS)",
 				lang: "ts",
 				code: `import { bindRune } from "@mapletechlabs/tessera/rune"
-import { createEngine } from "@mapletechlabs/tessera/style"
+import { StyleEngine } from "@mapletechlabs/tessera/style"
 import { kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 
 // Strictly typed & runtime-checked for colorMode: "symbolic"
-const engine = createEngine(kitTokens, { colorMode: "symbolic" })
+const engine = StyleEngine.make(kitTokens, { colorMode: "symbolic" })
 const rune = bindRune(engine, { glass: true, reduceTransparency: false })
 
 // Full resolved attribute snapshot for the active state & scoped theme

@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema, View } from "@effect/ui"
 import { primitives, screen } from "@mapletechlabs/tessera"
-import { generateCss } from "@mapletechlabs/tessera/css"
-import { generateJson, readJson } from "@mapletechlabs/tessera/json"
+import { compileCss } from "@mapletechlabs/tessera/css"
+import { compileJson, readJson } from "@mapletechlabs/tessera/json"
 import { NativeHost, NativeTestHarness } from "@mapletechlabs/tessera/native/host"
-import { createEngine, createTheme, defineTokens, StyleContractError, toHex } from "@mapletechlabs/tessera/style"
-import { generateSwift } from "@mapletechlabs/tessera/swift"
+import { StyleEngine, Theme, Tokens, StyleContractError, toHex } from "@mapletechlabs/tessera/style"
+import { compileSwift } from "@mapletechlabs/tessera/swift"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { Effect, Schema } from "effect"
 import { readFileSync, writeFileSync } from "node:fs"
@@ -132,7 +132,7 @@ function assertOnlyFivePrimitives(node: View.Node<unknown, unknown>): void {
 
 describe("the kit", () => {
 	it("resolves Tessera Kit tokens and compiles cleanly to CSS, Swift 6, and JSON v4", () => {
-		const engine = createEngine(kitTokens)
+		const engine = StyleEngine.make(kitTokens)
 		const primary = engine.resolvePair("primary")
 		const primaryFg = engine.resolvePair("primary-foreground")
 		// Light primary is dark neutral, dark primary is light neutral
@@ -149,7 +149,7 @@ describe("the kit", () => {
 		expect(toHex(info.light)).toBe(toHex(info.dark))
 
 		const css = Effect.runSync(
-			generateCss({
+			compileCss({
 				tokens: kitTokens,
 				themes: [kitThemes.light, kitThemes.dark, kitThemes.compact, kitThemes.blue],
 				styles: [kitStyles],
@@ -164,7 +164,7 @@ describe("the kit", () => {
 		expect(css).toContain("@media (width >= 768px)")
 
 		const swift = Effect.runSync(
-			generateSwift({
+			compileSwift({
 				tokens: kitTokens,
 				themes: [kitThemes.compact, kitThemes.blue],
 				namespace: "TesseraKitTheme",
@@ -175,7 +175,7 @@ describe("the kit", () => {
 		expect(swift).toContain("kit_compact")
 
 		const jsonText = Effect.runSync(
-			generateJson({
+			compileJson({
 				tokens: kitTokens,
 				themes: [kitThemes.compact],
 				styles: { primaryBtn: kitStyles.button({ variant: "default" }) },
@@ -191,7 +191,7 @@ describe("the kit", () => {
 		expect(() => Button({ label: "Save", style: kitLayouts.fullWidth })).not.toThrow()
 		expect(() => Button({ label: "Save", theme: kitThemes.dark })).not.toThrow()
 		expect(() => Button({ label: "Save", style: kitStyles.card as any })).toThrow(StyleContractError)
-		expect(() => Button({ label: "Save", theme: createTheme(defineTokens({ space: { 1: 4 } }), { name: "foreign" }) as any })).toThrow(StyleContractError)
+		expect(() => Button({ label: "Save", theme: Theme.make(Tokens.make({ space: { 1: 4 } }), { name: "foreign" }) as any })).toThrow(StyleContractError)
 	})
 
 	it("expands all 55 components strictly to Tessera's 5 core primitives", () => {
@@ -433,6 +433,6 @@ describe("the kit", () => {
 			const fixture = { initial: batches[0], press, updated: batches[1] }
 			if (process.env.UPDATE_FIXTURES) writeFileSync(fixturePath, JSON.stringify(fixture, null, 2) + "\n")
 			expect(fixture).toEqual(JSON.parse(readFileSync(fixturePath, "utf8")))
-		}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(NativeHost.layerTest()), Effect.scoped, Effect.runPromise)
 	})
 })

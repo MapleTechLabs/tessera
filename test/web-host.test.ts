@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Host } from "@mapletechlabs/tessera"
+import { ElementCommands } from "@mapletechlabs/tessera"
 import { primitivesWeb } from "@mapletechlabs/tessera/web/defaults"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { definePrimitive, makeRegistry, MissingWebRendererError } from "@mapletechlabs/tessera/web/primitives"
@@ -29,7 +29,7 @@ it("focuses only what is in the page and enabled, and says when the focus went e
 	const field = document.createElement("input")
 	const other = document.createElement("button")
 	await Effect.gen(function* () {
-		const host = yield* Host
+		const host = yield* ElementCommands
 		const focus = Effect.map(Effect.result(host.setFocus(field, true)), (result) => result._tag)
 		expect(yield* focus).toBe("Failure")
 		document.body.append(field, other)

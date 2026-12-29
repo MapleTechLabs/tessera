@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
 import { count, defineElement, defineVocabulary, flag, text, type H } from "@mapletechlabs/tessera"
-import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
+import { NativeHost, NativeTransport, NativeCapabilities } from "@mapletechlabs/tessera/native/host"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { definePrimitive, webPrimitivesLayer } from "@mapletechlabs/tessera/web/primitives"
+import { definePrimitive, WebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 import { Effect, Layer, Schema } from "effect"
 import { expect, it } from "vitest"
 
@@ -65,7 +65,7 @@ const Counter = App.component({
 it("renders an app's own vocabulary and composite on the web", async () => {
 	const hostLayer = WebHost.layer().pipe(
 		Layer.provide(
-			webPrimitivesLayer([
+			WebPrimitives.layer([
 				definePrimitive("panel", ({ outer, self }) => self(outer("section"), () => {})),
 				definePrimitive("caption", ({ outer, self }) => self(outer("h2"), () => {})),
 				definePrimitive("step", ({ outer, self }) => {
@@ -100,8 +100,8 @@ it("renders an app's own vocabulary and composite on the web", async () => {
 
 it("uses the same screen and event schemas on the native wire", async () => {
 	const layer = NativeHost.layer.pipe(
-		Layer.provide(NativeTransport.make(() => {})),
-		Layer.provide(nativeCapabilitiesLayer({ definitions: App.definitions })),
+		Layer.provide(NativeTransport.layer(() => {})),
+		Layer.provide(NativeCapabilities.layer({ definitions: App.definitions })),
 	)
 	await Effect.gen(function* () {
 		const native = yield* NativeHost

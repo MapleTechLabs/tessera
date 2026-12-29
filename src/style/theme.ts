@@ -1,5 +1,5 @@
 /**
- * `createTheme(base, overrides)`:
+ * `Theme.make(base, overrides)`:
  *
  * - First-class scoped themes (Tamagui sub-themes + StyleX `createTheme`).
  * - Sparse delta representation: nesting `.theme(dense)` inside `.theme(darkCard)` preserves
@@ -8,6 +8,7 @@
  *   tokens whenever an upstream token changes.
  * - Pre-resolves flat `WireTheme` JSON tables for SwiftUI so native never parses CSS colors.
  */
+import { Schema } from "effect"
 import { mixOklab, mixSrgbRgba, parseColor, transparent, withAlpha, type Rgba } from "./color.ts"
 import {
 	buildReverseDeps,
@@ -104,8 +105,16 @@ export interface ThemeData {
 
 const themeDataMap = new WeakMap<object, ThemeData>()
 
+/** What a `theme` prop takes. */
+export type ThemeInput = AnyTheme | false | null | undefined
+
 export const isTheme = (value: unknown): value is AnyTheme =>
 	typeof value === "object" && value !== null && "$theme" in value && (value as AnyTheme).$theme === true
+
+/** Effect `Schema` for passing a scoped `Theme` through `@effect/ui` component props. */
+export const ThemeInput: Schema.declare<ThemeInput> = Schema.declare(
+	(u): u is ThemeInput => u === undefined || u === false || u === null || isTheme(u),
+)
 
 export const getThemeData = (theme: AnyTheme): ThemeData => {
 	const data = themeDataMap.get(theme)
@@ -358,7 +367,7 @@ export const validateThemeData = (theme: ThemeData) => validateTokenData(theme.e
  * Create a scoped theme override from a `TokenSystem` or parent `Theme`.
  * Supports a callback `(t, p) => ({ ... })` to reference raw `palette` tokens cleanly.
  */
-export function createTheme<S extends TokenSchema, const Name extends string = string>(
+function make<S extends TokenSchema, const Name extends string = string>(
 	base: TokenSystem<S> | Theme<S>,
 	overrides: ThemeOverridesInput<S, Name>,
 ): Theme<S> {
@@ -369,6 +378,9 @@ export function createTheme<S extends TokenSchema, const Name extends string = s
 	const root = getTokenData(base as TokenSystem<S>)
 	return makeThemeHandle<S>(buildThemeData(root, undefined, resolveThemeInput(root, overrides)))
 }
+
+/** `Theme.make(base, overrides)`: a theme that changes some of a system's tokens. */
+export const Theme = { make } as const
 
 // ---------------------------------------------------------------------------
 // Color Resolution & Pre-Resolved WireTheme (for Native / SwiftUI)

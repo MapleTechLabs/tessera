@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
 import { extendPrimitives, type NoTextContent, screen } from "@mapletechlabs/tessera"
-import { createTheme, defineTokens, style } from "@mapletechlabs/tessera/style"
+import { Theme, Tokens, style } from "@mapletechlabs/tessera/style"
 import { kit, kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
 import { options } from "@mapletechlabs/tessera/options"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { renderMarkup, shortenClasses } from "@mapletechlabs/tessera/web/markup"
 import { options as optionsWeb } from "@mapletechlabs/tessera/web/options"
-import { extendWebPrimitives } from "@mapletechlabs/tessera/web/primitives"
+import { WebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 import { Effect, Layer, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
@@ -100,7 +100,7 @@ describe("renderMarkup", () => {
 			expect(rulesIn(css).some((rule) => rule.startsWith(":root"))).toBe(true)
 			expect(rulesIn(css).some((rule) => rule.startsWith("[data-ts-theme="))).toBe(true)
 		}).pipe(
-			Effect.provide(WebHost.layer({ document: page }).pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.provide(WebHost.layer({ document: page }).pipe(Layer.provide(WebPrimitives.layerExtend([optionsWeb])))),
 			Effect.scoped,
 			Effect.runPromise,
 		)
@@ -117,7 +117,7 @@ describe("renderMarkup", () => {
 	})
 
 	it("breaks where the tokens in use say, as the browser's sheet does", async () => {
-		const own = defineTokens({ space: { one: 4 }, breakpoint: { regular: 500 } })
+		const own = Tokens.make({ space: { one: 4 }, breakpoint: { regular: 500 } })
 		const Card = screen({ name: "Card", model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Pressed: {} }) }).make({
 			init: () => ({}),
 			update: { Pressed: ($) => $.set({}) },
@@ -138,8 +138,8 @@ describe("renderMarkup", () => {
 		["the theme first", true],
 		["the style first", false],
 	])("breaks as the browser's sheet does, with %s", async (_, isThemeFirst) => {
-		const own = defineTokens({ space: { one: 4 }, breakpoint: { regular: 500 } })
-		const theme = createTheme(own, { name: "own" })
+		const own = Tokens.make({ space: { one: 4 }, breakpoint: { regular: 500 } })
+		const theme = Theme.make(own, { name: "own" })
 		const wide = style({ regular: { width: 100 } })
 		const Card = screen({ name: "Card", model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Pressed: {} }) }).make({
 			init: () => ({}),

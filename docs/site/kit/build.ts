@@ -190,7 +190,7 @@ const catalog: readonly ComponentDoc[] = [
         CardTitle({ text: "Release settings" }),
         CardDescription({ text: "Compiled to Web CSS and SwiftUI." }),
       ],
-      action: Badge({ variant: "info", label: "v0.4" }),
+      action: Badge({ variant: "info", label: "v0.5" }),
     }),
     CardPanel({ children: Switch({ label: "Auto-sync", checked: m.sync }, { change: Msg.Sync }) }),
     CardFooter({ bordered: true, children: Button({ size: "sm", label: "Save" }) }),

@@ -4,7 +4,7 @@
  *
  * Scoped via `WebHost.layer`: acquires & releases `window` click listeners cleanly, binds
  * `WebExtensions` to `document`, reads `WebPrimitives` from `Context`, and implements the
- * unified `Tessera.Host` service with typed `HostCommandError`s.
+ * unified `Tessera.ElementCommands` service with typed `HostCommandError`s.
  */
 import { Renderer, type View } from "@effect/ui"
 import { BrowserHost, HtmlScheduler } from "@effect/ui/html"
@@ -140,7 +140,7 @@ const targetElement = (node: Tessera.HostNode): HTMLElement => {
 	return element.querySelector<HTMLElement>("[data-ts-focus]") ?? element
 }
 
-const makeCommands = ({ primitiveOf }: Registry): Tessera.Host["Service"] => ({
+const makeCommands = ({ primitiveOf }: Registry): Tessera.ElementCommands["Service"] => ({
 	setFocus: Effect.fn("tessera.web.setFocus")(function* (node, focused) {
 		const command = focused ? "focus" : "blur"
 		const element = targetElement(node)
@@ -387,7 +387,7 @@ const wrapRendererHost = (
 export type WebHostLayerOutput =
 	| WebHost
 	| Renderer.Renderer
-	| Tessera.Host
+	| Tessera.ElementCommands
 	| Layer.Success<ReturnType<typeof BrowserHost.layer>>
 
 export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletechlabs/tessera/WebHost") {
@@ -422,7 +422,7 @@ export class WebHost extends Context.Service<WebHost, WebHostShape>()("@mapletec
 				return context.pipe(
 					Context.add(WebHost, { document, host, registry, styleSheet }),
 					Context.add(Renderer.Renderer, { host }),
-					Context.add(Tessera.Host, commands),
+					Context.add(Tessera.ElementCommands, commands),
 					Context.add(Scheduler.Scheduler, HtmlScheduler.make()),
 				)
 			}),

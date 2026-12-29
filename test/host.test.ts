@@ -3,11 +3,11 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { CommandRefusedError, screen, TesseraCommand } from "@mapletechlabs/tessera"
 import { Host, type HostCommands, type HostElement, type HostShape, type RemoteBatch, RemoteHost } from "@mapletechlabs/tessera/host"
 import { NativeHost, type NativeNode } from "@mapletechlabs/tessera/native/host"
-import { createTheme, defineTokens, style } from "@mapletechlabs/tessera/style"
+import { Theme, Tokens, style } from "@mapletechlabs/tessera/style"
 import { Context, Effect, Result, Schema, type Scope } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
-const t = defineTokens({
+const t = Tokens.make({
 	palette: { white: "#ffffff", black: "#000000", red: "#ff0000" },
 	space: { 2: 8, 4: 16 },
 	radius: { md: 6 },
@@ -78,8 +78,8 @@ describe("the style of an element", () => {
 		}))
 
 	it("takes each token from the innermost theme that changes it", () => {
-		const roomy = createTheme(t, { name: "roomy", space: { 4: 40 }, color: { bg: "#ff0000" } })
-		const night = createTheme(t, { name: "night", colorScheme: "dark", space: { 4: 20 } })
+		const roomy = Theme.make(t, { name: "roomy", space: { 4: 40 }, color: { bg: "#ff0000" } })
+		const night = Theme.make(t, { name: "night", colorScheme: "dark", space: { 4: 20 } })
 		return looking(["box", { theme: roomy, style: page }, ["box", { theme: night, style: page }]], (outer) => {
 			expect(outer.style).toMatchObject({ background: red, color: black, paddingTop: 40 })
 			expect(outer.children[0]!.style).toMatchObject({ background: red, color: white, paddingTop: 20 })

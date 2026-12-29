@@ -76,7 +76,7 @@ Tessera fits if you want one team and one codebase for a web app and an iPhone o
 It is not the right choice yet if you need:
 
 - **Android without extra work.** Nobody has written that host yet, so you would have to.
-- **A settled API.** Tessera is at 0.4, is installed from GitHub, and builds on a preview of Effect UI.
+- **A settled API.** Tessera is at 0.5, is installed from GitHub, and builds on a preview of Effect UI.
 - **iOS 17 or older.** Apps need iOS 18 or macOS 15.
 
 ## Get started

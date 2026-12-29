@@ -10,8 +10,8 @@ export type Json = null | boolean | number | string | ReadonlyArray<Json> | { re
 
 /** Imperative requests (`spec.commandNames`); each gets exactly one `reply`. */
 export const commandNames = ["focus", "blur", "scrollTo", "measure", "select"] as const
-export const CommandNameSchema = Schema.Literals(commandNames)
-export type CommandName = typeof CommandNameSchema.Type
+export const CommandName = Schema.Literals(commandNames)
+export type CommandName = typeof CommandName.Type
 
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const JsonValue: Schema.Codec<Json, unknown> = Schema.Any as never
@@ -33,7 +33,7 @@ const CommandOp = Schema.Tuple([
 	Schema.Literal("command"),
 	NonNegativeInt,
 	NonNegativeInt,
-	CommandNameSchema,
+	CommandName,
 	Schema.optional(JsonValue),
 	Schema.optional(NonNegativeInt),
 ])
@@ -43,7 +43,7 @@ const StyleOp = Schema.Tuple([
 	Schema.Struct({ e: Schema.Array(JsonValue) }),
 ])
 
-export const RawOpSchema = Schema.Union([
+export const RawOp = Schema.Union([
 	CreateOp,
 	PropsOp,
 	TextOp,
@@ -76,10 +76,10 @@ export type Op =
 	| readonly ["command", request: number, id: number, name: CommandName, args: Json, patience?: number]
 	| readonly ["style", style: number, declared: { readonly e: ReadonlyArray<Json> }]
 
-export const RawBatchSchema = Schema.Struct({
+export const RawBatch = Schema.Struct({
 	v: Schema.Literal(WIRE_VERSION),
 	seq: NonNegativeInt,
-	ops: Schema.Array(RawOpSchema),
+	ops: Schema.Array(RawOp),
 	reset: Schema.optionalKey(Schema.Boolean),
 })
 
@@ -110,7 +110,7 @@ const ReplyInbound = Schema.Tuple([
 ])
 const ResyncInbound = Schema.Tuple([Schema.Literal("resync"), NonNegativeInt])
 
-export const RawInboundSchema = Schema.Union([FireInbound, ReplyInbound, ResyncInbound])
+export const RawInbound = Schema.Union([FireInbound, ReplyInbound, ResyncInbound])
 
 /**
  * Swift to JS: an event on a node (with the last `seq` Swift applied, so JS can tell an event raised
@@ -136,11 +136,11 @@ export class WireError extends Schema.TaggedError<WireError>()("WireError", {
 
 export const encode = (message: Batch | Inbound): string => JSON.stringify(message)
 
-const decodeRawBatch = Schema.decodeUnknownResult(RawBatchSchema)
-const decodeRawInbound = Schema.decodeUnknownResult(RawInboundSchema)
+const decodeRawBatch = Schema.decodeUnknownResult(RawBatch)
+const decodeRawInbound = Schema.decodeUnknownResult(RawInbound)
 const decodeJsonResult = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
-const normalizeOp = (op: typeof RawOpSchema.Type): Op => {
+const normalizeOp = (op: typeof RawOp.Type): Op => {
 	switch (op[0]) {
 		case "insert":
 			return ["insert", op[1], op[2], op[3] ?? null]
@@ -153,7 +153,7 @@ const normalizeOp = (op: typeof RawOpSchema.Type): Op => {
 	}
 }
 
-const normalizeInbound = (message: typeof RawInboundSchema.Type): Inbound => {
+const normalizeInbound = (message: typeof RawInbound.Type): Inbound => {
 	switch (message[0]) {
 		case "fire":
 			return ["fire", message[1], message[2], (message[3] ?? {}) as Json, message[4]]

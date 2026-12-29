@@ -3,7 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Tessera
 
-/// What the script asks of an element: `Tessera.Host` in `src/vocabulary`.
+/// What the script asks of an element: `Tessera.ElementCommands` in `src/vocabulary`.
 final class CommandTests: XCTestCase {
     @MainActor
     private func stage(_ ops: String, reducesMotion: Bool = false) throws -> Stage {

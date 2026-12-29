@@ -5,7 +5,7 @@ import { options } from "@mapletechlabs/tessera/options"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { layerKeepFocus } from "@mapletechlabs/tessera/web/keep-focus"
 import { options as optionsWeb } from "@mapletechlabs/tessera/web/options"
-import { extendWebPrimitives } from "@mapletechlabs/tessera/web/primitives"
+import { WebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 import { makeStage } from "@mapletechlabs/tessera/web/takeover"
 import { Effect, Layer, Schema } from "effect"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
@@ -253,7 +253,7 @@ describe("options", () => {
 			)
 			expect(second!.getAttribute("aria-selected")).toBe("true")
 		}).pipe(
-			Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.provide(WebHost.layer().pipe(Layer.provide(WebPrimitives.layerExtend([optionsWeb])))),
 			Effect.scoped,
 			Effect.runPromise,
 		)
@@ -283,7 +283,7 @@ describe("options that change around their rows", () => {
 			yield* Effect.promise(settled)
 			yield* Effect.promise(check)
 		}).pipe(
-			Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.provide(WebHost.layer().pipe(Layer.provide(WebPrimitives.layerExtend([optionsWeb])))),
 			Effect.scoped,
 			Effect.runPromise,
 		)
@@ -336,7 +336,7 @@ describe("options that change around their rows", () => {
 			yield* next([false, false])
 			expect(attributes(), "a row without a field is a button again, which Tab reaches").toEqual(unbound)
 		}).pipe(
-			Effect.provide(WebHost.layer().pipe(Layer.provide(extendWebPrimitives([optionsWeb])))),
+			Effect.provide(WebHost.layer().pipe(Layer.provide(WebPrimitives.layerExtend([optionsWeb])))),
 			Effect.scoped,
 			Effect.runPromise,
 		)

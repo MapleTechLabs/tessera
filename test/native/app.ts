@@ -11,7 +11,7 @@ import {
 	value,
 	type AnyExtension,
 } from "@mapletechlabs/tessera"
-import { NativeHost, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
+import { NativeHost, NativeCapabilities } from "@mapletechlabs/tessera/native/host"
 import type { NativeNode } from "@mapletechlabs/tessera/native/host"
 import type { Batch } from "@mapletechlabs/tessera/native/wire"
 import { Data, Layer, Result, Schema } from "effect"
@@ -75,7 +75,7 @@ const capabilities = (extensions: ReadonlyArray<AnyExtension> = []) => ({
 			: Result.void,
 })
 
-export const nativeHostLayer = () => NativeHost.layer.pipe(Layer.provide(nativeCapabilitiesLayer(capabilities())))
+export const nativeHostLayer = () => NativeHost.layer.pipe(Layer.provide(NativeCapabilities.layer(capabilities())))
 
 export const nativeHostTestLayer = (
 	options: {
@@ -83,4 +83,4 @@ export const nativeHostTestLayer = (
 		readonly applyToTree?: boolean
 		readonly onBatch?: (batch: Batch) => void
 	} = {},
-) => NativeHost.testLayer({ ...options, ...capabilities(options.extensions) })
+) => NativeHost.layerTest({ ...options, ...capabilities(options.extensions) })

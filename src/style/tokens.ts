@@ -1,5 +1,5 @@
 /**
- * `defineTokens(...)` & `.extend((t, p) => ...)`:
+ * `Tokens.make(...)` & `.extend((t, p) => ...)`:
  *
  * - Returns a `TokenSystem<S>` whose properties are strongly-typed `TokenRef`s (`t.color.fg`, `t.space[2]`).
  * - Erases raw token values from the TypeScript return type (keeping flat string-literal unions only),
@@ -500,9 +500,12 @@ const buildTokenData = (base: TokenSystemData, defs: TokenDefinitions): TokenSys
  * Define a typed token system. Use `.extend((t, p) => ...)` to layer derived semantic colors,
  * materials, shadows, and motion tracks with full autocomplete and zero string typos.
  */
-export function defineTokens<const D extends TokenDefinitions>(defs: D): TokenSystem<ExtractSchema<D>> {
+function make<const D extends TokenDefinitions>(defs: D): TokenSystem<ExtractSchema<D>> {
 	return createSystemFromData<ExtractSchema<D>>(buildTokenData(EMPTY_DATA, defs))
 }
+
+/** `Tokens.make(defs)`: a system of tokens, for themes and styles. */
+export const Tokens = { make } as const
 
 // ---------------------------------------------------------------------------
 // Accumulating Validation (`Result` + `Effect`)
