@@ -173,6 +173,7 @@ struct PreferencesRoot: View {
 				[inlineCode("@mapletechlabs/tessera/style"), "Tamagui × StyleX & strict DS engine", "`defineTokens`, `createDesignSystem`, `createTheme`, `style`, `variants`, `dynamic`, `createStyles`"],
 				[inlineCode("@mapletechlabs/tessera/web/host"), "Web DOM & shared `WebStyleSheet` host", "`WebHost.layer({ designSystem? })` + `/web/primitives` (`extendWebPrimitives`)"],
 				[inlineCode("@mapletechlabs/tessera/native/host"), "Wire native bridge for SwiftUI", "`NativeHost`, `NativeTransport`, `nativeCapabilitiesLayer` + Swift `Sources/Tessera`"],
+				[inlineCode("@mapletechlabs/tessera/host"), "Hosts for other platforms", "`makeHost`, `makeRemoteHost`, `HostElement`, `HostStyle`"],
 				[inlineCode("@mapletechlabs/tessera/{css,swift,json,rune}"), "Static compilers & GPU adapter", "`generateCss`, `generateSwift`, `generateJson`, `readJson`, `bindRune`"],
 				[inlineCode("@mapletechlabs/tessera/kit"), "Tessera Kit controls", "`Button`, `Badge`, `Alert`, `Switch`, `Input`, `RadioGroup`, `Dialog`, `Sheet`, `Menu`, `Tabs`, `kitComponent`"],
 				[inlineCode("@mapletechlabs/tessera/kit/style"), "The kit's design system", "`kit`, `kitTokens`, `kitThemes`, `kitStyles`, `kitLayouts`"],

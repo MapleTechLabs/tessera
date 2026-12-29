@@ -2,23 +2,46 @@
 
 A host draws Tessera's screens on a platform. Tessera brings one for the web and one for SwiftUI, and you can write others: for Android, a terminal, a TV or a game engine. Screens do not change for it.
 
-A platform needs two things:
+You write one function that draws. Tessera runs the screen, keeps the elements up to date and works out how each one looks. Your function gets elements with final numbers and colors, so it never sees a design token, a theme or a hover rule.
 
-- **Somewhere to run JavaScript.** That can be the same process, an engine inside your app, or another process it can send text to.
-- **Something that draws**, in whatever language it is written.
+| Your platform | Use |
+| --- | --- |
+| Runs in the same JavaScript | [`makeHost`](#in-the-same-javascript) |
+| Is written in another language, or runs elsewhere | [`makeRemoteHost`](#in-another-language) |
+| Has a DOM | `WebHost`, as in [a web app](web-app.md) |
 
-## How it works
+## In the same JavaScript
 
-`NativeHost` runs the screen, compares each view with the one before and sends only what changed, as JSON. It knows nothing of Swift or Apple, and the SwiftUI host is one reader of these messages.
+```ts
+import { Renderer } from "@effect/ui"
+import { type HostElement, makeHost } from "@mapletechlabs/tessera/host"
+import { Effect } from "effect"
 
+const draw = (element: HostElement) => {
+	if (element.kind === "text") console.log(element.text, element.style.fontSize, element.style.color)
+	element.children.forEach(draw)
+}
+
+const main = Effect.gen(function* () {
+	const host = yield* makeHost({ draw })
+	yield* Renderer.mount(Preferences, {}, host.container).pipe(Effect.provide(host.services))
+	yield* Effect.never
+})
+Effect.runFork(Effect.scoped(main))
 ```
-your screen  →  NativeHost  →  batches of changes  →  your host draws them
-                            ←  "someone pressed 12"  ←
-```
 
-## An example: the terminal
+`draw` gets the outermost element after every change, once for all that changed at the same time. An element has:
 
-[`terminal.ts`](examples/terminal.ts) is a whole host in about 160 lines. Run it in a clone of this repository with `bun docs/examples/terminal.ts`. It draws the [preferences screen](examples/Preferences.ts), and typing `1` presses the first control:
+| | |
+| --- | --- |
+| `kind`, `props` | What it is, and what the screen says about it |
+| `children`, `parent` | The elements in it and around it |
+| `text` | All the words in it. `content` has words and elements in order, for one bold word in a sentence |
+| `style` | How it looks: [final values](#styles) |
+| `fire("press")` | Call this when someone presses it |
+| `setState("hover", true)` | Call this when the pointer is over it, for styles that depend on it. Also `press`, `focus` and `focusVisible` |
+
+[`terminal.ts`](examples/terminal.ts) is a whole host in 54 lines. Run it in a clone of this repository with `bun docs/examples/terminal.ts`. It draws the [preferences screen](examples/Preferences.ts), and typing `1` presses the first control:
 
 ```
 Workspace Preferences
@@ -26,61 +49,90 @@ Workspace Preferences
 2.  Save changes
 ```
 
-It has three steps, and so has every host.
+## In another language
 
-### 1. Keep a copy of the tree
+`makeRemoteHost` sends the same elements as JSON, over whatever connection you have. [`stdio.ts`](examples/stdio.ts) uses standard output, one message a line:
 
-Each batch is `{ v, seq, ops }`. Do its `ops` in order:
+```ts
+const host = yield* makeRemoteHost({ send: (batch) => process.stdout.write(`${batch}\n`) })
+```
 
-| Message | What to do |
-| --- | --- |
-| `["create", id, tag]` | Make an element, such as `ts:box`, or a `#text` |
-| `["props", id, changed]` | Set these props. `null` takes one away |
-| `["text", id, text]` | Set the words of a `#text` |
-| `["events", id, names]` | Note which events the screen listens to here |
-| `["insert", parent, id, before]` | Put it before this sibling, or last for `null`. One that is somewhere already moves |
-| `["detach", id]` | Take it out of the tree, but keep it |
-| `["remove", id]` | Forget it and all that is in it |
-| `["style", number, style]` | Keep a style under this number. The `style` prop of elements refers to it |
-| `["command", request, id, name, args]` | Do something such as `focus`, then answer |
+There is one kind of message to read. It has every element that changed, whole:
 
-Element `0` is the root and is there from the start.
+```json
+{ "v": 1, "seq": 2, "removed": [], "elements": [
+	{ "id": 5, "kind": "pressable", "props": { "label": "Save changes" }, "style": { "layout": "row", "paddingTop": 6 }, "events": ["press"], "children": [6] }
+] }
+```
 
-### 2. Draw it
+So keeping up takes a few lines. This is Python:
 
-There are five elements to draw. The whole kit is made of them.
+```python
+if batch.get("reset"):
+    elements.clear()
+for element in batch["elements"]:
+    elements[element["id"]] = element
+for id in batch["removed"]:
+    del elements[id]
+```
 
-| Element | Start with these props | Events it sends |
-| --- | --- | --- |
-| `ts:box` | `style`, `modal`, `hidden`, `scroll` | `dismiss` |
-| `ts:text` | `style`, `heading` | |
-| `ts:pressable` | `label`, `selected`, `disabled`, `href` | `press` |
-| `ts:image` | `src`, `alt` | |
-| `ts:input` | `kind`, `value`, `placeholder`, `label` | `change` and `submit`, each with `{ value }` |
+Then draw element `0`, and what its `children` name. Only an element with words of its own has `text`, so the words of a button are in the `text` elements inside of it. [`terminal.py`](examples/terminal.py) does it in 49 lines: `python3 docs/examples/terminal.py`.
 
-An input that has a `state` instead of a `value` uses `edit` and `commit`. The [primitives](../src/primitives.ts) have every prop and event.
-
-### 3. Send back what people do
-
-Pass a JSON string to `native.receive`, and run the Effect it returns:
+Give what people do to `host.receive` as JSON, and run the Effect it returns:
 
 | Message | When |
 | --- | --- |
 | `["fire", id, event, payload, seq]` | Someone did something. `seq` is that of the last batch you drew |
-| `["reply", request, ok, result]` | A command is done. For one you do not support: `false, "unsupported"` |
-| `["resync", seq]` | You missed a batch. The next one has `reset: true` and everything in it |
+| `["state", id, "hover", true]` | The pointer is over an element, or `press`, `focus` or `focusVisible` |
+| `["viewport", { "colorScheme": "dark" }]` | The screen changed. Also `sizeClass` and `reducedMotion` |
+| `["reply", request, ok, result]` | You did one of the batch's [`commands`](#commands), or could not |
+| `["start"]` | You want everything, for example after connecting again. The answer has `reset` |
 
-## How much work is it?
+## The five elements
 
-- **Structure, text and presses are the small part.** The terminal host does no more, and that is enough for the kit's buttons, switches, tabs and lists.
-- **Fields, dialogs, scrolling and focus** come next, one element at a time. An element you do not know can draw its children until then.
-- **Looking the same as the web is the large part.** Styles arrive as data, such as `{ layout: "row", paddingTop: { $token: "space", name: "4" } }`, with the tokens' values in the root's `$themes`. Colors are already worked out for light and dark. Layout by the web's flex and grid rules, states such as hover, and motion are yours to draw. Tessera's Swift package has about 8,400 lines, and much of it is for this. A platform with a flexbox layout of its own has a head start.
+The whole kit is made of these.
 
-You decide how far to go: a host may leave out any style, as the terminal leaves out nearly all.
+| Kind | Start with these props | Events it sends |
+| --- | --- | --- |
+| `box` | `modal` | `dismiss` |
+| `text` | `heading` | |
+| `pressable` | `label`, `selected`, `disabled`, `href` | `press` |
+| `image` | `src`, `alt` | |
+| `input` | `kind`, `value`, `placeholder`, `label` | `change` and `submit`, each with `{ value }` |
+
+An input that has a `state` instead of a `value` uses `edit` and `commit`. The [primitives](../src/primitives.ts) have every prop and event. An element you do not know can draw its children until you get to it.
+
+## Styles
+
+`style` has nothing left to look up. Lengths are in points, colors have `r`, `g`, `b` and `a` from 0 to 1, and text styles are already passed down from the elements around. Themes, light and dark, screen size, hover and focus are worked out as well. [`HostStyle`](../src/host/style.ts) lists what can be in it.
+
+Tell Tessera about the screen with `viewport`, and call `host.setViewport` when it changes:
+
+```ts
+const host = yield* makeHost({ draw, viewport: { sizeClass: "compact", colorScheme: "dark" } })
+```
+
+A size class is `compact` for a phone and `regular` for anything larger.
+
+What is left for you is to place the elements and paint them. Tessera lays out by the web's flex and grid rules, so a platform with a flexbox layout has a head start. Transitions are not in `style`: a change shows at once. You may ignore any style, as the terminal ignores nearly all.
+
+## Commands
+
+A screen can ask for the focus, to select text, to scroll or for the size of an element. Add the ones your platform can do:
+
+```ts
+const host = yield* makeHost({
+	draw,
+	commands: { focus: (element) => fields.get(element.id)?.focus() },
+})
+```
+
+They run after drawing. The screen hears that any other one is unsupported, and gets the message of what a function throws as the reason.
+
+A remote host finds them in the batch as `{ request, id, name, args }`. For one it cannot do, it replies `["reply", request, false, "unsupported"]`.
 
 ## Good to know
 
-- The messages have a version, `v`, which is 3 now. They may change between releases, so take the TypeScript and your host from the same commit, and refuse a `v` you do not know.
-- [`wire.ts`](../src/native/wire.ts) defines every message, and [the recorded sessions](../test/native/__goldens__) are batches with the tree each one leads to. Use them to test a host in any language.
-- To draw a control as the platform's own, add it as [an element of your own](custom-elements.md) and give `NativeHost` its definition.
-- If the platform has a DOM, start from `WebHost` instead.
+- Batches have a version, `v`, which is 1 now. It may change between releases, so take the TypeScript and your host from the same commit, and refuse a `v` you do not know.
+- To draw a control as the platform's own, add it as [an element of your own](custom-elements.md) and pass its `definitions` to `makeHost` or `makeRemoteHost`.
+- The SwiftUI host works one level lower, with `NativeHost`. It gets smaller messages and styles as tokens, and works them out itself, so hover and transitions need no JavaScript. [`wire.ts`](../src/native/wire.ts) defines those messages, if you ever need the same.

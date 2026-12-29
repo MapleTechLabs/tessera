@@ -49,9 +49,15 @@ There is no `if (iPhone)` in it. The browser gets HTML and CSS. The iPhone gets 
 
 ## Any other platform
 
-Your screens don't know what draws them. That is the job of a **host**, and Tessera brings two: one for the web and one for SwiftUI. For anything else, write your own. A host gets small JSON messages such as "create a box" or "set this text", and sends back "someone pressed this". It can be written in any language.
+Your screens don't know what draws them. That is the job of a **host**, and Tessera brings two: one for the web and one for SwiftUI. For anything else, write your own. It is one function that draws:
 
-[This one for the terminal](docs/examples/terminal.ts) is a single file of about 160 lines. It has no text fields or dialogs, but buttons, switches and lists from the kit show up and can be pressed:
+```ts
+const host = yield* makeHost({ draw: (root) => paint(root) })
+```
+
+Tessera calls it when something changed. Each element comes with its final style, so themes, dark mode and hover are already worked out into plain numbers and colors.
+
+[This one for the terminal](docs/examples/terminal.ts) is a single file of 54 lines. It has no text fields or dialogs, but buttons, switches and lists from the kit show up and can be pressed:
 
 ```
 Workspace Preferences
@@ -59,7 +65,9 @@ Workspace Preferences
 2.  Save changes
 ```
 
-There are only five elements to draw, because the whole kit is made of them. Getting something on screen is quick. Matching the web's layout and styling closely is the real work, and you choose how far to take it. [Write your own host](docs/your-own-host.md) shows how.
+Your platform is not JavaScript? The same elements come as JSON, and [this host in Python](docs/examples/terminal.py) takes 49 lines.
+
+There are only five elements to draw, because the whole kit is made of them. Getting something on screen is quick. Matching the web's layout closely is the real work, and you choose how far to take it. [Write your own host](docs/your-own-host.md) shows how.
 
 ## Is it for you?
 
