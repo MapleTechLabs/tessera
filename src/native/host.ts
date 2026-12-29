@@ -8,13 +8,14 @@
 import { Renderer, type View } from "@effect/ui"
 import { Context, Duration, Effect, Layer, Metric, Queue, Result, Schema } from "effect"
 import * as Tessera from "../vocabulary/Tessera.ts"
-import { getStyleTokenOwners, isStyle } from "../style/style.ts"
+import { getStyleTokenOwners, isStyle, type Style } from "../style/style.ts"
 import {
 	getThemeData,
 	isTheme,
 	rootToWireTheme,
 	serializeStyleForWire,
 	themeToWireTheme,
+	type AnyTheme,
 	type ThemeData,
 	type WireTheme,
 } from "../style/theme.ts"
@@ -70,6 +71,9 @@ export interface NativeNode extends Tessera.HostNode {
 	/** Each prop as last sent: its JSON value, and that value's canonical JSON for dedupe. */
 	readonly sent: Map<string, { readonly json: string; readonly value: Json }>
 	events: { readonly handlers: Handlers; readonly dispatch: Renderer.Dispatch } | undefined
+	/** Its style and theme as the screen gave them, for `Host.make`, which resolves them itself. */
+	style: Style | undefined
+	theme: AnyTheme | undefined
 	/** False once freed: its id is never reused, so a late event or command on it is dropped. */
 	live: boolean
 	/** Its parent in Swift's tree as last sent; undefined while detached or never inserted. */
@@ -214,6 +218,8 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						text: "",
 						sent: new Map(),
 						events: undefined,
+						style: undefined,
+						theme: undefined,
 						live: true,
 						wireParent: undefined,
 					}
@@ -471,6 +477,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 
 				const setProp = (target: NativeNode, name: string, value: unknown) => {
 					if (name === Tessera.STYLE_PROP) {
+						target.style = isStyle(value) ? value : undefined
 						if (isStyle(value)) {
 							for (const owner of getStyleTokenOwners(value)) ensureTokenSystemWire(owner)
 							const { e, d } = serializeStyleForWire(value as any)
@@ -480,6 +487,7 @@ export class NativeHost extends Context.Service<NativeHost, NativeHostShape>()(
 						return sendProp(target, name, undefined)
 					}
 					if (name === Tessera.THEME_PROP) {
+						target.theme = isTheme(value) ? value : undefined
 						if (isTheme(value)) {
 							const data = getThemeData(value)
 							ensureThemeWire(data)

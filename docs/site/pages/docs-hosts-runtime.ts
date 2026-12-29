@@ -7,6 +7,7 @@ import { apiTable, callout, codeTabs, inlineCode, section } from "../ui.ts"
 const toc: TocItem[] = [
 	{ id: "web-host", label: "WebHost & WebPrimitives" },
 	{ id: "native-host", label: "NativeHost & NativeTransport" },
+	{ id: "own-host", label: "Host & RemoteHost" },
 	{ id: "wire", label: "Wire Protocol" },
 	{ id: "testing", label: "NativeTestHarness & Effect Testing" },
 	{ id: "web-stylesheet", label: "Shared WebStyleSheet & Scoped Themes" },
@@ -75,6 +76,41 @@ const run = Renderer.mount(MyApp, {}, document.body).pipe(
 				[inlineCode("WireError"), "Tagged Effect error (`{ reason: string }`)", "Returned by `native.receive(...)` on malformed inbound JSON."],
 			],
 		),
+	)
+
+	const ownHostSection = section(
+		"own-host",
+		"Host & RemoteHost",
+		"<code class=\"ic\">@mapletechlabs/tessera/host</code> draws screens on any other platform. A host gets elements with their final styles: no tokens, themes or conditions are left to work out.",
+		apiTable(
+			["API", "Signature", "Behavior"],
+			[
+				[inlineCode("Host.layer / Host.make"), "`{ draw, viewport?, commands?, definitions? }`", "For a platform in the same JavaScript. Calls `draw(root)` once for all that changed at the same time."],
+				[inlineCode("RemoteHost.layer / RemoteHost.make"), "`{ send, viewport?, definitions? }`", "For another language or process. Sends each changed element whole as JSON, and takes `fire`, `state`, `viewport`, `reply` and `start` in `receive(json)`."],
+				[inlineCode("HostElement"), "`kind`, `props`, `text`, `content`, `children`, `parent`, `style`, `events`, `fire(event, payload?)`, `setState(state, active)`", "Stays the same object for as long as the element is there."],
+				[inlineCode("yield* Host"), "`root`, `container`, `context`, `setViewport(viewport)`", "Mount with `Renderer.mount(Screen, {}, host.container)`. For a host of `make`, provide `host.context`."],
+			],
+		) +
+			codeTabs([
+				{
+					label: "A host",
+					lang: "ts",
+					code: `import { Renderer } from "@effect/ui"
+import { Host, type HostElement } from "@mapletechlabs/tessera/host"
+import { Effect } from "effect"
+
+const draw = (element: HostElement) => {
+  if (element.kind === "text") console.log(element.text, element.style.color)
+  element.children.forEach(draw)
+}
+
+const main = Effect.gen(function* () {
+  const host = yield* Host
+  yield* Renderer.mount(Preferences, {}, host.container)
+  yield* Effect.never
+}).pipe(Effect.provide(Host.layer({ draw })))`,
+				},
+			]),
 	)
 
 	const wireSection = section(
@@ -176,8 +212,8 @@ h.box.theme(model.useRose ? rose : undefined).style(kitStyles.card).children(/* 
 		title: "Runtime Hosts & Wire",
 		eyebrow: "Docs · Hosts & Compilers",
 		description:
-			"Complete API reference for WebHost, custom WebPrimitives, NativeHost, NativeTransport, Wire opcodes, NativeTestHarness testing, and shared WebStyleSheet lifecycle.",
+			"Complete API reference for WebHost, custom WebPrimitives, NativeHost, NativeTransport, Host, Wire opcodes, NativeTestHarness testing, and shared WebStyleSheet lifecycle.",
 		toc,
-		content: webHostSection + nativeHostSection + wireSection + testingSection + styleSheetSection,
+		content: webHostSection + nativeHostSection + ownHostSection + wireSection + testingSection + styleSheetSection,
 	})
 }

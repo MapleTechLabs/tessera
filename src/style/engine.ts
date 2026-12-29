@@ -445,7 +445,7 @@ const matchesCondition = (
 	return true
 }
 
-const resolveLength = (val: Length, data: TokenSystemData): number => {
+export const resolveLength = (val: Length, data: TokenSystemData): number => {
 	if (typeof val === "number") return val
 	if (isTokenRef(val, "space")) {
 		const n = data.space[val.name]

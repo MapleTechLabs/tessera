@@ -295,6 +295,62 @@ const makeThemeHandle = <S extends TokenSchema>(data: ThemeData): Theme<S> => {
 	return handle
 }
 
+/**
+ * One theme for what stands inside of several: each token has the value of the innermost theme that changes it, as
+ * CSS variables have it on the web. `systems` are the token systems a style reads, and `chain` the themes around it,
+ * outermost first.
+ */
+export const layerThemes = (systems: readonly TokenSystemData[], chain: readonly AnyTheme[]): AnyTheme | undefined => {
+	const layers = chain.map(getThemeData).filter((theme) => systems.includes(theme.root))
+	const root = systems[0] ?? layers[0]?.root
+	if (root === undefined) return undefined
+	if (systems.length < 2 && layers.length === 1) return chain.find((theme) => getThemeData(theme) === layers[0])
+	const effective: Record<string, any> = { ...root }
+	for (const category of themedCategories) {
+		effective[category] = Object.assign({}, ...systems.map((system) => system[category]).reverse())
+	}
+	for (const { affected, effective: from } of layers) {
+		for (const entry of affected) {
+			const at = entry.indexOf(":")
+			const [category, name] = [entry.slice(0, at) as (typeof themedCategories)[number], entry.slice(at + 1)]
+			const value = from[category]?.[name]
+			if (value !== undefined && themedCategories.includes(category)) {
+				effective[category][name] = settleColors(category, name, value, from)
+			}
+		}
+	}
+	const id = [...systems.map((system) => system.id), ...layers.map((layer) => layer.id)].join("+")
+	return makeThemeHandle({ id, name: id, root, delta: {}, effective: effective as TokenSystemData, affected: new Set() })
+}
+
+const themedCategories = [
+	"color", "hostColor", "hostScheme", "space", "radius", "duration", "easing", "weight", "text", "shadow", "material",
+] as const
+
+/** A token with its colours worked out in the theme it comes from, as another one may change what they refer to. */
+const settleColors = (category: string, name: string, value: any, data: TokenSystemData): unknown => {
+	const settled = (color: ColorInput): ColorInput => {
+		const literal = (scheme: ColorScheme): ColorInput => {
+			const { r, g, b, a } = resolveColorExpr(color, scheme, data)
+			return `rgba(${r * 255}, ${g * 255}, ${b * 255}, ${a})`
+		}
+		return { light: literal("light"), dark: literal("dark") }
+	}
+	const layers = (list: readonly ShadowLayer<ColorInput>[]) => list.map((layer) => ({ ...layer, color: settled(layer.color) }))
+	switch (category) {
+		case "color":
+			return settled({ $token: "color", name })
+		case "shadow":
+			return { light: layers(value.light), dark: layers(value.dark) }
+		case "material":
+			return { ...value, fallback: settled(value.fallback), ...(value.tint && { tint: settled(value.tint) }) }
+		case "text":
+			return typeof value.weight === "object" ? { ...value, weight: data.weight[value.weight.name] } : value
+		default:
+			return value
+	}
+}
+
 /** Validate a theme's effective token graph (catches cycles, NaNs, and invalid overrides). */
 export const validateThemeData = (theme: ThemeData) => validateTokenData(theme.effective)
 
