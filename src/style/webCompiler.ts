@@ -411,7 +411,7 @@ const emitRegularTextVarEntries = (data: TokenSystemData, filter?: ReadonlySet<s
 
 /**
  * Zeroes durations for people who ask for reduced motion. `selector` must be the one that set them: a
- * weaker one loses to it, and `:root` alone never reaches an element that sets them again.
+ * weaker one loses to it.
  */
 const emitInstantDurationsCss = (data: TokenSystemData, selector: string, filter?: ReadonlySet<string>): string[] => {
 	if (data.reducedMotion !== "instant") return []
@@ -422,11 +422,19 @@ const emitInstantDurationsCss = (data: TokenSystemData, selector: string, filter
 	return [`@media (prefers-reduced-motion: reduce) {\n  ${selector} {\n    ${zeros.join("\n    ")}\n  }\n}`]
 }
 
+const isSchemeVar = (l: string) =>
+	l.startsWith("--ts-color-") || l.startsWith("--ts-material-") || l.startsWith("--ts-shadow-") || l.startsWith("--ts-host-")
+
 export const emitRootTokensCss = (data: TokenSystemData): string => {
 	const blocks: string[] = []
 	const light = emitTokenVarEntries(data, "light")
-	const lightSel = `:root, [data-ts-scheme="light"]`
-	if (light.length > 0) blocks.push(`${lightSel} {\n  color-scheme: light;\n  ${light.join("\n  ")}\n}`)
+	if (light.length > 0) {
+		const scheme = ["color-scheme: light;", ...light.filter(isSchemeVar)]
+		blocks.push(`:root, [data-ts-scheme="light"] {\n  ${scheme.join("\n  ")}\n}`)
+	}
+	// Only on `:root`: a light element inside another theme keeps that theme's sizes, as a dark one does.
+	const shared = light.filter((l) => !isSchemeVar(l))
+	if (shared.length > 0) blocks.push(`:root {\n  ${shared.join("\n  ")}\n}`)
 	const dark = emitTokenVarEntries(data, "dark")
 	if (dark.length > 0) {
 		blocks.push(`.dark, [data-ts-scheme="dark"] {\n  color-scheme: dark;\n  ${dark.join("\n  ")}\n}`)
@@ -447,15 +455,15 @@ export const emitRootTokensCss = (data: TokenSystemData): string => {
 		})
 		blocks.push(`@keyframes ts-kf-${name} {\n${frames.join("\n")}\n}`)
 	}
-	blocks.push(...emitInstantDurationsCss(data, lightSel))
+	blocks.push(...emitInstantDurationsCss(data, ":root"))
 	return blocks.join("\n")
 }
 
 export const emitThemeCss = (theme: ThemeData): string => {
 	const sel = `[data-ts-theme="${escapeCssAttr(theme.id)}"]`
 	const blocks: string[] = []
-	// The selector of the block that sets this theme's durations.
-	let durationSel = sel
+	// The selector of the block that sets this theme's sizes and durations. What changes them later needs the same.
+	let baseSel = sel
 
 	const staticScheme = typeof theme.colorScheme === "string" ? theme.colorScheme : undefined
 	const schemeHint =
@@ -469,18 +477,16 @@ export const emitThemeCss = (theme: ThemeData): string => {
 
 	// If a theme forces `colorScheme: "dark"` or `"light"`, emit its full scheme-dependent tokens directly
 	// so `.theme(darkTheme)` works inside a light page AND a light theme works inside `.dark`!
-	const isSchemeVar = (l: string) =>
-		l.startsWith("--ts-color-") || l.startsWith("--ts-material-") || l.startsWith("--ts-shadow-") || l.startsWith("--ts-host-")
 	if (staticScheme === "dark") {
 		const allDark = emitTokenVarEntries(theme.effective, "dark")
 		const extraSpaceEtc = emitTokenVarEntries(theme.effective, "light", theme.affected).filter((l) => !isSchemeVar(l))
-		durationSel = `${sel}, ${sel}[data-ts-scheme="dark"]`
-		blocks.push(`${durationSel} {\n  color-scheme: dark;\n  ${[...extraSpaceEtc, ...allDark].join("\n  ")}\n}`)
+		baseSel = `${sel}, ${sel}[data-ts-scheme="dark"]`
+		blocks.push(`${baseSel} {\n  color-scheme: dark;\n  ${[...extraSpaceEtc, ...allDark].join("\n  ")}\n}`)
 	} else if (staticScheme === "light") {
 		const allLightScheme = emitTokenVarEntries(theme.effective, "light").filter(isSchemeVar)
 		const extraSpaceEtc = emitTokenVarEntries(theme.effective, "light", theme.affected).filter((l) => !isSchemeVar(l))
-		durationSel = `.dark ${sel}, [data-ts-scheme="dark"] ${sel}, ${sel}[data-ts-scheme="light"], ${sel}`
-		blocks.push(`${durationSel} {\n  color-scheme: light;\n  ${[...extraSpaceEtc, ...allLightScheme].join("\n  ")}\n}`)
+		baseSel = `.dark ${sel}, [data-ts-scheme="dark"] ${sel}, ${sel}[data-ts-scheme="light"], ${sel}`
+		blocks.push(`${baseSel} {\n  color-scheme: light;\n  ${[...extraSpaceEtc, ...allLightScheme].join("\n  ")}\n}`)
 	} else {
 		const light = emitTokenVarEntries(theme.effective, "light", theme.affected)
 		if (light.length > 0 || schemeHint) {
@@ -498,10 +504,10 @@ export const emitThemeCss = (theme: ThemeData): string => {
 	const reg = emitRegularTextVarEntries(theme.effective, theme.affected)
 	if (reg.length > 0) {
 		blocks.push(
-			`@media (width >= ${theme.effective.regularBreakpoint}px) {\n  ${sel} {\n    ${reg.join("\n    ")}\n  }\n}`,
+			`@media (width >= ${theme.effective.regularBreakpoint}px) {\n  ${baseSel} {\n    ${reg.join("\n    ")}\n  }\n}`,
 		)
 	}
-	blocks.push(...emitInstantDurationsCss(theme.effective, durationSel, theme.affected))
+	blocks.push(...emitInstantDurationsCss(theme.effective, baseSel, theme.affected))
 	return blocks.join("\n")
 }
 
