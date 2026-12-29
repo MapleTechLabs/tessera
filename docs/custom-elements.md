@@ -45,6 +45,8 @@ view: (h) => shell.compose<Message>()((e) => e.bar.children(page(h)))
 
 ## Connect a custom host
 
+This part draws your elements on the web and in SwiftUI. To bring Tessera to another platform, see [Your own host](your-own-host.md).
+
 On the web, implement each element once. The registry handles slots and platform extensions. A renderer receives prop changes and owns the DOM for its element.
 
 ```ts

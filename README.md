@@ -1,129 +1,110 @@
 # Tessera
 
-Build cross-platform [Effect UI](https://github.com/Effect-TS/ui) apps from one TypeScript codebase. Define the elements your app understands, then share the model, update logic, and views between web and native hosts.
+**Write a screen once with Effect UI. Get a real web page and a real iPhone app.**
 
-## Where to start
+[Effect UI](https://github.com/Effect-TS/ui) is a TypeScript library for building interfaces with [Effect](https://effect.website). Tessera gives it controls, styling and a way to draw the same screen on any platform. Web, iPhone and Mac come with it, and you can [add others](#any-other-platform).
 
-Use the [kit](docs/kit.md) at `@mapletechlabs/tessera/kit` for ready-made controls and their design system. The root entry point is the framework alone, without them.
+![The same settings screen in a browser and on an iPhone, where the switch and the list of plans are Apple's own](docs/images/web-and-iphone.png)
 
-| Goal | API |
-| --- | --- |
-| Build a screen from ready-made controls | `kit.screen` and the kit's components |
-| Bring your own design system | Core `screen`, `component` and `createDesignSystem` |
-| Draw a control as the system's own on an iPhone | A [`native` view](docs/native-app.md#the-systems-own-controls) beside its `view` |
-| Add an element of your own | [`extendPrimitives`](docs/custom-elements.md) and a renderer for each host |
-| Define a vocabulary with none of Tessera's elements | [`defineVocabulary`](docs/custom-elements.md) |
-
-Run the [preferences screen](docs/examples/Preferences.ts) with its [web entry point](docs/examples/web.ts) or [native bridge](docs/examples/native.ts). CI compiles these files against packed packages and mounts the screen on both TypeScript hosts.
-
-## Define a button once
-
-`component` builds a reusable view. Its props and events use Effect schemas. Each event handler returns a message for the screen that owns the state.
+Both pictures come from this one `view`:
 
 ```ts
-import { Renderer, UiSchema } from "@effect/ui"
-import { Effect, Schema } from "effect"
-import { component, screen } from "@mapletechlabs/tessera"
-
-const Button = component({
-	props: { label: Schema.String, disabled: Schema.optional(Schema.Boolean) },
-	events: { press: Schema.Void },
-	view: (h, props, emit) =>
-		h.pressable
-			.disabled(props.disabled ?? false)
-			.on("press", emit.press)
-			.children(h.text(props.label)),
-})
-
-const Message = UiSchema.TaggedEnum({ Save: {} })
-const Save = screen({
-	name: "Save",
-	props: Schema.Struct({}),
-	model: Schema.Struct({ saved: Schema.Boolean }),
-	message: Message,
-}).make({
-	init: () => ({ saved: false }),
-	update: { Save: ($) => $.evolve({ saved: true }) },
-	view: (_, { saved }) =>
-		Button({ label: saved ? "Saved" : "Save", disabled: saved }, {
-			press: () => Message.Save(),
-		}),
-})
-```
-
-The kit's `Button` is made the same way: a pressable with text in it. Each platform supplies the behavior of a button, including the disabled state and the accessible name from the label.
-
-## Shared primitives
-
-| Builder | Web | SwiftUI | Shared API |
-| --- | --- | --- | --- |
-| `h.box` | Flex, grid, details, dialog | Stack, grid, disclosure, sheet | Layout, scrolling, visibility, hints and dismissal |
-| `h.text` | Span | Text | Weight, size, monospace, emphasis, strikethrough and truncation |
-| `h.pressable` | Button or link | Button | Label, selection, disabled state, press, long press, hover and haptics |
-| `h.image` | Image or mask | AsyncImage or template | URL or inline PNG, alternative text and dimensions |
-| `h.input` | Input or textarea | TextField, SecureField, Slider, DatePicker or file importer | Text, edits, submission, focus, selection of files and numeric ranges |
-
-Use `input.value(string)` with `change` and `submit` for simple inputs. Use `input.state({ text, rev, edit })` with `edit` and `commit` when the model also edits the draft. The hosts keep local keystrokes while the model catches up. The web host picks its DOM element at creation, so change the key when switching between input and textarea, button and link, or different container types.
-
-Use `screen` for stateful Effect UI components. Compose views by calling them inside other views. A component with no events takes just its props. The [editor test](test/primitives.test.ts) shows how to forward payloads to multiple typed handlers.
-
-## Mount on the web
-
-```ts
-import { withWebHost } from "@mapletechlabs/tessera/web/host"
-import { Fiber, Layer } from "effect"
-
-const app = withWebHost(Renderer.mount(Save, {}, document.body))
-const fiber = Effect.runFork(Layer.launch(app))
-const unmount = () => Effect.runPromise(Fiber.interrupt(fiber))
-```
-
-Call `unmount()` when the screen closes. Scoping just the mount effect releases the host as soon as the mount returns.
-
-## Mount on iOS
-
-Add the Swift package from this checkout to an iOS 18+ or macOS 15+ app. The app supplies the JavaScript runtime and transports JSON in both directions. Set up this bridge once per mount.
-
-```ts
-import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
-import { Context, Layer } from "effect"
-
-const mountNative = (sendToSwift: (json: string) => void) =>
-	Effect.gen(function* () {
-		const host = NativeHost.layer.pipe(
-			Layer.provide(NativeTransport.make((batch) => Effect.sync(() => sendToSwift(JSON.stringify(batch))))),
-		)
-		const services = yield* Layer.build(host)
-		const native = Context.get(services, NativeHost)
-		yield* Renderer.mount(Save, {}, native.container).pipe(Effect.provide(services))
-		return native.receive
+view: (_, model) =>
+	Card({
+		children: [
+			CardHeader({
+				children: [CardTitle({ text: "Workspace" }), CardDescription({ text: "Changes apply to everyone." })],
+				action: Badge({ label: model.saved ? "Saved" : "Draft", variant: model.saved ? "success" : "secondary" }),
+			}),
+			CardPanel({
+				children: [
+					Switch({ label: "Email alerts", checked: model.alerts }, { change: ({ checked }) => Message.SetAlerts({ checked }) }),
+					RadioGroup({ label: "Plan", value: model.plan, options: plans }, { change: ({ value }) => Message.SetPlan({ value }) }),
+					Button({ label: "Save changes" }, { press: () => Message.Save() }),
+				],
+			}),
+		],
 	})
 ```
 
-In Swift, retain one host for the mount. Deliver batches in order to `try host.apply(json)` on the main actor. Keep the mount scope alive. Once the mount returns, forward each string from `sendToJS` to `receive` and run the resulting Effect.
+There is no `if (iPhone)` in it. The browser gets HTML and CSS. The iPhone gets SwiftUI, with Apple's own switch and list.
 
-```swift
-import Tessera
+## Why Tessera
 
-let host = TesseraHost(send: sendToJS)
-let root = TesseraView(host: host)
+**You build each feature once.** State, logic, layout and styling are shared, so a fix or a new screen reaches the web, iPhone and Mac together.
+
+**It feels at home on an iPhone.** Tessera draws SwiftUI views, not a web page inside an app. Switches, pickers, tab bars, swipe to go back, menus and haptics are the system's.
+
+**It is still a proper website.** Buttons are buttons, links are links and headings are headings. Pages can be [rendered on a server](docs/web-app.md) first.
+
+**It looks the same where it should.** The SwiftUI side follows the web's flex and grid rules. Tests compare 250 random layouts with the same ones measured in a browser.
+
+**You don't start from zero.** The [kit](docs/kit.md) has more than 50 controls, from forms and tables to dialogs and command menus, with light and dark themes.
+
+**Your editor catches the mistakes.** A misspelled prop, a message you forgot to handle, or a color that is not in your design system is a type error, not a bug someone finds later.
+
+**You can test the app without a phone.** Run the real iPhone bundle in a normal test, press its buttons and read what it shows. No simulator needed.
+
+**You are never stuck.** Need a map, a camera or a chart? [Register your own SwiftUI view](docs/custom-elements.md) and use it like any other element. You can also bring [your own design system](docs/style-language.md) and leave the kit out.
+
+## Any other platform
+
+Your screens don't know what draws them. That is the job of a **host**, and Tessera brings two: one for the web and one for SwiftUI. For anything else, write your own. A host gets small JSON messages such as "create a box" or "set this text", and sends back "someone pressed this". It can be written in any language.
+
+[This one for the terminal](docs/examples/terminal.ts) is a single file of about 160 lines. It has no text fields or dialogs, but buttons, switches and lists from the kit show up and can be pressed:
+
+```
+Workspace Preferences
+1.  [x] Sync across devices
+2.  Save changes
 ```
 
-The SwiftUI host draws the five primitives and the [system's own controls](docs/native-app.md#the-systems-own-controls) without any registration, and does `focus`, `blur` and `scrollTo` for a ref. It refuses `select` and `measure`. Add a view of your own with `host.register("tag") { ctx in ... }`. The [host support guide](docs/host-support.md) says where it differs from the web.
+There are only five elements to draw, because the whole kit is made of them. Getting something on screen is quick. Matching the web's layout and styling closely is the real work, and you choose how far to take it. [Write your own host](docs/your-own-host.md) shows how.
 
-To run a whole app on an iPhone, script included, see [the iPhone guide](docs/native-app.md). For new host capabilities, see [custom elements](docs/custom-elements.md). The [styling guide](docs/style-language.md) covers typed tokens, scoped themes, composable styles, variants, and CSS, Swift, and JSON generation. The [materials guide](docs/materials.md) explains host fallbacks. Import the Rune adapter from `@mapletechlabs/tessera/rune`.
+## Is it for you?
 
-## Install
+Tessera fits if you want one team and one codebase for a web app and an iPhone or Mac app, and you like TypeScript and Effect.
 
-Tessera is one package. Use Effect 4 and `@effect/ui` (tested with build `9a74c82`), which is optional if you only generate styles. Pack it and install the tarball with both peers:
+It is not the right choice yet if you need:
+
+- **Android without extra work.** Nobody has written that host yet, so you would have to.
+- **A settled API.** Tessera is at 0.4, is installed from GitHub, and builds on a preview of Effect UI.
+- **iOS 17 or older.** Apps need iOS 18 or macOS 15.
+
+## Get started
+
+The [quick start](docs/quick-start.md) takes you from an empty folder to an app in the browser and on an iPhone.
+
+| I want to | Read |
+| --- | --- |
+| Build my first screen | [Quick start](docs/quick-start.md) |
+| See the ready-made controls | [The kit](docs/kit.md) |
+| Style things, or bring my own design system | [Styling](docs/style-language.md) and [materials](docs/materials.md) |
+| Render on a server, or manage keyboard focus | [A web app](docs/web-app.md) |
+| Add tabs, navigation, storage or haptics | [An iPhone app](docs/native-app.md) |
+| Add an element Tessera does not have | [Custom elements](docs/custom-elements.md) |
+| Bring Tessera to another platform | [Your own host](docs/your-own-host.md) |
+| Know where web and SwiftUI differ | [What each host draws](docs/host-support.md) |
+
+To see every control live, clone this repository and run `bun install` and `bun run docs:dev`.
+
+## Work on Tessera
 
 ```sh
 bun install --frozen-lockfile
-bun pm pack --destination ./dist
+bun run check   # types, tests, docs, and the packed package in a fresh project
+swift test      # the SwiftUI side, on a Mac
 ```
 
-## Develop
+To compare styles between SwiftUI and WebKit on a Mac, run `bun scripts/style-audit.ts --apple`.
 
-Run `bun run check` to check the types, run the tests, build the docs and use the packed package in a temporary project. On macOS, run `swift test` for the SwiftUI host and `bun scripts/style-audit.ts --apple` for live Swift 6 + WebKit parity checks. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and provenance.
+| Folder | What is in it |
+| --- | --- |
+| `src` | The TypeScript package: elements, kit, styling, and the web and native hosts |
+| `Sources/Tessera` | The Swift package that draws with SwiftUI |
+| `docs` | The guides, [examples](docs/examples) and the documentation site |
+| `test`, `Tests` | The TypeScript and Swift tests |
 
-Run `bun run docs` to build the documentation into `docs/site/out`: the guide, the API reference and the kit with a live preview of every control. `bun run docs:dev` serves it and builds it again as you edit.
+## License
+
+[FSL-1.1-ALv2](LICENSE). You can use Tessera for anything except a product that competes with it. Each version becomes Apache 2.0 two years after its release. [NOTICE](NOTICE) says where the code came from.

@@ -248,6 +248,19 @@ As with `h.lazy`, declare `cardRow` outside of the view. It returns an element w
 
 To see how long the screen is busy, pass `drew` to `connectScript`. It gets the milliseconds the main thread took for the changes before, up to the first frame that shows them. Instruments has the same under `draw` in the subsystem `Tessera`. `leave` runs as the app goes to the background, for example to send what was measured.
 
+## A JavaScript runtime of your own
+
+`TesseraScript` is optional. An app that already runs JavaScript can pass the JSON between the two sides itself, once per mount. [`native.ts`](examples/native.ts) is the TypeScript side. In Swift, keep one host for the mount:
+
+```swift
+let host = TesseraHost(send: sendToJS)
+let root = TesseraView(host: host)
+```
+
+- Give each batch to `try host.apply(json)`, in order and on the main actor.
+- Once the mount has returned, pass each string from `sendToJS` to `receive` and run the Effect it returns.
+- Keep the scope of the mount open for as long as the screen is shown.
+
 ## Testing the bundle
 
 A run in Node or Bun proves little, since both have the APIs a phone lacks. `launchNative` runs the bundle in an empty context with the same bridge:
