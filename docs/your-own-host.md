@@ -1,6 +1,6 @@
 # Your own host
 
-A host draws Tessera's screens on a platform. Tessera brings one for the web and one for SwiftUI, and you can write others: for Android, a terminal, a TV or a game engine. Screens do not change for it.
+A host draws Tessera's screens on a platform. Tessera brings one for the web, one for SwiftUI and [one for Android](../android/README.md), and you can write others: for a terminal, a TV or a game engine. Screens do not change for it.
 
 You write one function that draws. Tessera runs the screen, keeps the elements up to date and works out how each one looks. Your function gets elements with final numbers and colors, so it never sees a design token, a theme or a hover rule.
 

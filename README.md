@@ -49,7 +49,7 @@ There is no `if (iPhone)` in it. The browser gets HTML and CSS. The iPhone gets 
 
 ## Any other platform
 
-Your screens don't know what draws them. That is the job of a **host**, and Tessera brings two: one for the web and one for SwiftUI. For anything else, write your own. It is one function that draws:
+Your screens don't know what draws them. That is the job of a **host**, and Tessera brings three: one for the web, one for SwiftUI and one for Android. For anything else, write your own. It is one function that draws:
 
 ```ts
 const host = yield* Host.make({ draw: (root) => paint(root) })
@@ -75,7 +75,7 @@ Tessera fits if you want one team and one codebase for a web app and an iPhone o
 
 It is not the right choice yet if you need:
 
-- **Android without extra work.** Nobody has written that host yet, so you would have to.
+- **A finished Android.** Its [host](android/README.md) is new: it runs a real app, but has been on one emulator only.
 - **A settled API.** Tessera is at 0.5 and is installed from GitHub.
 - **iOS 17 or older.** Apps need iOS 18 or macOS 15.
 
@@ -110,6 +110,7 @@ To compare styles between SwiftUI and WebKit on a Mac, run `bun scripts/style-au
 | --- | --- |
 | `src` | The TypeScript package: elements, kit, styling, and the web and native hosts |
 | `Sources/Tessera` | The Swift package that draws with SwiftUI |
+| [`android`](android/README.md) | The Android library that draws with Jetpack Compose |
 | `docs` | The guides, [examples](docs/examples) and the documentation site |
 | `test`, `Tests` | The TypeScript and Swift tests |
 

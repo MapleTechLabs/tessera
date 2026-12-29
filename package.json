@@ -11,6 +11,7 @@
 		"src",
 		"Sources",
 		"Package.swift",
+		"android",
 		"docs/host-support.md",
 		"docs/kit.md",
 		"docs/examples/LazyRows.ts",
