@@ -465,23 +465,23 @@ function makeCustom(
 // commands
 // ---------------------------------------------------------------------------
 
-export const RectSchema = Schema.Struct({
+export const Rect = Schema.Struct({
 	x: Schema.Finite,
 	y: Schema.Finite,
 	width: Schema.Finite,
 	height: Schema.Finite,
 })
-export type Rect = typeof RectSchema.Type
+export type Rect = typeof Rect.Type
 
 /** A node from `Renderer.Refs`: a DOM node on the web, a `NativeNode` on iOS. Each host knows which. */
 export interface HostNode {}
 
-export const RowRequestSchema = Schema.Struct({
+export const RowRequest = Schema.Struct({
 	key: Schema.String,
 	selectText: Schema.optionalKey(Schema.Boolean),
 	center: Schema.optionalKey(Schema.Boolean),
 })
-export type RowRequest = typeof RowRequestSchema.Type
+export type RowRequest = typeof RowRequest.Type
 
 /**
  * An edge, a keyed row, or a page. `selectText` also selects the row's text (iOS's "Select Text" from
@@ -489,30 +489,30 @@ export type RowRequest = typeof RowRequestSchema.Type
  * middle (a jump to a message), else just into view. A page scrolls by most of the viewport (PageUp,
  * PageDown from a field); a host without one ignores it.
  */
-export const ScrollTargetSchema = Schema.Union([
+export const ScrollTarget = Schema.Union([
 	Schema.Struct({ to: Schema.Literals(["start", "end"]) }),
-	RowRequestSchema,
+	RowRequest,
 	Schema.Struct({ page: Schema.Literals(["up", "down"]) }),
 ])
-export type ScrollTarget = typeof ScrollTargetSchema.Type
+export type ScrollTarget = typeof ScrollTarget.Type
 
-export const FocusReceiptSchema = Schema.Struct({
+export const FocusReceipt = Schema.Struct({
 	focused: Schema.Boolean,
 })
-export type FocusReceipt = typeof FocusReceiptSchema.Type
+export type FocusReceipt = typeof FocusReceipt.Type
 
-export const SelectionRangeSchema = Schema.Struct({
+export const SelectionRange = Schema.Struct({
 	start: Schema.Finite,
 	end: Schema.Finite,
 })
-export type SelectionRange = typeof SelectionRangeSchema.Type
+export type SelectionRange = typeof SelectionRange.Type
 
-export const SelectionReceiptSchema = Schema.Struct({
+export const SelectionReceipt = Schema.Struct({
 	focused: Schema.Literal(true),
 	start: Schema.Int,
 	end: Schema.Int,
 })
-export type SelectionReceipt = typeof SelectionReceiptSchema.Type
+export type SelectionReceipt = typeof SelectionReceipt.Type
 
 export const validRange = (range: SelectionRange) =>
 	Number.isSafeInteger(range.start) &&
@@ -520,12 +520,12 @@ export const validRange = (range: SelectionRange) =>
 	range.start >= 0 &&
 	range.end >= range.start
 
-export const RowReceiptSchema = Schema.Struct({
+export const RowReceipt = Schema.Struct({
 	key: Schema.String,
 	placement: Schema.Literals(["exact", "nearest", "clamped"]),
 	delta: Schema.Finite,
 })
-export type RowReceipt = typeof RowReceiptSchema.Type
+export type RowReceipt = typeof RowReceipt.Type
 
 /** Default timeout for imperative host commands; override via `Effect.provideService(CommandTimeout, ...)`. */
 export const CommandTimeout = Context.Reference<Duration.Duration>("@mapletechlabs/tessera/CommandTimeout", {
@@ -536,8 +536,8 @@ export const CommandTimeout = Context.Reference<Duration.Duration>("@mapletechla
  * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node.
  * Every operation returns an Effect with typed `HostCommandError` failures and verified receipts.
  */
-export class Host extends Context.Service<
-	Host,
+export class ElementCommands extends Context.Service<
+	ElementCommands,
 	{
 		readonly setFocus: (node: HostNode, focused: boolean) => Effect.Effect<FocusReceipt, HostCommandError>
 		readonly select: (node: HostNode, range: SelectionRange) => Effect.Effect<SelectionReceipt, HostCommandError>
@@ -545,7 +545,7 @@ export class Host extends Context.Service<
 		readonly revealRow: (node: HostNode, target: RowRequest) => Effect.Effect<RowReceipt, HostCommandError>
 		readonly measure: (node: HostNode) => Effect.Effect<Rect, HostCommandError>
 	}
->()("@mapletechlabs/tessera/Host") {}
+>()("@mapletechlabs/tessera/ElementCommands") {}
 
 // ---------------------------------------------------------------------------
 // the vocabulary
@@ -577,7 +577,7 @@ export type TesseraTags<T extends Definitions, Msg, StyleIn = StyleInput, ThemeI
 
 export interface Requires<K extends string> extends View.Elements {
 	readonly "~tessera/keys": K
-	readonly Host: Host
+	readonly Host: ElementCommands
 }
 
 export interface Elements<

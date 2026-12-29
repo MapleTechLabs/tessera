@@ -3,10 +3,10 @@ import type { NativeNode } from "../native/host.ts"
 import type { Json } from "../native/wire.ts"
 import type { ViewportState } from "../runtime.ts"
 import type { Rgba } from "../style/color.ts"
-import { createEngine, resolveLength, type ResolvedStyle, type StyleEngine } from "../style/engine.ts"
+import { StyleEngine, resolveLength, type ResolvedStyle } from "../style/engine.ts"
 import { getStyleTokenOwners, type GroupStateKey, type InteractionKey, type PrimitiveStateKey, type Style } from "../style/style.ts"
 import { type AnyTheme, getThemeData, layerThemes } from "../style/theme.ts"
-import { defineTokens, getSystemHandle, type TokenSystemData } from "../style/tokens.ts"
+import { Tokens, getSystemHandle, type TokenSystemData } from "../style/tokens.ts"
 import type { ColorScheme } from "../style/values.ts"
 
 /** What only the host knows about an element. */
@@ -50,9 +50,9 @@ const engines = new WeakMap<TokenSystemData, StyleEngine>()
 
 const engineFor = (system: TokenSystemData | undefined): StyleEngine => {
 	const handle = system && getSystemHandle(system)
-	if (!handle) return (plain ??= createEngine(defineTokens({})) as StyleEngine)
+	if (!handle) return (plain ??= StyleEngine.make(Tokens.make({})) as StyleEngine)
 	let engine = engines.get(system)
-	if (!engine) engines.set(system, (engine = createEngine(handle) as StyleEngine))
+	if (!engine) engines.set(system, (engine = StyleEngine.make(handle) as StyleEngine))
 	return engine
 }
 

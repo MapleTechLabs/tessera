@@ -4,7 +4,7 @@ import {
 	bindWebExtensions,
 	makeWebExtensions,
 	webExtension,
-	webExtensionsLayer,
+	WebExtensions,
 } from "@mapletechlabs/tessera/web/extensions"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { primitivesWeb } from "@mapletechlabs/tessera/web/defaults"
@@ -40,7 +40,7 @@ it("updates the same extension, replaces a different one and restores the fallba
 	const log: string[] = []
 	const hostLayer = WebHost.layer().pipe(
 		Layer.provide(
-			webExtensionsLayer([
+			WebExtensions.layer([
 				webExtension(first, (el, { count }) =>
 					Effect.gen(function* () {
 						el.append("Count")
@@ -115,7 +115,7 @@ it("rejects duplicate and missing web extensions in the Layer error channel", as
 	const dup = await Effect.runPromiseExit(
 		Effect.void.pipe(
 			Effect.provide(
-				webExtensionsLayer([
+				WebExtensions.layer([
 					webExtension(first, () => {}),
 					webExtension(first, () => {}),
 				]),
@@ -130,7 +130,7 @@ it("rejects duplicate and missing web extensions in the Layer error channel", as
 	const missing = await Effect.runPromiseExit(
 		Effect.void.pipe(
 			Effect.provide(
-				webExtensionsLayer([webExtension(first, () => {})], {
+				WebExtensions.layer([webExtension(first, () => {})], {
 					declared: [first, second, other],
 				}),
 			),
@@ -173,7 +173,7 @@ it("mounts element children into a container extension's content host and preser
 
 	const hostLayer = WebHost.layer().pipe(
 		Layer.provide(
-			webExtensionsLayer([
+			WebExtensions.layer([
 				webExtension(FrameExt, (el, { title }, send) => {
 					const header = el.ownerDocument.createElement("header")
 					header.textContent = title

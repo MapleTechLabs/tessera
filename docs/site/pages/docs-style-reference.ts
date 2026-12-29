@@ -65,7 +65,7 @@ export const buildDocsStyleReference = (): string => {
 	const paintBorders = section(
 		"paint-borders",
 		"Paint, Borders, Radii & Effects",
-		"All color properties accept <code class=\"ic\">StyleColor</code>: semantic <code class=\"ic\">t.color.*</code> / <code class=\"ic\">t.hostColor.*</code> refs, literals (<code class=\"ic\">#hex</code>, <code class=\"ic\">oklch(...)</code>, <code class=\"ic\">transparent</code>), <code class=\"ic\">{ light, dark }</code> pairs, or <code class=\"ic\">alpha()</code>/<code class=\"ic\">mix()</code> expressions. Raw <code class=\"ic\">palette</code> refs are rejected outside <code class=\"ic\">defineTokens().extend()</code>.",
+		"All color properties accept <code class=\"ic\">StyleColor</code>: semantic <code class=\"ic\">t.color.*</code> / <code class=\"ic\">t.hostColor.*</code> refs, literals (<code class=\"ic\">#hex</code>, <code class=\"ic\">oklch(...)</code>, <code class=\"ic\">transparent</code>), <code class=\"ic\">{ light, dark }</code> pairs, or <code class=\"ic\">alpha()</code>/<code class=\"ic\">mix()</code> expressions. Raw <code class=\"ic\">palette</code> refs are rejected outside <code class=\"ic\">Tokens.make().extend()</code>.",
 		apiTable(
 			["Property", "Accepted Types", "Notes"],
 			[
@@ -117,7 +117,7 @@ export const buildDocsStyleReference = (): string => {
 				[inlineCode("cursor"), "`\"auto\" | \"default\" | \"pointer\" | \"text\" | \"not-allowed\" | \"grab\" | \"grabbing\" | \"ew-resize\" | \"ns-resize\" | \"col-resize\" | \"row-resize\"`", "Web pointer cursor."],
 				[inlineCode("transition"), "`TokenRef<\"duration\"> | SpringSpec | { property?, duration, easing? } | null`", "`property`: `\"colors\" | \"opacity\" | \"transform\" | \"shadow\" | \"layout\" | \"all\"` (or array). Springs compile to CSS `linear(...)` + SwiftUI `.spring(...)`."],
 				[inlineCode("motion"), "`{ enter?, exit?, loop?, pop?, countUp?, countDown? }`", "Binds `TokenRef<\"motion\">` keyframe presets to lifecycle triggers (`null` clears)."],
-				[inlineCode("host"), "`{ web?: Record<string, string | number>, swift?: Record<string, unknown> }`", "Typed escape hatch for host-only properties (forbidden under strict `createDesignSystem`)."],
+				[inlineCode("host"), "`{ web?: Record<string, string | number>, swift?: Record<string, unknown> }`", "Typed escape hatch for host-only properties (forbidden in a strict `DesignSystem`)."],
 			],
 		),
 	)
@@ -175,14 +175,14 @@ const heroPill = style({
 		apiTable(
 			["Export", "Signature / Purpose"],
 			[
-				[inlineCode("createEngine(tokens, opts?)"), "`{ colorMode?: \"rgba\" | \"symbolic\", overrides?: RuntimeColorOverrides }` → `StyleEngine<S, M>`"],
+				[inlineCode("StyleEngine.make(tokens, opts?)"), "`{ colorMode?: \"rgba\" | \"symbolic\", overrides?: RuntimeColorOverrides }` → `StyleEngine<S, M>`"],
 				[inlineCode("engine.resolve(style, ctx?)"), "Resolves a `Style` for `{ theme?, scheme?, sizeClass?, reducedMotion?, disabled?, selected?, hovered?, pressed?, focused?, groups? }`."],
 				[inlineCode("engine.resolveInteractive(style, ctx?)"), "Returns resolved base + interaction patches for GPU/native renderers."],
 				[inlineCode("engine.inspect(style, ctx?)"), "Returns `StyleInspection` with per-property winning entry, tier, specificity, and source condition."],
 				[inlineCode("engine.resolveColor / resolvePair"), "Resolves a single token ref to `Rgba` / `SymbolicColor` or `{ light, dark }` sRGB pair."],
 				[inlineCode("engine.withOverrides(overrides)"), "Returns a derived engine with runtime color/palette overrides."],
 				[inlineCode("validateTokens / validateTokensResult"), "Validates token definitions (cycle detection, contrast/color syntax, broken refs) returning `Effect` or `Result`."],
-				[inlineCode("stylePropsFields"), "`{ style: optional(StyleInputSchema), theme: optional(ThemeInputSchema), group: optional(GroupInputSchema) }` for `@effect/ui` `Schema.Struct`."],
+				[inlineCode("stylePropsFields"), "`{ style: optional(StyleInput), theme: optional(ThemeInput), group: optional(GroupInput) }` for `@effect/ui` `Schema.Struct`."],
 				[inlineCode("StyleValidationError / StyleContractError / ArtifactDecodeError"), "Tagged Effect errors (`formatStyleIssue(issue)` formats human-readable diagnostics)."],
 			],
 		) +
@@ -190,10 +190,10 @@ const heroPill = style({
 				{
 					label: "Inspecting Resolved Styles (TS)",
 					lang: "ts",
-					code: `import { createEngine } from "@mapletechlabs/tessera/style"
+					code: `import { StyleEngine } from "@mapletechlabs/tessera/style"
 import { kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 
-const engine = createEngine(kitTokens)
+const engine = StyleEngine.make(kitTokens)
 
 const resolved = engine.resolve(kitStyles.button({ variant: "default" }), {
   theme: kitThemes.compact,

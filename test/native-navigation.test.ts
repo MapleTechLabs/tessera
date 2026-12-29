@@ -164,7 +164,7 @@ const run = (
 	}).pipe(
 		Effect.provide(
 			Layer.merge(
-				NativeHost.testLayer({ definitions: elements.definitions }),
+				NativeHost.layerTest({ definitions: elements.definitions }),
 				Tabs.layer({ routes: AppRoute, load: () => {} }),
 			),
 		),
@@ -297,7 +297,7 @@ describe("the bar of a page", () => {
 			yield* fire("ts:action", "press", {})
 			expect(one("ts:choices").props).toMatchObject({ value: "number" })
 		}).pipe(
-			Effect.provide(NativeHost.testLayer({ definitions: elements.definitions })),
+			Effect.provide(NativeHost.layerTest({ definitions: elements.definitions })),
 			Effect.scoped,
 			Effect.runPromise,
 		)

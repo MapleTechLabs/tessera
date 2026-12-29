@@ -3,9 +3,9 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { bindDesignSystem, screen } from "@mapletechlabs/tessera"
 import {
 	alpha,
-	createDesignSystem,
-	createTheme,
-	defineTokens,
+	DesignSystem,
+	Theme,
+	Tokens,
 	MeasuredLength,
 	style,
 	StyleContractError,
@@ -16,7 +16,7 @@ import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { kit, kitLayouts, kitStyles, kitThemes } from "@mapletechlabs/tessera/kit/style"
 
-const otherTokens = defineTokens({
+const otherTokens = Tokens.make({
 	palette: { white: "#ffffff", black: "#000000" },
 	space: { 1: 4, 2: 8 },
 	radius: { md: 6 },
@@ -28,9 +28,9 @@ const otherTokens = defineTokens({
 	color: { bg: p.white, fg: p.black },
 }))
 
-const otherDs = createDesignSystem(otherTokens, { name: "other" })
+const otherDs = DesignSystem.make(otherTokens, { name: "other" })
 
-describe("createDesignSystem strict token enforcement", () => {
+describe("DesignSystem.make strict token enforcement", () => {
 	it("accepts valid kit tokens, scales, variants, layout overrides, and themes", () => {
 		const t = kit.tokens
 		const card = kit.style({
@@ -171,7 +171,7 @@ describe("createDesignSystem strict token enforcement", () => {
 		).toThrow(StyleContractError)
 
 		// Foreign theme throws
-		const foreignTheme = createTheme(otherTokens, { name: "foreign" })
+		const foreignTheme = Theme.make(otherTokens, { name: "foreign" })
 		expect(() =>
 			StrictButton({ label: "Save", theme: foreignTheme as any }, { press: () => "saved" }),
 		).toThrow(StyleContractError)

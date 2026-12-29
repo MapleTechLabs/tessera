@@ -1,4 +1,4 @@
-// The web's `scrollTo` and `revealRow` commands (`Tessera.Host`): a list scrolls its viewport,
+// The web's `scrollTo` and `revealRow` commands (`Tessera.ElementCommands`): a list scrolls its viewport,
 // any other node scrolls itself when it scrolls, or else into view (`item.scrollTo`).
 import { Effect } from "effect"
 import {

@@ -46,7 +46,7 @@ export const Switch = kitComponent<SwitchProps, typeof events>({
 	const extendSection = section(
 		"extend-primitives",
 		"Elements of your own",
-		"Where neither will do, such as for a map, add an element with <code class=\"ic\">extendPrimitives(...)</code> and draw it once for each host. On the web that is <code class=\"ic\">extendWebPrimitives([...])</code>, and in SwiftUI <code class=\"ic\">host.register(...)</code>.",
+		"Where neither will do, such as for a map, add an element with <code class=\"ic\">extendPrimitives(...)</code> and draw it once for each host. On the web that is <code class=\"ic\">WebPrimitives.layerExtend([...])</code>, and in SwiftUI <code class=\"ic\">host.register(...)</code>.",
 		codeTabs([
 			{
 				label: "Vocabulary",
@@ -70,7 +70,7 @@ export const { screen } = AppElements`,
 				label: "Web",
 				lang: "ts",
 				code: `import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { definePrimitive, extendWebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
+import { definePrimitive, WebPrimitives, send } from "@mapletechlabs/tessera/web/primitives"
 import { Layer } from "effect"
 
 const map = definePrimitive("map", ({ outer, self }) => {
@@ -83,7 +83,7 @@ const map = definePrimitive("map", ({ outer, self }) => {
   return primitive
 })
 
-const webLayer = WebHost.layer().pipe(Layer.provide(extendWebPrimitives([map])))`,
+const webLayer = WebHost.layer().pipe(Layer.provide(WebPrimitives.layerExtend([map])))`,
 			},
 		]),
 	)

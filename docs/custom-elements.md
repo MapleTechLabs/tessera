@@ -53,11 +53,11 @@ On the web, implement each element once. The registry handles slots and platform
 import { Renderer } from "@effect/ui"
 import { Effect, Layer } from "effect"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
-import { definePrimitive, webPrimitivesLayer } from "@mapletechlabs/tessera/web/primitives"
+import { definePrimitive, WebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 
 const webLayer = WebHost.layer().pipe(
 	Layer.provide(
-		webPrimitivesLayer([
+		WebPrimitives.layer([
 			definePrimitive("caption", ({ outer, self }) => self(outer("span"), () => {})),
 			definePrimitive("row", ({ outer, self }) => self(outer("div"), () => {})),
 			definePrimitive("portrait", ({ outer, self }) => {
@@ -76,7 +76,7 @@ const screen = Renderer.mount(Profile, { name: "Ada" }, document.body).pipe(Effe
 On native, pass the same definitions to the bridge. Events of an element whose definition is missing are dropped with a warning in the log. The client implements `ts:row`, `ts:caption`, and `ts:portrait`, applies wire batches, and returns events through `native.receive`. The bridge decodes events with the declared schemas.
 
 ```ts
-import { NativeHost, NativeTransport, nativeCapabilitiesLayer } from "@mapletechlabs/tessera/native/host"
+import { NativeHost, NativeTransport, NativeCapabilities } from "@mapletechlabs/tessera/native/host"
 import type { Batch } from "@mapletechlabs/tessera/native/wire"
 
 const mountProfile = (send: (batch: Batch) => void) =>
@@ -87,8 +87,8 @@ const mountProfile = (send: (batch: Batch) => void) =>
 	}).pipe(
 		Effect.provide(
 			NativeHost.layer.pipe(
-				Layer.provide(nativeCapabilitiesLayer({ definitions: App.definitions })),
-				Layer.provide(NativeTransport.make((batch) => Effect.sync(() => send(batch)))),
+				Layer.provide(NativeCapabilities.layer({ definitions: App.definitions })),
+				Layer.provide(NativeTransport.layer((batch) => Effect.sync(() => send(batch)))),
 			),
 		),
 	)
@@ -111,7 +111,7 @@ export const AppElements = extendPrimitives({
 })
 ```
 
-Draw it on the web with `definePrimitive`, and hand that to the host with `WebHost.layer().pipe(Layer.provide(extendWebPrimitives([map])))`. Give the native host the definitions with `nativeCapabilitiesLayer({ definitions: AppElements.definitions })`, or `layerScriptHost({ definitions })` in an app of `TesseraScript`.
+Draw it on the web with `definePrimitive`, and hand that to the host with `WebHost.layer().pipe(Layer.provide(WebPrimitives.layerExtend([map])))`. Give the native host the definitions with `NativeCapabilities.layer({ definitions: AppElements.definitions })`, or `layerScriptHost({ definitions })` in an app of `TesseraScript`.
 
 For a control that exists on both platforms you need neither. Give it a [`native` view](native-app.md#the-systems-own-controls) of the system's own controls.
 

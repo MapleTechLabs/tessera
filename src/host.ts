@@ -80,6 +80,6 @@ export class Host extends Context.Service<Host, HostShape>()("@mapletechlabs/tes
 		})
 
 	/** `Host` with all that `Renderer.mount` needs. */
-	static layer = (options: HostOptions): Layer.Layer<Host | Renderer.Renderer | Tessera.Host> =>
+	static layer = (options: HostOptions): Layer.Layer<Host | Renderer.Renderer | Tessera.ElementCommands> =>
 		Layer.effectContext(Effect.map(Host.make(options), (host) => Context.add(host.context, Host, host)))
 }

@@ -1,6 +1,6 @@
 /**
  * Main Docs — Strict Design Systems (`design-system.html`).
- * Documents PR #16's `createDesignSystem`, `bindDesignSystem`, named scales,
+ * Documents PR #16's `DesignSystem.make`, `bindDesignSystem`, named scales,
  * layout-only overrides (`ds.layout`), and `WebHost.layer({ designSystem })` runtime auditing.
  */
 import { renderPage, type TocItem } from "../layout.ts"
@@ -9,7 +9,7 @@ import { apiTable, callout, codeTabs, compareCards, demoCard, inlineCode, sectio
 
 const toc: TocItem[] = [
 	{ id: "why-closed", label: "Closed Token Domain" },
-	{ id: "create", label: "createDesignSystem & bindDesignSystem" },
+	{ id: "create", label: "DesignSystem.make & bindDesignSystem" },
 	{ id: "ds-api", label: "DesignSystem API Surface" },
 	{ id: "scales", label: "Named Scales (Zero Magic Numbers)" },
 	{ id: "layout-overrides", label: "Layout-Only Overrides (ds.layout)" },
@@ -20,7 +20,7 @@ export const buildDocsDesignSystem = (): string => {
 	const whySection = section(
 		"why-closed",
 		"Closed Token Domain",
-		"While <code class=\"ic\">style()</code> and <code class=\"ic\">createStyles()</code> accept arbitrary literals for rapid prototyping, <code class=\"ic\">createDesignSystem(tokens, config)</code> locks every style, variant, theme, and component to one nominal <code class=\"ic\">Brand</code> — enforced both at <strong>TypeScript compile time</strong> and at <strong>runtime</strong> via <code class=\"ic\">StyleContractError</code>.",
+		"While <code class=\"ic\">style()</code> and <code class=\"ic\">createStyles()</code> accept arbitrary literals for rapid prototyping, <code class=\"ic\">DesignSystem.make(tokens, config)</code> locks every style, variant, theme, and component to one nominal <code class=\"ic\">Brand</code> — enforced both at <strong>TypeScript compile time</strong> and at <strong>runtime</strong> via <code class=\"ic\">StyleContractError</code>.",
 		compareCards({
 			goodTitle: "Allowed in kit.style(...) / kit.layout(...)",
 			goodCode: `const t = kit.tokens
@@ -63,8 +63,8 @@ kit.layout({ background: t.color.primary })`,
 
 	const createSection = section(
 		"create",
-		"createDesignSystem & bindDesignSystem",
-		"Pair <code class=\"ic\">createDesignSystem(tokens, { name, scales })</code> with <code class=\"ic\">bindDesignSystem(ds)</code> to export one branded design system handle (just like <code class=\"ic\">kit</code> in <code class=\"ic\">@mapletechlabs/tessera/kit/style</code>).",
+		"DesignSystem.make & bindDesignSystem",
+		"Pair <code class=\"ic\">DesignSystem.make(tokens, { name, scales })</code> with <code class=\"ic\">bindDesignSystem(ds)</code> to export one branded design system handle (just like <code class=\"ic\">kit</code> in <code class=\"ic\">@mapletechlabs/tessera/kit/style</code>).",
 		steps([
 			{
 				title: "Define your closed design system & named scales",
@@ -73,10 +73,10 @@ kit.layout({ background: t.color.primary })`,
 						label: "design-system.ts",
 						lang: "ts",
 						code: `import { bindDesignSystem } from "@mapletechlabs/tessera"
-import { createDesignSystem } from "@mapletechlabs/tessera/style"
+import { DesignSystem } from "@mapletechlabs/tessera/style"
 import { kitTokens } from "@mapletechlabs/tessera/kit/style"
 
-const ds = createDesignSystem(kitTokens, {
+const ds = DesignSystem.make(kitTokens, {
   name: "tessera-kit",
   scales: {
     size: { controlSm: 32, controlMd: 36, controlLg: 44, contentMax: 720 },
@@ -129,7 +129,7 @@ export const styles = kit.createStyles({
 	const apiSection = section(
 		"ds-api",
 		"DesignSystem API Surface",
-		"Every method returned by <code class=\"ic\">createDesignSystem(tokens, config)</code> and <code class=\"ic\">bindDesignSystem(ds)</code> carries the nominal <code class=\"ic\">Brand</code> type parameter.",
+		"Every method returned by <code class=\"ic\">DesignSystem.make(tokens, config)</code> and <code class=\"ic\">bindDesignSystem(ds)</code> carries the nominal <code class=\"ic\">Brand</code> type parameter.",
 		apiTable(
 			["Method / Property", "Signature", "Purpose"],
 			[
@@ -256,7 +256,7 @@ kit.assertStyle(myStyle)   // -> throws StyleContractError on violation`,
 		title: "Design Systems",
 		eyebrow: "Docs · Getting Started",
 		description:
-			"Enforce a strict, token-closed design system with createDesignSystem, named scales, layout-only component overrides, and runtime WebHost auditing.",
+			"Enforce a strict, token-closed design system with DesignSystem.make, named scales, layout-only component overrides, and runtime WebHost auditing.",
 		toc,
 		content: whySection + createSection + apiSection + scalesSection + layoutSection + auditSection,
 	})

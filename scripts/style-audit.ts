@@ -8,15 +8,15 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve } from "node:path"
-import { generateCss } from "./css.ts"
-import { generateJson, readJson } from "./json.ts"
-import { generateSwift } from "./swift.ts"
+import { compileCss } from "./css.ts"
+import { compileJson, readJson } from "./json.ts"
+import { compileSwift } from "./swift.ts"
 import {
 	alpha,
 	composeStyles,
-	createEngine,
-	createTheme,
-	defineTokens,
+	StyleEngine,
+	Theme,
+	Tokens,
 	dynamic,
 	style,
 	toHex,
@@ -25,7 +25,7 @@ import {
 import { compileDynamicInline, compileStyleAtoms } from "../src/style/internal.ts"
 import { bindRune } from "../src/style/rune.ts"
 
-const t = defineTokens({
+const t = Tokens.make({
 	palette: { white: "#ffffff", ink: "oklch(0.185 0 0)", blue: "#2563eb" },
 	space: { 0: 0, 2: 8 },
 	radius: { lg: 8, full: 9999 },
@@ -43,8 +43,8 @@ const t = defineTokens({
 })).extend((t) => ({
 	material: { floating: { kind: "glass", variant: "regular", fallback: t.color.bg } },
 }))
-const dense = createTheme(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
-const dark = createTheme(t, { name: "dark", colorScheme: "dark" })
+const dense = Theme.make(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
+const dark = Theme.make(t, { name: "dark", colorScheme: "dark" })
 
 const pill = variants({
 	base: { background: t.color.primary, radius: t.radius.full },
@@ -87,8 +87,8 @@ const probeStyles = {
 	}),
 } as const
 
-const engine = createEngine(t)
-const symbolic = createEngine(t, { colorMode: "symbolic" })
+const engine = StyleEngine.make(t)
+const symbolic = StyleEngine.make(t, { colorMode: "symbolic" })
 const rune = bindRune(symbolic, { glass: true })
 
 // 1. JS parity checks
@@ -114,7 +114,7 @@ assertEq("dynDisabled disabled opacity", engine.resolve(probeStyles.dynDisabled,
 
 // 2. JSON v4 round-trip
 const json = Effect.runSync(
-	generateJson({ tokens: t, themes: [dense, dark], styles: probeStyles }),
+	compileJson({ tokens: t, themes: [dense, dark], styles: probeStyles }),
 )
 const decoded = Effect.runSync(readJson(json))
 assertEq("json version", decoded.version, 4)
@@ -125,13 +125,13 @@ assertEq("rune glass material", runeMenu.material, "glass")
 
 // 4. CSS + Swift generation
 const cssPlain = Effect.runSync(
-	generateCss({ tokens: t, themes: [dense, dark], styles: [probeStyles], layers: false }),
+	compileCss({ tokens: t, themes: [dense, dark], styles: [probeStyles], layers: false }),
 )
 const cssLayered = Effect.runSync(
-	generateCss({ tokens: t, themes: [dense, dark], styles: [probeStyles], layers: true }),
+	compileCss({ tokens: t, themes: [dense, dark], styles: [probeStyles], layers: true }),
 )
 const swift = Effect.runSync(
-	generateSwift({ tokens: t, themes: [dense, dark], namespace: "TesseraTheme" }),
+	compileSwift({ tokens: t, themes: [dense, dark], namespace: "TesseraTheme" }),
 )
 
 console.log(

@@ -9,10 +9,10 @@
  * - `kitLayouts` — reusable `LayoutStyle<"tessera-kit">` presets safe for component `style` override slots
  */
 import { bindDesignSystem } from "../../index.ts"
-import { alpha, createDesignSystem } from "../../style/index.ts"
+import { alpha, DesignSystem } from "../../style/index.ts"
 import { kitTokens } from "./tokens.ts"
 
-const kitDesignSystem = createDesignSystem(kitTokens, {
+const kitDesignSystem = DesignSystem.make(kitTokens, {
 	name: "tessera-kit",
 	scales: {
 		size: {

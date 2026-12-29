@@ -44,7 +44,7 @@ export type TokenCategory =
 	| "keyframes"
 	| "motion"
 
-/** Strongly-typed token reference returned by `defineTokens(...)`. */
+/** Strongly-typed token reference returned by `Tokens.make(...)`. */
 export interface TokenRef<out Cat extends TokenCategory = TokenCategory, out Name extends string = string> {
 	readonly $token: Cat
 	readonly name: Name
@@ -105,7 +105,7 @@ export type StyleColor =
 	  }
 	| { readonly light: StyleColor; readonly dark: StyleColor }
 
-/** Valid color value inside `defineTokens()` / `createTheme()` (may also reference `palette`). */
+/** Valid color value inside `Tokens.make()` / `Theme.make()` (may also reference `palette`). */
 export type ColorInput = ColorExpr | ThemedColor
 
 export const isThemedColor = (value: unknown): value is ThemedColor =>

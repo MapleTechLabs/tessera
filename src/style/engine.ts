@@ -1,8 +1,8 @@
 /**
  * Pure synchronous runtime Style Engine, Symbolic Color Evaluator & Debug Inspector.
  *
- * - `createEngine(tokens)` → `StyleEngine<"rgba">` (concrete extended-sRGB colors).
- * - `createEngine(tokens, { colorMode: "symbolic" })` → `StyleEngine<"symbolic">` (symbolic AST for Rune).
+ * - `StyleEngine.make(tokens)` → `StyleEngine<"rgba">` (concrete extended-sRGB colors).
+ * - `StyleEngine.make(tokens, { colorMode: "symbolic" })` → `StyleEngine<"symbolic">` (symbolic AST for Rune).
  * - Enforces automatic `disabled` inertness across all interaction & group states.
  * - Matches the exact canonical tier order used by Web atomic CSS and SwiftUI.
  */
@@ -745,7 +745,7 @@ const diffResolved = <M extends ColorMode>(
 }
 
 // ---------------------------------------------------------------------------
-// Public `StyleEngine<S, M>` & `createEngine(...)`
+// Public `StyleEngine<S, M>` & `StyleEngine.make(...)`
 // ---------------------------------------------------------------------------
 
 export interface StyleEngine<S extends TokenSchema = TokenSchema, M extends ColorMode = "rgba"> {
@@ -765,7 +765,7 @@ export interface StyleEngine<S extends TokenSchema = TokenSchema, M extends Colo
 	readonly withOverrides: (overrides: RuntimeColorOverrides) => StyleEngine<S, M>
 }
 
-export type CreateEngineOptions<M extends ColorMode = "rgba"> = M extends "symbolic"
+export type StyleEngineOptions<M extends ColorMode = "rgba"> = M extends "symbolic"
 	? { readonly colorMode: "symbolic"; readonly overrides?: RuntimeColorOverrides | undefined }
 	: { readonly colorMode?: "rgba" | undefined; readonly overrides?: RuntimeColorOverrides | undefined }
 
@@ -773,16 +773,16 @@ export type CreateEngineOptions<M extends ColorMode = "rgba"> = M extends "symbo
  * Create a pure synchronous style engine over a `TokenSystem`.
  * Default mode is `"rgba"`. Pass `{ colorMode: "symbolic" }` explicitly for Rune GPU rendering.
  */
-export function createEngine<S extends TokenSchema>(tokens: TokenSystem<S>): StyleEngine<S, "rgba">
-export function createEngine<S extends TokenSchema>(
+function make<S extends TokenSchema>(tokens: TokenSystem<S>): StyleEngine<S, "rgba">
+function make<S extends TokenSchema>(
 	tokens: TokenSystem<S>,
 	options: { readonly colorMode: "symbolic"; readonly overrides?: RuntimeColorOverrides | undefined },
 ): StyleEngine<S, "symbolic">
-export function createEngine<S extends TokenSchema>(
+function make<S extends TokenSchema>(
 	tokens: TokenSystem<S>,
 	options?: { readonly colorMode?: "rgba" | undefined; readonly overrides?: RuntimeColorOverrides | undefined },
 ): StyleEngine<S, "rgba">
-export function createEngine<S extends TokenSchema, M extends ColorMode>(
+function make<S extends TokenSchema, M extends ColorMode>(
 	tokens: TokenSystem<S>,
 	options?: { readonly colorMode?: M | undefined; readonly overrides?: RuntimeColorOverrides | undefined },
 ): StyleEngine<S, M> {
@@ -1015,7 +1015,7 @@ export function createEngine<S extends TokenSchema, M extends ColorMode>(
 				? { hostColor: { ...overrides?.hostColor, ...nextOverrides.hostColor } }
 				: {}),
 		}
-		return createEngine(tokens, { colorMode: mode, overrides: merged } as any) as StyleEngine<S, M>
+		return StyleEngine.make(tokens, { colorMode: mode, overrides: merged } as any) as StyleEngine<S, M>
 	}
 
 	return {
@@ -1029,3 +1029,6 @@ export function createEngine<S extends TokenSchema, M extends ColorMode>(
 		withOverrides,
 	}
 }
+
+/** `StyleEngine.make(tokens, options?)`: works out styles where there is no screen. */
+export const StyleEngine = { make } as const

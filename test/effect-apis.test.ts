@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Host, Viewport } from "@mapletechlabs/tessera"
+import { ElementCommands, Viewport } from "@mapletechlabs/tessera"
 import { NativeHost, NativeTransport } from "@mapletechlabs/tessera/native/host"
 import { WebHost } from "@mapletechlabs/tessera/web/host"
 import { play } from "@mapletechlabs/tessera/web/motion"
@@ -54,10 +54,10 @@ describe("Effect-native core Tessera APIs", () => {
 	it("fails in-flight native commands cleanly when NativeHost Scope closes", async () => {
 		await Effect.gen(function* () {
 			const scope = yield* Scope.make()
-			const layer = NativeHost.layer.pipe(Layer.provide(NativeTransport.make(() => {})))
+			const layer = NativeHost.layer.pipe(Layer.provide(NativeTransport.layer(() => {})))
 			const ctx = yield* Layer.buildWithScope(layer, scope)
 			const native = ctx.mapUnsafe.get(NativeHost.key) as NativeHost["Service"]
-			const host = ctx.mapUnsafe.get(Host.key) as Host["Service"]
+			const host = ctx.mapUnsafe.get(ElementCommands.key) as ElementCommands["Service"]
 			const field = native.host.createElement("ts:input", {})
 			native.host.insertBefore(native.container, field, undefined)
 			const fiber = yield* Effect.forkChild(Effect.result(host.setFocus(field, true)))

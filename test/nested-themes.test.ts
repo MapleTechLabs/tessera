@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { compileCssResult } from "@mapletechlabs/tessera/css"
-import { createTheme, defineTokens, type AnyTheme } from "@mapletechlabs/tessera/style"
+import { Theme, Tokens, type AnyTheme } from "@mapletechlabs/tessera/style"
 import { Result } from "effect"
 import { afterEach, describe, expect, it } from "vitest"
 
-const tokens = defineTokens({
+const tokens = Tokens.make({
 	palette: { white: "#ffffff", black: "#000000" },
 	space: { 2: 8 },
 	text: { body: { compact: { size: 15, lineHeight: 22 }, regular: { size: 14, lineHeight: 20 } } },
@@ -14,11 +14,11 @@ const own = {
 	space: { 2: 5 },
 	text: { body: { compact: { size: 22, lineHeight: 30 }, regular: { size: 18, lineHeight: 26 } } },
 }
-const light = createTheme(tokens, { name: "light", colorScheme: "light" })
-const dark = createTheme(tokens, { name: "dark", colorScheme: "dark" })
-const ownPlain = createTheme(tokens, { name: "own", ...own })
-const ownLight = createTheme(tokens, { name: "own-light", colorScheme: "light", ...own })
-const ownDark = createTheme(tokens, { name: "own-dark", colorScheme: "dark", ...own })
+const light = Theme.make(tokens, { name: "light", colorScheme: "light" })
+const dark = Theme.make(tokens, { name: "dark", colorScheme: "dark" })
+const ownPlain = Theme.make(tokens, { name: "own", ...own })
+const ownLight = Theme.make(tokens, { name: "own-light", colorScheme: "light", ...own })
+const ownDark = Theme.make(tokens, { name: "own-dark", colorScheme: "dark", ...own })
 
 const viewport = (width: number) => (window as any).happyDOM.setViewport({ width })
 const normalWidth = window.innerWidth

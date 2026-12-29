@@ -1,4 +1,4 @@
-import { alpha, defineTokens, mix, type ShadowLayer } from "../../style/index.ts"
+import { alpha, mix, type ShadowLayer, Tokens } from "../../style/index.ts"
 
 const sh = (
 	x: number,
@@ -26,7 +26,7 @@ const sh = (
  * - Responsive typography (`compact` mobile/touch -> `regular` desktop/macOS)
  * - Subtle inset highlight + bottom depth shadows (`control`, `surface`, `xs`..`lg`)
  */
-export const kitTokens = defineTokens({
+export const kitTokens = Tokens.make({
 	palette: {
 		white: "#ffffff",
 		black: "#000000",

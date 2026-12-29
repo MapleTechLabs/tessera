@@ -1,14 +1,14 @@
 /// <reference types="vite/client" />
 /**
  * C2 from the host's side: each golden's ops, played as the renderer's calls on the native host,
- * come out as that golden's batches; commands go through `Host` and resolve with typed receipts/errors.
+ * come out as that golden's batches; commands go through `ElementCommands` and resolve with typed receipts/errors.
  */
 import type { Renderer } from "@effect/ui"
 import { Tree } from "@mapletechlabs/tessera/native/tree"
 import type { Batch, Json, Op } from "@mapletechlabs/tessera/native/wire"
 import { Effect, Exit, Fiber, Result } from "effect"
 import { describe, expect, it } from "vitest"
-import { Host } from "@mapletechlabs/tessera"
+import { ElementCommands } from "@mapletechlabs/tessera"
 import {
 	NativeHost,
 	type NativeHostShape,
@@ -58,7 +58,7 @@ const play = (native: NativeHostShape, byId: Map<number, NativeNode>, op: Op) =>
 			host.insertBefore(host.createContainer!(), at(op[1]), undefined)
 			return
 		case "command":
-			throw new Error("commands go through Host")
+			throw new Error("commands go through ElementCommands")
 	}
 }
 
@@ -123,7 +123,7 @@ describe("Host commands", () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const host = yield* Host
+			const host = yield* ElementCommands
 			const byId = new Map<number, NativeNode>()
 			const [mount] = commands.steps
 			for (const op of mount!.batch.ops) play(native, byId, op)
@@ -165,7 +165,7 @@ describe("Host commands", () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const host = yield* Host
+			const host = yield* ElementCommands
 			const byId = new Map<number, NativeNode>()
 			const [mount] = golden("commands.json").steps
 			for (const op of mount!.batch.ops) play(native, byId, op)
@@ -193,7 +193,7 @@ describe("Host commands", () => {
 	it("fails with InvalidReceiptError on a measure reply that is not a rect", async () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
-			const host = yield* Host
+			const host = yield* ElementCommands
 			const byId = new Map<number, NativeNode>()
 			const [mount] = golden("commands.json").steps
 			for (const op of mount!.batch.ops) play(native, byId, op)

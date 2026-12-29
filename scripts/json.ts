@@ -26,7 +26,7 @@ export interface StyleArtifact {
 	readonly styles: Readonly<Record<string, Style>>
 }
 
-export interface GenerateJsonOptions {
+export interface CompileJsonOptions {
 	readonly tokens: TokenSystem<any>
 	readonly themes?: readonly AnyTheme[] | undefined
 	readonly styles?: Readonly<Record<string, Style>> | undefined
@@ -239,7 +239,7 @@ const ArtifactSchema = S.Struct({
 
 /** Pure synchronous JSON v4 serialization returning `Result<string, StyleValidationError>`. */
 export const compileJsonResult = (
-	options: GenerateJsonOptions,
+	options: CompileJsonOptions,
 ): Result.Result<string, StyleValidationError> => {
 	const data = getTokenData(options.tokens)
 	const issues: StyleIssue[] = [...validateTokenData(data)]
@@ -266,8 +266,8 @@ export const compileJsonResult = (
 }
 
 /** Effect-wrapped JSON v4 serializer. */
-export const generateJson = (
-	options: GenerateJsonOptions,
+export const compileJson = (
+	options: CompileJsonOptions,
 ): Effect.Effect<string, StyleValidationError> => Effect.fromResult(compileJsonResult(options))
 
 /** Pure synchronous JSON v4 decoder with strict `effect/Schema` validation (`onExcessProperty: "error"`). */

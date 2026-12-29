@@ -129,7 +129,7 @@ const onNative = (component: any, check: (shown: Shown) => Effect.Effect<void>) 
 				}).pipe(Effect.orDie),
 			send: (message) => app.send(message),
 		})
-	}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
+	}).pipe(Effect.provide(NativeHost.layerTest()), Effect.scoped, Effect.runPromise)
 
 for (const [host, show] of [["web", onWeb], ["native", onNative]] as const)
 	describe.each(Object.entries(screens))(`h.lazy rows in %s on ${host}`, (_name, component) => {

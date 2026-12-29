@@ -6,10 +6,10 @@ import { WebHost } from "@mapletechlabs/tessera/web/host"
 import {
 	alpha,
 	composeStyles,
-	createEngine,
+	StyleEngine,
 	createStyles,
-	createTheme,
-	defineTokens,
+	Theme,
+	Tokens,
 	dynamic,
 	mix,
 	neg,
@@ -24,7 +24,7 @@ import { getDocumentStyleSheet, WEB_BUCKET_COUNT } from "@mapletechlabs/tessera/
 import { Effect, Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
-const t = defineTokens({
+const t = Tokens.make({
 	palette: { white: "#ffffff", black: "#000000", purple: "#6938ef" },
 	space: { 0: 0, 1: 4, 2: 8, 4: 16 },
 	radius: { sm: 4, lg: 12, full: 9999 },
@@ -58,7 +58,7 @@ const t = defineTokens({
 
 describe("Unified Tamagui + StyleX styling engine", () => {
 	it("expands shorthands to canonical longhands with intra-object and cross-style precedence", () => {
-		const engine = createEngine(t)
+		const engine = StyleEngine.make(t)
 		const a = style({ paddingStart: t.space[4], padding: t.space[1] })
 		// Intra-object: edge > all
 		expect(engine.resolve(a)).toMatchObject({
@@ -84,7 +84,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("handles explicit null clears across composed styles and interaction states", () => {
-		const engine = createEngine(t)
+		const engine = StyleEngine.make(t)
 		const capped = style({
 			maxWidth: 200,
 			material: t.material.glass,
@@ -112,9 +112,9 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("evaluates sparse delta themes, parent inheritance, and transitive derived colors", () => {
-		const dense = createTheme(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
+		const dense = Theme.make(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
 		const branded = dense.extend({ name: "branded", color: { fg: "#0000ff" } })
-		const engine = createEngine(t)
+		const engine = StyleEngine.make(t)
 
 		const s = style({
 			paddingX: t.space[2],
@@ -141,7 +141,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("supports Tamagui variants + compoundVariants with memoized identity and named group states", () => {
-		const engine = createEngine(t)
+		const engine = StyleEngine.make(t)
 		const btn = variants({
 			base: { paddingX: t.space[2], radius: t.radius.sm },
 			variants: {
@@ -176,7 +176,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("preserves radiusScale pill invariant (radii >= 9999 never scale) and reports inspect() trace", () => {
-		const engine = createEngine(t).withOverrides({ radiusScale: 1.5 })
+		const engine = StyleEngine.make(t).withOverrides({ radiusScale: 1.5 })
 		const s = style({ radiusTopStart: t.radius.lg, radiusBottomEnd: t.radius.full, hover: { opacity: 0.8 } })
 		const inspection = engine.inspect(s, { states: ["hover"] })
 		expect(inspection.style.radiusTopStart).toBe(18)
@@ -187,7 +187,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("accumulates token validation errors via Result without throwing", () => {
-		const bad = defineTokens({
+		const bad = Tokens.make({
 			space: { broken: Number.NaN },
 			weight: { fractional: 400.5 },
 		})
@@ -203,7 +203,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 			card: { layout: "row", gap: t.space[2], padding: t.space[4], background: t.color.bg },
 			bar: dynamic((pct: number) => ({ width: `${pct}%`, opacity: pct / 100 })),
 		})
-		const dense = createTheme(t, { name: "dense", space: { 4: 10 } })
+		const dense = Theme.make(t, { name: "dense", space: { 4: 10 } })
 		const Msg = UiSchema.TaggedEnum({ Set: { pct: Schema.Number } })
 		const App = screen({
 			name: "StyledWeb",
@@ -243,7 +243,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("lazily publishes WireTheme on NativeHost #root and replays it on resync()", async () => {
-		const dense = createTheme(t, { name: "dense", space: { 2: 5 } })
+		const dense = Theme.make(t, { name: "dense", space: { 2: 5 } })
 		const boxStyle = style({ paddingX: t.space[2], background: t.color.primary })
 		const Msg = UiSchema.TaggedEnum({ Noop: {} })
 		const App = screen({
@@ -279,11 +279,11 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 			const resetBatch = after.at(-1)!
 			expect(resetBatch.reset).toBe(true)
 			expect(resetBatch.ops.some((op) => op[0] === "props" && op[1] === 0 && "$themes" in op[2])).toBe(true)
-		}).pipe(Effect.provide(NativeHost.testLayer()), Effect.scoped, Effect.runPromise)
+		}).pipe(Effect.provide(NativeHost.layerTest()), Effect.scoped, Effect.runPromise)
 	})
 
 	it("preserves exact left-to-right precedence across static and dynamic styles, with state tiers beating dynamic", () => {
-		const engine = createEngine(t)
+		const engine = StyleEngine.make(t)
 		const base = style({ opacity: 0.2, width: 100, disabled: { opacity: 0.5 } })
 		const setDyn = dynamic((opacity: number, width: number) => ({ opacity, width }))
 		const override = style({ width: 300 })
@@ -295,9 +295,9 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 		expect(engine.resolve(merged, { states: ["disabled"] })).toMatchObject({ width: 300, opacity: 0.5 })
 	})
 
-	it("supports createTheme callbacks, colorScheme: 'dark', and nested compact/regular x light/dark + spring()", () => {
-		const engine = createEngine(t)
-		const darkBrand = createTheme(t, (tok, p) => ({
+	it("supports Theme.make callbacks, colorScheme: 'dark', and nested compact/regular x light/dark + spring()", () => {
+		const engine = StyleEngine.make(t)
+		const darkBrand = Theme.make(t, (tok, p) => ({
 			name: "dark-brand",
 			colorScheme: "dark",
 			color: { primary: p.white, fgSubtle: alpha(tok.color.fg, 0.25) },
@@ -335,7 +335,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("supports existing Styles, numeric keys, array matching, and explicit false matching in variants()", () => {
-		const engine = createEngine(t)
+		const engine = StyleEngine.make(t)
 		const pillBase = style({ radius: t.radius.sm })
 		const chip = variants({
 			base: pillBase,
@@ -364,7 +364,7 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 	})
 
 	it("merges chained withOverrides, respects forced theme.colorScheme in symbolic mode, and supports spring() shorthand + group(undefined)", () => {
-		const merged = createEngine(t)
+		const merged = StyleEngine.make(t)
 			.withOverrides({ radiusScale: 1.5 })
 			.withOverrides({ palette: { purple: "#123456" } })
 		const probe = style({
@@ -383,8 +383,8 @@ describe("Unified Tamagui + StyleX styling engine", () => {
 		expect(res.scale).toBe(0.96)
 
 		// Symbolic mode locks to dark when theme forces `colorScheme: "dark"`
-		const darkTheme = createTheme(t, { name: "forced-dark", colorScheme: "dark" })
-		const sym = createEngine(t, { colorMode: "symbolic" })
+		const darkTheme = Theme.make(t, { name: "forced-dark", colorScheme: "dark" })
+		const sym = StyleEngine.make(t, { colorMode: "symbolic" })
 		expect(sym.resolveColor("bg")).toMatchObject({
 			kind: "themed",
 			light: { kind: "rgba", hex: "#ffffffff" },

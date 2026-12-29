@@ -72,7 +72,7 @@ export const buildDocsOverview = (notices: string): string => {
 	<div data-ts="box" class="${cls(kitStyles.card)}">
 		<span class="mono-pill" style="align-self:flex-start">03 · Token-Closed</span>
 		<span data-ts="text" class="${cls(kitStyles.text({ role: "title" }))}">Strict DesignSystem Parity</span>
-		<span data-ts="text" class="${cls(kitStyles.text({ role: "body", tone: "muted" }))}">Enforce closed tokens, named scales, and layout-only overrides with <code class="ic">createDesignSystem</code> across CSS, Swift 6, JSON v4, and Rune GPU.</span>
+		<span data-ts="text" class="${cls(kitStyles.text({ role: "body", tone: "muted" }))}">Enforce closed tokens, named scales, and layout-only overrides with <code class="ic">DesignSystem.make</code> across CSS, Swift 6, JSON v4, and Rune GPU.</span>
 	</div>
 </div>`,
 	)
@@ -170,11 +170,11 @@ struct PreferencesRoot: View {
 			["Import Subpath", "Purpose", "Key Exports"],
 			[
 				[inlineCode("@mapletechlabs/tessera"), "Core primitives & composition", "`component`, `screen`, `bindDesignSystem`, `extendPrimitives`, `defineVocabulary`"],
-				[inlineCode("@mapletechlabs/tessera/style"), "Tamagui × StyleX & strict DS engine", "`defineTokens`, `createDesignSystem`, `createTheme`, `style`, `variants`, `dynamic`, `createStyles`"],
-				[inlineCode("@mapletechlabs/tessera/web/host"), "Web DOM & shared `WebStyleSheet` host", "`WebHost.layer({ designSystem? })` + `/web/primitives` (`extendWebPrimitives`)"],
-				[inlineCode("@mapletechlabs/tessera/native/host"), "Wire native bridge for SwiftUI", "`NativeHost`, `NativeTransport`, `nativeCapabilitiesLayer` + Swift `Sources/Tessera`"],
+				[inlineCode("@mapletechlabs/tessera/style"), "Tamagui × StyleX & strict DS engine", "`Tokens.make`, `DesignSystem.make`, `Theme.make`, `style`, `variants`, `dynamic`, `createStyles`"],
+				[inlineCode("@mapletechlabs/tessera/web/host"), "Web DOM & shared `WebStyleSheet` host", "`WebHost.layer({ designSystem? })` + `/web/primitives` (`WebPrimitives.layerExtend`)"],
+				[inlineCode("@mapletechlabs/tessera/native/host"), "Wire native bridge for SwiftUI", "`NativeHost`, `NativeTransport`, `NativeCapabilities.layer` + Swift `Sources/Tessera`"],
 				[inlineCode("@mapletechlabs/tessera/host"), "Hosts for other platforms", "`Host`, `RemoteHost`, `HostElement`, `HostStyle`"],
-				[inlineCode("@mapletechlabs/tessera/{css,swift,json,rune}"), "Static compilers & GPU adapter", "`generateCss`, `generateSwift`, `generateJson`, `readJson`, `bindRune`"],
+				[inlineCode("@mapletechlabs/tessera/{css,swift,json,rune}"), "Static compilers & GPU adapter", "`compileCss`, `compileSwift`, `compileJson`, `readJson`, `bindRune`"],
 				[inlineCode("@mapletechlabs/tessera/kit"), "Tessera Kit controls", "`Button`, `Badge`, `Alert`, `Switch`, `Input`, `RadioGroup`, `Dialog`, `Sheet`, `Menu`, `Tabs`, `kitComponent`"],
 				[inlineCode("@mapletechlabs/tessera/kit/style"), "The kit's design system", "`kit`, `kitTokens`, `kitThemes`, `kitStyles`, `kitLayouts`"],
 			],
@@ -198,8 +198,8 @@ bun run docs         # builds static docs site into docs/site/out/`,
 		`<div class="two-col">
 	${linkCard("primitives.html", "Primitives & Builders API", "Every prop & event on h.box, h.text, h.pressable, h.image, h.input, InputState & TesseraCommand.", "API Reference")}
 	${linkCard("style-reference.html", "Style Properties Reference", "Exhaustive tables for StyleDeclarations, condition blocks, helpers, StyleEngine & errors.", "API Reference")}
-	${linkCard("design-system.html", "Strict Design Systems", "Lock down tokens, scales & layout-only overrides with createDesignSystem.", "Docs")}
-	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire", "WebHost.layer, extendWebPrimitives, NativeHost, Wire opcodes & NativeTestHarness.", "API Reference")}
+	${linkCard("design-system.html", "Strict Design Systems", "Lock down tokens, scales & layout-only overrides with DesignSystem.make.", "Docs")}
+	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire", "WebHost.layer, WebPrimitives.layerExtend, NativeHost, Wire opcodes & NativeTestHarness.", "API Reference")}
 	${linkCard("host-mapping.html", "Native Controls", "Draw a control with SwiftUI on an iPhone, and add elements of your own to either host.", "Docs")}
 	${linkCard("kit/index.html", "Tessera Kit", "Interactive previews, props tables & live kit.createTheme(...) presets for every control.", "Components")}
 </div>`,

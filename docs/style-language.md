@@ -5,10 +5,10 @@ Tessera's styling API combines **StyleX** (typed token references, deterministic
 There is no global style registry, no `pack` step, and no build plugin required. Define tokens once, author local styles right next to your views, and attach them with `.style(...)`, `.theme(...)`, and `.group(...)`.
 
 ```ts
-import { alpha, createStyles, createTheme, defineTokens, dynamic, variants } from "@mapletechlabs/tessera/style"
+import { alpha, createStyles, Theme, Tokens, dynamic, variants } from "@mapletechlabs/tessera/style"
 
 // 1. Define tokens once (use `.extend((t, p) => ...)` for derived semantic tokens)
-const t = defineTokens({
+const t = Tokens.make({
   palette: { white: "#ffffff", purple600: "#6938ef" },
   space: { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16 },
   radius: { sm: 4, lg: 8, full: 9999 },
@@ -34,7 +34,7 @@ const t = defineTokens({
   }))
 
 // 2. Define sparse delta themes (derived tokens recompute transitively)
-const dense = createTheme(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
+const dense = Theme.make(t, { name: "dense", space: { 2: 5 }, duration: { fast: 75 } })
 
 // 3. Author co-located styles (`style` = always value, `variants` = always callable, `dynamic` = runtime values)
 const s = createStyles({
@@ -91,8 +91,8 @@ h.box
 
 | Function | Returns | Purpose |
 | --- | --- | --- |
-| `defineTokens(defs)` + `.extend((t, p) => ...)` | `TokenSystem<S>` | Typed token references (`t.color.primary`, `t.space[2]`, `t.material.floating`). Bare numbers are always logical px; `"62%"` is always a percent. |
-| `createTheme(base, overrides \| (t, p) => overrides)` | `Theme<S>` | Sparse delta theme overrides (object or callback with palette access, nestable, extendable via `.extend(...)`, transitively recomputes derived `color`/`material`/`shadow`). |
+| `Tokens.make(defs)` + `.extend((t, p) => ...)` | `TokenSystem<S>` | Typed token references (`t.color.primary`, `t.space[2]`, `t.material.floating`). Bare numbers are always logical px; `"62%"` is always a percent. |
+| `Theme.make(base, overrides \| (t, p) => overrides)` | `Theme<S>` | Sparse delta theme overrides (object or callback with palette access, nestable, extendable via `.extend(...)`, transitively recomputes derived `color`/`material`/`shadow`). |
 | `style(def)` | `Style` | Always returns an immutable, normalized style value. It is worked out on first use; in development also as it is defined, so a mistake shows where it was made. The definition must not change afterwards. |
 | `variants(def)` | `(props?) => Style` | Always returns a memoized callable supporting `base`, `variants`, `defaultVariants`, `compoundVariants`, and `VariantProps<typeof fn>`. |
 | `dynamic(fn)` | `(...args) => Style` | Runtime-computed values (progress widths, virtual scroll offsets) applied via inline CSS variables on Web (zero CSS rule leaks) and directly on SwiftUI. |
@@ -126,8 +126,8 @@ Every host uses the same canonical tier order:
 ## Cross-platform hosts & static compilers
 
 - **Web runtime (`WebHost.layer()`)**: Zero build step. Acquires a `Scope`-managed set of fixed ordered `<style data-ts-bucket="...">` tags, injects deterministic FNV-1a32 atomic classes (a full bucket continues in `<style data-ts-bucket-part="...">` tags right after it), and cleans up automatically when the `Scope` closes.
-- **Static CSS (`@mapletechlabs/tessera/css`)**: `generateCss({ tokens, themes, styles, layers })` (and sync `compileCssResult`) emits byte-identical atomic classes and CSS custom properties.
+- **Static CSS (`@mapletechlabs/tessera/css`)**: `compileCss({ tokens, themes, styles, layers })` (and sync `compileCssResult`) emits byte-identical atomic classes and CSS custom properties.
 - **SwiftUI runtime (`NativeHost` + `Sources/Tessera`)**: `NativeHost` lazily registers pre-resolved `WireTheme` tables on `#root` (replayed on `resync()`) and sends `props.style` (the number of a style that is sent once) + `props.theme` + `props.group`. Swift resolves each style once for each theme, scheme and state it is shown in.
-- **Static Swift 6 (`@mapletechlabs/tessera/swift`)**: `generateSwift({ tokens, themes, namespace })` emits self-contained SwiftUI `ShapeStyle` / `Color.Resolved` tokens and scoped theme lookups for macOS 14+ and iOS 17+.
-- **JSON v4 (`@mapletechlabs/tessera/json`)**: `generateJson(...)` and strict `readJson(...)` (`kind: "tessera.style"`, `version: 4`).
-- **Rune GPU (`@mapletechlabs/tessera/rune`)**: Pass `{ colorMode: "symbolic" }` to `createEngine(tokens, { colorMode: "symbolic" })` and bind with `bindRune(engine)` for persistent `DerivedRunePalette` O(1) live theme dragging via named `hostColor` channels and `hostScheme`.
+- **Static Swift 6 (`@mapletechlabs/tessera/swift`)**: `compileSwift({ tokens, themes, namespace })` emits self-contained SwiftUI `ShapeStyle` / `Color.Resolved` tokens and scoped theme lookups for macOS 14+ and iOS 17+.
+- **JSON v4 (`@mapletechlabs/tessera/json`)**: `compileJson(...)` and strict `readJson(...)` (`kind: "tessera.style"`, `version: 4`).
+- **Rune GPU (`@mapletechlabs/tessera/rune`)**: Pass `{ colorMode: "symbolic" }` to `StyleEngine.make(tokens, { colorMode: "symbolic" })` and bind with `bindRune(engine)` for persistent `DerivedRunePalette` O(1) live theme dragging via named `hostColor` channels and `hostScheme`.

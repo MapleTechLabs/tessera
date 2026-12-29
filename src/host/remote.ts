@@ -154,6 +154,6 @@ export class RemoteHost extends Context.Service<RemoteHost, RemoteHostShape>()("
 		})
 
 	/** `RemoteHost` with all that `Renderer.mount` needs. */
-	static layer = (options: RemoteHostOptions): Layer.Layer<RemoteHost | Renderer.Renderer | Tessera.Host> =>
+	static layer = (options: RemoteHostOptions): Layer.Layer<RemoteHost | Renderer.Renderer | Tessera.ElementCommands> =>
 		Layer.effectContext(Effect.map(RemoteHost.make(options), (host) => Context.add(host.context, RemoteHost, host)))
 }

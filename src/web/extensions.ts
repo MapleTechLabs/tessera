@@ -141,7 +141,7 @@ const makeRegistryFromMap = (registry: ReadonlyMap<string, WebExtension<any>>): 
 
 export const emptyWebExtensions: WebExtensionsRegistry = makeRegistryFromMap(new Map())
 
-export const WebExtensions = Context.Reference<WebExtensionsRegistry>(
+const Extensions = Context.Reference<WebExtensionsRegistry>(
 	"@mapletechlabs/tessera/WebExtensions",
 	{
 		defaultValue: () => emptyWebExtensions,
@@ -164,12 +164,12 @@ export const makeWebExtensions = (
 	})
 
 /** Layer providing `WebExtensions` (and optionally validating against `declared` extensions at startup). */
-export const webExtensionsLayer = (
+const layer = (
 	bindings: ReadonlyArray<WebExtensionBinding>,
 	options?: { readonly declared?: ReadonlyArray<Tessera.AnyExtension> },
 ): Layer.Layer<never, DuplicateWebExtensionError | MissingWebExtensionsError> =>
 	Layer.effect(
-		WebExtensions,
+		Extensions,
 		Effect.gen(function* () {
 			const registry = yield* makeWebExtensions(bindings)
 			if (options?.declared) {
@@ -183,6 +183,8 @@ export const webExtensionsLayer = (
 			return registry
 		}),
 	)
+
+export const WebExtensions = Object.assign(Extensions, { layer })
 
 /** Check that all declared web extensions are registered in the current `WebExtensions` context. */
 export const validateWebExtensions = (

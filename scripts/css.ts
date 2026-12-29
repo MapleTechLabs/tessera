@@ -18,7 +18,7 @@ import {
 	type CompiledAtom,
 } from "../src/style/webCompiler.ts"
 
-export interface GenerateCssOptions {
+export interface CompileCssOptions {
 	readonly tokens: TokenSystem<any>
 	readonly themes?: readonly AnyTheme[] | undefined
 	readonly styles?: readonly StyleCollectionItem[] | undefined
@@ -62,7 +62,7 @@ const hasAnyDynamic = (items: readonly StyleCollectionItem[] | undefined): boole
 }
 
 /** Pure synchronous CSS compilation returning `Result<string, StyleValidationError>`. */
-export const compileCssResult = (options: GenerateCssOptions): Result.Result<string, StyleValidationError> => {
+export const compileCssResult = (options: CompileCssOptions): Result.Result<string, StyleValidationError> => {
 	const data = getTokenData(options.tokens)
 	const issues: StyleIssue[] = [...validateTokenData(data)]
 	const themeDatas = (options.themes ?? []).map((t) => getThemeData(t))
@@ -124,6 +124,6 @@ export const compileCssResult = (options: GenerateCssOptions): Result.Result<str
 }
 
 /** Effect-wrapped static CSS generator. */
-export const generateCss = (
-	options: GenerateCssOptions,
+export const compileCss = (
+	options: CompileCssOptions,
 ): Effect.Effect<string, StyleValidationError> => Effect.fromResult(compileCssResult(options))

@@ -1,7 +1,7 @@
 /**
  * Public consumer type & `.d.ts` emit portability tests (`tsconfig.sheets.json`).
  * Verifies:
- * - Zero TS7056 blowup on multi-stage `defineTokens(...).extend(...)`
+ * - Zero TS7056 blowup on multi-stage `Tokens.make(...).extend(...)`
  * - Zero TS4023 private symbol leaks on exported tokens/themes/styles
  * - `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` friendliness
  * - Strict RGBA vs `{ colorMode: "symbolic" }` enforcement at the Rune boundary
@@ -10,30 +10,29 @@
 import {
 	alpha,
 	composeStyles,
-	createEngine,
+	StyleEngine,
 	createStyles,
-	createTheme,
-	defineTokens,
+	Theme,
+	Tokens,
 	dynamic,
 	mix,
 	neg,
 	offset,
 	style,
 	variants,
-	type CreateEngineOptions,
-	type StyleEngine,
+	type StyleEngineOptions,
 	type VariantProps,
 } from "@mapletechlabs/tessera/style"
 import { bindRune } from "@mapletechlabs/tessera/rune"
-import { compileCssResult, generateCss } from "@mapletechlabs/tessera/css"
-import { compileJsonResult, generateJson, readJson } from "@mapletechlabs/tessera/json"
-import { compileSwiftResult, generateSwift } from "@mapletechlabs/tessera/swift"
+import { compileCssResult, compileCss } from "@mapletechlabs/tessera/css"
+import { compileJsonResult, compileJson, readJson } from "@mapletechlabs/tessera/json"
+import { compileSwiftResult, compileSwift } from "@mapletechlabs/tessera/swift"
 import { screen } from "@mapletechlabs/tessera"
 import { UiSchema } from "@effect/ui"
 import { kit, kitStyles, kitThemes, kitTokens } from "@mapletechlabs/tessera/kit/style"
 import { Effect, Schema } from "effect"
 
-export const customTokens = defineTokens({
+export const customTokens = Tokens.make({
 	palette: { white: "#ffffff", slate900: "#0f172a" },
 	hostColor: {
 		ink: { light: "#18181b", dark: "#fafafa", cssVar: "--ink" },
@@ -65,14 +64,14 @@ export const customTokens = defineTokens({
 	}))
 
 // Numeric space keys (`0`, `2`, `"0.5"`) survive `noUncheckedIndexedAccess` cleanly!
-export const dense = createTheme(customTokens, {
+export const dense = Theme.make(customTokens, {
 	name: "dense",
 	colorScheme: customTokens.hostScheme.bar,
 	space: { 2: 5 },
 	duration: { fast: 75 },
 })
 
-export const denseCallback = createTheme(customTokens, (t, p) => ({
+export const denseCallback = Theme.make(customTokens, (t, p) => ({
 	name: "dense-cb",
 	color: { bg: { light: p.white, dark: p.slate900 }, fgSubtle: alpha(t.color.fg, 0.2) },
 }))
@@ -126,8 +125,8 @@ export const composed = composeStyles(
 )
 
 // Pure synchronous engine & Rune binding
-export const rgbaEngine = createEngine(customTokens)
-export const symbolicEngine = createEngine(customTokens, { colorMode: "symbolic" })
+export const rgbaEngine = StyleEngine.make(customTokens)
+export const symbolicEngine = StyleEngine.make(customTokens, { colorMode: "symbolic" })
 export const rune = bindRune(symbolicEngine)
 export const runeAttrs = rune.current(composed, { theme: dense })
 
@@ -139,33 +138,33 @@ export const cssRes = compileCssResult({
 })
 export const swiftRes = compileSwiftResult({ tokens: kitTokens, themes: [kitThemes.compact] })
 export const jsonRes = compileJsonResult({ tokens: kitTokens, themes: [kitThemes.compact] })
-export const cssEff = Effect.runSync(generateCss({ tokens: kitTokens }))
-export const swiftEff = Effect.runSync(generateSwift({ tokens: kitTokens }))
-export const jsonRoundtrip = Effect.runSync(generateJson({ tokens: kitTokens }).pipe(Effect.flatMap(readJson)))
+export const cssEff = Effect.runSync(compileCss({ tokens: kitTokens }))
+export const swiftEff = Effect.runSync(compileSwift({ tokens: kitTokens }))
+export const jsonRoundtrip = Effect.runSync(compileJson({ tokens: kitTokens }).pipe(Effect.flatMap(readJson)))
 
 // ---------------------------------------------------------------------------
 // Negative type tests (@ts-expect-error)
 // ---------------------------------------------------------------------------
 
 // @ts-expect-error Rune strictly requires `{ colorMode: "symbolic" }`
-bindRune(createEngine(customTokens))
+bindRune(StyleEngine.make(customTokens))
 
 // @ts-expect-error Contextual typing must not silently flip default RGBA to symbolic
-const implicitSymbolic: StyleEngine<any, "symbolic"> = createEngine(customTokens)
+const implicitSymbolic: StyleEngine<any, "symbolic"> = StyleEngine.make(customTokens)
 void implicitSymbolic
 
 declare const maybeSymbolic: { colorMode?: "symbolic" }
 // @ts-expect-error Optional colorMode cannot satisfy symbolic requirement
-bindRune(createEngine(customTokens, maybeSymbolic))
+bindRune(StyleEngine.make(customTokens, maybeSymbolic))
 
 // @ts-expect-error Symbolic options require explicit colorMode
-const missingMode: CreateEngineOptions<"symbolic"> = {}
+const missingMode: StyleEngineOptions<"symbolic"> = {}
 void missingMode
 
 // @ts-expect-error Cannot pass space token into background
 style({ background: customTokens.space[2] })
 
-// Palette tokens are strictly private to `.extend()` / `createTheme()`
+// Palette tokens are strictly private to `.extend()` / `Theme.make()`
 customTokens.extend((_t, p) => {
 	// @ts-expect-error Cannot pass raw palette TokenRef directly into `style()`
 	style({ background: p.white })
@@ -185,10 +184,10 @@ sheet.button({ intent: "danger" })
 composeStyles(sheet.button)
 
 // @ts-expect-error Theme name cannot be empty string
-createTheme(customTokens, { name: "" })
+Theme.make(customTokens, { name: "" })
 
-// @ts-expect-error Unknown space token in createTheme override
-createTheme(customTokens, { space: { nonexistent: 10 } })
+// @ts-expect-error Unknown space token in Theme.make override
+Theme.make(customTokens, { space: { nonexistent: 10 } })
 
 // @ts-expect-error Direct resolveColor is closed to schema's color keys
 rgbaEngine.resolveColor("misspelled")

@@ -7,6 +7,7 @@
  * - `createStyles(map)` → Co-located stylesheet accepting static style defs, `variants(...)`, and `dynamic(...)`.
  * - `composeStyles(...)` → Deterministic left-to-right longhand merge, interned via WeakMap trie (`===` hit!).
  */
+import { Schema } from "effect"
 import { getTokenRefOwner, type TokenSystemData } from "./tokens.ts"
 import {
 	hashString,
@@ -482,6 +483,19 @@ const styleSystemMap = new WeakMap<Style, object>()
 
 /** Internal WeakSet marking styles created exclusively as layout-only overrides (`ds.layout(...)`). */
 const layoutStyleSet = new WeakSet<Style>()
+
+/** Effect `Schema` for passing a strict compiled `Style` through `@effect/ui` component props. */
+export const Style: Schema.declare<Style> = Schema.declare(isStyle)
+
+/** Effect `Schema` for passing a composable `StyleInput` through `@effect/ui` component props. */
+export const StyleInput: Schema.declare<StyleInput> = Schema.declare(isStyleInput)
+
+/** What a `group` prop takes. */
+export type GroupInput = string | boolean | null | undefined
+/** Effect `Schema` for passing an interaction group through `@effect/ui` component props. */
+export const GroupInput: Schema.declare<GroupInput> = Schema.declare(
+	(u): u is GroupInput => u === undefined || u === null || typeof u === "boolean" || typeof u === "string",
+)
 
 export const registerStyleSystem = (s: Style, systemTag: object): void => {
 	styleSystemMap.set(s, systemTag)

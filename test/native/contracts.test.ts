@@ -4,7 +4,7 @@ import { WIRE_VERSION as v, type Batch } from "@mapletechlabs/tessera/native/wir
 import { Duration, Effect, Exit, Fiber, Layer, Result, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { expect, it, vi } from "vitest"
-import { type AnyExtension, CommandTimeout, extension, Host } from "@mapletechlabs/tessera"
+import { type AnyExtension, CommandTimeout, extension, ElementCommands } from "@mapletechlabs/tessera"
 import { linkExtensions } from "@mapletechlabs/tessera/native/capabilities"
 import { NativeHost, NativeTestHarness, NativeTransport } from "@mapletechlabs/tessera/native/host"
 import { nativeHostLayer, nativeHostTestLayer } from "./app.ts"
@@ -78,7 +78,7 @@ it("keeps a composed grapheme when clearing an obsolete prefix", () => {
 
 it("sends nothing of a tree the host refuses, and recovers with a full one", async () => {
 	const send = vi.fn()
-	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.make(send)))
+	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.layer(send)))
 	await Effect.gen(function* () {
 		const n = yield* NativeHost
 		const field = n.host.createElement("ts:textField", {})
@@ -126,11 +126,11 @@ it.each([
 ] as const)("checks the observed scroll receipt (%s, %j)", async (ok, result, expected) => {
 	let replyHandler: ((batch: Batch) => void) | undefined
 	const layer = nativeHostLayer().pipe(
-		Layer.provide(NativeTransport.make((batch) => replyHandler?.(batch))),
+		Layer.provide(NativeTransport.layer((batch) => replyHandler?.(batch))),
 	)
 	await Effect.gen(function* () {
 		const native = yield* NativeHost
-		const host = yield* Host
+		const host = yield* ElementCommands
 		replyHandler = (batch) => {
 			for (const op of batch.ops)
 				if (op[0] === "command")
@@ -179,11 +179,11 @@ it.each([
 ] as const)("requires the focused editor to confirm its selection %j", async (result, expected) => {
 	let replyHandler: ((batch: Batch) => void) | undefined
 	const layer = nativeHostLayer().pipe(
-		Layer.provide(NativeTransport.make((batch) => replyHandler?.(batch))),
+		Layer.provide(NativeTransport.layer((batch) => replyHandler?.(batch))),
 	)
 	await Effect.gen(function* () {
 		const native = yield* NativeHost
-		const host = yield* Host
+		const host = yield* ElementCommands
 		replyHandler = (batch) => {
 			for (const op of batch.ops)
 				if (op[0] === "command")
@@ -233,11 +233,11 @@ it.each([
 ] as const)("checks focus against responder readback (%s, %j)", async (desired, receipt, expected) => {
 	let replyHandler: ((batch: Batch) => void) | undefined
 	const layer = nativeHostLayer().pipe(
-		Layer.provide(NativeTransport.make((batch) => replyHandler?.(batch))),
+		Layer.provide(NativeTransport.layer((batch) => replyHandler?.(batch))),
 	)
 	await Effect.gen(function* () {
 		const native = yield* NativeHost
-		const host = yield* Host
+		const host = yield* ElementCommands
 		replyHandler = (batch) => {
 			for (const op of batch.ops)
 				if (op[0] === "command") {
@@ -263,7 +263,7 @@ it.each([
 it("honors CommandTimeout via Context.Reference and TestClock without wall-clock sleeps", async () => {
 	await Effect.gen(function* () {
 		const native = yield* NativeHost
-		const host = yield* Host
+		const host = yield* ElementCommands
 		const field = native.host.createElement("ts:textField", {})
 		native.host.insertBefore(native.container, field, undefined)
 		const fiber = yield* Effect.forkChild(
@@ -299,10 +299,10 @@ it("honors CommandTimeout via Context.Reference and TestClock without wall-clock
 
 it("a second failed reset settles the queued command and still requires a full recovery", async () => {
 	const send = vi.fn()
-	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.make(send)))
+	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.layer(send)))
 	await Effect.gen(function* () {
 		const n = yield* NativeHost
-		const host = yield* Host
+		const host = yield* ElementCommands
 		const button = n.host.createElement("ts:button", {})
 		n.host.insertBefore(n.container, button, undefined)
 		n.host.commit?.()

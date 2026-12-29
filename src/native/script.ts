@@ -9,7 +9,7 @@
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { bridge, missingGlobals } from "./bridge.ts"
-import { type NativeCapabilitiesOptions, nativeCapabilitiesLayer } from "./capabilities.ts"
+import { type NativeCapabilitiesOptions, NativeCapabilities } from "./capabilities.ts"
 import { controls } from "./controls.ts"
 import { NativeHost, NativeTransport } from "./host.ts"
 import { navigation } from "./navigation.ts"
@@ -74,7 +74,7 @@ export const layerScriptHost = ({ onDraw, definitions, ...options }: ScriptHostO
 	checkGlobals()
 	return NativeHost.layer.pipe(
 		Layer.provide(
-			NativeTransport.make(
+			NativeTransport.layer(
 				(batch) => {
 					onDraw?.()
 					bridge().post(JSON.stringify(batch))
@@ -82,7 +82,7 @@ export const layerScriptHost = ({ onDraw, definitions, ...options }: ScriptHostO
 				{ later: whenComputed },
 			),
 		),
-		Layer.provide(nativeCapabilitiesLayer({ ...options, definitions: { ...drawn, ...definitions } })),
+		Layer.provide(NativeCapabilities.layer({ ...options, definitions: { ...drawn, ...definitions } })),
 	)
 }
 

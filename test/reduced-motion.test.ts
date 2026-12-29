@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { compileCssResult } from "@mapletechlabs/tessera/css"
-import { createTheme, defineTokens, type AnyTheme } from "@mapletechlabs/tessera/style"
+import { Theme, Tokens, type AnyTheme } from "@mapletechlabs/tessera/style"
 import { getTokenData } from "@mapletechlabs/tessera/style/internal"
 import { createWebStyleSheet } from "@mapletechlabs/tessera/style/web"
 import { Result } from "effect"
@@ -8,21 +8,21 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { kitThemes, kitTokens } from "../src/kit/style/index.ts"
 
 const define = (reducedMotion: "instant" | "none") =>
-	defineTokens({
+	Tokens.make({
 		palette: { white: "#ffffff", black: "#000000" },
 		duration: { fast: 150, slow: 300 },
 		reducedMotion,
 	}).extend((_, p) => ({ color: { bg: { light: p.white, dark: p.black } } }))
 
 const themesOf = (tokens: ReturnType<typeof define>) => {
-	const plain = createTheme(tokens, { name: "plain", duration: { fast: 75 } })
+	const plain = Theme.make(tokens, { name: "plain", duration: { fast: 75 } })
 	return {
 		plain,
 		child: plain.extend({ name: "child", color: { bg: "#ff0000" } }),
-		light: createTheme(tokens, { name: "light", colorScheme: "light", duration: { fast: 75 } }),
-		dark: createTheme(tokens, { name: "dark", colorScheme: "dark", duration: { fast: 75 } }),
+		light: Theme.make(tokens, { name: "light", colorScheme: "light", duration: { fast: 75 } }),
+		dark: Theme.make(tokens, { name: "dark", colorScheme: "dark", duration: { fast: 75 } }),
 		// Sets no durations, so it keeps those around it.
-		bareLight: createTheme(tokens, { name: "bare-light", colorScheme: "light" }),
+		bareLight: Theme.make(tokens, { name: "bare-light", colorScheme: "light" }),
 	}
 }
 

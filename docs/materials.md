@@ -5,7 +5,7 @@ A material selects translucent backdrop paint for an element. The kit has `kitTo
 ```ts
 import { kitTokens } from "@mapletechlabs/tessera/kit/style"
 import { bindRune } from "@mapletechlabs/tessera/rune"
-import { createEngine, createStyles, createTheme } from "@mapletechlabs/tessera/style"
+import { StyleEngine, createStyles, Theme } from "@mapletechlabs/tessera/style"
 
 const t = kitTokens
 
@@ -16,21 +16,21 @@ const workspace = createStyles({
 	find: { material: t.material.popover, radius: t.radius.full },
 })
 
-const compact = createTheme(t, {
+const compact = Theme.make(t, {
 	name: "compact",
 	material: {
 		popover: { kind: "glass", variant: "clear", fallback: t.color.card },
 	},
 })
 
-const symbolic = createEngine(t, { colorMode: "symbolic" })
+const symbolic = StyleEngine.make(t, { colorMode: "symbolic" })
 const rune = bindRune(symbolic, { glass: true })
 const panelAttrs = rune.current(workspace.menuPanel, { theme: compact })
 ```
 
 Attach the style to any element with `.style(workspace.menuPanel)` and scope overrides with `.theme(compact)`.
 
-Define additional keys under `material` in `defineTokens(...)` / `.extend((t, p) => ...)`. Each value specifies `kind: "glass"`, `variant: "regular" | "clear" | "tinted"`, a `fallback` color, and an optional `tint` color. Use an opaque `fallback` color for Reduce Transparency. A composed style or state block can switch material tokens or set `material: null` to clear the material and reveal the cascaded solid `background`.
+Define additional keys under `material` in `Tokens.make(...)` / `.extend((t, p) => ...)`. Each value specifies `kind: "glass"`, `variant: "regular" | "clear" | "tinted"`, a `fallback` color, and an optional `tint` color. Use an opaque `fallback` color for Reduce Transparency. A composed style or state block can switch material tokens or set `material: null` to clear the material and reveal the cascaded solid `background`.
 
 ## Renderer contract
 

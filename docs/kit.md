@@ -7,7 +7,7 @@ Ready-made controls and their design system, at `@mapletechlabs/tessera/kit`. Wr
 - **Strict token-closed `DesignSystem<"tessera-kit">`** (`kit`, `kitTokens`, `kitThemes`, `kitStyles`, `kitLayouts`):
   - High-contrast neutral primary (`neutral-800` light / `neutral-100` dark), translucent opaque borders (`black/8%` / `white/6%`), crisp layered inset+drop shadows, frosted glass materials, and semantic ramps (`destructive`, `info`, `success`, `warning`).
   - Responsive `compact` (mobile/touch) -> `regular` (desktop/iPad/macOS) control heights and typography.
-  - Compiles cleanly to Web CSS (`generateCss`), Swift 6 (`generateSwift`), and JSON v4 (`generateJson`).
+  - Compiles cleanly to Web CSS (`compileCss`), Swift 6 (`compileSwift`), and JSON v4 (`compileJson`).
   - Layout-only style override slots (`kit.layout(...)`) enforced at both compile time and runtime (`WebHost.layer({ designSystem: kit })`).
 - **55 cross-platform components** expanding strictly to Tessera's 5 core primitives (`box`, `text`, `pressable`, `image`, `input`):
   - **Foundations**: `Button`, `Badge`, `Kbd`, `KbdGroup`, `Label`, `Separator`, `Skeleton`, `Spinner`, `Toggle`, `ToggleGroup`, `Toolbar`

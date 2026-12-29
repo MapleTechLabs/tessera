@@ -1,7 +1,7 @@
 /**
  * Deterministic atomic CSS compiler shared by the runtime stylesheet and static generation.
  *
- * 12 fixed ordered cascade buckets (identical in runtime `WebHost.layer()` and static `generateCss`):
+ * 12 fixed ordered cascade buckets (identical in runtime `WebHost.layer()` and static `compileCss`):
  *   0: reset     — box/pressable defaults, non-inheritance var resets, `@supports` glass toggle
  *   1: tokens    — `:root`, `.dark`, `@media regular`, `[data-ts-theme]`, `@keyframes`, reduced motion
  *   2: base      — tier 0 static atoms
@@ -512,7 +512,7 @@ export const emitThemeCss = (theme: ThemeData): string => {
 }
 
 // ---------------------------------------------------------------------------
-// Atomic Rule Compilation (Shared by Runtime WebHost & Static `generateCss`)
+// Atomic Rule Compilation (Shared by Runtime WebHost & Static `compileCss`)
 // ---------------------------------------------------------------------------
 
 export interface CompiledAtom {
@@ -1233,7 +1233,7 @@ export const compileDynamicInline = (decls: CanonicalDeclarations): DynamicInlin
 	return { classes, vars, atoms }
 }
 
-/** Static helper rules for all dynamic properties (for static `generateCss` when `DynamicStyle`s are passed). */
+/** Static helper rules for all dynamic properties (for static `compileCss` when `DynamicStyle`s are passed). */
 export const emitAllDynamicRulesCss = (): string =>
 	Object.entries(DYNAMIC_PROP_CSS)
 		.map(([prop, spec]) => `.ts-dyn-${prop} { ${spec.body} }`)
