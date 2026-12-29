@@ -21,7 +21,7 @@ const themesOf = (tokens: ReturnType<typeof define>) => {
 		child: plain.extend({ name: "child", color: { bg: "#ff0000" } }),
 		light: createTheme(tokens, { name: "light", colorScheme: "light", duration: { fast: 75 } }),
 		dark: createTheme(tokens, { name: "dark", colorScheme: "dark", duration: { fast: 75 } }),
-		// Sets no durations, but its scheme brings the root tokens back.
+		// Sets no durations, so it keeps those around it.
 		bareLight: createTheme(tokens, { name: "bare-light", colorScheme: "light" }),
 	}
 }
