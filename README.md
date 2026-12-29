@@ -2,7 +2,7 @@
 
 **Write a screen once with Effect UI. Get a real web page and a real iPhone app.**
 
-[Effect UI](https://github.com/Effect-TS/ui) is a TypeScript library for building interfaces with [Effect](https://effect.website). Tessera gives it controls, styling and a way to draw the same screen in a browser and in SwiftUI.
+[Effect UI](https://github.com/Effect-TS/ui) is a TypeScript library for building interfaces with [Effect](https://effect.website). Tessera gives it controls, styling and a way to draw the same screen on any platform. Web, iPhone and Mac come with it, and you can [add others](#any-other-platform).
 
 ![The same settings screen in a browser and on an iPhone, where the switch and the list of plans are Apple's own](docs/images/web-and-iphone.png)
 
@@ -47,13 +47,27 @@ There is no `if (iPhone)` in it. The browser gets HTML and CSS. The iPhone gets 
 
 **You are never stuck.** Need a map, a camera or a chart? [Register your own SwiftUI view](docs/custom-elements.md) and use it like any other element. You can also bring [your own design system](docs/style-language.md) and leave the kit out.
 
+## Any other platform
+
+Your screens don't know what draws them. That is the job of a **host**, and Tessera brings two: one for the web and one for SwiftUI. For anything else, write your own. A host gets small JSON messages such as "create a box" or "set this text", and sends back "someone pressed this". It can be written in any language.
+
+[This one for the terminal](docs/examples/terminal.ts) is a single file of about 160 lines. It has no text fields or dialogs, but buttons, switches and lists from the kit show up and can be pressed:
+
+```
+Workspace Preferences
+1.  [x] Sync across devices
+2.  Save changes
+```
+
+There are only five elements to draw, because the whole kit is made of them. Getting something on screen is quick. Matching the web's layout and styling closely is the real work, and you choose how far to take it. [Write your own host](docs/your-own-host.md) shows how.
+
 ## Is it for you?
 
 Tessera fits if you want one team and one codebase for a web app and an iPhone or Mac app, and you like TypeScript and Effect.
 
 It is not the right choice yet if you need:
 
-- **Android.** There is no Android version.
+- **Android without extra work.** Nobody has written that host yet, so you would have to.
 - **A settled API.** Tessera is at 0.4, is installed from GitHub, and builds on a preview of Effect UI.
 - **iOS 17 or older.** Apps need iOS 18 or macOS 15.
 
@@ -69,6 +83,7 @@ The [quick start](docs/quick-start.md) takes you from an empty folder to an app 
 | Render on a server, or manage keyboard focus | [A web app](docs/web-app.md) |
 | Add tabs, navigation, storage or haptics | [An iPhone app](docs/native-app.md) |
 | Add an element Tessera does not have | [Custom elements](docs/custom-elements.md) |
+| Bring Tessera to another platform | [Your own host](docs/your-own-host.md) |
 | Know where web and SwiftUI differ | [What each host draws](docs/host-support.md) |
 
 To see every control live, clone this repository and run `bun install` and `bun run docs:dev`.
