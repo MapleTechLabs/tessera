@@ -257,7 +257,15 @@ internal fun StackView(node: TesseraNode, isShown: Boolean = true) {
     val move = tween<Float>(if (isStill) 0 else 300, easing = FastOutSlowInEasing)
     if (pages.isEmpty()) wanted.forEach { pages += Shown(it, 1f) }
     LaunchedEffect(wanted, isShown) {
-        for (page in wanted) if (pages.none { it.node === page && !it.isLeaving }) {
+        // The script may send all of the tree again, with other nodes for the pages there are. They stay where they are.
+        for (page in wanted) {
+            val known = pages.indexOfFirst { it.node.id == page.id }
+            if (known < 0 || pages[known].node === page && !pages[known].isLeaving) continue
+            val again = Shown(page, pages[known].place.value)
+            pages[known] = again
+            scope.launch { again.place.animateTo(1f, move) }
+        }
+        for (page in wanted) if (pages.none { it.node === page }) {
             // Whatever is not on top is there at once.
             val added = Shown(page, if (page === wanted.last() && isShown && wanted.size > 1) 0f else 1f)
             if (added.place.value == 0f) manager.clearFocus()

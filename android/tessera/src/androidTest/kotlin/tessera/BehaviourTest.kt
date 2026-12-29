@@ -375,7 +375,6 @@ class BehaviourTest {
             compose.onNodeWithTag("all").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, 500.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, 100.dp.toPx()), 800) }
             compose.waitForIdle()
         }
-        assertTrue(compose.onAllNodesWithText("Cell 1").fetchSemanticsNodes().isEmpty() || compose.onAllNodesWithText("Cell 0").fetchSemanticsNodes().isNotEmpty())
         compose.onAllNodesWithText("Cell 0").assertCountEquals(1)
     }
 
@@ -427,5 +426,44 @@ class BehaviourTest {
         val size = compose.onNodeWithTag("picture").fetchSemanticsNode().size
         assertEquals(40f, size.width / compose.density.density, 1f)
         assertEquals(30f, size.height / compose.density.density, 1f)
+    }
+
+    /** As after a message was lost: all of the tree comes again, with the same numbers. */
+    @Test
+    fun pagesThatComeAgainStandOnce() {
+        val tree = arrayOf(element(1, 0, "stack"), element(2, 1, "screen", """"title":"First""""), element(3, 1, "screen", """"title":"Last""""))
+        apply(*tree)
+        compose.setContent { TesseraView(host) }
+        compose.runOnUiThread { host.apply("""{"v":4,"seq":${++sequence},"reset":true,"ops":[${tree.joinToString(",")}]}""") }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Last").assertCountEquals(1)
+        compose.onAllNodesWithText("First").assertCountEquals(1)
+        apply("""["remove",3]""")
+        compose.waitForIdle()
+        compose.onNodeWithText("First").assertIsDisplayed()
+        compose.onAllNodesWithText("Last").assertCountEquals(0)
+    }
+
+    @Test
+    fun theScriptHearsWhyNothingWasDone() {
+        // Nothing is drawn, so no view can do it.
+        apply(*list(3), """["command",7,1,"scrollTo",{"to":"end"}]""")
+        apply("""["command",8,1,"scrollTo",{"to":"end"}]""")
+        assertEquals("""["reply",7,false,"replaced"]""", sent.last())
+        apply("""["remove",1]""")
+        assertEquals("""["reply",8,false,"removed"]""", sent.last())
+        apply(element(2, 0, "box", """"scroll":"vertical""""), """["command",9,2,"scrollTo",{"to":"end"},50]""")
+        compose.waitUntil(5_000) { sent.last() == """["reply",9,false,"timedOut"]""" }
+    }
+
+    @Test
+    fun childrenOfWhatIsNoBoxStandAmongItsSiblings() {
+        host.register("group", isBox = false) { element, _ -> element.Passthrough() }
+        fun part(id: Int, parent: Int) = element(id, parent, "box", """"label":"Part $id"""", """"height":20,"width":50""")
+        apply(element(1, 0, "box", style = """"layout":"row""""), part(2, 1), element(3, 1, "group"), part(4, 3), part(5, 3), part(6, 1))
+        show()
+        val places = listOf(2, 4, 5, 6).map { compose.onNodeWithContentDescription("Part $it").fetchSemanticsNode().positionInRoot }
+        assertEquals(listOf(0f, 50f, 100f, 150f), places.map { Math.round((it.x - places[0].x) / compose.density.density).toFloat() })
+        assertEquals(1, places.map { it.y }.toSet().size)
     }
 }

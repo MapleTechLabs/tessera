@@ -223,7 +223,7 @@ internal open class BoxPolicy(
     }
 
     override fun baseline(width: Float, height: Float): Float? =
-        if (pass != Pass.number) null else flexes[shown]?.baseline(width, height)
+        if (pass != Pass.number) null else (flexes[shown] ?: flexes.values.firstOrNull())?.baseline(width, height)
 }
 
 /** Edge to edge with its neighbours: both sides are rounded, and not the size. */

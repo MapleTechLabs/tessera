@@ -151,7 +151,7 @@ internal fun resolve(node: TesseraNode, states: Int, inherited: TesseraInherited
     var all = states
     if (node.flag("selected")) all = all or States.SELECTED
     if (node.flag("disabled")) all = all or States.DISABLED
-    if (node.tag == "ts:input" && asked and States.FOCUS != 0 && node.holdsFocus) all = all or States.FOCUS
+    if (node.tag == "ts:input" && node.host?.renderer(node.tag) == null && asked and States.FOCUS != 0 && node.holdsFocus) all = all or States.FOCUS
     // Asked only where it matters, or every element around a field would be drawn again with it.
     if ((node.props["group"] != null || asked and States.FOCUS_WITHIN != 0) && node.holdsFocus) all = all or States.FOCUS_WITHIN
     // A theme may be for one scheme only, such as a picture of the dark one in some settings.

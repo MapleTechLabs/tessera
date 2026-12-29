@@ -114,6 +114,19 @@ class HostTest {
     }
 
     @Test
+    fun aViewOfTheAppShowsItsOwnFocus() {
+        val batch = """{"v":4,"seq":1,"ops":[["create",1,"ts:input"],["insert",0,1,null],
+            ["props",1,{"style":{"e":[{"c":{"state":"focus"},"d":{"width":9}}]}}]]}"""
+        fun width(host: TesseraHost) = host.run {
+            apply(batch)
+            nodes[1]!!.setFocus(true)
+            resolve(nodes[1]!!, 0, TesseraInherited()).style.placement.width
+        }
+        assertEquals(Length.Points(9f), width(TesseraHost {}))
+        assertEquals(null, width(TesseraHost {}.apply { register("input") { _, _ -> } }))
+    }
+
+    @Test
     fun aRangeStaysOnItsSteps() {
         assertEquals("127", spell(onStep(127.39, 0.0, 255.0, 1.0)))
         // As in a browser, the last step may be before the end.
