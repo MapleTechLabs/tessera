@@ -32,7 +32,7 @@ class TesseraBatchReader {
         val root = Value.parse(json)
         val version = root["v"]?.int ?: throw WireError("a batch without a version")
         // The script was built with another release of Tessera than this package.
-        if (version != VERSION && version != BEFORE) throw WireError("the script writes version $version, and this package reads $VERSION")
+        if (version != VERSION) throw WireError("the script writes version $version, and this package reads $VERSION")
         val sequence = root["seq"]?.int ?: throw WireError("a batch without a number")
         val resets = root["reset"]?.boolean == true
         if (resets) sheets.clear()
@@ -79,8 +79,5 @@ class TesseraBatchReader {
     private companion object {
         /** `WIRE_VERSION` in `src/native/wire.ts`. */
         const val VERSION = 4
-
-        /** Tessera 0.5.0. It is the same but for `detach`, which keeps an element that is not shown and is refused here. */
-        const val BEFORE = 3
     }
 }

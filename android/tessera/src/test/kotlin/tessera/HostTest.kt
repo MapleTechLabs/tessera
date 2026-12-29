@@ -51,6 +51,8 @@ class HostTest {
         for (case in fixture("test/native/__goldens__/rejects.json")["rejects"]!!.list!!) {
             assertThrows(json(case), Exception::class.java) { TesseraHost {}.apply(json(case["batch"])) }
         }
+        // The one before had props that nothing here reads any more.
+        assertThrows(WireError::class.java) { host.apply("""{"v":3,"seq":1,"ops":[]}""") }
     }
 
     @Test
