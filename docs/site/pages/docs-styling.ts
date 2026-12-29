@@ -120,7 +120,7 @@ const dense = Theme.make(kitTokens, {
 })
 
 // Brand delta theme created through the strict DesignSystem handle
-const rose = kit.createTheme({
+const rose = kit.makeTheme({
   name: "rose",
   color: {
     primary: "#E11D48",

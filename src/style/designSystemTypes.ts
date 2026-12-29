@@ -658,7 +658,7 @@ export interface DesignSystem<
 	) => CompiledBrandedStyleSheet<Brand, M>
 	readonly composeStyles: (...inputs: readonly BrandedStyleInput<Brand>[]) => BrandedStyle<Brand>
 	readonly composeLayout: (...inputs: readonly LayoutStyleInput<Brand>[]) => LayoutStyle<Brand>
-	readonly createTheme: <const Name extends string = string>(
+	readonly makeTheme: <const Name extends string = string>(
 		overrides: ThemeOverridesInput<S, Name>,
 	) => BrandedTheme<Brand, S>
 	readonly extendTheme: <const Name extends string = string>(

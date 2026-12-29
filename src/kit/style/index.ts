@@ -138,20 +138,20 @@ export { kitTokens }
 export type { KitTokenSchema } from "./tokens.ts"
 
 export const kitThemes = {
-	light: kit.createTheme({
+	light: kit.makeTheme({
 		name: "kit-light",
 		colorScheme: "light",
 	}),
-	dark: kit.createTheme({
+	dark: kit.makeTheme({
 		name: "kit-dark",
 		colorScheme: "dark",
 	}),
-	compact: kit.createTheme({
+	compact: kit.makeTheme({
 		name: "kit-compact",
 		space: { 1: 3, 2: 6, 3: 9, 4: 12, 5: 16, 6: 20 },
 		duration: { micro: 60, fast: 100, normal: 140 },
 	}),
-	blue: kit.createTheme({
+	blue: kit.makeTheme({
 		name: "kit-blue",
 		color: {
 			primary: { light: "#2563EB", dark: "#3B82F6" },
@@ -162,7 +162,7 @@ export const kitThemes = {
 			"sidebar-primary-foreground": "#ffffff",
 		},
 	}),
-	emerald: kit.createTheme({
+	emerald: kit.makeTheme({
 		name: "kit-emerald",
 		color: {
 			primary: { light: "#059669", dark: "#10B981" },
@@ -173,7 +173,7 @@ export const kitThemes = {
 			"sidebar-primary-foreground": "#ffffff",
 		},
 	}),
-	rose: kit.createTheme({
+	rose: kit.makeTheme({
 		name: "kit-rose",
 		color: {
 			primary: { light: "#E11D48", dark: "#F43F5E" },
@@ -184,7 +184,7 @@ export const kitThemes = {
 			"sidebar-primary-foreground": "#ffffff",
 		},
 	}),
-	violet: kit.createTheme({
+	violet: kit.makeTheme({
 		name: "kit-violet",
 		color: {
 			primary: { light: "#6D28D9", dark: "#8B5CF6" },
@@ -195,7 +195,7 @@ export const kitThemes = {
 			"sidebar-primary-foreground": "#ffffff",
 		},
 	}),
-	amber: kit.createTheme({
+	amber: kit.makeTheme({
 		name: "kit-amber",
 		color: {
 			primary: { light: "#B45309", dark: "#F59E0B" },
@@ -206,16 +206,16 @@ export const kitThemes = {
 			"sidebar-primary-foreground": { light: "#ffffff", dark: "#1C1917" },
 		},
 	}),
-	pill: kit.createTheme({
+	pill: kit.makeTheme({
 		name: "kit-pill",
 		radius: { xs: 6, sm: 10, md: 14, lg: 18, xl: 20, "2xl": 24 },
 	}),
-	sharp: kit.createTheme({
+	sharp: kit.makeTheme({
 		name: "kit-sharp",
 		radius: { xs: 1, sm: 2, md: 3, lg: 4, xl: 6, "2xl": 8 },
 	}),
 	// Soft accent preset using alpha helper on dark/light primary
-	soft: kit.createTheme({
+	soft: kit.makeTheme({
 		name: "kit-soft",
 		color: {
 			accent: { light: alpha("#000000", 0.05), dark: alpha("#ffffff", 0.06) },

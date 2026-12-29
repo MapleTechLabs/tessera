@@ -895,7 +895,7 @@ function make<
 		return composed as LayoutStyle<Brand>
 	}
 
-	const createBrandedTheme = <const Name extends string = string>(
+	const makeBrandedTheme = <const Name extends string = string>(
 		overrides: ThemeOverridesInput<S, Name>,
 	): BrandedTheme<Brand, S> => {
 		const theme = Theme.make(tokens, overrides)
@@ -1020,7 +1020,7 @@ function make<
 		createStyles: compileStrictStyles,
 		composeStyles: composeBranded,
 		composeLayout: composeLayoutOnly,
-		createTheme: createBrandedTheme,
+		makeTheme: makeBrandedTheme,
 		extendTheme: extendBrandedTheme,
 
 		isStyle: (u: unknown): u is BrandedStyle<Brand> => isStyle(u) && getStyleSystem(u) === systemTag,

@@ -141,7 +141,7 @@ export const styles = kit.createStyles({
 				[inlineCode("ds.createStyles(map)"), "Co-located strict stylesheet", "Validates every entry belongs to `ds`."],
 				[inlineCode("ds.layout(def)"), "`LayoutDeclarations => LayoutStyle<Brand>`", "Layout-only overrides (`width`, `height`, `grow`, `shrink`, `margin*`, `alignSelf`, `pin`, `zIndex`). Forbids paint/typography."],
 				[inlineCode("ds.composeStyles / composeLayout"), "Left-to-right branded merge", "Throws `StyleContractError` if any input is unbranded or foreign."],
-				[inlineCode("ds.createTheme(overrides)"), "`BrandedTheme<Brand, S>`", "Creates a branded sparse delta theme."],
+				[inlineCode("ds.makeTheme(overrides)"), "`BrandedTheme<Brand, S>`", "Creates a branded sparse delta theme."],
 				[inlineCode("ds.validateStyle / assertStyle"), "`Style => StyleIssue[]` / `void`", "Runtime audit returning issues or throwing `StyleContractError`."],
 				[inlineCode("ds.isStyle / isLayoutStyle / isTheme"), "Type guards", "Runtime brand membership checks."],
 				[inlineCode("ds.screen / ds.compose"), "Bound `strictPrimitives` builders", "Strips raw px props (`box.padding/gap/width/height`, `text.size`, `image.width/height`)."],

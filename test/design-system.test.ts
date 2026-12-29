@@ -301,12 +301,12 @@ describe("DesignSystem.make strict token enforcement", () => {
 		expect(kit.isTheme(extended)).toBe(true)
 		expect(kit.validateTheme(extended)).toEqual([])
 
-		const customPrimary = kit.createTheme({
+		const customPrimary = kit.makeTheme({
 			name: "custom-primary",
 			color: { primary: kit.tokens.color.success },
 		})
 		expect(kit.isTheme(customPrimary)).toBe(true)
-		expect(customPrimary.id).not.toBe(kit.createTheme({ name: "empty" }).id)
+		expect(customPrimary.id).not.toBe(kit.makeTheme({ name: "empty" }).id)
 
 		const KeyedRow = kit.component({
 			props: { label: Schema.String },

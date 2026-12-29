@@ -201,7 +201,7 @@ bun run docs         # builds static docs site into docs/site/out/`,
 	${linkCard("design-system.html", "Strict Design Systems", "Lock down tokens, scales & layout-only overrides with DesignSystem.make.", "Docs")}
 	${linkCard("hosts-runtime.html", "Runtime Hosts & Wire", "WebHost.layer, WebPrimitives.layerExtend, NativeHost, Wire opcodes & NativeTestHarness.", "API Reference")}
 	${linkCard("host-mapping.html", "Native Controls", "Draw a control with SwiftUI on an iPhone, and add elements of your own to either host.", "Docs")}
-	${linkCard("kit/index.html", "Tessera Kit", "Interactive previews, props tables & live kit.createTheme(...) presets for every control.", "Components")}
+	${linkCard("kit/index.html", "Tessera Kit", "Interactive previews, props tables & live kit.makeTheme(...) presets for every control.", "Components")}
 </div>`,
 	)
 

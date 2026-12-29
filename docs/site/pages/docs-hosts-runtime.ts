@@ -178,7 +178,7 @@ it("switches sync off from the phone", async () => {
 	const styleSheetSection = section(
 		"web-stylesheet",
 		"Shared WebStyleSheet & Scoped Themes",
-		"Multiple independent Effect UI roots mounted into the same <code class=\"ic\">Document</code> automatically share one reference-counted <code class=\"ic\">WebStyleSheet</code> (12 ordered <code class=\"ic\">&lt;style data-ts-bucket=\"0..11\"&gt;</code> tags). Scoped themes created with <code class=\"ic\">kit.createTheme(...)</code> inject lazily and clean up automatically when the final mount's <code class=\"ic\">Scope</code> closes.",
+		"Multiple independent Effect UI roots mounted into the same <code class=\"ic\">Document</code> automatically share one reference-counted <code class=\"ic\">WebStyleSheet</code> (12 ordered <code class=\"ic\">&lt;style data-ts-bucket=\"0..11\"&gt;</code> tags). Scoped themes created with <code class=\"ic\">kit.makeTheme(...)</code> inject lazily and clean up automatically when the final mount's <code class=\"ic\">Scope</code> closes.",
 		codeTabs([
 			{
 				label: "Dynamic Scoped Theme Updates (TS)",
@@ -187,7 +187,7 @@ it("switches sync off from the phone", async () => {
 import { kit, kitStyles } from "@mapletechlabs/tessera/kit/style"
 
 // Create a brand delta theme once and pass it to any subtree via .theme(...)
-const rose = kit.createTheme({
+const rose = kit.makeTheme({
   name: "rose",
   color: {
     primary: "#E11D48",
