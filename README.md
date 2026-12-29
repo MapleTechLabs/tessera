@@ -1,203 +1,75 @@
 # Tessera
 
-Write your app's screens once in TypeScript and run them on the web, iPhone and Mac.
+**Write a screen once in TypeScript. Get a real web page and a real iPhone app.**
 
-On the web, Tessera draws HTML and CSS. On Apple platforms it draws SwiftUI views, not a web view. Both run the same state, logic and layout code.
+![The same settings screen in a browser and on an iPhone, where the switch and the list of plans are Apple's own](docs/images/web-and-iphone.png)
 
-Tessera is built on [Effect UI](https://github.com/Effect-TS/ui) and comes with:
-
-- **A kit of more than 50 controls**, from buttons and forms to dialogs, menus and tables.
-- **Native controls where they matter.** In an iPhone app, a `Switch` or `Select` from the kit is the system's own.
-- **Typed styling** with design tokens, themes and variants. No build plugin needed.
-- **Room for your own parts**: your own design system, or your own SwiftUI and DOM views.
-
-## Quick start
-
-You need [Bun](https://bun.sh). Tessera is not on npm yet, so install it from GitHub, in a new folder:
-
-```sh
-bun init -y
-bun add github:MapleTechLabs/tessera effect@4.2.1 https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82
-bun add -d vite
-```
-
-In `tsconfig.json`, let TypeScript know about the browser:
-
-```json
-"lib": ["ESNext", "DOM", "DOM.Iterable"]
-```
-
-### 1. Write a screen
+Both pictures come from this one `view`:
 
 ```ts
-// Counter.ts
-import { UiSchema } from "@effect/ui"
-import { Button, Card, CardPanel, CardTitle, kit } from "@mapletechlabs/tessera/kit"
-import { Schema } from "effect"
-
-// Everything that can happen on this screen.
-const Message = UiSchema.TaggedEnum({ Add: {}, Reset: {} })
-
-export const Counter = kit
-	.screen({
-		name: "Counter",
-		props: Schema.Struct({}),
-		model: Schema.Struct({ count: Schema.Int }),
-		message: Message,
-	})
-	.make({
-		// The state it starts with.
-		init: () => ({ count: 0 }),
-		// How each message changes the state.
-		update: {
-			Add: ($) => $.evolve({ count: $.model.count + 1 }),
-			Reset: ($) => $.evolve({ count: 0 }),
-		},
-		// What the state looks like.
-		view: (_, { count }) =>
-			Card({
-				children: CardPanel({
-					children: [
-						CardTitle({ text: `Count: ${count}` }),
-						Button({ label: "Add one" }, { press: () => Message.Add() }),
-						Button({ label: "Reset", variant: "outline", disabled: count === 0 }, { press: () => Message.Reset() }),
-					],
-				}),
+view: (_, model) =>
+	Card({
+		children: [
+			CardHeader({
+				children: [CardTitle({ text: "Workspace" }), CardDescription({ text: "Changes apply to everyone." })],
+				action: Badge({ label: model.saved ? "Saved" : "Draft", variant: model.saved ? "success" : "secondary" }),
 			}),
+			CardPanel({
+				children: [
+					Switch({ label: "Email alerts", checked: model.alerts }, { change: ({ checked }) => Message.SetAlerts({ checked }) }),
+					RadioGroup({ label: "Plan", value: model.plan, options: plans }, { change: ({ value }) => Message.SetPlan({ value }) }),
+					Button({ label: "Save changes" }, { press: () => Message.Save() }),
+				],
+			}),
+		],
 	})
 ```
 
-Every screen works like this: a press sends a **message**, `update` changes the **model**, and `view` draws the new model.
+There is no `if (iPhone)` in it. The browser gets HTML and CSS. The iPhone gets SwiftUI, with Apple's own switch and list.
 
-### 2. Show it on the web
+## Why Tessera
 
-```ts
-// main.ts
-import { Renderer } from "@effect/ui"
-import { kit } from "@mapletechlabs/tessera/kit"
-import { withWebHost } from "@mapletechlabs/tessera/web/host"
-import { Effect, Layer } from "effect"
-import { Counter } from "./Counter.ts"
+**You build each feature once.** State, logic, layout and styling are shared, so a fix or a new screen reaches the web, iPhone and Mac together.
 
-const app = withWebHost(Renderer.mount(Counter, {}, document.body), { designSystem: kit })
+**It feels at home on an iPhone.** Tessera draws SwiftUI views, not a web page inside an app. Switches, pickers, tab bars, swipe to go back, menus and haptics are the system's.
 
-Effect.runFork(Layer.launch(app))
-```
+**It is still a proper website.** Buttons are buttons, links are links and headings are headings. Pages can be [rendered on a server](docs/web-app.md) first.
 
-```html
-<!-- index.html -->
-<!doctype html>
-<meta name="viewport" content="width=device-width" />
-<body style="font-family: system-ui">
-	<script type="module" src="/main.ts"></script>
-</body>
-```
+**It looks the same where it should.** The SwiftUI side follows the web's flex and grid rules. Tests compare 250 random layouts with the same ones measured in a browser.
 
-Run `bunx vite` and open the address it prints.
+**You don't start from zero.** The [kit](docs/kit.md) has more than 50 controls, from forms and tables to dialogs and command menus, with light and dark themes.
 
-### 3. Show it on an iPhone or Mac
+**Your editor catches the mistakes.** A misspelled prop, a message you forgot to handle, or a color that is not in your design system is a type error, not a bug someone finds later.
 
-`Counter.ts` stays as it is. It only needs a second entry point:
+**You can test the app without a phone.** Run the real iPhone bundle in a normal test, press its buttons and read what it shows. No simulator needed.
 
-```ts
-// native.ts
-import "@mapletechlabs/tessera/native/globals" // Keep this import first.
-import { Renderer } from "@effect/ui"
-import { NativeHost } from "@mapletechlabs/tessera/native/host"
-import { connectScript, layerScriptHost, runScript } from "@mapletechlabs/tessera/native/script"
-import { Effect } from "effect"
-import { Counter } from "./Counter.ts"
+**You are never stuck.** Need a map, a camera or a chart? [Register your own SwiftUI view](docs/custom-elements.md) and use it like any other element. You can also bring [your own design system](docs/style-language.md) and leave the kit out.
 
-runScript(
-	Effect.gen(function* () {
-		const native = yield* NativeHost
-		yield* Renderer.mount(Counter, {}, native.container)
-		yield* connectScript({ open: (href) => Effect.log("open", href) })
-		return yield* Effect.never
-	}).pipe(Effect.scoped, Effect.provide(layerScriptHost())),
-)
-```
+## Is it for you?
 
-Bundle it into one file:
+Tessera fits if you want one team and one codebase for a web app and an iPhone or Mac app, and you like TypeScript and [Effect](https://effect.website). Screens are built with [Effect UI](https://github.com/Effect-TS/ui).
 
-```sh
-bun build native.ts --format iife --target browser --minify --outfile app.js
-```
+It is not the right choice yet if you need:
 
-Then, in an Xcode project for iOS 18 or macOS 15 and later:
+- **Android.** There is no Android version.
+- **A settled API.** Tessera is at 0.4, is installed from GitHub, and builds on a preview of Effect UI.
+- **iOS 17 or older.** Apps need iOS 18 or macOS 15.
 
-1. Add `node_modules/@mapletechlabs/tessera` as a local Swift package. That keeps the Swift and TypeScript sides on the same version, which they have to be.
-2. Add `app.js` to the app's resources.
-3. Start the script and show its view:
+## Get started
 
-```swift
-import SwiftUI
-import Tessera
-
-@main
-struct MyApp: App {
-    @State private var script = {
-        let script = TesseraScript()
-        script.start(Bundle.main.url(forResource: "app", withExtension: "js")!)
-        return script
-    }()
-
-    var body: some Scene {
-        WindowGroup {
-            TesseraView(host: script.host)
-        }
-    }
-}
-```
-
-The [iPhone guide](docs/native-app.md) goes on from here with tabs, navigation, storage, network requests and calls into Swift.
-
-## Make your own components
-
-The kit's controls are made of five elements that every platform can draw:
-
-| Element | What it is | Web | SwiftUI |
-| --- | --- | --- | --- |
-| `h.box` | Layout, scrolling, dialogs | `div`, `details`, `dialog` | Stacks, grids, sheets |
-| `h.text` | Text and headings | `span`, `h1` to `h6` | `Text` |
-| `h.pressable` | Anything you press | `button`, `a` | `Button` |
-| `h.image` | Pictures and icons | `img` | `Image` |
-| `h.input` | Text, sliders, dates, files | `input`, `textarea` | `TextField`, `Slider`, `DatePicker` |
-
-Combine them with `component`. It takes typed props, and events that the screen turns into messages:
-
-```ts
-import { component } from "@mapletechlabs/tessera"
-import { Schema } from "effect"
-
-const Chip = component({
-	props: { label: Schema.String, selected: Schema.Boolean },
-	events: { press: Schema.Void },
-	view: (h, props, emit) =>
-		h.pressable
-			.selected(props.selected)
-			.on("press", emit.press)
-			.children(h.text(props.label)),
-})
-
-// In a screen's view:
-// Chip({ label: "Unread", selected: model.unread }, { press: () => Message.ToggleUnread() })
-```
-
-If five elements are not enough, [add your own](docs/custom-elements.md), such as a map, with a renderer for each platform.
-
-## Guides
+The [quick start](docs/quick-start.md) takes you from an empty folder to an app in the browser and on an iPhone.
 
 | I want to | Read |
 | --- | --- |
-| Use the ready-made controls | [The kit](docs/kit.md) |
+| Build my first screen | [Quick start](docs/quick-start.md) |
+| See the ready-made controls | [The kit](docs/kit.md) |
 | Style things, or bring my own design system | [Styling](docs/style-language.md) and [materials](docs/materials.md) |
 | Render on a server, or manage keyboard focus | [A web app](docs/web-app.md) |
-| Build an iPhone app | [An iPhone app](docs/native-app.md) |
+| Add tabs, navigation, storage or haptics | [An iPhone app](docs/native-app.md) |
 | Add an element Tessera does not have | [Custom elements](docs/custom-elements.md) |
 | Know where web and SwiftUI differ | [What each host draws](docs/host-support.md) |
 
-There is also a documentation site with the API reference and a live preview of every control. To open it, clone this repository and run `bun install` and `bun run docs:dev`.
+To see every control live, clone this repository and run `bun install` and `bun run docs:dev`.
 
 ## Work on Tessera
 
