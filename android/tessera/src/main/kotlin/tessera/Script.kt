@@ -439,7 +439,10 @@ private class Runner(
                 } catch (error: Exception) {
                     perform { report("The app's events ended: $error", error.stackTraceToString()) }
                 } finally {
-                    perform { streams -= id }
+                    perform {
+                        streams -= id
+                        dispatch("ended", id)
+                    }
                 }
             }
         }

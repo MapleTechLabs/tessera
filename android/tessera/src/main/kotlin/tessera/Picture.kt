@@ -198,15 +198,21 @@ private class PicturePolicy(private val own: Size?, private val room: MutableSta
     }
     private fun height(width: Int) = if (own == null) 0 else (width * own.height / own.width).roundToInt()
 
-    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = width(height)
-    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = width(height)
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = height(width)
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = height(width)
+    /** Without a picture, what stands in for it says how large it is. */
+    private fun IntrinsicMeasureScope.width(views: List<IntrinsicMeasurable>, height: Int) =
+        if (own == null) views.maxOfOrNull { it.maxIntrinsicWidth(height) } ?: 0 else width(height)
+    private fun height(views: List<IntrinsicMeasurable>, width: Int) =
+        if (own == null) views.maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0 else height(width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = width(measurables, height)
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = width(measurables, height)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = height(measurables, width)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = height(measurables, width)
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints) = run {
         val width = if (constraints.hasFixedWidth) constraints.maxWidth
-        else constraints.constrainWidth(width(if (constraints.hasFixedHeight) constraints.maxHeight else Constraints.Infinity))
-        val height = if (constraints.hasFixedHeight) constraints.maxHeight else constraints.constrainHeight(height(width))
+        else constraints.constrainWidth(width(measurables, if (constraints.hasFixedHeight) constraints.maxHeight else Constraints.Infinity))
+        val height = if (constraints.hasFixedHeight) constraints.maxHeight else constraints.constrainHeight(height(measurables, width))
         room.value = IntSize(width, height)
         val inside = measurables.map { it.measure(Constraints.fixed(width, height)) }
         layout(width, height) { inside.forEach { it.place(0, 0) } }

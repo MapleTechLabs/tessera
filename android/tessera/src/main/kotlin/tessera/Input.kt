@@ -180,7 +180,9 @@ private fun Field(node: TesseraNode, element: TesseraElement, modifier: Modifier
                 Modifier.focusRequester(focus).onFocusChanged {
                     if (it.isFocused == isFocused) return@onFocusChanged
                     isFocused = it.isFocused
-                    if (!isFocused && node.editing == null && kind == "number" && "change" in node.events) show(node.string("value"))
+                    // Back to what the script made of it, where the script holds the value at all.
+                    val isHeld = node.props["value"] != null && "change" in node.events
+                    if (!isFocused && node.editing == null && kind == "number" && isHeld) show(node.string("value"))
                     node.setFocus(isFocused)
                     node.emit(if (isFocused) "focus" else "blur")
                     if (node.command?.name == (if (isFocused) "focus" else "blur")) node.finish(mapOf("focused" to isFocused))

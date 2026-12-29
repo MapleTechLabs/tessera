@@ -388,4 +388,44 @@ class BehaviourTest {
         val words = compose.onNodeWithText(text).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNode()
         assertTrue("${words.size}", words.size.height / compose.density.density < 30)
     }
+
+    @Test
+    fun aNumberStaysWhereTheScriptDoesNotHoldIt() {
+        apply(element(1, 0, "input", """"kind":"number","label":"Copies"""", events = """"change""""), element(2, 0, "input", """"value":"","label":"Name""""))
+        show()
+        compose.onNodeWithContentDescription("Copies").performClick()
+        compose.onNodeWithContentDescription("Copies").performTextInput("12")
+        compose.onNodeWithContentDescription("Name").performClick()
+        compose.onNodeWithContentDescription("Name").assertIsFocused()
+        compose.onNodeWithContentDescription("Copies").assertTextEquals("12")
+    }
+
+    @Test
+    fun aFieldTakesNoMoreThanItMay() {
+        apply(element(1, 0, "input", """"value":"","maxLength":3""", events = """"change""""))
+        show()
+        compose.onNode(hasSetTextAction()).performTextInput("ab")
+        compose.onNode(hasSetTextAction()).performTextInput("cdef")
+        compose.onNode(hasSetTextAction()).assertTextEquals("abc")
+        compose.onNode(hasSetTextAction()).performTextInput("x")
+        compose.onNode(hasSetTextAction()).assertTextEquals("abc")
+    }
+
+    @Test
+    fun aLongChoiceLeavesRoomForTheLabel() {
+        fun choice(id: Int, label: String, more: String = "") = element(id, 1, "choice", """"label":"$label"$more""", events = """"press"""")
+        val long = "The one with a name that is far too long for the row it has to stand in"
+        apply(element(1, 0, "picker", """"label":"Language""""), choice(2, long, ""","selected":true"""), choice(3, "Another that is long as well"))
+        show()
+        val label = compose.onNodeWithText("Language", useUnmergedTree = true).fetchSemanticsNode().size
+        assertTrue("$label", label.width / compose.density.density > 80 && label.height / compose.density.density < 30)
+    }
+
+    @Test
+    fun whatStandsInForAPictureHasItsOwnSize() {
+        compose.setContent { Box { TesseraPicture("", Modifier.testTag("picture")) { Box(Modifier.requiredSize(40.dp, 30.dp)) } } }
+        val size = compose.onNodeWithTag("picture").fetchSemanticsNode().size
+        assertEquals(40f, size.width / compose.density.density, 1f)
+        assertEquals(30f, size.height / compose.density.density, 1f)
+    }
 }

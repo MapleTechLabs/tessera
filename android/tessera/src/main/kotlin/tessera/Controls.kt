@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -217,9 +218,16 @@ private fun PickerView(element: TesseraElement, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(element.string("label"), Modifier.weight(1f), style = element.type(16f))
-        Box {
+        // A long choice leaves room for the label.
+        Box(Modifier.layout { view, room ->
+            val shown = view.measure(if (room.hasBoundedWidth) room.copy(minWidth = 0, maxWidth = room.maxWidth * 3 / 5) else room)
+            layout(shown.width, shown.height) { shown.place(0, 0) }
+        }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(chosen.shown?.string("label").orEmpty(), color = MaterialTheme.colorScheme.primary, style = element.type(16f))
+                Text(
+                    chosen.shown?.string("label").orEmpty(), Modifier.weight(1f, fill = false), MaterialTheme.colorScheme.primary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = element.type(16f),
+                )
                 TesseraSymbol("chevron.down", node.host, tint = MaterialTheme.colorScheme.primary)
             }
             DropdownMenu(isOpen, { isOpen = false }) {

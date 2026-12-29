@@ -149,8 +149,10 @@ class HostTest {
         }
         host.apply("""{"v":4,"seq":2,"ops":[["create",1,"ts:box"],["props",1,{"style":7}],["insert",0,1,null]]}""")
         assertEquals(Length.Points(1f), resolve(host.nodes[1]!!, 0, TesseraInherited()).style.placement.width)
+        host.apply("""{"v":4,"seq":3,"ops":[["props",1,{"style":null}]]}""")
+        assertEquals(null, host.nodes[1]!!.sheet)
         assertThrows(WireError::class.java) {
-            host.apply("""{"v":4,"seq":3,"reset":true,"ops":[["create",1,"ts:box"],["props",1,{"style":7}],["insert",0,1,null]]}""")
+            host.apply("""{"v":4,"seq":4,"reset":true,"ops":[["create",1,"ts:box"],["props",1,{"style":7}],["insert",0,1,null]]}""")
         }
     }
 

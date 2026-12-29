@@ -146,6 +146,7 @@
 		resolved: (id, value) => take(promises, id)?.resolve(JSON.parse(value)),
 		rejected: (id, message) => take(promises, id)?.reject(new Error(message)),
 		event: (id, value) => streams.get(id)?.(JSON.parse(value)),
+		ended: (id) => streams.delete(id),
 	}
 	return (what, ...given) => {
 		comes[what](...given)
